@@ -1,6 +1,6 @@
 ---
 id: com-0dx6
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-29T08:14:10Z
@@ -140,3 +140,14 @@ and an inner snapshot alone, in addition to the existing combined controls.
 It passes with the frozen ac8fcfa6 baseline under LLVM 22, including fixed
 source and support input checks. This verifies the behavior to preserve.
 The prior scoped counts remain the negative control for the structural effect.
+
+## Outcome
+
+Resolved as a design task. Spec `dbfda16` and compiler design `121f0d68`
+establish the guarded mutation contract. Independent review of those
+revisions and the follow-up through `d217ad9f` checked the reservation,
+runtime uniqueness conditions, observable owner lifetimes, failure and
+fallback. The review's required clarifications are reflected above.
+The focused baseline fixture passed. Product certificate generation, plan
+verification and emission, enabled-path controls, copy accounting and
+self-host measurement belong to met-5e48.

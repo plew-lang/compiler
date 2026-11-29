@@ -1,6 +1,6 @@
 ---
 id: met-5e48
-status: open
+status: in_progress
 deps: [com-0dx6]
 links: []
 created: 2026-11-28T15:39:46Z
