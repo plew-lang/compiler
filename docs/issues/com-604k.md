@@ -72,6 +72,8 @@ Complete current-source cross-boundary review and normal, generation, dependency
 
 Synchronize spec/design/source/issue/evidence, then meet normal main integration criteria and merge before selecting new feature families. Investigation completion is not implementation completion; passing existing tests alone is not architectural closure. Any necessary unapproved semantic/architecture change is a user decision, not an excuse to weaken the design or gates.
 
+After the main merge, update the meta worklog with the first ready task from the [copy-suppression schedule](com-9rt3.md#implementation-timing). Run that development block before selecting unrelated feature work. Reconcile any remaining blocked items against their recorded prerequisites.
+
 ## Scoped Audit Intake com-vr57
 
 The [scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-frontend-services.json) assigns exact required input-authority repair subsets to this admission contract: com-zcwf. Their real prerequisites block this scope until the finite repairs and applicable independent controls pass. Preserve every source/physical/diagnostic role identified there; a primary assignment does not erase another required consumer. This is adopted assignment, not repaired product or area re-admission.

@@ -2,7 +2,7 @@
 id: com-9rt3
 status: open
 deps: [com-0dx6, com-rv02, com-n208, com-ab8u, com-g9dp, com-ycbn, com-mrg9, com-2alm, com-3usn, com-fshn, com-e3we, met-5e48, com-zowv]
-links: []
+links: [com-s0jc]
 created: 2026-11-29T08:14:09Z
 type: epic
 priority: 2
@@ -38,4 +38,15 @@ All applicable mechanisms have their owned, verified implementations. Record any
 | K | [Closure specialization](com-fshn.md) | Establish callable and capture facts locally |
 | L | [Existential specialization](com-e3we.md) | Consume the selected concrete type and witness. Reconcile any affected source handoff |
 
-Stage 3 performance recovery may take scoped work from this epic. Work elsewhere in the epic may start independently of the existing-feature phases when its own contract is ready. The formal performance and whole-suite gates retain their existing owners. Compare runtime work removed and compiler work added separately. An inconclusive wall-clock gain does not cancel a legal structural improvement. Investigate observed regressions under the applicable performance criteria before integration.
+## Implementation timing
+
+| Milestone | Scheduled work |
+| --- | --- |
+| Current Phase Three performance recovery | G: com-0dx6 → met-5e48. Use subsequent candidates during recovery if profiling points to them and the affected contracts are established. |
+| Phase Four entry | [com-s0jc](com-s0jc.md) becomes ready after Phase Three closes. Select the next ready optimization and assign concrete prerequisite issues to any blocked Phase Four items. A and the local subset of I can start once their existing ownership and storage facts are sufficient. |
+| During Phase Four, after each affected correctness boundary | B follows com-wqd7 and any affected canonical Mid contract repairs. C follows B. Complete the broader I work as the needed def/use and storage facts become available. E follows the shared interval design in G and any collection correctness repairs on the affected paths. F follows E. D follows the affected ownership, destruction and effect contracts. J follows the affected capture, escape and async lifetime contracts. Work in separate increments from mandatory repairs so each has an attributable result. |
+| First development block after the Phase Five main integration | Implement H, K and L on the integrated ABI and callable/witness handoffs. Take up any remaining earlier items whose prerequisites have cleared. Before selecting unrelated feature work, reconcile any blocked remainder against its concrete prerequisite or a documented reason it does not apply to Plew. |
+
+The Phase Four work reuses body-local facts as their responsible contracts close. H, K and L change call transport or specialization, so their default slot uses the integrated baseline to isolate ABI, publication and code-size changes. The post-main slot is the default work order to isolate validation and performance changes. A bounded candidate may move earlier when its affected contracts are already settled and the handoff identifies a concrete benefit to doing it then.
+
+The handoff records execution order in the existing tickets and the next selected item in the worklog. Optimization implementation is independent of the existing-feature merge gate. Any optimization included in a merge candidate goes through that candidate's applicable gates. Compare runtime work removed and compiler work added separately. Uncertain wall-clock gain does not defer a candidate. Investigate observed regressions under the applicable performance criteria.
