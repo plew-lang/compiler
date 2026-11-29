@@ -4062,6 +4062,15 @@ pub impl MidFunctionTemplates {
     factory() { return <MidFunctionTemplates session=0U64 /> }
 
     fn usableInSession(session: U64) -> Bool { return self.session == 0U64 || self.session == session }
+    // A proof consumer may observe a published template without triggering
+    // construction or adopting a compilation session.
+    fn preparedBody(function: U64, session: U64) -> MidCanonicalBody {
+        if session == 0U64 || self.session != session || function >= self.bodies.count() {
+            return <MidCanonicalBody body=0U64 />
+        }
+        return <MidCanonicalBody body=self.bodies[function] />
+    }
+
     inout fn globalInitializer(c: inout Comp) -> MidBodyBuild {
         if !self.acceptSession(session: c.sourceFactSession()) {
             return <MidBodyBuild body=emptyMidBody(sourceFunction: 18446744073709551615U64) error=<MidBuildError.InvalidBlock /> />
@@ -4081,12 +4090,13 @@ pub impl MidFunctionTemplates {
             return <MidBodyBuild body=emptyMidBody(sourceFunction: function) error=<MidBuildError.InvalidBlock /> />
         }
         if function >= c.arena.functionCount() { return buildParametricMidBody(c: inout c, fnIdx: function) }
-        if function < self.bodies.count() && self.bodies[function] != 0U64 {
+        val prepared = self.preparedBody(function: function, session: c.sourceFactSession())
+        if prepared.body != 0U64 {
             val facts = match c.preparedFunctionSemanticFacts(fnIdx: function) {
                 Result.Ok(value: val facts) => facts
                 Result.Err(error: val diagnostic) => { return <MidBodyBuild body=emptyMidBody(sourceFunction: function) error=<MidBuildError.Frontend diagnostic=diagnostic /> /> }
             }
-            return <MidBodyBuild body=emptyMidBody(sourceFunction: function) canonical=<MidCanonicalBody body=self.bodies[function] /> sourceAdmission=<MidBodySource.Authored facts=facts /> />
+            return <MidBodyBuild body=emptyMidBody(sourceFunction: function) canonical=prepared sourceAdmission=<MidBodySource.Authored facts=facts /> />
         }
         val built = buildParametricMidBody(c: inout c, fnIdx: function)
         match built.error {

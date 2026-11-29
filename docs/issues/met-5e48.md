@@ -33,3 +33,19 @@ The approved guarded Access plan preserves one-owner backing, no invalidating re
 ## Implementation entry
 
 The [copy suppression plan](com-9rt3.md) assigns the general Access proof to [com-0dx6](com-0dx6.md). Implement the admitted access transformation at the Access boundary and carry the verified plan through ownership checking and backend emission. Then recheck the original draft-append case and controls with fixed inputs. Show fewer shared reallocations and copied bytes, preserve required CoW snapshots, and record matched-source timing separately. The existing direct source spelling experiment is a control.
+
+## Implementation checkpoint
+
+The first input boundary is the non-demanding prepared-template reader on
+`MidFunctionTemplates`. It takes only the function and compilation-session
+identities, shares the existing cache lookup, and grants no body on an empty,
+missing, or foreign-session entry. This lets a proof consumer use templates
+that are already available without initiating lazy compilation. A focused
+native fixture failed before the reader existed at the missing method and
+passed after the change with frozen ac8fcfa6 and LLVM 22. It checks a prepared
+entry, zero/out-of-range entries and foreign/unbound sessions, alongside the
+existing append and snapshot controls.
+
+Next, recognize the forwarding shape on these immutable templates and resolve
+its edge via the normal final call occurrence lookup. The reader alone certifies
+no accessor, append, optimization or performance result.

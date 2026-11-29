@@ -18,7 +18,29 @@ fn checkIndependentStatementSnapshots() {
     }
 }
 
+fn checkPreparedTemplateObservation() {
+    val empty = <MidFunctionTemplates />
+    if empty.preparedBody(function: 0U64, session: 31U64).body != 0U64 {
+        panic("unprepared template was visible")
+    }
+    val templates = <MidFunctionTemplates session=31U64 bodies=[0U64, 7U64] />
+    if templates.preparedBody(function: 1U64, session: 31U64).body != 7U64 {
+        panic("wrong template")
+    }
+    for session in [0U64, 32U64] {
+        if templates.preparedBody(function: 1U64, session: session).body != 0U64 {
+            panic("foreign template was visible")
+        }
+    }
+    for function in [0U64, 2U64] {
+        if templates.preparedBody(function: function, session: 31U64).body != 0U64 {
+            panic("missing template was visible")
+        }
+    }
+}
+
 fn main() {
+    checkPreparedTemplateObservation()
     checkIndependentStatementSnapshots()
     mut val state = <MidBuildState.initial sourceFunction=99U64 />
     state.blocks = []
