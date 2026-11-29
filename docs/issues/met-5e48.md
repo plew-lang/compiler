@@ -1,7 +1,7 @@
 ---
 id: met-5e48
 status: open
-deps: []
+deps: [com-0dx6]
 links: []
 created: 2026-11-28T15:39:46Z
 type: task
@@ -29,3 +29,7 @@ Prototype product changes were rejected and restored to f967a9fa; all src hashes
 Independent review corrects the original endpoint assumption: direct source place spelling is not physical in-place mutation. Spec03's indexed mutation model is getter→owned temporary→modify→setter. Build.midTemplateInoutCallArgument routes Field-of-Index through Access; Access's getter writes valueLocal, its setter consumes the changed place, then cleanup drops it. The original slot is not emptied and can keep the inner backing shared. Source and counts support this mechanism; they do not prove every retain has only this cause.
 
 The active goal's task-plan-error stop condition applies: the proposed local endpoint was insufficient. Before implementation resumes, replan the general Access/ownership optimization boundary and its controls. Proven physical mutation must preserve one-owner backing, no invalidating reentry, nonoverlap, selected getter/setter effects, evaluation order, writeback and external snapshots. Do not substitute compiler-specific ARC suppression or take/clear workarounds. No language specification change has been decided or shown necessary. Keep the finite follow-up owned here until the new scope is agreed; do not close by merely assigning it elsewhere.
+
+## Implementation entry
+
+The [copy suppression plan](com-9rt3.md) assigns the general Access proof to [com-0dx6](com-0dx6.md). Implement the admitted access transformation at the Access boundary and carry the verified plan through ownership checking and backend emission. Then recheck the original draft-append case and controls with fixed inputs. Show fewer shared reallocations and copied bytes, preserve required CoW snapshots, and record matched-source timing separately. The existing direct source spelling experiment is a control.
