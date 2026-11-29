@@ -1,5 +1,25 @@
 // Injected into Mid/Build: test the private draft append protocol.
+fn checkIndependentStatementSnapshots() {
+    mut val state = <MidBuildState.initial sourceFunction=99U64 />
+    state.blocks = [<MidBlock />]
+    midAppendStatement(state: inout state, statement: <MidStatement.Nop />)
+    if state.blocks[0U64].statements.count() != 1U64 { panic("unshared block append failed") }
+    {
+        val outerSnapshot = state.blocks
+        midAppendStatement(state: inout state, statement: <MidStatement.Nop />)
+        if outerSnapshot[0U64].statements.count() != 1U64 || state.blocks[0U64].statements.count() != 2U64 {
+            panic("outer-only snapshot changed")
+        }
+    }
+    val innerSnapshot = state.blocks[0U64].statements
+    midAppendStatement(state: inout state, statement: <MidStatement.Nop />)
+    if innerSnapshot.count() != 2U64 || state.blocks[0U64].statements.count() != 3U64 {
+        panic("inner-only snapshot changed")
+    }
+}
+
 fn main() {
+    checkIndependentStatementSnapshots()
     mut val state = <MidBuildState.initial sourceFunction=99U64 />
     state.blocks = []
     midAppendStatement(state: inout state, statement: <MidStatement.Nop />)

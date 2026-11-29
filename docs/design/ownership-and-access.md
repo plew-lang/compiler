@@ -168,6 +168,20 @@ Access construction retains a potential path without guessing whether a source m
 
 Modification through an index follows get-modify-set: evaluate inputs once, run the necessary getters, perform the parent operation, and write back from inner to outer. Simple assignment of a whole indexed element uses the setter without inventing a getter. Source evaluation order and the reverse writeback spine are different orderings and are represented separately.
 
+An optional direct indexed mutation plan may replace that expansion when the
+compiler proves observational equivalence for the exact selected operations.
+Access consumes the saved evaluation inputs and resolved operation evidence.
+It proves nonoverlap and storage stability throughout the reservation. It may
+prove unique backing statically or establish it with a runtime test before
+creating the projected writable address. The successful edge must preserve
+uniqueness for the whole mutation. The other edge executes the ordinary
+get-modify-set expansion. An exclusive inout slot can still hold shared backing.
+The plan preserves source reservation provenance, checked bounds, the
+observable order of effects and failure, and Buffer's commit-before-release
+contract. A projected pointer cannot escape the proven interval. Verification
+checks the plan and LLVM emits it without reselecting the accessor or inferring
+permission from a raw index projection.
+
 A reservation covers the parent call through its final required writeback. Generated setters use that reservation's delegated authority for the intended update. Their independently executed alias accesses are still checked. A formal inout forwarded to another inout call is a reborrow, not an unrelated second write reservation. This relationship follows provenance; raw pointer equality alone cannot distinguish forwarding from an illegal alias.
 
 Construction owns saving evaluated keys and reference owners; Access owns consuming those saved inputs. A prepared value identifies an evaluation occurrence rather than a supported syntax category, so a function call used as an index is an ordinary value input. Each access marker retains the input-local range for that occurrence. Instantiation grounds types while preserving this mapping. Getters and setters must read those same saved keys even if later arguments or the parent call mutate the original key variable. Rebinding a reference variable likewise cannot redirect writeback from the evaluated cell. This does not require an unconditional snapshot of the entire container rooted in a local, global, or physical field; selecting a place and beginning its long reservation are separate events.

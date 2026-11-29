@@ -18,7 +18,7 @@ Survey G. See [parent plan](com-9rt3.md) and [pass contracts](../design/passes-a
 
 ## Acceptance Criteria
 
-Document the compile-time proof of unique backing, nonoverlap, storage and owner stability and absence of invalidating reentry. Preserve key evaluation, bounds, getter/setter effects, reverse writeback and cleanup, including early exit. For nested CoW storage, distinguish outer-to-inner uniqueness preparation from reverse writeback. Include snapshot controls and preserve commit-before-release where replacement can trigger destruction. Identify fallbacks for snapshots, custom accessors and unknown effects. Give met-5e48 concrete eligibility and test controls. Synchronize design if the selected representation changes its contract. Public accessor syntax is outside this task. Record independent review before closure.
+Document establishment of unique backing and the static proof of nonoverlap, storage and owner stability and absence of invalidating reentry. Preserve key evaluation, bounds, getter/setter effects, reverse writeback and cleanup, including early exit. For nested CoW storage, distinguish outer-to-inner uniqueness preparation from reverse writeback. Include snapshot controls and preserve commit-before-release where replacement can trigger destruction. Identify fallbacks for snapshots, custom accessors and unknown effects. Give met-5e48 concrete eligibility and test controls. Synchronize design if the selected representation changes its contract. Public accessor syntax is outside this task. Record independent review before closure.
 
 ## Candidate design for the first implementation
 
@@ -44,7 +44,7 @@ its pointer emitter bounds-checks and addresses storage without separating
 shared array backing. A late LLVM pattern match cannot recover the reservation
 or establish equivalent wrapper behavior.
 
-The mutation needs a prepare/commit boundary. Check the saved key before
+An unconditional outer-detachment alternative would need a prepare/commit boundary. Check the saved key before
 preparing changes. When the outer backing is shared, prepare an unpublished
 private outer copy and retain its element owners before preparing the inner
 append. Keep the original outer owner until preparation succeeds. When the
@@ -102,21 +102,35 @@ expansion. This keeps outer allocation and its failure in the original order.
 Do not apply the guard to arbitrary calls or infer uniqueness from inout.
 Preserve owner acquisition and the source reservation on both edges.
 
-The spec03 wording explicitly requires static proof of buffer uniqueness for
-physical in-place mutation. Confirm whether dominance by a runtime
-unique-backing test, plus static proof that exclusivity preserves the result
-through the bounded operation, meets the intended contract. With a strict
-pre-entry interpretation, the guarded candidate cannot cover the incoming
-inout builder without a new static fact or a different storage design. An
-unconditionally staged outer backing is a separate candidate, but it needs
-transactional preparation and correct failure precedence. The runtime helper
-currently retires old backing and publishes immediately, so issuing it on the
-live outer slot before the inner append is not a proof. No product change or
-copy reduction is claimed by this checkpoint.
+The adopted rule permits a runtime uniqueness test if the successful edge
+preserves the proven conditions until mutation completes. The guarded plan is
+the selected first slice. Shared outer backing uses the original expansion,
+including its original order of fallible operations. Inner CoW remains the
+ordinary Buffer append contract. See [specification](../../../spec/spec/01-basics/03-values.md#in-place-は観測不能な最適化)
+and [access design](../design/ownership-and-access.md).
 
-Specification history confirms that the static condition predates targeted
-exclusivity checks. Spec commit `91caae1e` retained the three static conditions
-and changed only the surrounding rule to permit runtime checks for inout
-exclusivity. That permission does not establish permission for a
-uniqueness-guarded optimization with a copy fallback. Keep the guarded plan
-pending a decision on the meaning of static proof for that path.
+### Guard and reservation placement
+
+The guard reads the original array through the same logical access authority
+as the original getter. It uses the applicable runtime ownership mode and
+only classifies a live, mutable allocation as unique. A null/immortal backing
+or a storage/concurrency mode where the test cannot grant stable uniqueness
+takes the original expansion. This decision grants no raw pointer to a caller.
+
+The normal CFG branches to the original expansion or to a closed, typed
+mutation with one normal continuation. The direct operation carries the
+original reservation provenance, saved key and value, and checked proof of the
+selected operations. A writable address exists only during the direct
+operation. The existing linear setter scope remains on fallback and cannot
+stand in for verifying the direct operation's reservation.
+
+Required arithmetic, capacity and allocation failures retain the receiver
+contract. Removing a synthetic CoW allocation removes the possibility of
+failure from that unnecessary allocation. The shared path keeps its original
+allocation order.
+
+The private draft fixture now isolates no snapshot, an outer snapshot alone
+and an inner snapshot alone, in addition to the existing combined controls.
+It passes with the frozen ac8fcfa6 baseline under LLVM 22, including fixed
+source and support input checks. This verifies the behavior to preserve.
+The prior scoped counts remain the negative control for the structural effect.
