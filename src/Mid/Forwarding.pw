@@ -1,5 +1,6 @@
 // Recognize the canonical template shape of a forwarding wrapper. Concrete
 // call targets and conversions are resolved separately for each instance.
+use ../Ir only { Arena, CallResolution, CallResultProjection, CallTarget, CallReceiverPassing, CallArgumentPassing, RuntimeIntrinsic, ValueConversionProof }
 use ./Ir only { MidBlockNode, MidCanonicalArena, MidCanonicalBody, MidPlaceNode }
 
 pub enum MidForwardedReceiver {
@@ -113,4 +114,77 @@ pub fn forwardingCallTerminator(arena: MidCanonicalArena, template: MidCanonical
     } else if result.tag != 5U64 { return 0U64 }
     if !forwardedCleanupOnly(arena: arena, block: exit, first: firstCleanup, scopes: body.scopes.len) { return 0U64 }
     return entry.terminator
+}
+
+
+fn selectedForwardingPassings(arena: Arena, selected: CallResolution, receiver: MidForwardedReceiver, writes: Bool) -> Bool {
+    val passings = selected.argumentPassings
+    val count = arena.finalCalleeArgumentPassingCount()
+    if passings.start > count || passings.len > count - passings.start { return false }
+    val receiverArgument = match receiver {
+        MidForwardedReceiver.FirstArgument => {
+            match selected.receiverPassing { CallReceiverPassing.None => {} _ => { return false } }
+            give true
+        }
+        _ => {
+            match selected.receiverPassing {
+                CallReceiverPassing.Borrow => { if writes { return false } }
+                CallReceiverPassing.Inout => { if !writes { return false } }
+                _ => { return false }
+            }
+            give false
+        }
+    }
+    mut val index = 0U64
+    while index < passings.len {
+        val writable = receiverArgument && writes && index == 0U64
+        match arena.finalCalleeArgumentPassingAt(passings: passings, index: index) {
+            CallArgumentPassing.Borrow => { if writable { return false } }
+            CallArgumentPassing.Inout => { if !writable { return false } }
+            _ => { return false }
+        }
+        index += 1U64
+    }
+    return true
+}
+
+// An exact forwarding edge bound to the finalized call occurrence. A valid
+// edge is necessary but is not an effect summary of its selected callee.
+pub fn concreteForwardingCall(arena: Arena, mid: MidCanonicalArena, template: MidCanonicalBody, bodyId: U64, receiver: MidForwardedReceiver, arguments: U64, writes: Bool, returnsValue: Bool) -> U64 {
+    if bodyId == 0U64 || bodyId > arena.bodyInstanceCount() || !arena.bodyIsCallable(bodyId: bodyId) || arena.bodyAdapterTarget(bodyId: bodyId) != 0U64 { return 0U64 }
+    val instance = arena.bodyInstanceAt(index: bodyId - 1U64)
+    if instance.fnIdx >= arena.functionCount() { return 0U64 }
+    val function = arena.functionAt(index: instance.fnIdx)
+    if function.isAsync { return 0U64 }
+    val terminatorId = forwardingCallTerminator(arena: mid, template: template, receiver: receiver, arguments: arguments, writes: writes, returnsValue: returnsValue)
+    if terminatorId == 0U64 { return 0U64 }
+    val body = mid.bodies[template.body - 1U64]
+    if body.sourceFunction != instance.fnIdx { return 0U64 }
+    val term = mid.terminators[terminatorId - 1U64]
+    val site = mid.callTargets[term.callTarget - 1U64].templateSite()
+    val index = arena.finalCalleeIndexForKey(bodyId: bodyId, siteKey: site)
+    if index >= arena.finalCalleeCount() { return 0U64 }
+    val selected = arena.finalCalleeAt(index: index)
+    match selected.resultProjection { CallResultProjection.Identity => {} _ => { return 0U64 } }
+    match selected.target {
+        CallTarget.Direct => {
+            if selected.calleeBodyId == 0U64 || selected.calleeBodyId > arena.bodyInstanceCount() || arena.bodyAdapterTarget(bodyId: selected.calleeBodyId) != 0U64 { return 0U64 }
+        }
+        CallTarget.RuntimeIntrinsic(intrinsic: val intrinsic) => {
+            match intrinsic { RuntimeIntrinsic.Buffer(intrinsic: _) => {} _ => { return 0U64 } }
+        }
+        _ => { return 0U64 }
+    }
+    if selected.interfaceEvidence != 0U64 || selected.argumentConversions.len != term.args.len || selected.parameterTypeRefs.len != term.args.len || selected.argumentPassings.len != term.args.len { return 0U64 }
+    if !arena.finalCallConversionsAreIdentity(conversions: selected.argumentConversions) || !selectedForwardingPassings(arena: arena, selected: selected, receiver: receiver, writes: writes) { return 0U64 }
+    if returnsValue {
+        val assignment = mid.statements[mid.blocks[body.blocks.start + 1U64].statements.start]
+        val exprId = mid.rvalues[assignment.value - 1U64].exprId
+        val fact = arena.finalReturnIndex(bodyId: bodyId, exprId: exprId)
+        if fact >= arena.finalReturns.count() { return 0U64 }
+        val result = arena.finalReturns[fact]
+        match result.conversion { ValueConversionProof.Identity => {} _ => { return 0U64 } }
+        if result.targetTypeRef != selected.resultTypeRef { return 0U64 }
+    } else if !arena.callableResultIsUnit(ref: selected.resultTypeRef) { return 0U64 }
+    return index + 1U64
 }

@@ -1,6 +1,20 @@
 // Frozen resolution index readers preserve full keys and table-count misses.
 // Producers retain semantic publication; lookup depends only on stored facts.
 pub impl Arena {
+    // Returns the table-count sentinel when no frozen ABI return fact exists.
+    fn finalReturnIndex(bodyId: U64, exprId: U64) -> U64 {
+        val capacity: U64 = self.finalReturnIndexSlots.count()
+        if capacity == 0U64 { return self.finalReturns.count() }
+        mut val slot: U64 = self.finalAggregateHash(bodyId: bodyId, exprId: exprId) % capacity
+        while self.finalReturnIndexSlots[slot] != 0U64 {
+            val entry: U64 = self.finalReturnIndexSlots[slot] - 1U64
+            val fact: FinalReturnResolution = self.finalReturns[entry]
+            if fact.bodyId == bodyId && fact.exprId == exprId { return entry }
+            slot = (slot + 1U64) % capacity
+        }
+        return self.finalReturns.count()
+    }
+
     fn finalCalleeKeyEqual(entry: U64, bodyId: U64, siteKey: CallSiteKey) -> Bool {
         val e: CallResolution = self.finalCallees[entry]
         return e.bodyId == bodyId && e.siteKey.sameKey(other: siteKey)
@@ -152,6 +166,19 @@ pub impl Arena {
     fn finalCalleeParameterTypeAt(types: CallResolutionParameterTypeRange, index: U64) -> U64 {
         return self.finalCalleeParameterTypePool[types.start + index]
     }
+
+    fn finalCallConversionsAreIdentity(conversions: CallResolutionConversionRange) -> Bool {
+        val count = self.finalCalleeConversionPool.count()
+        if conversions.start > count || conversions.len > count - conversions.start { return false }
+        mut val index = 0U64
+        while index < conversions.len {
+            if !self.conversionProofIsIdentity(id: self.finalCalleeConversionAt(conversions: conversions, index: index)) { return false }
+            index += 1U64
+        }
+        return true
+    }
+
+    fn finalCalleeArgumentPassingCount() -> U64 { return self.finalCalleeArgumentPassingPool.count() }
 
     fn finalCalleeConversionAt(conversions: CallResolutionConversionRange, index: U64) -> U64 {
         return self.finalCalleeConversionPool[conversions.start + index]

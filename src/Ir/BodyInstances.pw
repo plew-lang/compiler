@@ -45,6 +45,13 @@ pub impl Arena {
     fn readyBodySignatureCount() -> U64 { return self.readyBodySignatures.count() }
     fn readyBodySignatureAt(index: U64) -> U64 { return self.readyBodySignatures[index] }
 
+    fn callableResultIsUnit(ref: U64) -> Bool {
+        if ref == 0U64 { return true }
+        if ref >= self.typeCount() { return false }
+        val term = self.typeTermAt(index: ref)
+        return (term.isRecord && term.recordFieldTerms.count() == 0U64) || (!term.isRecord && term.nameLen == 0U64 && term.args.count() == 0U64 && term.paramId == 0U64 && term.assocNameId == 0U64 && !term.isAny)
+    }
+
     fn bodySignature(bodyId: U64) -> BodySignature {
         if bodyId == 0U64 || bodyId > self.bodySignatures.count() { return <BodySignature /> }
         return self.bodySignatures[bodyId - 1U64]

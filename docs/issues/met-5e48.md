@@ -78,3 +78,20 @@ the match. The caller must still bind this result to the exact function and
 concrete call records, including identity return/argument conversions, the
 Array Buffer field identity and the terminal intrinsic. The recognizer is
 not yet used to lower or rewrite a program.
+
+The concrete forwarding edge now checks the body instance and exact published
+call-site key, the passing modes, identity argument/result projections and the
+getter's identity return conversion. It only admits direct non-adapter calls
+or Buffer intrinsics as individual edges. The same Arena readers now own the
+return fact lookup and the Unit-result test used by existing callers. Concrete
+Unit results in the native probe used nonzero type terms, so comparing them to
+the absent-type sentinel would wrongly reject the write and append wrappers.
+With the shared Unit test, all 13 observed wrappers passed. The same native
+probe rejected unissued body identities and erased return conversion evidence
+as well as the earlier operand/shape controls. Inputs were fixed and the
+carrier was ac8fcfa6 with LLVM 22.
+
+Next link these verified edges into exact Get, Set and Append chains, verify the
+Array and Buffer owner/field identities and concrete ABI endpoints, and publish
+that bounded receipt to Access. An individual forwarding edge supplies no
+permission to elide a call.

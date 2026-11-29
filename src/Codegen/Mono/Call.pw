@@ -3052,22 +3052,8 @@ pub impl Comp {
         }
     }
 
-    // Returns the table-count sentinel when no frozen ABI return fact exists.
-    inout fn finalReturnIndex(bodyId: U64, exprId: U64) -> U64 {
-        val capacity: U64 = self.arena.finalReturnIndexSlots.count()
-        if capacity == 0U64 { return self.arena.finalReturns.count() }
-        mut val slot: U64 = self.arena.finalAggregateHash(bodyId: bodyId, exprId: exprId) % capacity
-        while self.arena.finalReturnIndexSlots[slot] != 0U64 {
-            val entry: U64 = self.arena.finalReturnIndexSlots[slot] - 1U64
-            val fact: FinalReturnResolution = self.arena.finalReturns[entry]
-            if fact.bodyId == bodyId && fact.exprId == exprId { return entry }
-            slot = (slot + 1U64) % capacity
-        }
-        return self.arena.finalReturns.count()
-    }
-
     inout fn putFinalReturn(fact: FinalReturnResolution) {
-        val prior: U64 = self.finalReturnIndex(bodyId: fact.bodyId, exprId: fact.exprId)
+        val prior: U64 = self.arena.finalReturnIndex(bodyId: fact.bodyId, exprId: fact.exprId)
         if prior < self.arena.finalReturns.count() {
             self.arena.finalReturns.set(i: prior, value: fact)
             return

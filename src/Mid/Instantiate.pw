@@ -264,7 +264,7 @@ fn instantiateCanonicalReturnBoundary(c: inout Comp, rvalueId: U64, environment:
     val source = c.mid.rvalues[rvalueId - 1U64]
     if source.tag != 2U64 { return 0U64 }
     val operand: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: source.operand, environment: environment, error: inout error)
-    val resolutionIndex: U64 = c.finalReturnIndex(bodyId: bodyId, exprId: source.exprId)
+    val resolutionIndex: U64 = c.arena.finalReturnIndex(bodyId: bodyId, exprId: source.exprId)
     if resolutionIndex >= c.arena.finalReturns.count() {
         if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingReturnResolution /> }
         return 0U64
