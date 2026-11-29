@@ -1377,6 +1377,19 @@ pub impl LlvmCtx {
         return operand.tag != 1U64 && operand.tag != 2U64
     }
 
+    inout fn midCanonicalAppendBufferValue(c: inout Comp, body: MidBodyNode, slot: LLVMValueRef, elementRef: U64, operandId: U64) -> Result[(), CompileDiagnostic] {
+        val elementTy = (try self.llvmTypeOfRef(c: inout c, ref: elementRef))
+        val one = LLVMConstInt(self.i64ty, 1U64, 0I32)
+        val grown = (try self.prepareArraySlot(c: inout c, slotPtr: slot, elemTy: elementTy, elemRef: elementRef, additional: one, geometric: true))
+        val count = (try self.rawbufCount(c: inout c, data: grown))
+        val value = self.coerceElem(v: (try self.midCanonicalEmitOperand(c: inout c, body: body, operandId: operandId)), elemTy: elementTy)
+        if self.midCanonicalOperandNeedsOwnedDestination(c: c, operandId: operandId) && (try c.finalNeedsRelease(typeRef: elementRef)) {
+            try self.valueArc(c: inout c, v: value, typeRef: elementRef, retain: true)
+        }
+        llvmStore(self.b, value, self.arrElemPtr(elemTy: elementTy, data: grown, idx: count))
+        return self.rawbufSetCount(c: inout c, data: grown, n: LLVMBuildAdd(self.b, count, one, anon()))
+    }
+
     // Buffer's runtime ABI is deliberately split from ordinary direct calls:
     // the selected intrinsic is the authority for the raw-buffer operation,
     // while the canonical operand rows retain the source ownership mode.  Do
@@ -1544,17 +1557,11 @@ pub impl LlvmCtx {
                             BufferIntrinsic.Append => {
                                 val bufferRef: U64 = c.arena.finalCalleeParameterTypeAt(types: selected.parameterTypeRefs, index: 0U64)
                                 val elementRef: U64 = self.midBufferElementRef(c: inout c, bufferRef: bufferRef)
-                                val elementTy: LLVMTypeRef = (try self.llvmTypeOfRef(c: inout c, ref: elementRef))
                                 val bufferOperandId: U64 = self.midCanonicalCallArgumentAt(c: c, term: term, index: 0U64)
                                 val bufferOperand: MidOperandNode = c.mid.operands[bufferOperandId - 1U64]
                                 val slot: LLVMValueRef = (try self.midCanonicalPlacePtr(c: inout c, body: body, place: c.mid.places[bufferOperand.place - 1U64], forWrite: true))
-                                val grown = (try self.prepareArraySlot(c: inout c, slotPtr: slot, elemTy: elementTy, elemRef: elementRef, additional: LLVMConstInt(self.i64ty, 1U64, 0I32), geometric: true))
-                                val count = (try self.rawbufCount(c: inout c, data: grown))
                                 val valueOperandId: U64 = self.midCanonicalCallArgumentAt(c: c, term: term, index: 1U64)
-                                mut val value: LLVMValueRef = self.coerceElem(v: (try self.midCanonicalEmitOperand(c: inout c, body: body, operandId: valueOperandId)), elemTy: elementTy)
-                                if self.midCanonicalOperandNeedsOwnedDestination(c: c, operandId: valueOperandId) && (try c.finalNeedsRelease(typeRef: elementRef)) { try self.valueArc(c: inout c, v: value, typeRef: elementRef, retain: true) }
-                                llvmStore(self.b, value, self.arrElemPtr(elemTy: elementTy, data: grown, idx: count))
-                                try self.rawbufSetCount(c: inout c, data: grown, n: LLVMBuildAdd(self.b, count, LLVMConstInt(self.i64ty, 1U64, 0I32), anon()))
+                                try self.midCanonicalAppendBufferValue(c: inout c, body: body, slot: slot, elementRef: elementRef, operandId: valueOperandId)
                             }
                             BufferIntrinsic.Reserve => {
                                 val bufferRef: U64 = c.arena.finalCalleeParameterTypeAt(types: selected.parameterTypeRefs, index: 0U64)
@@ -2441,12 +2448,54 @@ pub impl LlvmCtx {
         return <Result.Ok value=false />
     }
 
+    inout fn midCanonicalEmitGuardedAppend(c: inout Comp, body: MidBodyNode, term: MidTerminatorNode, blocks: Array[LLVMBasicBlockRef]) -> Result[(), CompileDiagnostic] {
+        val plan = c.mid.guardedAppends[term.guardedAppend - 1U64]
+        val container = c.mid.places[plan.containerPlace - 1U64]
+        if term.tag == 13U64 {
+            val slot = (try self.midCanonicalPlacePtr(c: inout c, body: body, place: container))
+            val data = self.arrSlotData(c: inout c, slot: slot)
+            val owners = (try self.rawbufHeaderValue(c: inout c, data: data, name: "pw_buffer_owners", distance: 1U64))
+            // A null backing has zero owners, and immortal backing uses the
+            // sentinel count. Neither satisfies the unique edge.
+            val oneOwner = LLVMBuildICmp(self.b, llvmIntEq(), owners, LLVMConstInt(self.i64ty, 1U64, 0I32), anon())
+            LLVMBuildCondBr(self.b, oneOwner, blocks[term.target], blocks[term.otherwise])
+            return <Result.Ok value=() />
+        }
+
+        // Only the verified true edge reaches this operation. It cannot
+        // include another access or invalidate the checked backing.
+        val slot = (try self.midCanonicalPlacePtrUnchecked(c: inout c, body: body, place: container))
+        val data = self.arrSlotData(c: inout c, slot: slot)
+        val index = (try self.midCanonicalEmitOperand(c: inout c, body: body, operandId: plan.key))
+        try self.emitBoundsCheck(c: inout c, idx: index, count: (try self.rawbufCount(c: inout c, data: data)))
+        try self.midAmbientCheck(c: inout c, body: body, place: container, writes: true)
+        val item = c.arena.finalCalleeAt(index: plan.get - 1U64).resultTypeRef
+        val itemTy = (try self.llvmTypeOfRef(c: inout c, ref: item))
+        val itemSlot = self.arrElemPtr(elemTy: itemTy, data: data, idx: index)
+        val innerSlot = LLVMBuildStructGEP2(self.b, itemTy, itemSlot, plan.fieldIndex, anon())
+        val append = c.arena.finalCalleeAt(index: plan.append - 1U64)
+        val buffer = c.arena.finalCalleeParameterTypeAt(types: append.parameterTypeRefs, index: 0U64)
+        val element = self.midBufferElementRef(c: inout c, bufferRef: buffer)
+        try self.midCanonicalAppendBufferValue(c: inout c, body: body, slot: innerSlot, elementRef: element, operandId: plan.payload)
+        if term.destination != 0U64 {
+            val destination = c.mid.places[term.destination - 1U64]
+            val destinationTy = (try self.midCanonicalLocalTy(body: body, local: destination.local))
+            llvmStore(self.b, LLVMConstNull(destinationTy), self.midCanonicalLocalPtr(body: body, local: destination.local))
+        }
+        LLVMBuildBr(self.b, blocks[term.target])
+        return <Result.Ok value=() />
+    }
+
     // Emit the non-call portion of the canonical CFG.  `blocks` is transient
     // LLVM construction state, not an IR carrier: all semantic edges are read
     // exclusively from the canonical terminator row and its case range.
     inout fn midCanonicalEmitNonCallTerminator(c: inout Comp, body: MidBodyNode, terminatorId: U64, blocks: Array[LLVMBasicBlockRef], asyncBody: Bool = false) -> Result[Bool, CompileDiagnostic] {
         if terminatorId == 0U64 || terminatorId > c.mid.terminators.count() { return <Result.Ok value=false /> }
         val term: MidTerminatorNode = c.mid.terminators[terminatorId - 1U64]
+        if term.isGuardedAppend() {
+            try self.midCanonicalEmitGuardedAppend(c: inout c, body: body, term: term, blocks: blocks)
+            return <Result.Ok value=true />
+        }
         if term.tag == 2U64 {
             if term.target >= blocks.count() { return <Result.Ok value=false /> }
             LLVMBuildBr(self.b, blocks[term.target])
@@ -2735,6 +2784,12 @@ impl LlvmCtx {
                         }
                         return <Result.Ok value=<MidLlvmPreflight.Call reason=call /> />
                     }
+                }
+            } else if term.isGuardedAppend() {
+                val plan = c.mid.guardedAppends[term.guardedAppend - 1U64]
+                if !(try self.midCanonicalPlaceLlvmSupported(c: inout c, body: body, placeId: plan.containerPlace, allowDeref: false)) { return <Result.Ok value=<MidLlvmPreflight.Terminator /> /> }
+                for index in 0U64..<c.mid.terminatorOperandCount(term: term) {
+                    if !(try self.midCanonicalReadOperandSupported(c: inout c, body: body, operandId: c.mid.terminatorOperandAt(term: term, index: index))) { return <Result.Ok value=<MidLlvmPreflight.Terminator /> /> }
                 }
             } else if term.tag == 2U64 || term.tag == 5U64 || term.tag == 8U64 || term.tag == 9U64 {
             } else if term.tag == 10U64 && asyncBody {

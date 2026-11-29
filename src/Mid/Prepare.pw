@@ -5,6 +5,7 @@ use ../Frontend only { Comp }
 use ./Ir only { MidCanonicalArena, MidCanonicalBody }
 use ./Instantiate only { MidInstantiateError, instantiateCanonicalMidBody }
 use ./Access only { MidAccessError, elaborateCanonicalMidAccesses }
+use ./Build only { MidFunctionTemplates }
 use ./Optimize only { MidCopyCosts, optimizeCanonicalMidCopies }
 use ./Drop only { elaborateCanonicalMidDrops }
 use ./GlobalAccess only { registerMidGlobalAccessBody }
@@ -52,8 +53,8 @@ pub impl MidInstantiatedBody {
 }
 
 pub impl MidAccessResolvedBody {
-    assoc fn elaborate(c: inout Comp, body: MidInstantiatedBody) -> Result[MidAccessResolvedBody, MidPreparationError] {
-        val accesses = elaborateCanonicalMidAccesses(c: inout c, canonical: body.canonical)
+    assoc fn elaborate(c: inout Comp, body: MidInstantiatedBody, templates: Optional[MidFunctionTemplates] = <Optional.None />) -> Result[MidAccessResolvedBody, MidPreparationError] {
+        val accesses = elaborateCanonicalMidAccesses(c: inout c, canonical: body.canonical, templates: templates)
         match accesses.error {
             MidAccessError.None => { return <Result.Ok value=<MidAccessResolvedBody canonical=accesses.body /> /> }
             _ => { return <Result.Err error=<MidPreparationError.AccessFailed error=accesses.error /> /> }
@@ -92,12 +93,12 @@ pub impl MidExecutableBody {
         }
     }
 
-    assoc fn prepare(c: inout Comp, body: MidParametricBody, bodyId: U64) -> Result[MidExecutableBody, MidPreparationError] {
+    assoc fn prepare(c: inout Comp, body: MidParametricBody, bodyId: U64, templates: Optional[MidFunctionTemplates] = <Optional.None />) -> Result[MidExecutableBody, MidPreparationError] {
         val instantiated = match MidInstantiatedBody.instantiate(c: inout c, body: body, bodyId: bodyId) {
             Result.Ok(value: val value) => { give value }
             Result.Err(error: val failure) => { return <Result.Err error=failure /> }
         }
-        val accesses = match MidAccessResolvedBody.elaborate(c: inout c, body: instantiated) {
+        val accesses = match MidAccessResolvedBody.elaborate(c: inout c, body: instantiated, templates: templates) {
             Result.Ok(value: val value) => { give value }
             Result.Err(error: val failure) => { return <Result.Err error=failure /> }
         }

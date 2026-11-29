@@ -91,7 +91,7 @@ impl MidExecutableRequests {
             Result.Ok(value: val retained) => retained
             Result.Err(error: val verification) => { return <Result.Err error=<MidProgramError.Preparation bodyId=bodyId error=<MidPreparationError.VerificationFailed body=built.canonical verification=verification /> /> /> }
         }
-        match MidExecutableBody.prepare(c: inout c, body: <MidParametricBody.input canonical=built.canonical />, bodyId: bodyId) {
+        match MidExecutableBody.prepare(c: inout c, body: <MidParametricBody.input canonical=built.canonical />, bodyId: bodyId, templates: <Optional.Some v=templates />) {
             Result.Ok(value: val executable) => {
                 val verification = retained.checkOutput(arena: c.mid, session: c.sourceFactSession(), body: executable.canonical)
                 match verification.error {

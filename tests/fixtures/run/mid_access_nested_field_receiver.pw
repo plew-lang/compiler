@@ -4,22 +4,37 @@ use @Std/Io only { print }
 struct Cell {
     pub mut val values: Array[I64]
 }
-
 pub impl Cell { factory }
 
 struct Shelf {
     pub mut val cells: Array[Cell]
 }
-
 pub impl Shelf { factory }
 
-fn appendFirst(shelf: inout Shelf, value: I64) {
-    shelf.cells[0U64].values.append(value)
+fn key(count: inout U64) -> U64 {
+    count += 1U64
+    return 0U64
+}
+
+fn appendFirst(shelf: inout Shelf, calls: inout U64, value: I64) {
+    shelf.cells[key(count: inout calls)].values.append(value)
 }
 
 fn main() {
-    mut val shelf = <Shelf cells=[<Cell values=[] />] />
-    appendFirst(shelf: inout shelf, value: 7I64)
-    assert(shelf.cells[0U64].values[0U64] == 7I64)
+    mut val shelf = <Shelf cells=[] />
+    shelf.cells.append(<Cell values=[] />)
+    mut val calls = 0U64
+    appendFirst(shelf: inout shelf, calls: inout calls, value: 7I64)
+    val inner = shelf.cells[0U64].values
+    appendFirst(shelf: inout shelf, calls: inout calls, value: 8I64)
+    val outer = shelf.cells
+    appendFirst(shelf: inout shelf, calls: inout calls, value: 9I64)
+    assert(calls == 3U64)
+    assert(inner.count() == 1U64)
+    assert(inner[0U64] == 7I64)
+    assert(outer[0U64].values.count() == 2U64)
+    assert(outer[0U64].values[1U64] == 8I64)
+    assert(shelf.cells[0U64].values.count() == 3U64)
+    assert(shelf.cells[0U64].values[2U64] == 9I64)
     print("ok")
 }

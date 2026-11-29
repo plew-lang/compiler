@@ -173,3 +173,14 @@ executable Mid verification after drop elaboration. The same probe consumes
 the saved key before the guard and verifies rejection at the first use.
 The remaining integration is LLVM preflight and emission, production
 preparation, and the retained behavior and performance controls.
+
+Production preparation now supplies its published template cache to Access.
+LLVM emits a null-safe owner check, bounds and write access checks, and a
+shared Buffer append implementation for the direct operation. The shared
+edge retains the selected getter/append/setter chain. The old carrier did
+not emit an owner-equals-one branch in the nested receiver fixture. A
+rebuilt candidate emitted both paths and matched the expected output in
+the fixture, including an effectful index evaluated once, and outer and
+inner snapshots. The existing shared-array gateway fixture also passed.
+The draft builder still needs to use the indexed update, followed by scoped
+copy counts and matched-source and fixed-point measurements.
