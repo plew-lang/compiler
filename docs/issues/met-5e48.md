@@ -65,3 +65,16 @@ call-target row and is reused by declaration access, dependency closure and
 instantiation. A shape observation or occurrence alone is not a certificate.
 The next increment must check exact receiver, parameter and result forwarding
 and reject any unrecognized statement, edge, projection, or conversion.
+
+`Mid/Forwarding.pw` now recognizes the bounded forwarding shape against
+canonical template data. It checks the sole call, receiver role and projection,
+ordered parameters, owned call destination, direct return forwarding and scope
+exits. The private native diagnostic compiled and ran with frozen ac8fcfa6 and
+LLVM 22. All 13 standard wrapper instances in the existing nested-receiver
+fixture matched. A real nested Access caller and substituted argument rows,
+receiver modes and return modes were rejected. The diagnostic observed the
+actual read-borrow bit on ordinary getter receivers and uses it as part of
+the match. The caller must still bind this result to the exact function and
+concrete call records, including identity return/argument conversions, the
+Array Buffer field identity and the terminal intrinsic. The recognizer is
+not yet used to lower or rewrite a program.

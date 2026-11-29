@@ -1,0 +1,116 @@
+// Recognize the canonical template shape of a forwarding wrapper. Concrete
+// call targets and conversions are resolved separately for each instance.
+use ./Ir only { MidBlockNode, MidCanonicalArena, MidCanonicalBody, MidPlaceNode }
+
+pub enum MidForwardedReceiver {
+    Whole
+    Field(index: U64)
+    FirstArgument
+}
+
+fn forwardedPlaceMatches(place: MidPlaceNode, local: U64) -> Bool {
+    return place.rootTag == 1U64 && place.local == local && place.projections.len == 0U64
+}
+
+fn plainForwardedOperand(arena: MidCanonicalArena, operandId: U64, local: U64, tag: U64) -> Bool {
+    if operandId == 0U64 || operandId > arena.operands.count() { return false }
+    val operand = arena.operands[operandId - 1U64]
+    if operand.tag != tag || operand.place == 0U64 || operand.accessPlace != 0U64 || operand.borrowsStorage { return false }
+    return forwardedPlaceMatches(place: arena.places[operand.place - 1U64], local: local)
+}
+
+fn forwardedReceiverMatches(arena: MidCanonicalArena, operandId: U64, receiver: MidForwardedReceiver, writes: Bool) -> Bool {
+    if operandId == 0U64 || operandId > arena.operands.count() { return false }
+    val operand = arena.operands[operandId - 1U64]
+    if operand.place == 0U64 || operand.place > arena.places.count() || operand.accessPlace != 0U64 { return false }
+    if operand.borrowsStorage != (operand.tag == 3U64) { return false }
+    match receiver {
+        MidForwardedReceiver.FirstArgument => {
+            if writes {
+                if operand.tag != 4U64 || operand.capability != 2U64 { return false }
+            } else if operand.tag != 1U64 { return false }
+            return forwardedPlaceMatches(place: arena.places[operand.place - 1U64], local: 0U64)
+        }
+        _ => {
+            if writes {
+                if operand.tag != 4U64 || operand.capability != 2U64 { return false }
+            } else if operand.tag != 3U64 || operand.capability != 1U64 { return false }
+        }
+    }
+    val place = arena.places[operand.place - 1U64]
+    if place.rootTag != 1U64 || place.local != 0U64 { return false }
+    match receiver {
+        MidForwardedReceiver.Field(index: val index) => {
+            if place.projections.len != 1U64 || place.projections.start >= arena.projections.count() { return false }
+            val field = arena.projections[place.projections.start]
+            return field.tag == 1U64 && field.index == index && !field.isBoxed
+        }
+        _ => { return place.projections.len == 0U64 }
+    }
+}
+
+fn forwardedCleanupOnly(arena: MidCanonicalArena, block: MidBlockNode, first: U64, scopes: U64) -> Bool {
+    mut val index = first
+    mut val previous = scopes
+    while index < block.statements.len {
+        val statement = arena.statements[block.statements.start + index]
+        if statement.tag != 6U64 || statement.scope >= previous { return false }
+        previous = statement.scope
+        index += 1U64
+    }
+    return previous == 0U64
+}
+
+// Returns the one-based call terminator ID, or zero if the wrapper has any
+// other behavior. The caller must still establish the concrete ABI, return
+// conversion, nominal projection and callee effects before eliding a call.
+pub fn forwardingCallTerminator(arena: MidCanonicalArena, template: MidCanonicalBody, receiver: MidForwardedReceiver, arguments: U64, writes: Bool, returnsValue: Bool) -> U64 {
+    if arguments > 2U64 || template.body == 0U64 || template.body > arena.bodies.count() { return 0U64 }
+    val body = arena.bodies[template.body - 1U64]
+    val parameters = arguments + 1U64
+    val temporary = if returnsValue { give parameters + 1U64 } else { give parameters }
+    if body.bodyInstance != 0U64 || body.entry != 0U64 || body.blocks.len != 2U64 || body.locals.len != temporary + 1U64 { return 0U64 }
+    if !arena.isWellFormed(body: template) { return 0U64 }
+    mut val local = 0U64
+    while local < body.locals.len {
+        val declaration = arena.locals[body.locals.start + local]
+        if declaration.isUnique || declaration.isCaptureCell || declaration.isBorrowed || declaration.isDropFlag || declaration.ownsAtEntry { return 0U64 }
+        if declaration.isParameter != (local < parameters) || declaration.isInout != (local == 0U64 && writes) || declaration.isReturnPlace != (returnsValue && local == parameters) { return 0U64 }
+        local += 1U64
+    }
+    val entry = arena.blocks[body.blocks.start]
+    val exit = arena.blocks[body.blocks.start + 1U64]
+    val call = arena.terminators[entry.terminator - 1U64]
+    val result = arena.terminators[exit.terminator - 1U64]
+    if entry.statements.len != 0U64 || call.tag != 4U64 || call.target != 1U64 || call.accessScope != 0U64 || call.accessScopeRole != 0U64 { return 0U64 }
+    if call.destination == 0U64 || !forwardedPlaceMatches(place: arena.places[call.destination - 1U64], local: temporary) { return 0U64 }
+    if call.callTarget == 0U64 || arena.callTargets[call.callTarget - 1U64].tag != 1U64 || call.callReceiver == 0U64 { return 0U64 }
+    val selectedReceiver = arena.callReceivers[call.callReceiver - 1U64]
+    val receiverOffset = match receiver {
+        MidForwardedReceiver.FirstArgument => {
+            if selectedReceiver.tag != 1U64 || call.args.len != arguments + 1U64 { return 0U64 }
+            if !forwardedReceiverMatches(arena: arena, operandId: arena.callArguments[call.args.start], receiver: receiver, writes: writes) { return 0U64 }
+            give 1U64
+        }
+        _ => {
+            if selectedReceiver.tag != 2U64 || call.args.len != arguments { return 0U64 }
+            if !forwardedReceiverMatches(arena: arena, operandId: selectedReceiver.operand, receiver: receiver, writes: writes) { return 0U64 }
+            give 0U64
+        }
+    }
+    mut val index = 0U64
+    while index < arguments {
+        if !plainForwardedOperand(arena: arena, operandId: arena.callArguments[call.args.start + receiverOffset + index], local: index + 1U64, tag: 1U64) { return 0U64 }
+        index += 1U64
+    }
+    val firstCleanup = if returnsValue { give 1U64 } else { give 0U64 }
+    if returnsValue {
+        if result.tag != 6U64 || exit.statements.len == 0U64 || !plainForwardedOperand(arena: arena, operandId: result.value, local: parameters, tag: 2U64) { return 0U64 }
+        val assignment = arena.statements[exit.statements.start]
+        if assignment.tag != 1U64 || assignment.destination == 0U64 || assignment.value == 0U64 || !forwardedPlaceMatches(place: arena.places[assignment.destination - 1U64], local: parameters) { return 0U64 }
+        val value = arena.rvalues[assignment.value - 1U64]
+        if value.tag != 2U64 || !plainForwardedOperand(arena: arena, operandId: value.operand, local: temporary, tag: 1U64) { return 0U64 }
+    } else if result.tag != 5U64 { return 0U64 }
+    if !forwardedCleanupOnly(arena: arena, block: exit, first: firstCleanup, scopes: body.scopes.len) { return 0U64 }
+    return entry.terminator
+}
