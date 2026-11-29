@@ -59,6 +59,7 @@ pub impl MidStatementNode {
 pub impl MidTerminatorNode {
     fn hasKnownOpcode() -> Bool { return self.tag >= 1U64 && self.tag <= 14U64 }
     fn isGuardedAppend() -> Bool { return self.tag == 13U64 || self.tag == 14U64 }
+    fn initializesDestination() -> Bool { return self.tag == 4U64 || self.tag == 10U64 || self.tag == 14U64 }
     fn isParametricOnly() -> Bool { return self.tag == 1U64 || self.tag == 11U64 || self.tag == 12U64 }
     fn successorCount() -> U64 {
         if !self.hasKnownOpcode() { panic "unknown Mid terminator opcode" }

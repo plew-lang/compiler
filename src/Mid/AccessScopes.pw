@@ -2,7 +2,7 @@
 // Its region is a single-entry linear continuation from the parent call to
 // the final setter. Calls can contain arbitrary control flow in their bodies.
 use ../Ir only { SemanticAccess }
-use ./Ir only { MidCanonicalArena, MidBodyNode, MidTerminatorNode, MidOperandNode }
+use ./Ir only { MidCanonicalArena, MidBodyNode, MidBlockNode, MidTerminatorNode, MidOperandNode }
 
 fn ownedScopeTemporary(arena: MidCanonicalArena, body: MidBodyNode, placeId: U64) -> Bool {
     if placeId == 0U64 || placeId > arena.places.count() { return false }
@@ -85,6 +85,14 @@ fn guardedAppendCallMatches(arena: MidCanonicalArena, term: MidTerminatorNode, r
     return target.tag == 2U64 && target.resolution == resolution && receiver.tag == 2U64 && receiver.operand != 0U64 && receiver.operand <= arena.operands.count()
 }
 
+fn guardedAppendOnlyDropFlags(arena: MidCanonicalArena, body: MidBodyNode, block: MidBlockNode) -> Bool {
+    for index in 0U64..<block.statements.len {
+        val statement = arena.statements[block.statements.start + index]
+        if statement.tag != 5U64 || statement.flag >= body.locals.len || !arena.locals[body.locals.start + statement.flag].isDropFlag { return false }
+    }
+    return true
+}
+
 // The certified operation and the fallback use the same reservation, inputs
 // and continuation. Check this against the selected occurrence, independent
 // of the types and the proof of the successful control-flow edge.
@@ -111,7 +119,7 @@ fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard
 
     val parentBlock = arena.blocks[body.blocks.start + getter.target]
     val parent = arena.terminators[parentBlock.terminator - 1U64]
-    if parentBlock.statements.len != 0U64 || !guardedAppendCallMatches(arena: arena, term: parent, resolution: access.parentResolution, arguments: 1U64, role: 1U64) || parent.target >= body.blocks.len || parent.destination != append.destination || arena.callArguments[parent.args.start] != plan.payload { return false }
+    if !guardedAppendOnlyDropFlags(arena: arena, body: body, block: parentBlock) || !guardedAppendCallMatches(arena: arena, term: parent, resolution: access.parentResolution, arguments: 1U64, role: 1U64) || parent.target >= body.blocks.len || parent.destination != append.destination || arena.callArguments[parent.args.start] != plan.payload { return false }
     val parentReceiver = arena.operands[arena.callReceivers[parent.callReceiver - 1U64].operand - 1U64]
     if parentReceiver.tag != 4U64 || parentReceiver.capability != 2U64 || parentReceiver.place == 0U64 || parentReceiver.place > arena.places.count() ||
         !sameScopeStorage(arena: arena, first: parentReceiver.accessPlace, second: plan.containerPlace) { return false }
@@ -182,7 +190,7 @@ pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode
             if term.target == body.entry || incoming[term.target] != 1U64 { return false }
             val block = arena.blocks[body.blocks.start + term.target]
             val append = arena.terminators[block.terminator - 1U64]
-            if append.tag != 14U64 || append.guardedAppend != term.guardedAppend || block.statements.len != 0U64 { return false }
+            if append.tag != 14U64 || append.guardedAppend != term.guardedAppend || !guardedAppendOnlyDropFlags(arena: arena, body: body, block: block) { return false }
             val accessId = arena.guardedAppends[term.guardedAppend - 1U64].accessId
             if accessId == 0U64 || accessId > accesses.count() || !guardedAppendFallbackValid(arena: arena, body: body, guard: term, append: append, access: accesses[accessId - 1U64]) { return false }
         }

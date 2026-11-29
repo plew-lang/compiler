@@ -135,7 +135,7 @@ fn canonicalMidTransferBlock(arena: MidCanonicalArena, body: MidBodyNode, block:
     val term: MidTerminatorNode = arena.terminators[block.terminator - 1U64]
     if term.discriminant != 0U64 { canonicalMidConsumeOperand(arena: arena, states: inout out, operandId: term.discriminant) }
     if term.value != 0U64 { canonicalMidConsumeOperand(arena: arena, states: inout out, operandId: term.value) }
-    if term.tag == 4U64 || term.tag == 10U64 {
+    if term.initializesDestination() {
         if term.callReceiver != 0U64 && term.callReceiver <= arena.callReceivers.count() {
             val receiver: MidCallReceiverNode = arena.callReceivers[term.callReceiver - 1U64]
             if receiver.tag == 2U64 { canonicalMidConsumeOperand(arena: arena, states: inout out, operandId: receiver.operand) }
@@ -333,7 +333,7 @@ fn canonicalMidAccessibilityTransfer(arena: MidCanonicalArena, body: MidBodyNode
     val term: MidTerminatorNode = arena.terminators[block.terminator - 1U64]
     if term.discriminant != 0U64 { canonicalMidMakeOperandUnavailable(arena: arena, states: inout out, operandId: term.discriminant) }
     if term.value != 0U64 { canonicalMidMakeOperandUnavailable(arena: arena, states: inout out, operandId: term.value) }
-    if term.tag == 4U64 || term.tag == 10U64 {
+    if term.initializesDestination() {
         if term.callReceiver != 0U64 && term.callReceiver <= arena.callReceivers.count() {
             val receiver: MidCallReceiverNode = arena.callReceivers[term.callReceiver - 1U64]
             if receiver.tag == 2U64 { canonicalMidMakeOperandUnavailable(arena: arena, states: inout out, operandId: receiver.operand) }
@@ -1059,7 +1059,7 @@ pub fn elaborateCanonicalMidDropsWithOwnership(arena: inout MidCanonicalArena, c
 
         if block.terminator != 0U64 && block.terminator <= arena.terminators.count() {
             val term: MidTerminatorNode = arena.terminators[block.terminator - 1U64]
-            if term.tag == 4U64 || term.tag == 10U64 {
+            if term.initializesDestination() {
                 if term.callReceiver != 0U64 && term.callReceiver <= arena.callReceivers.count() {
                     val receiver: MidCallReceiverNode = arena.callReceivers[term.callReceiver - 1U64]
                     val moved: U64 = canonicalMidMovedRoot(arena: arena, operandId: receiver.operand)

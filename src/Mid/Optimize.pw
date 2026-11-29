@@ -111,6 +111,15 @@ fn countBody(arena: MidCanonicalArena, body: MidBodyNode, definitions: inout Arr
         if !term.hasKnownOpcode() || term.isParametricOnly() { return false }
         countOperand(arena: arena, operandId: term.value, uses: inout uses)
         countOperand(arena: arena, operandId: term.discriminant, uses: inout uses)
+        if term.isGuardedAppend() {
+            val plan = arena.guardedAppends[term.guardedAppend - 1U64]
+            countPlace(arena: arena, placeId: plan.containerPlace, counts: inout uses)
+            countOperand(arena: arena, operandId: plan.key, uses: inout uses)
+            if term.initializesDestination() {
+                countOperand(arena: arena, operandId: plan.payload, uses: inout uses)
+                countDestination(arena: arena, placeId: term.destination, definitions: inout definitions, uses: inout uses)
+            }
+        }
         if term.tag == 4U64 {
             countDestination(arena: arena, placeId: term.destination, definitions: inout definitions, uses: inout uses)
             if term.callReceiver != 0U64 {

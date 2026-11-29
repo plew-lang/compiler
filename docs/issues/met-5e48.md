@@ -164,3 +164,12 @@ new checks reject it and a type-valid substitute key, while admitting the
 unmodified plan. The ordinary writeback-scope fixture retains its golden
 output. Next, verify liveness and the Unit destination in ownership
 dataflow, then connect this plan to LLVM and production preparation.
+
+Drop and copy analyses now account for the direct operation, including the
+Unit result on its successful continuation. The private regression observed an
+uninitialized direct result before the change and verified ownership and
+accessibility after it. The native GuardedAppendPlan probe now reaches normal
+executable Mid verification after drop elaboration. The same probe consumes
+the saved key before the guard and verifies rejection at the first use.
+The remaining integration is LLVM preflight and emission, production
+preparation, and the retained behavior and performance controls.

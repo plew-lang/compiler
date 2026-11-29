@@ -1,4 +1,5 @@
-use ./Ir only { MidGuardedAppendNode, MidTerminatorNode, MidBodyNode, MidBlockNode, MidPlaceNode, MidOperandNode }
+use ./Ir only { MidGuardedAppendNode, MidTerminatorNode, MidBodyNode, MidBlockNode, MidPlaceNode, MidOperandNode, MidOwnership, MidAccessibility }
+use ./Drop only { analyzeCanonicalMidOwnership, analyzeCanonicalMidAccessibility }
 // Injected into Mid/Build: test the private draft append protocol.
 fn checkIndependentStatementSnapshots() {
     mut val state = <MidBuildState.initial sourceFunction=99U64 />
@@ -42,22 +43,30 @@ fn checkPreparedTemplateObservation() {
 
 fn checkGuardedAppendStructure() {
     val guard = <MidTerminatorNode tag=13U64 guardedAppend=1U64 target=1U64 otherwise=2U64 />
-    val append = <MidTerminatorNode tag=14U64 guardedAppend=1U64 target=2U64 />
+    val append = <MidTerminatorNode tag=14U64 guardedAppend=1U64 target=3U64 destination=2U64 />
     val body = <MidCanonicalBody body=1U64 />
     mut val arena = <MidCanonicalArena
-        bodies=[<MidBodyNode bodyInstance=4U64 blocks=<MidRange start=0U64 len=3U64 /> locals=<MidRange start=0U64 len=1U64 /> />]
-        blocks=[<MidBlockNode terminator=1U64 />, <MidBlockNode terminator=2U64 />, <MidBlockNode terminator=3U64 />]
-        locals=[<MidLocalDecl typeTerm=1U64 sourceScope=0U64 isParameter=true isUnique=false isInout=true />]
-        places=[<MidPlaceNode local=0U64 typeTerm=1U64 />]
+        bodies=[<MidBodyNode bodyInstance=4U64 blocks=<MidRange start=0U64 len=4U64 /> locals=<MidRange start=0U64 len=2U64 /> />]
+        blocks=[<MidBlockNode terminator=1U64 />, <MidBlockNode terminator=2U64 />, <MidBlockNode terminator=3U64 />, <MidBlockNode terminator=4U64 />]
+        locals=[<MidLocalDecl typeTerm=1U64 sourceScope=0U64 isParameter=true isUnique=false isInout=true />, <MidLocalDecl typeTerm=0U64 sourceScope=0U64 isParameter=false isUnique=false />]
+        places=[<MidPlaceNode local=0U64 typeTerm=1U64 />, <MidPlaceNode local=1U64 />]
         operands=[<MidOperandNode tag=5U64 integerValue=0U64 />, <MidOperandNode tag=5U64 integerValue=7U64 />]
         guardedAppends=[<MidGuardedAppendNode bodyInstance=4U64 accessId=2U64 containerPlace=1U64 key=1U64 payload=2U64 get=3U64 set=4U64 append=5U64 />]
-        terminators=[guard, append, <MidTerminatorNode tag=5U64 />] />
+        terminators=[guard, append, <MidTerminatorNode tag=5U64 />, <MidTerminatorNode tag=5U64 />] />
     if !arena.isWellFormed(body: body) { panic("valid guarded append shape was rejected") }
-    if guard.successorCount() != 2U64 || arena.successorAt(term: guard, index: 1U64) != 2U64 || append.successorCount() != 1U64 || arena.successorAt(term: append, index: 0U64) != 2U64 {
+    if guard.successorCount() != 2U64 || arena.successorAt(term: guard, index: 1U64) != 2U64 || append.successorCount() != 1U64 || arena.successorAt(term: append, index: 0U64) != 3U64 {
         panic("guarded append successors were lost")
     }
     if arena.terminatorOperandCount(term: guard) != 1U64 || arena.terminatorOperandCount(term: append) != 2U64 || arena.terminatorOperandAt(term: append, index: 1U64) != 2U64 {
         panic("guarded append operands were lost")
+    }
+    val ownership = analyzeCanonicalMidOwnership(arena: arena, canonical: body)
+    val accessibility = analyzeCanonicalMidAccessibility(arena: arena, canonical: body)
+    match ownership[3U64][1U64] { MidOwnership.Owned => {} _ => { panic("direct append did not initialize its result") } }
+    match accessibility[3U64][1U64] { MidAccessibility.Available => {} _ => { panic("direct append result is unavailable") } }
+    for block in [1U64, 2U64] {
+        match ownership[block][1U64] { MidOwnership.Consumed => {} _ => { panic("the guard initialized the append result") } }
+        match accessibility[block][1U64] { MidAccessibility.Unavailable => {} _ => { panic("the guard published the append result") } }
     }
     arena.terminators[0U64] = <MidTerminatorNode tag=13U64 guardedAppend=1U64 target=1U64 otherwise=1U64 />
     if arena.isWellFormed(body: body) { panic("guard lost its fallback edge") }

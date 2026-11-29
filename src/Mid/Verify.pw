@@ -1,5 +1,5 @@
 use ./DataflowState only { MidOwnershipStates }
-use ./AccessScopes only { canonicalMidAccessScopesValid }
+use ./AccessScopes only { canonicalMidAccessScopesValid, guardedAppendReadOperand }
 // Structural and ownership verification for Mid IR. This consumes only Mid
 // dataflow, never source AST or LLVM state. Every backend entry calls it before lowering executable canonical bodies.
 
@@ -831,7 +831,7 @@ fn verifyCanonicalMidFlagOwnership(arena: MidCanonicalArena, body: MidBodyNode) 
                     index += 1U64
                 }
             }
-            if (term.tag == 4U64 || term.tag == 10U64) && canonicalMidFlagPlace(arena: arena, placeId: term.destination, owner: owner) { state = state % 2U64 + 2U64 }
+            if term.initializesDestination() && canonicalMidFlagPlace(arena: arena, placeId: term.destination, owner: owner) { state = state % 2U64 + 2U64 }
             mut val edge: U64 = 0U64
             while edge < term.successorCount() {
                 val target = arena.successorAt(term: term, index: edge)
@@ -893,6 +893,31 @@ fn verifyCanonicalMidBindingOrigins(c: inout Comp, body: MidBodyNode) -> MidVeri
     return <MidVerification />
 }
 
+fn verifyGuardedAppendOwnership(c: inout Comp, body: MidBodyNode, term: MidTerminatorNode, states: inout MidOwnershipStates, block: U64, stage: MidVerificationStage) -> MidVerification {
+    val plan = c.mid.guardedAppends[term.guardedAppend - 1U64]
+    val read = canonicalMidVerifyRead(arena: c.mid, globals: c.arena.globals, body: body, states: states, placeId: plan.containerPlace, block: block)
+    match read.error { MidVerifyError.None => {} _ => { return read } }
+    val container = c.mid.places[plan.containerPlace - 1U64]
+    for index in 0U64..<c.mid.terminatorOperandCount(term: term) {
+        val operandId = c.mid.terminatorOperandAt(term: term, index: index)
+        val operand = c.mid.operands[operandId - 1U64]
+        if !guardedAppendReadOperand(arena: c.mid, body: body, operand: operand, containerLocal: container.local) { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=block /> }
+        val verified = canonicalMidVerifyConsumeOperand(c: inout c, body: body, states: inout states, operandId: operandId, block: block, stage: stage)
+        match verified.error { MidVerifyError.None => {} _ => { return verified } }
+    }
+    if term.destination != 0U64 {
+        val destination = c.mid.places[term.destination - 1U64]
+        if destination.rootTag != 1U64 || destination.projections.len != 0U64 || destination.local >= body.locals.len || destination.local >= states.count() {
+            return <MidVerification error=<MidVerifyError.InvalidTarget /> block=block />
+        }
+        val local = c.mid.locals[body.locals.start + destination.local]
+        if local.isParameter || local.isBorrowed || local.isInout || local.isCaptureCell || local.isDropFlag { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=block local=destination.local /> }
+        match states[destination.local] { MidOwnership.Consumed => {} _ => { return <MidVerification error=<MidVerifyError.LiveInitialization /> block=block local=destination.local /> } }
+        states.set(index: destination.local, state: <MidOwnership.Owned />)
+    }
+    return <MidVerification />
+}
+
 fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage: MidVerificationStage, retainFlow: Bool, retained: inout Optional[MidComputedOwnership]) -> MidVerification {
     val executable = stage.isExecutable()
     if canonical.body == 0U64 || canonical.body > c.mid.bodies.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
@@ -913,16 +938,17 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
     mut val snapshotInitializations: Dictionary[U64, Bool] = [:]
     mut val blockI: U64 = 0U64
     while blockI < body.blocks.len {
+        val block = c.mid.blocks[body.blocks.start + blockI]
+        val term = c.mid.terminators[block.terminator - 1U64]
+        if term.accessScope != 0U64 || term.accessScopeRole != 0U64 || term.isGuardedAppend() { hasAccessScopes = true }
+        if term.isGuardedAppend() && !executable { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
         if !reachable[blockI] {
             if executable {
-                val dead = c.mid.blocks[body.blocks.start + blockI]
                 mut val statement = 0U64
-                while statement < dead.statements.len {
-                    if !canonicalMidStatementTypesMatch(c: inout c, body: body, statement: c.mid.statements[dead.statements.start + statement]) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
+                while statement < block.statements.len {
+                    if !canonicalMidStatementTypesMatch(c: inout c, body: body, statement: c.mid.statements[block.statements.start + statement]) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
                     statement += 1U64
                 }
-                val term = c.mid.terminators[dead.terminator - 1U64]
-                if term.accessScope != 0U64 || term.accessScopeRole != 0U64 { hasAccessScopes = true }
                 if !canonicalMidTerminatorTypesMatch(c: inout c, body: body, term: term) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
             }
             blockI += 1U64
@@ -930,7 +956,6 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
         }
         mut val states: MidOwnershipStates = <MidOwnershipStates.empty />
         if blockI < incoming.count() { states = incoming[blockI] }
-        val block: MidBlockNode = c.mid.blocks[body.blocks.start + blockI]
         mut val statementI: U64 = 0U64
         while statementI < block.statements.len {
             val statement: MidStatementNode = c.mid.statements[block.statements.start + statementI]
@@ -1105,13 +1130,11 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
             }
             statementI = statementI + 1U64
         }
-        if block.terminator == 0U64 || block.terminator > c.mid.terminators.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
-        val term: MidTerminatorNode = c.mid.terminators[block.terminator - 1U64]
-        if term.accessScope != 0U64 || term.accessScopeRole != 0U64 { hasAccessScopes = true }
-        // The recognized structural form grants no executable admission
-        // until the access proof and ownership consumers are installed.
-        if term.isGuardedAppend() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
         if executable && !canonicalMidTerminatorTypesMatch(c: inout c, body: body, term: term) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
+        if term.isGuardedAppend() {
+            val verified = verifyGuardedAppendOwnership(c: inout c, body: body, term: term, states: inout states, block: blockI, stage: stage)
+            match verified.error { MidVerifyError.None => {} _ => { return verified } }
+        }
         if term.tag == 2U64 && !canonicalMidTargetIsValid(body: body, target: term.target) { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
         if term.tag == 3U64 {
             val result: MidVerification = canonicalMidVerifyConsumeOperand(c: inout c, body: body, states: inout states, operandId: term.discriminant, block: blockI, stage: stage)
