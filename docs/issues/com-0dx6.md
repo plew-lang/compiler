@@ -124,6 +124,12 @@ selected operations. A writable address exists only during the direct
 operation. The existing linear setter scope remains on fallback and cannot
 stand in for verifying the direct operation's reservation.
 
+For exact append, existing prefix elements are never retired. The elided
+getter/setter owner adjustments are redundant only where the committed value
+keeps the existing live children. Destruction that can call user code must
+be proven equivalent or left on fallback. Copyability alone implies no such
+guarantee.
+
 Required arithmetic, capacity and allocation failures retain the receiver
 contract. Removing a synthetic CoW allocation removes the possibility of
 failure from that unnecessary allocation. The shared path keeps its original

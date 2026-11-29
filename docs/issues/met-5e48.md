@@ -28,7 +28,7 @@ Prototype product changes were rejected and restored to f967a9fa; all src hashes
 
 Independent review corrects the original endpoint assumption: direct source place spelling is not physical in-place mutation. Spec03's indexed mutation model is getter→owned temporary→modify→setter. Build.midTemplateInoutCallArgument routes Field-of-Index through Access; Access's getter writes valueLocal, its setter consumes the changed place, then cleanup drops it. The original slot is not emptied and can keep the inner backing shared. Source and counts support this mechanism; they do not prove every retain has only this cause.
 
-The active goal's task-plan-error stop condition applies: the proposed local endpoint was insufficient. Before implementation resumes, replan the general Access/ownership optimization boundary and its controls. Proven physical mutation must preserve one-owner backing, no invalidating reentry, nonoverlap, selected getter/setter effects, evaluation order, writeback and external snapshots. Do not substitute compiler-specific ARC suppression or take/clear workarounds. No language specification change has been decided or shown necessary. Keep the finite follow-up owned here until the new scope is agreed; do not close by merely assigning it elsewhere.
+The approved guarded Access plan preserves one-owner backing, no invalidating reentry, nonoverlap, chosen accessor effects, evaluation order, writeback and snapshots. It follows the updated spec03 rule for a runtime uniqueness test and static proof across the successful edge. See com-0dx6 for the proof and controls.
 
 ## Implementation entry
 
