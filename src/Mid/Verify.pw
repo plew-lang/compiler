@@ -1182,6 +1182,6 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
     }
     // Discover metadata in the mandatory walk, including dead blocks. Never
     // trust an authored absence flag to bypass capability verification.
-    if executable && hasAccessScopes && !canonicalMidAccessScopesValid(arena: c.mid, body: body) { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
+    if executable && hasAccessScopes && !canonicalMidAccessScopesValid(arena: c.mid, body: body, accesses: c.arena.semanticAccesses) { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
     return verifyCanonicalMidFlagOwnership(arena: c.mid, body: body)
 }

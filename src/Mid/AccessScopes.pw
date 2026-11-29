@@ -1,7 +1,8 @@
 // Writeback delegation is a Mid capability, not an inference from LLVM order.
 // Its region is a single-entry linear continuation from the parent call to
 // the final setter. Calls can contain arbitrary control flow in their bodies.
-use ./Ir only { MidCanonicalArena, MidBodyNode, MidTerminatorNode }
+use ../Ir only { SemanticAccess }
+use ./Ir only { MidCanonicalArena, MidBodyNode, MidTerminatorNode, MidOperandNode }
 
 fn ownedScopeTemporary(arena: MidCanonicalArena, body: MidBodyNode, placeId: U64) -> Bool {
     if placeId == 0U64 || placeId > arena.places.count() { return false }
@@ -19,7 +20,7 @@ fn ownedScopeTemporary(arena: MidCanonicalArena, body: MidBodyNode, placeId: U64
 }
 
 fn sameScopeStorage(arena: MidCanonicalArena, first: U64, second: U64) -> Bool {
-    if first == 0U64 || second == 0U64 { return false }
+    if first == 0U64 || second == 0U64 || first > arena.places.count() || second > arena.places.count() { return false }
     val value = arena.places[first - 1U64]
     val other = arena.places[second - 1U64]
     if value.rootTag != other.rootTag || value.local != other.local || value.globalTarget != other.globalTarget || value.projections.len != other.projections.len { return false }
@@ -27,7 +28,7 @@ fn sameScopeStorage(arena: MidCanonicalArena, first: U64, second: U64) -> Bool {
     while index < value.projections.len {
         val projection = arena.projections[value.projections.start + index]
         val peer = arena.projections[other.projections.start + index]
-        if projection.tag != peer.tag || projection.index != peer.index || projection.indexLocal != peer.indexLocal { return false }
+        if projection.tag != peer.tag || projection.index != peer.index || projection.indexLocal != peer.indexLocal || projection.isBoxed != peer.isBoxed { return false }
         index += 1U64
     }
     return true
@@ -61,7 +62,85 @@ fn scopeWritebackValid(arena: MidCanonicalArena, body: MidBodyNode, parent: MidT
     return true
 }
 
-pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode) -> Bool {
+pub fn guardedAppendReadOperand(arena: MidCanonicalArena, body: MidBodyNode, operand: MidOperandNode, containerLocal: U64) -> Bool {
+    if operand.tag >= 5U64 && operand.tag <= 7U64 { return operand.place == 0U64 }
+    if operand.tag != 3U64 || operand.capability != 1U64 || operand.borrowsStorage || operand.accessPlace != 0U64 || operand.place == 0U64 || operand.place > arena.places.count() { return false }
+    val place = arena.places[operand.place - 1U64]
+    if place.rootTag != 1U64 || place.projections.len != 0U64 || place.local == containerLocal || place.local >= body.locals.len { return false }
+    val local = arena.locals[body.locals.start + place.local]
+    return !local.isBorrowed && !local.isInout && !local.isCaptureCell && !local.isDropFlag && !local.isReturnPlace
+}
+
+fn sameGuardedAppendKey(arena: MidCanonicalArena, left: MidOperandNode, right: MidOperandNode) -> Bool {
+    if left.tag != right.tag { return false }
+    if left.tag == 3U64 { return right.capability == 1U64 && sameScopeStorage(arena: arena, first: left.place, second: right.place) }
+    return left.tag == 5U64 && left.typeTerm == right.typeTerm && left.integerValue == right.integerValue &&
+        left.integerNegative == right.integerNegative && left.integerBool == right.integerBool
+}
+
+fn guardedAppendCallMatches(arena: MidCanonicalArena, term: MidTerminatorNode, resolution: U64, arguments: U64, role: U64) -> Bool {
+    if term.tag != 4U64 || term.callReceiver == 0U64 || term.callTarget == 0U64 || term.args.len != arguments || term.accessScopeRole != role { return false }
+    val target = arena.callTargets[term.callTarget - 1U64]
+    val receiver = arena.callReceivers[term.callReceiver - 1U64]
+    return target.tag == 2U64 && target.resolution == resolution && receiver.tag == 2U64 && receiver.operand != 0U64 && receiver.operand <= arena.operands.count()
+}
+
+// The certified operation and the fallback use the same reservation, inputs
+// and continuation. Check this against the selected occurrence, independent
+// of the types and the proof of the successful control-flow edge.
+fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard: MidTerminatorNode, append: MidTerminatorNode, access: SemanticAccess) -> Bool {
+    if access.bodyId != body.bodyInstance || !access.write || access.nestedCandidate != 0U64 || access.role != 1U64 { return false }
+    val plan = arena.guardedAppends[guard.guardedAppend - 1U64]
+    val container = arena.places[plan.containerPlace - 1U64]
+    val owner = arena.locals[body.locals.start + container.local]
+    if owner.isBorrowed || owner.isCaptureCell || owner.isDropFlag || owner.isReturnPlace || (owner.isParameter && !owner.isInout) { return false }
+    for index in 0U64..<container.projections.len {
+        val projection = arena.projections[container.projections.start + index]
+        if projection.tag != 1U64 || projection.isBoxed { return false }
+    }
+    val key = arena.operands[plan.key - 1U64]
+    if !guardedAppendReadOperand(arena: arena, body: body, operand: key, containerLocal: container.local) ||
+        !guardedAppendReadOperand(arena: arena, body: body, operand: arena.operands[plan.payload - 1U64], containerLocal: container.local) { return false }
+
+    val getterBlock = arena.blocks[body.blocks.start + guard.otherwise]
+    val getter = arena.terminators[getterBlock.terminator - 1U64]
+    if getterBlock.statements.len != 0U64 || !guardedAppendCallMatches(arena: arena, term: getter, resolution: access.readResolution, arguments: 1U64, role: 0U64) || getter.target >= body.blocks.len || !ownedScopeTemporary(arena: arena, body: body, placeId: getter.destination) { return false }
+    val readReceiver = arena.operands[arena.callReceivers[getter.callReceiver - 1U64].operand - 1U64]
+    if readReceiver.tag != 3U64 || readReceiver.capability != 1U64 || !sameScopeStorage(arena: arena, first: readReceiver.place, second: plan.containerPlace) { return false }
+    if !sameGuardedAppendKey(arena: arena, left: key, right: arena.operands[arena.callArguments[getter.args.start] - 1U64]) { return false }
+
+    val parentBlock = arena.blocks[body.blocks.start + getter.target]
+    val parent = arena.terminators[parentBlock.terminator - 1U64]
+    if parentBlock.statements.len != 0U64 || !guardedAppendCallMatches(arena: arena, term: parent, resolution: access.parentResolution, arguments: 1U64, role: 1U64) || parent.target >= body.blocks.len || parent.destination != append.destination || arena.callArguments[parent.args.start] != plan.payload { return false }
+    val parentReceiver = arena.operands[arena.callReceivers[parent.callReceiver - 1U64].operand - 1U64]
+    if parentReceiver.tag != 4U64 || parentReceiver.capability != 2U64 || parentReceiver.place == 0U64 || parentReceiver.place > arena.places.count() ||
+        !sameScopeStorage(arena: arena, first: parentReceiver.accessPlace, second: plan.containerPlace) { return false }
+    val temporary = arena.places[getter.destination - 1U64]
+    val projected = arena.places[parentReceiver.place - 1U64]
+    if temporary.projections.len != 0U64 || projected.rootTag != 1U64 || projected.local != temporary.local || projected.projections.len != 1U64 { return false }
+    val field = arena.projections[projected.projections.start]
+    if field.tag != 1U64 || field.isBoxed || field.index != plan.fieldIndex { return false }
+
+    val setterBlock = arena.blocks[body.blocks.start + parent.target]
+    val setter = arena.terminators[setterBlock.terminator - 1U64]
+    if setterBlock.statements.len != 0U64 || !guardedAppendCallMatches(arena: arena, term: setter, resolution: access.writeResolution, arguments: 2U64, role: 3U64) || setter.target >= body.blocks.len || setter.accessScope != parent.accessScope { return false }
+    val writeReceiver = arena.operands[arena.callReceivers[setter.callReceiver - 1U64].operand - 1U64]
+    if writeReceiver.tag != 4U64 || writeReceiver.capability != 2U64 || !sameScopeStorage(arena: arena, first: writeReceiver.place, second: plan.containerPlace) { return false }
+    if !sameGuardedAppendKey(arena: arena, left: key, right: arena.operands[arena.callArguments[setter.args.start] - 1U64]) { return false }
+    val writeValue = arena.operands[arena.callArguments[setter.args.start + 1U64] - 1U64]
+    if writeValue.tag != 3U64 || writeValue.capability != 1U64 || !sameScopeStorage(arena: arena, first: writeValue.place, second: getter.destination) { return false }
+
+    val cleanupBlock = arena.blocks[body.blocks.start + setter.target]
+    val cleanup = arena.terminators[cleanupBlock.terminator - 1U64]
+    if cleanup.tag != 2U64 || cleanup.target != append.target || cleanupBlock.statements.len != 2U64 || setter.destination == 0U64 { return false }
+    val firstDrop = arena.statements[cleanupBlock.statements.start]
+    val secondDrop = arena.statements[cleanupBlock.statements.start + 1U64]
+    return firstDrop.tag == 3U64 && secondDrop.tag == 3U64 &&
+        sameScopeStorage(arena: arena, first: firstDrop.destination, second: getter.destination) &&
+        sameScopeStorage(arena: arena, first: secondDrop.destination, second: setter.destination)
+}
+
+pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode, accesses: Array[SemanticAccess]) -> Bool {
     mut val hasScopes = false
     mut val guards = 0U64
     mut val directAppends = 0U64
@@ -104,6 +183,8 @@ pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode
             val block = arena.blocks[body.blocks.start + term.target]
             val append = arena.terminators[block.terminator - 1U64]
             if append.tag != 14U64 || append.guardedAppend != term.guardedAppend || block.statements.len != 0U64 { return false }
+            val accessId = arena.guardedAppends[term.guardedAppend - 1U64].accessId
+            if accessId == 0U64 || accessId > accesses.count() || !guardedAppendFallbackValid(arena: arena, body: body, guard: term, append: append, access: accesses[accessId - 1U64]) { return false }
         }
         if term.accessScopeRole == 1U64 {
             val scope = index + 1U64

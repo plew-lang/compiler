@@ -26,7 +26,7 @@ fn accepted(mode: U64) -> Bool {
     arena.blocks.append(<MidBlockNode terminator=3U64 />)
     if mode == 6U64 { arena.blocks.append(<MidBlockNode terminator=4U64 />) }
     val body = <MidBodyNode locals=<MidRange start=0U64 len=1U64 /> blocks=<MidRange start=0U64 len=arena.blocks.count() /> entry=if mode == 7U64 { give 1U64 } else { give 0U64 } />
-    return canonicalMidAccessScopesValid(arena: arena, body: body)
+    return canonicalMidAccessScopesValid(arena: arena, body: body, accesses: [])
 }
 fn main() {
     assert(accepted(mode: 0U64))

@@ -7,6 +7,7 @@ use ../Ir only { Expr, SemanticAccess, SemanticAccessInput, CallResolution, Call
 use ../Diag only { eprintU64 }
 use @Std/Io only { eprint }
 use ./Build only { MidFunctionTemplates }
+use ./AccessScopes only { guardedAppendReadOperand }
 use ./IndexedMutation only { MidIndexedAppendCalls, indexedAppendCalls }
 use ./Ir only { MidCanonicalArena, MidRange, MidBodyNode, MidBlockNode, MidPlaceNode, MidProjectionNode, MidOperandNode, MidCallTargetNode, MidCallReceiverNode, MidStatementNode, MidRvalueNode, MidTerminatorNode, MidGuardedAppendNode, MidSwitchCase, MidCanonicalBody, MidTerminator, MidLocalDecl, MidBody, canonicalMidBorrowPlace, canonicalMidMovePlace }
 
@@ -1146,10 +1147,7 @@ pub fn guardedAppendInputs(c: Comp, body: MidBodyNode, term: MidTerminatorNode, 
 
     val payload = c.mid.callArguments[term.args.start]
     if payload == 0U64 || payload > c.mid.operands.count() { return absent }
-    val value = c.mid.operands[payload - 1U64]
-    if value.tag == 3U64 && value.capability == 1U64 && !value.borrowsStorage && value.accessPlace == 0U64 {
-        if !guardedAppendOrdinaryRoot(arena: c.mid, body: body, placeId: value.place) || c.mid.places[value.place - 1U64].local == owner { return absent }
-    } else if value.tag < 5U64 || value.tag > 7U64 { return absent }
+    if !guardedAppendReadOperand(arena: c.mid, body: body, operand: c.mid.operands[payload - 1U64], containerLocal: owner) { return absent }
 
     if access.keyInput == 0U64 || access.keyInput > c.arena.semanticAccessInputs.count() { return absent }
     val key = c.arena.semanticAccessInputs[access.keyInput - 1U64]

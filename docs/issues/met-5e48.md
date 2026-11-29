@@ -155,3 +155,12 @@ Access publishes the field index with the plan. A native fixed-carrier probe
 reproduced acceptance of the getter result as outer storage before the
 change. The retained GuardedAppendPlan probe passed after the change with
 the valid plan, wrong outer storage, wrong field and exchanged endpoints.
+
+Access-scope verification now checks the exact selected fallback calls, the
+reservation, the saved key and payload, the getter temporary's projected
+field, and the continuation after cleanup. The native probe showed that
+type-valid substitute storage previously passed scope verification. The
+new checks reject it and a type-valid substitute key, while admitting the
+unmodified plan. The ordinary writeback-scope fixture retains its golden
+output. Next, verify liveness and the Unit destination in ownership
+dataflow, then connect this plan to LLVM and production preparation.
