@@ -363,7 +363,7 @@ struct MidCanonicalAccessLayout {
 }
 pub impl MidCanonicalAccessLayout { factory }
 
-fn canonicalAccessLayout(c: Comp, body: MidBodyNode, templates: Optional[MidFunctionTemplates]) -> MidCanonicalAccessLayout {
+fn canonicalAccessLayout(c: inout Comp, body: MidBodyNode, templates: Optional[MidFunctionTemplates]) -> MidCanonicalAccessLayout {
     mut val layout: MidCanonicalAccessLayout = <MidCanonicalAccessLayout />
     mut val blockStart: U64 = 0U64
     mut val localBase: U64 = body.locals.len
@@ -385,7 +385,7 @@ fn canonicalAccessLayout(c: Comp, body: MidBodyNode, templates: Optional[MidFunc
                     width = plan.operations.count() + 1U64 + mutableLocalCount
                     match templates {
                         Optional.Some(v: val prepared) => {
-                            plan.guarded = guardedAppendInputs(c: c, body: body, term: term, templates: prepared)
+                            plan.guarded = guardedAppendInputs(c: inout c, body: body, term: term, templates: prepared)
                             if plan.guarded.accessId != 0U64 { width += 2U64 }
                         }
                         Optional.None => {}
@@ -1059,7 +1059,7 @@ pub fn elaborateCanonicalMidAccesses(c: inout Comp, canonical: MidCanonicalBody,
         scanBlock = scanBlock + 1U64
     }
     if !hasAccess { return <MidCanonicalAccessElaboration body=canonical /> }
-    val layout = canonicalAccessLayout(c: c, body: body, templates: templates)
+    val layout = canonicalAccessLayout(c: inout c, body: body, templates: templates)
     val localStart: U64 = c.mid.locals.count()
     val localError: MidAccessError = canonicalAccessAppendLocals(c: inout c, body: body, layout: layout)
     match localError { MidAccessError.None => {} _ => { return <MidCanonicalAccessElaboration error=localError /> } }
@@ -1124,7 +1124,7 @@ fn guardedAppendRecipeRoot(c: Comp, inputId: U64, budget: U64) -> U64 {
     return 0U64
 }
 
-pub fn guardedAppendInputs(c: Comp, body: MidBodyNode, term: MidTerminatorNode, templates: MidFunctionTemplates) -> MidGuardedAppendInputs {
+pub fn guardedAppendInputs(c: inout Comp, body: MidBodyNode, term: MidTerminatorNode, templates: MidFunctionTemplates) -> MidGuardedAppendInputs {
     val absent = <MidGuardedAppendInputs calls=<MidIndexedAppendCalls /> />
     if canonicalAccessMarkerCount(arena: c.mid, term: term) != 1U64 || term.args.len != 1U64 { return absent }
     val site = canonicalAccessSite(c: c, body: body, term: term)
@@ -1167,7 +1167,7 @@ pub fn guardedAppendInputs(c: Comp, body: MidBodyNode, term: MidTerminatorNode, 
         if !hasKeyLocal { return absent }
     } else if key.tag != 2U64 || key.integerNegative || key.integerBool { return absent }
 
-    val calls = indexedAppendCalls(arena: c.arena, mid: c.mid, templates: templates, session: c.sourceFactSession(), arrayDeclaration: c.langArrayDeclOffset, access: access)
+    val calls = indexedAppendCalls(c: inout c, templates: templates, access: access)
     if calls.append == 0U64 { return absent }
     return <MidGuardedAppendInputs calls=calls accessId=accessId containerLocal=owner keyLocal=keyLocal hasKeyLocal=hasKeyLocal payload=payload />
 }

@@ -184,3 +184,14 @@ the fixture, including an effectful index evaluated once, and outer and
 inner snapshots. The existing shared-array gateway fixture also passed.
 The draft builder still needs to use the indexed update, followed by scoped
 copy counts and matched-source and fixed-point measurements.
+
+The draft builder now uses the indexed append. The first self-source LLVM
+run selected only the writeback path. The native target probe located two
+raw-ID comparisons rejecting semantically identical types: the selected
+append receiver against the source Access field, and Array's element
+against the published Buffer layout element. Access and the Mid verifier
+now share the existing type equality and final destruction lookup. The
+target probe selects one plan for the actual draft append. A full compiler
+rebuild and self-source emission are required to check the resulting path.
+The prior candidate passed focused bounds, owned-payload ASan/LSan, and a
+snapshot probe observing two direct and one fallback executions.

@@ -1,42 +1,29 @@
 // Final Array and Buffer representation facts used by indexed Access plans.
-use ../Ir only { Arena, ArcClass, BufferIntrinsic, CallTarget, RuntimeIntrinsic }
+use ../Frontend only { Comp }
+use ../Ir only { ArcClass, BufferIntrinsic, CallTarget, RuntimeIntrinsic }
 
-pub fn indexedBufferField(arena: Arena, array: U64, declaration: U64) -> U64 {
-    if array == 0U64 || array >= arena.typeCount() || array >= arena.finalDestructionIds.count() || declaration == 0U64 { return 0U64 }
-    val term = arena.typeTermAt(index: array)
-    if !term.hasDecl || term.declOffset != declaration || term.args.len != 1U64 { return 0U64 }
-    val contract = arena.finalDestructionIds[array]
-    if contract == 0U64 || contract > arena.finalDestructions.count() { return 0U64 }
-    val layout = arena.finalDestructions[contract - 1U64]
+pub fn indexedBufferField(c: inout Comp, array: U64) -> U64 {
+    if array == 0U64 || array >= c.arena.typeCount() || c.langArrayDeclOffset == 0U64 { return 0U64 }
+    val term = c.arena.typeTermAt(index: array)
+    if !term.hasDecl || term.declOffset != c.langArrayDeclOffset || term.args.len != 1U64 { return 0U64 }
+    val contract = c.finalDestructionIndex(typeRef: array)
+    if contract == 0U64 || contract > c.arena.finalDestructions.count() { return 0U64 }
+    val layout = c.arena.finalDestructions[contract - 1U64]
     if !layout.ready || layout.isUnique || layout.underlying != 0U64 || layout.fieldTypes.count() != 1U64 || layout.fieldBoxed.count() != 1U64 || layout.fieldBoxed[0U64] { return 0U64 }
     val buffer = layout.fieldTypes[0U64]
-    if buffer == 0U64 || buffer >= arena.typeCount() || buffer >= arena.finalDestructionIds.count() { return 0U64 }
-    val bufferContract = arena.finalDestructionIds[buffer]
-    if bufferContract == 0U64 || bufferContract > arena.finalDestructions.count() { return 0U64 }
-    val storage = arena.finalDestructions[bufferContract - 1U64]
+    if buffer == 0U64 || buffer >= c.arena.typeCount() { return 0U64 }
+    val bufferContract = c.finalDestructionIndex(typeRef: buffer)
+    if bufferContract == 0U64 || bufferContract > c.arena.finalDestructions.count() { return 0U64 }
+    val storage = c.arena.finalDestructions[bufferContract - 1U64]
     if !storage.ready || storage.isUnique { return 0U64 }
     match storage.ownershipClass {
         ArcClass.BufferLike(elem: val element) => {
-            if element == arena.typeArgumentAt(index: term.args.start) { return buffer }
+            val elementType = c.arena.typeArgumentAt(index: term.args.start)
+            if c.typeRefEq(a: element, b: elementType) { return buffer }
         }
         _ => {}
     }
     return 0U64
-}
-
-// Buffer terms from layout and call publication may use distinct arena IDs.
-// The storage contract is already known to be BufferLike. Compare only the
-// closed nominal instance needed here, requiring the exact same element term.
-pub fn indexedBufferInstanceMatches(arena: Arena, expected: U64, actual: U64) -> Bool {
-    if expected == actual { return true }
-    if actual == 0U64 || actual >= arena.typeCount() { return false }
-    val left = arena.typeTermAt(index: expected)
-    val right = arena.typeTermAt(index: actual)
-    if !left.hasDecl || !right.hasDecl || left.declOffset != right.declOffset || left.args.len != 1U64 || right.args.len != 1U64 { return false }
-    if left.paramId != 0U64 || right.paramId != 0U64 || left.isAny || right.isAny || left.isRecord || right.isRecord || left.assocNameId != 0U64 || right.assocNameId != 0U64 { return false }
-    if left.viewExtId != 0U64 || right.viewExtId != 0U64 || left.viewIds.len != 0U64 || right.viewIds.len != 0U64 { return false }
-    if left.viewSources.len != 0U64 || right.viewSources.len != 0U64 || left.isSendable != right.isSendable || left.isDiverging != right.isDiverging { return false }
-    return arena.typeArgumentAt(index: left.args.start) == arena.typeArgumentAt(index: right.args.start)
 }
 
 pub fn indexedBufferEndpointMatches(target: CallTarget, operation: BufferIntrinsic) -> Bool {
