@@ -113,3 +113,10 @@ transactional preparation and correct failure precedence. The runtime helper
 currently retires old backing and publishes immediately, so issuing it on the
 live outer slot before the inner append is not a proof. No product change or
 copy reduction is claimed by this checkpoint.
+
+Specification history confirms that the static condition predates targeted
+exclusivity checks. Spec commit `91caae1e` retained the three static conditions
+and changed only the surrounding rule to permit runtime checks for inout
+exclusivity. That permission does not establish permission for a
+uniqueness-guarded optimization with a copy fallback. Keep the guarded plan
+pending a decision on the meaning of static proof for that path.
