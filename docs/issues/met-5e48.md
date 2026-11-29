@@ -95,3 +95,19 @@ Next link these verified edges into exact Get, Set and Append chains, verify the
 Array and Buffer owner/field identities and concrete ABI endpoints, and publish
 that bounded receipt to Access. An individual forwarding edge supplies no
 permission to elide a call.
+
+The indexed append call check now connects the selected access getter and
+setter and the parent append to their finalized Buffer Get, Set and Append
+intrinsics, respectively. It checks the standard Array's finalized unboxed
+Buffer field and verifies the Buffer's nominal declaration and exact element
+term across layout and call publication. Those sources can issue different
+arena IDs for the same Buffer instance. It consumes identity conversion facts
+on each edge. The real AOT nested receiver probe produced exactly one complete
+three-operation result and produced none with an unbound template session.
+The earlier forwarding shape and conversion controls still passed with frozen
+ac8fcfa6 and LLVM 22.
+
+The result describes the selected callees. The Access planner must next bind
+it to the saved key, payload and exclusive root, and publish the guarded
+operation with its original fallback and verified reservation. Neither
+executable preparation nor emitted code selects that alternative yet.

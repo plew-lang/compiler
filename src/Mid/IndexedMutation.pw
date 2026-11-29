@@ -1,0 +1,141 @@
+// Binds the selected Array access and parent append to their concrete Buffer
+// operations. This does not authorize a place. Access still owns the saved
+// evaluation, reservation, and stability proof for the specific occurrence.
+use ../Ir only { Arena, ArcClass, BufferIntrinsic, CallArgumentPassing, CallResolution, CallReceiverPassing, CallResultProjection, CallTarget, RuntimeIntrinsic, SemanticAccess }
+use ./Build only { MidFunctionTemplates }
+use ./Forwarding only { MidForwardedReceiver, concreteForwardingCall }
+use ./Ir only { MidCanonicalArena }
+
+pub struct MidIndexedAppendCalls {
+    // One-based final call resolution IDs.
+    pub val get: U64 = 0U64
+    pub val set: U64 = 0U64
+    pub val append: U64 = 0U64
+}
+pub impl MidIndexedAppendCalls { factory }
+
+fn indexedBufferField(arena: Arena, array: U64, declaration: U64) -> U64 {
+    if array == 0U64 || array >= arena.typeCount() || array >= arena.finalDestructionIds.count() || declaration == 0U64 { return 0U64 }
+    val term = arena.typeTermAt(index: array)
+    if !term.hasDecl || term.declOffset != declaration || term.args.len != 1U64 { return 0U64 }
+    val contract = arena.finalDestructionIds[array]
+    if contract == 0U64 || contract > arena.finalDestructions.count() { return 0U64 }
+    val layout = arena.finalDestructions[contract - 1U64]
+    if !layout.ready || layout.isUnique || layout.underlying != 0U64 || layout.fieldTypes.count() != 1U64 || layout.fieldBoxed.count() != 1U64 || layout.fieldBoxed[0U64] { return 0U64 }
+    val buffer = layout.fieldTypes[0U64]
+    if buffer == 0U64 || buffer >= arena.typeCount() || buffer >= arena.finalDestructionIds.count() { return 0U64 }
+    val bufferContract = arena.finalDestructionIds[buffer]
+    if bufferContract == 0U64 || bufferContract > arena.finalDestructions.count() { return 0U64 }
+    val storage = arena.finalDestructions[bufferContract - 1U64]
+    if !storage.ready || storage.isUnique { return 0U64 }
+    match storage.ownershipClass {
+        ArcClass.BufferLike(elem: val element) => {
+            if element == arena.typeArgumentAt(index: term.args.start) { return buffer }
+        }
+        _ => {}
+    }
+    return 0U64
+}
+
+// Buffer terms from layout and call publication may use distinct arena IDs.
+// The storage contract is already known to be BufferLike. Compare only the
+// closed nominal instance needed here, requiring the exact same element term.
+fn indexedBufferInstanceMatches(arena: Arena, expected: U64, actual: U64) -> Bool {
+    if expected == actual { return true }
+    if actual == 0U64 || actual >= arena.typeCount() { return false }
+    val left = arena.typeTermAt(index: expected)
+    val right = arena.typeTermAt(index: actual)
+    if !left.hasDecl || !right.hasDecl || left.declOffset != right.declOffset || left.args.len != 1U64 || right.args.len != 1U64 { return false }
+    if left.paramId != 0U64 || right.paramId != 0U64 || left.isAny || right.isAny || left.isRecord || right.isRecord || left.assocNameId != 0U64 || right.assocNameId != 0U64 { return false }
+    if left.viewExtId != 0U64 || right.viewExtId != 0U64 || left.viewIds.len != 0U64 || right.viewIds.len != 0U64 { return false }
+    if left.viewSources.len != 0U64 || right.viewSources.len != 0U64 || left.isSendable != right.isSendable || left.isDiverging != right.isDiverging { return false }
+    return arena.typeArgumentAt(index: left.args.start) == arena.typeArgumentAt(index: right.args.start)
+}
+
+fn indexedForwardingEdge(arena: Arena, mid: MidCanonicalArena, templates: MidFunctionTemplates, session: U64, selected: CallResolution, receiver: MidForwardedReceiver, arguments: U64, writes: Bool, returnsValue: Bool) -> U64 {
+    match selected.target { CallTarget.Direct => {} _ => { return 0U64 } }
+    if selected.callee >= arena.functionCount() || selected.calleeBodyId == 0U64 || selected.calleeBodyId > arena.bodyInstanceCount() { return 0U64 }
+    if arena.bodyInstanceAt(index: selected.calleeBodyId - 1U64).fnIdx != selected.callee { return 0U64 }
+    match selected.resultProjection { CallResultProjection.Identity => {} _ => { return 0U64 } }
+    match selected.receiverPassing {
+        CallReceiverPassing.Borrow => { if writes { return 0U64 } }
+        CallReceiverPassing.Inout => { if !writes { return 0U64 } }
+        _ => { return 0U64 }
+    }
+    if selected.interfaceEvidence != 0U64 || selected.parameterTypeRefs.len != arguments || selected.argumentPassings.len != arguments || selected.argumentConversions.len != arguments { return 0U64 }
+    if !arena.finalCallConversionsAreIdentity(conversions: selected.argumentConversions) { return 0U64 }
+    val passings = selected.argumentPassings
+    val count = arena.finalCalleeArgumentPassingCount()
+    if passings.start > count || passings.len > count - passings.start { return 0U64 }
+    for index in 0U64..<arguments {
+        match arena.finalCalleeArgumentPassingAt(passings: passings, index: index) {
+            CallArgumentPassing.Borrow => {}
+            _ => { return 0U64 }
+        }
+    }
+    val template = templates.preparedBody(function: selected.callee, session: session)
+    return concreteForwardingCall(arena: arena, mid: mid, template: template, bodyId: selected.calleeBodyId, receiver: receiver, arguments: arguments, writes: writes, returnsValue: returnsValue)
+}
+
+// Get has a wrapper that forwards the entire Array before projecting Buffer.
+// Set and Append project Buffer immediately. Each lookup uses the concrete
+// input selected by the previous edge rather than the lexical callee alone.
+fn indexedBufferEndpoint(arena: Arena, mid: MidCanonicalArena, templates: MidFunctionTemplates, session: U64, entry: CallResolution, buffer: U64, operation: BufferIntrinsic) -> U64 {
+    val reads = match operation { BufferIntrinsic.Get => { give true } _ => { give false } }
+    val arguments = match operation { BufferIntrinsic.Set => { give 2U64 } _ => { give 1U64 } }
+    mut val projectionOwner = entry
+    if reads {
+        val forward = indexedForwardingEdge(arena: arena, mid: mid, templates: templates, session: session, selected: entry, receiver: <MidForwardedReceiver.Whole />, arguments: arguments, writes: false, returnsValue: true)
+        if forward == 0U64 { return 0U64 }
+        projectionOwner = arena.finalCalleeAt(index: forward - 1U64)
+        if projectionOwner.receiverSignatureTypeRef != entry.receiverSignatureTypeRef || projectionOwner.resultTypeRef != entry.resultTypeRef { return 0U64 }
+    }
+    val projected = indexedForwardingEdge(arena: arena, mid: mid, templates: templates, session: session, selected: projectionOwner, receiver: <MidForwardedReceiver.Field index=0U64 />, arguments: arguments, writes: !reads, returnsValue: reads)
+    if projected == 0U64 { return 0U64 }
+    val bufferCall = arena.finalCalleeAt(index: projected - 1U64)
+    if !indexedBufferInstanceMatches(arena: arena, expected: buffer, actual: bufferCall.receiverSignatureTypeRef) { return 0U64 }
+    val terminal = indexedForwardingEdge(arena: arena, mid: mid, templates: templates, session: session, selected: bufferCall, receiver: <MidForwardedReceiver.FirstArgument />, arguments: arguments, writes: !reads, returnsValue: reads)
+    if terminal == 0U64 { return 0U64 }
+    val intrinsic = arena.finalCalleeAt(index: terminal - 1U64)
+    if intrinsic.parameterTypeRefs.len != arguments + 1U64 || !indexedBufferInstanceMatches(arena: arena, expected: buffer, actual: arena.finalCalleeParameterTypeAt(types: intrinsic.parameterTypeRefs, index: 0U64)) { return 0U64 }
+    if reads {
+        if bufferCall.resultTypeRef != entry.resultTypeRef || intrinsic.resultTypeRef != entry.resultTypeRef { return 0U64 }
+    } else if !arena.callableResultIsUnit(ref: entry.resultTypeRef) { return 0U64 }
+    match intrinsic.target {
+        CallTarget.RuntimeIntrinsic(intrinsic: val operationTarget) => {
+            match operationTarget {
+                RuntimeIntrinsic.Buffer(intrinsic: val kind) => {
+                    match operation {
+                        BufferIntrinsic.Get => { match kind { BufferIntrinsic.Get => { return terminal } _ => {} } }
+                        BufferIntrinsic.Set => { match kind { BufferIntrinsic.Set => { return terminal } _ => {} } }
+                        BufferIntrinsic.Append => { match kind { BufferIntrinsic.Append => { return terminal } _ => {} } }
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+    return 0U64
+}
+
+pub fn indexedAppendCalls(arena: Arena, mid: MidCanonicalArena, templates: MidFunctionTemplates, session: U64, arrayDeclaration: U64, access: SemanticAccess) -> MidIndexedAppendCalls {
+    val count = arena.finalCalleeCount()
+    if !access.write || access.nestedCandidate != 0U64 || access.readResolution >= count || access.writeResolution >= count || access.parentResolution >= count { return <MidIndexedAppendCalls /> }
+    val get = arena.finalCalleeAt(index: access.readResolution)
+    val set = arena.finalCalleeAt(index: access.writeResolution)
+    val append = arena.finalCalleeAt(index: access.parentResolution)
+    if get.bodyId != access.bodyId || set.bodyId != access.bodyId || append.bodyId != access.bodyId { return <MidIndexedAppendCalls /> }
+    if get.receiverSignatureTypeRef != set.receiverSignatureTypeRef || get.resultTypeRef != access.valueTerm || append.receiverSignatureTypeRef != access.accessTerm { return <MidIndexedAppendCalls /> }
+    val outer = indexedBufferField(arena: arena, array: get.receiverSignatureTypeRef, declaration: arrayDeclaration)
+    val inner = indexedBufferField(arena: arena, array: append.receiverSignatureTypeRef, declaration: arrayDeclaration)
+    if outer == 0U64 || inner == 0U64 { return <MidIndexedAppendCalls /> }
+    val getTerminal = indexedBufferEndpoint(arena: arena, mid: mid, templates: templates, session: session, entry: get, buffer: outer, operation: <BufferIntrinsic.Get />)
+    if getTerminal == 0U64 { return <MidIndexedAppendCalls /> }
+    val setTerminal = indexedBufferEndpoint(arena: arena, mid: mid, templates: templates, session: session, entry: set, buffer: outer, operation: <BufferIntrinsic.Set />)
+    if setTerminal == 0U64 { return <MidIndexedAppendCalls /> }
+    val appendTerminal = indexedBufferEndpoint(arena: arena, mid: mid, templates: templates, session: session, entry: append, buffer: inner, operation: <BufferIntrinsic.Append />)
+    if appendTerminal == 0U64 { return <MidIndexedAppendCalls /> }
+    return <MidIndexedAppendCalls get=getTerminal set=setTerminal append=appendTerminal />
+}
