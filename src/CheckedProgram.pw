@@ -1,7 +1,7 @@
 // A whole-target static-check result owns the exact compiler snapshot it proves.
 // No public factory or mutable arena accessor can attach it to another input.
 use ./Frontend only { Comp, FrontendInput, FrontendOptions, openFrontendForRequests, completeFrontendDeclarations, traceFinalCallableStart, traceFinalCallableFinish, FinalBodyRequests, FinalDependencies, FinalizationPublication }
-use ./Ir only { StaticConformanceProof, BodyOrigin, InstanceEnvironment, CallSiteKey, CheckedLocalStorageRequest, SourceBindingOrigin }
+use ./Ir only { StaticConformanceProof, BodyOrigin, InstanceEnvironment, CheckedLocalStorageRequest, SourceBindingOrigin }
 use ./Backend only { LlvmLoweringResult, LlvmTargetDescription, lowerRequestedLlvm, lowerGlobalStorageLlvm, lowerCallableDeclarationsLlvm }
 use ./SourceAccess only { SourceAccess }
 use ./Diag only { CompileDiagnostic, DiagnosticLocation, FailureDomain }
@@ -437,7 +437,7 @@ impl CompilerSession {
                 if term.tag == 4U64 {
                     val target = self.compiler.mid.callTargets[term.callTarget - 1U64]
                     if target.tag == 1U64 && target.originKind == 1U64 {
-                        val key = <CallSiteKey ownerFnIdx=target.ownerFnIdx originKind=target.originKind originStart=target.originStart originEnd=target.originEnd originSerial=target.originSerial slot=target.slot />
+                        val key = target.templateSite()
                         val template = self.compiler.callTemplateIndex(siteKey: key)
                         if template >= self.compiler.callTemplateCount() {
                             return <Result.Err error=self.compiler.diagnosticAt(offset: key.originStart, msg: "internal error: reached Mid call has no checked template", failureDomain: <FailureDomain.Internal />) />

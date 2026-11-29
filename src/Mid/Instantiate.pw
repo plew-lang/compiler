@@ -785,7 +785,7 @@ fn instantiateCanonicalCallTarget(c: inout Comp, targetId: U64, bodyId: U64, err
         }
         2U64 => { c.mid.callTargets.append(<MidCallTargetNode tag=2U64 resolution=source.resolution />) }
         1U64 => {
-            val site: CallSiteKey = <CallSiteKey ownerFnIdx=source.ownerFnIdx originKind=source.originKind originStart=source.originStart originEnd=source.originEnd originSerial=source.originSerial slot=source.slot />
+            val site: CallSiteKey = source.templateSite()
             val resolution: U64 = c.arena.finalCalleeIndexForKey(bodyId: bodyId, siteKey: site)
             if resolution >= c.arena.finalCalleeCount() {
                 if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingCallResolution /> }
@@ -932,7 +932,7 @@ fn canonicalCallResolution(arena: Arena, mid: MidCanonicalArena, terminator: Mid
             return target.resolution + 1U64
         }
         1U64 => {
-            val site: CallSiteKey = <CallSiteKey ownerFnIdx=target.ownerFnIdx originKind=target.originKind originStart=target.originStart originEnd=target.originEnd originSerial=target.originSerial slot=target.slot />
+            val site: CallSiteKey = target.templateSite()
             val resolution: U64 = arena.finalCalleeIndexForKey(bodyId: bodyId, siteKey: site)
             if resolution >= arena.finalCalleeCount() { return 0U64 }
             return resolution + 1U64

@@ -3,7 +3,7 @@
 // remain explicit obligations for instance analysis or dynamic enforcement.
 use ../Frontend only { Comp, tracePhase }
 use ../Diag only { CompileDiagnostic, FailureDomain }
-use ../Ir only { CallSiteKey, CallTemplateKind }
+use ../Ir only { CallTemplateKind }
 use ./Build only { MidFunctionTemplates, MidBuildError, MidBodyBuild, ensureParametricMidClosureBody }
 use ./Ir only { MidTerminatorNode, MidCanonicalBody }
 use ./Prepare only { MidParametricBody }
@@ -131,7 +131,7 @@ impl DeclarationAccessState {
                         // A missing or unfinished selection is a broken frontend
                         // contract, not an unknown but valid runtime effect.
                         if target.tag != 1U64 { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
-                        val key = <CallSiteKey ownerFnIdx=target.ownerFnIdx originKind=target.originKind originStart=target.originStart originEnd=target.originEnd originSerial=target.originSerial slot=target.slot />
+                        val key = target.templateSite()
                         val template = c.callTemplateIndex(siteKey: key)
                         if template >= c.callTemplateCount() { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
                         match c.callTemplateAt(index: template).kind {

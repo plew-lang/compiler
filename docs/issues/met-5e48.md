@@ -49,3 +49,19 @@ existing append and snapshot controls.
 Next, recognize the forwarding shape on these immutable templates and resolve
 its edge via the normal final call occurrence lookup. The reader alone certifies
 no accessor, append, optimization or performance result.
+
+A fixed-carrier native probe of `mid_access_nested_field_receiver.pw` observed
+the prepared templates and concrete call occurrences after AOT callable
+closure. Array index/get and Buffer get each had one call followed by an
+assignment forwarding the result, scope exits and a value return. Array
+indexSet/append and Buffer set/append had one call followed only by scope
+exits and a Unit return. The concrete edges reached the selected Buffer
+intrinsics through the ordinary wrappers. Distinct concrete get instances
+shared one lexical body and had different downstream body IDs, so the
+certificate must bind each edge to its concrete instance as well as its
+template. The probe used the same checked-function template reader as the
+planned producer. Common Mid call-site extraction now lives on the canonical
+call-target row and is reused by declaration access, dependency closure and
+instantiation. A shape observation or occurrence alone is not a certificate.
+The next increment must check exact receiver, parameter and result forwarding
+and reject any unrecognized statement, edge, projection, or conversion.

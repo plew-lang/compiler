@@ -186,7 +186,16 @@ pub struct MidCallTargetNode {
     // FinalTryResolution during instantiation.
     pub val exprId: U64 = 0U64
 }
-pub impl MidCallTargetNode { factory }
+pub impl MidCallTargetNode {
+    factory
+
+    // Callers select the Template variant before reading its occurrence.
+    fn templateSite() -> CallSiteKey {
+        return <CallSiteKey ownerFnIdx=self.ownerFnIdx originKind=self.originKind
+            originStart=self.originStart originEnd=self.originEnd
+            originSerial=self.originSerial slot=self.slot />
+    }
+}
 
 // `tag` is 1=None, 2=Value. `operand` is a one-based canonical operand ID.
 pub struct MidCallReceiverNode {

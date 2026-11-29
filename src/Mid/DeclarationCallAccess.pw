@@ -34,7 +34,7 @@ pub fn findDeclarationCallAccess(c: inout Comp, canonical: MidCanonicalBody) -> 
             if term.tag == 4U64 && declarationCallHasStorageArguments(c: c, term: term) {
                 val target = c.mid.callTargets[term.callTarget - 1U64]
                 mut val receiverTag = 0U64
-                val key = <CallSiteKey ownerFnIdx=target.ownerFnIdx originKind=target.originKind originStart=target.originStart originEnd=target.originEnd originSerial=target.originSerial slot=target.slot />
+                val key = target.templateSite()
                 if target.tag == 1U64 {
                     val template = c.callTemplateIndex(siteKey: key)
                     if template < c.callTemplateCount() {
