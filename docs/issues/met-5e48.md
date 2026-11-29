@@ -141,3 +141,10 @@ standard private fixture passed, including malformed absent plan and missing
 fallback edge controls. Executable admission deliberately still rejects these
 operations. Wire their dominating guard, storage/ownership checks and LLVM
 implementation before enabling the new CFG in normal preparation.
+
+The access-scope verifier now pairs every direct append with a same-plan
+success edge and rejects any other entry, including a direct loop or entry
+from the fallback. The direct block has no intervening statements. The
+private regression reproduced the missing check before the change and passed
+after it. The ordinary Mid verifier still blocks execution of the new
+operations until their types, access authority and ownership are validated.

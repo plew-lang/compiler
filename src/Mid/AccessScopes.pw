@@ -63,16 +63,21 @@ fn scopeWritebackValid(arena: MidCanonicalArena, body: MidBodyNode, parent: MidT
 
 pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode) -> Bool {
     mut val hasScopes = false
+    mut val guards = 0U64
+    mut val directAppends = 0U64
     mut val index = 0U64
     while index < body.blocks.len {
         val term = arena.terminators[arena.blocks[body.blocks.start + index].terminator - 1U64]
+        if term.tag == 13U64 { guards += 1U64 }
+        if term.tag == 14U64 { directAppends += 1U64 }
         if term.accessScope != 0U64 || term.accessScopeRole != 0U64 {
             if term.tag != 4U64 || term.accessScope == 0U64 || term.accessScope > body.blocks.len || term.accessScopeRole == 0U64 || term.accessScopeRole > 3U64 { return false }
             hasScopes = true
         }
         index += 1U64
     }
-    if !hasScopes { return true }
+    if guards != directAppends { return false }
+    if !hasScopes && guards == 0U64 { return true }
     mut val incoming: Array[U64] = []
     mut val owners: Array[U64] = []
     index = 0U64
@@ -94,6 +99,12 @@ pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode
     index = 0U64
     while index < body.blocks.len {
         val term = arena.terminators[arena.blocks[body.blocks.start + index].terminator - 1U64]
+        if term.tag == 13U64 {
+            if term.target == body.entry || incoming[term.target] != 1U64 { return false }
+            val block = arena.blocks[body.blocks.start + term.target]
+            val append = arena.terminators[block.terminator - 1U64]
+            if append.tag != 14U64 || append.guardedAppend != term.guardedAppend || block.statements.len != 0U64 { return false }
+        }
         if term.accessScopeRole == 1U64 {
             val scope = index + 1U64
             if term.accessScope != scope || owners[index] != 0U64 { return false }

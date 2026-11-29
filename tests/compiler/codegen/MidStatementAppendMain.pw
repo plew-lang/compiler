@@ -1,4 +1,5 @@
 use ./Ir only { MidGuardedAppendNode, MidTerminatorNode, MidBodyNode, MidBlockNode, MidPlaceNode, MidOperandNode }
+use ./AccessScopes only { canonicalMidAccessScopesValid }
 // Injected into Mid/Build: test the private draft append protocol.
 fn checkIndependentStatementSnapshots() {
     mut val state = <MidBuildState.initial sourceFunction=99U64 />
@@ -53,6 +54,7 @@ fn checkGuardedAppendStructure() {
         guardedAppends=[<MidGuardedAppendNode bodyInstance=4U64 accessId=2U64 containerPlace=1U64 key=1U64 payload=2U64 get=3U64 set=4U64 append=5U64 />]
         terminators=[guard, append, <MidTerminatorNode tag=5U64 />] />
     if !arena.isWellFormed(body: body) { panic("valid guarded append shape was rejected") }
+    if !canonicalMidAccessScopesValid(arena: arena, body: arena.bodies[0U64]) { panic("valid guard edge was rejected") }
     if guard.successorCount() != 2U64 || arena.successorAt(term: guard, index: 1U64) != 2U64 || append.successorCount() != 1U64 || arena.successorAt(term: append, index: 0U64) != 2U64 {
         panic("guarded append successors were lost")
     }
@@ -62,6 +64,14 @@ fn checkGuardedAppendStructure() {
     arena.terminators[0U64] = <MidTerminatorNode tag=13U64 guardedAppend=1U64 target=1U64 otherwise=1U64 />
     if arena.isWellFormed(body: body) { panic("guard lost its fallback edge") }
     arena.terminators[0U64] = guard
+    arena.terminators[2U64] = <MidTerminatorNode tag=2U64 target=1U64 />
+    if canonicalMidAccessScopesValid(arena: arena, body: arena.bodies[0U64]) { panic("append accepted entry from fallback") }
+    arena.terminators[2U64] = <MidTerminatorNode tag=5U64 />
+    arena.terminators[0U64] = <MidTerminatorNode tag=13U64 guardedAppend=1U64 target=2U64 otherwise=1U64 />
+    if canonicalMidAccessScopesValid(arena: arena, body: arena.bodies[0U64]) { panic("append accepted entry from false edge") }
+    arena.terminators[0U64] = guard
+    arena.terminators[1U64] = <MidTerminatorNode tag=14U64 guardedAppend=1U64 target=1U64 />
+    if canonicalMidAccessScopesValid(arena: arena, body: arena.bodies[0U64]) { panic("append accepted a loop bypassing the guard") }
     arena.terminators[1U64] = <MidTerminatorNode tag=14U64 guardedAppend=2U64 target=2U64 />
     if arena.isWellFormed(body: body) { panic("append accepted absent proof storage") }
 }
