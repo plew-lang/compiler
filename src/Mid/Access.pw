@@ -6,6 +6,8 @@ use ../Frontend only { Comp }
 use ../Ir only { Expr, SemanticAccess, SemanticAccessInput, CallResolution, CallReceiverPassing, CallArgumentPassing }
 use ../Diag only { eprintU64 }
 use @Std/Io only { eprint }
+use ./Build only { MidFunctionTemplates }
+use ./IndexedMutation only { MidIndexedAppendCalls, indexedAppendCalls }
 use ./Ir only { MidCanonicalArena, MidRange, MidBodyNode, MidBlockNode, MidPlaceNode, MidProjectionNode, MidOperandNode, MidCallTargetNode, MidCallReceiverNode, MidStatementNode, MidRvalueNode, MidTerminatorNode, MidSwitchCase, MidCanonicalBody, MidTerminator, MidLocalDecl, MidBody, canonicalMidBorrowPlace, canonicalMidMovePlace }
 
 pub enum MidAccessError {
@@ -1049,4 +1051,88 @@ pub fn elaborateCanonicalMidAccesses(c: inout Comp, canonical: MidCanonicalBody)
     c.mid.bodies.append(<MidBodyNode bodyInstance=body.bodyInstance sourceFunction=body.sourceFunction locals=<MidRange start=localStart len=c.mid.locals.count() - localStart /> scopes=<MidRange start=scopeStart len=body.scopes.len /> blocks=<MidRange start=blockStart len=c.mid.blocks.count() - blockStart /> entry=canonicalAccessRemapTarget(layout: layout, target: body.entry) />)
     if !c.mid.isWellFormed(body: result) { return <MidCanonicalAccessElaboration error=<MidAccessError.InvalidAccessChain /> /> }
     return <MidCanonicalAccessElaboration body=result />
+}
+
+// The guard and direct mutation share the actual saved input identities with
+// the ordinary expansion. No address or writable capability is published here.
+pub struct MidGuardedAppendInputs {
+    pub val calls: MidIndexedAppendCalls
+    pub val accessId: U64 = 0U64
+    pub val containerLocal: U64 = 0U64
+    pub val keyLocal: U64 = 0U64
+    pub val hasKeyLocal: Bool = false
+    pub val payload: U64 = 0U64
+}
+pub impl MidGuardedAppendInputs { factory }
+
+fn guardedAppendOrdinaryRoot(arena: MidCanonicalArena, body: MidBodyNode, placeId: U64) -> Bool {
+    if placeId == 0U64 || placeId > arena.places.count() { return false }
+    val place = arena.places[placeId - 1U64]
+    if place.rootTag != 1U64 || place.projections.len != 0U64 || place.local >= body.locals.len { return false }
+    val local = arena.locals[body.locals.start + place.local]
+    return !local.isBorrowed && !local.isCaptureCell && !local.isDropFlag && !local.isReturnPlace
+}
+
+fn guardedAppendRecipeRoot(c: Comp, inputId: U64, budget: U64) -> U64 {
+    mut val current = inputId
+    mut val remaining = budget
+    while remaining > 0U64 && current != 0U64 && current <= c.arena.semanticAccessInputs.count() {
+        val part = c.arena.semanticAccessInputs[current - 1U64]
+        if part.tag == 1U64 { return part.declarationTarget }
+        if part.tag != 3U64 || part.fieldIsBoxed { return 0U64 }
+        current = part.base
+        remaining -= 1U64
+    }
+    return 0U64
+}
+
+pub fn guardedAppendInputs(c: Comp, body: MidBodyNode, term: MidTerminatorNode, templates: MidFunctionTemplates) -> MidGuardedAppendInputs {
+    val absent = <MidGuardedAppendInputs calls=<MidIndexedAppendCalls /> />
+    if canonicalAccessMarkerCount(arena: c.mid, term: term) != 1U64 || term.args.len != 1U64 { return absent }
+    val site = canonicalAccessSite(c: c, body: body, term: term)
+    if site.role != 1U64 || site.chainLen != 1U64 { return absent }
+    val accessId = canonicalAccessChainAt(c: c, body: body, site: site, stage: 0U64)
+    if accessId == 0U64 || accessId > c.arena.semanticAccesses.count() { return absent }
+    val access = c.arena.semanticAccesses[accessId - 1U64]
+    if access.accessInput == 0U64 || access.accessInput > c.arena.semanticAccessInputs.count() { return absent }
+    val field = c.arena.semanticAccessInputs[access.accessInput - 1U64]
+    if field.tag != 3U64 || field.fieldIsBoxed || field.base == 0U64 || field.base > c.arena.semanticAccessInputs.count() || c.arena.semanticAccessInputs[field.base - 1U64].tag != 4U64 { return absent }
+
+    val receiver = c.mid.callReceivers[term.callReceiver - 1U64]
+    val marker = c.mid.operands[receiver.operand - 1U64]
+    if !guardedAppendOrdinaryRoot(arena: c.mid, body: body, placeId: marker.accessOwner) { return absent }
+    val owner = c.mid.places[marker.accessOwner - 1U64].local
+    val ownerLocal = c.mid.locals[body.locals.start + owner]
+    if ownerLocal.isParameter && !ownerLocal.isInout { return absent }
+    val root = guardedAppendRecipeRoot(c: c, inputId: access.baseInput, budget: c.arena.semanticAccessInputs.count())
+    if root == 0U64 || ownerLocal.sourceNameStart != root { return absent }
+
+    val payload = c.mid.callArguments[term.args.start]
+    if payload == 0U64 || payload > c.mid.operands.count() { return absent }
+    val value = c.mid.operands[payload - 1U64]
+    if value.tag == 3U64 && value.capability == 1U64 && !value.borrowsStorage && value.accessPlace == 0U64 {
+        if !guardedAppendOrdinaryRoot(arena: c.mid, body: body, placeId: value.place) || c.mid.places[value.place - 1U64].local == owner { return absent }
+    } else if value.tag < 5U64 || value.tag > 7U64 { return absent }
+
+    if access.keyInput == 0U64 || access.keyInput > c.arena.semanticAccessInputs.count() { return absent }
+    val key = c.arena.semanticAccessInputs[access.keyInput - 1U64]
+    mut val keyLocal = 0U64
+    mut val hasKeyLocal = false
+    if key.tag == 8U64 {
+        for index in 0U64..<site.preparedInputs.len {
+            val local = site.preparedInputs.start + index
+            if local >= body.locals.len { return absent }
+            val declaration = c.mid.locals[body.locals.start + local]
+            if declaration.preparedExpr == key.sourceExpr + 1U64 {
+                if hasKeyLocal || declaration.isCaptureCell || declaration.isInout || declaration.isBorrowed { return absent }
+                keyLocal = local
+                hasKeyLocal = true
+            }
+        }
+        if !hasKeyLocal { return absent }
+    } else if key.tag != 2U64 || key.integerNegative || key.integerBool { return absent }
+
+    val calls = indexedAppendCalls(arena: c.arena, mid: c.mid, templates: templates, session: c.sourceFactSession(), arrayDeclaration: c.langArrayDeclOffset, access: access)
+    if calls.append == 0U64 { return absent }
+    return <MidGuardedAppendInputs calls=calls accessId=accessId containerLocal=owner keyLocal=keyLocal hasKeyLocal=hasKeyLocal payload=payload />
 }

@@ -111,3 +111,17 @@ The result describes the selected callees. The Access planner must next bind
 it to the saved key, payload and exclusive root, and publish the guarded
 operation with its original fallback and verified reservation. Neither
 executable preparation nor emitted code selects that alternative yet.
+
+Access now binds the three-operation result to one checked receiver Access
+marker, a local or incoming inout root with physical fields, the saved index
+and a nonconsuming payload independent of that root. The plan returns these
+identities without changing CFG or emitting a raw address. It rejects complex
+index recipes, captured or global storage roots, boxed paths, multiple access
+markers and unknown template sessions. On the instantiated nested receiver
+fixture, the fixed-carrier native probe returned one bound plan and none with
+an empty template cache, keeping the earlier exact call and conversion
+controls.
+
+The plan still needs a guarded terminator and the corresponding verifier,
+ownership-flow and LLVM consumers. Preserve the existing linear writeback
+scope on the shared path and the original reservation on the direct path.
