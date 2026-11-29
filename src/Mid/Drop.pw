@@ -819,6 +819,8 @@ fn canonicalMidCopyIdentityTerminator(arena: inout MidCanonicalArena, terminator
         // Ownership analysis needs their CFG edges, not their concrete tags.
         11U64 => { arena.terminators.append(term) }
         12U64 => { arena.terminators.append(term) }
+        13U64 => { arena.terminators.append(term) }
+        14U64 => { arena.terminators.append(term) }
         _ => { return 0U64 }
     }
     return arena.terminators.count()

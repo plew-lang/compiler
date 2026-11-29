@@ -125,3 +125,19 @@ controls.
 The plan still needs a guarded terminator and the corresponding verifier,
 ownership-flow and LLVM consumers. Preserve the existing linear writeback
 scope on the shared path and the original reservation on the direct path.
+
+Access can now publish the proposed CFG in an explicit preparation probe. The
+guard has two successors. Its unique edge goes to a separate direct append
+terminator and then the original continuation. Its other edge goes to the
+existing getter, parent call and setter path. Keeping the direct operation
+separate avoids edge-dependent destination initialization. Both operations
+reference one canonical row holding the original access, enclosing storage,
+key, payload and selected intrinsic chain. Shared structural readers enumerate
+the edges and value operands. The drop clone preserves both terminators.
+
+The fixed-carrier native probe observed one such paired CFG on the real nested
+receiver and verified that the fallback still calls the selected getter. The
+standard private fixture passed, including malformed absent plan and missing
+fallback edge controls. Executable admission deliberately still rejects these
+operations. Wire their dominating guard, storage/ownership checks and LLVM
+implementation before enabling the new CFG in normal preparation.

@@ -57,27 +57,28 @@ pub impl MidStatementNode {
 }
 
 pub impl MidTerminatorNode {
-    fn hasKnownOpcode() -> Bool { return self.tag >= 1U64 && self.tag <= 12U64 }
+    fn hasKnownOpcode() -> Bool { return self.tag >= 1U64 && self.tag <= 14U64 }
+    fn isGuardedAppend() -> Bool { return self.tag == 13U64 || self.tag == 14U64 }
     fn isParametricOnly() -> Bool { return self.tag == 1U64 || self.tag == 11U64 || self.tag == 12U64 }
     fn successorCount() -> U64 {
         if !self.hasKnownOpcode() { panic "unknown Mid terminator opcode" }
-        if self.tag == 2U64 || self.tag == 4U64 || self.tag == 10U64 { return 1U64 }
+        if self.tag == 2U64 || self.tag == 4U64 || self.tag == 10U64 || self.tag == 14U64 { return 1U64 }
         if self.tag == 3U64 { return self.cases.len + 1U64 }
-        if self.tag == 11U64 || self.tag == 12U64 { return 2U64 }
+        if self.tag == 11U64 || self.tag == 12U64 || self.tag == 13U64 { return 2U64 }
         return 0U64
     }
 }
 
 pub impl MidCanonicalArena {
     fn successorAt(term: MidTerminatorNode, index: U64) -> U64 {
-        if term.tag == 2U64 || term.tag == 4U64 {
+        if term.tag == 2U64 || term.tag == 4U64 || term.tag == 14U64 {
             if index == 0U64 { return term.target }
         } else if term.tag == 10U64 {
             if index == 0U64 { return term.resume }
         } else if term.tag == 3U64 {
             if index < term.cases.len { return self.switchCases[term.cases.start + index].target }
             if index == term.cases.len { return term.otherwise }
-        } else if term.tag == 11U64 || term.tag == 12U64 {
+        } else if term.tag == 11U64 || term.tag == 12U64 || term.tag == 13U64 {
             if index == 0U64 { return term.target }
             if index == 1U64 { return term.otherwise }
         }
@@ -108,6 +109,8 @@ pub impl MidCanonicalArena {
     // Switch/branch discriminant, return/panic/suspend value, call receiver,
     // then call arguments. Ordinary canonical rows use exactly one prefix.
     fn terminatorOperandCount(term: MidTerminatorNode) -> U64 {
+        if term.tag == 13U64 { return 1U64 }
+        if term.tag == 14U64 { return 2U64 }
         mut val count = term.args.len
         if term.discriminant != 0U64 { count += 1U64 }
         if term.value != 0U64 { count += 1U64 }
@@ -116,6 +119,12 @@ pub impl MidCanonicalArena {
     }
 
     fn terminatorOperandAt(term: MidTerminatorNode, index: U64) -> U64 {
+        if term.isGuardedAppend() {
+            val plan = self.guardedAppends[term.guardedAppend - 1U64]
+            if index == 0U64 { return plan.key }
+            if index == 1U64 && term.tag == 14U64 { return plan.payload }
+            panic "Mid guarded append operand index out of bounds"
+        }
         mut val argument = index
         if term.discriminant != 0U64 {
             if argument == 0U64 { return term.discriminant }

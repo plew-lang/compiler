@@ -1108,6 +1108,9 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
         if block.terminator == 0U64 || block.terminator > c.mid.terminators.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
         val term: MidTerminatorNode = c.mid.terminators[block.terminator - 1U64]
         if term.accessScope != 0U64 || term.accessScopeRole != 0U64 { hasAccessScopes = true }
+        // The recognized structural form grants no executable admission
+        // until the access proof and ownership consumers are installed.
+        if term.isGuardedAppend() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
         if executable && !canonicalMidTerminatorTypesMatch(c: inout c, body: body, term: term) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
         if term.tag == 2U64 && !canonicalMidTargetIsValid(body: body, target: term.target) { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
         if term.tag == 3U64 {

@@ -231,7 +231,25 @@ pub struct MidStatementNode {
 }
 pub impl MidStatementNode { factory }
 
+// A guarded append preserves the source access identity and selected chain.
+// The two operations refer to this immutable row. No projected address is
+// stored in Mid, and the guard's true edge only authorizes the paired append.
+pub struct MidGuardedAppendNode {
+    pub val bodyInstance: U64
+    pub val accessId: U64
+    pub val containerPlace: U64
+    pub val key: U64
+    pub val payload: U64
+    pub val get: U64
+    pub val set: U64
+    pub val append: U64
+}
+pub impl MidGuardedAppendNode { factory }
+
 pub struct MidTerminatorNode {
+    // 13 tests uniqueness; 14 performs the paired scoped append.
+    // Both use a one-based row in MidCanonicalArena.guardedAppends.
+    pub val guardedAppend: U64 = 0U64
     // One-based owner block of an elaborated get-modify-set access.
     // 1 begins the call reservation, 2 delegates a writeback, 3 ends it
     // after the final writeback call. Zero is an ordinary call.
@@ -290,6 +308,7 @@ pub struct MidCanonicalArena {
     pub mut val statements: Array[MidStatementNode] = []
     pub mut val enumDestinations: Array[MidEnumDestinationNode] = []
     pub mut val terminators: Array[MidTerminatorNode] = []
+    pub mut val guardedAppends: Array[MidGuardedAppendNode] = []
     pub mut val places: Array[MidPlaceNode] = []
     pub mut val projections: Array[MidProjectionNode] = []
     pub mut val operands: Array[MidOperandNode] = []
@@ -1283,6 +1302,23 @@ fn midCanonicalRvalueIsWellFormed(arena: MidCanonicalArena, rvalue: U64) -> Bool
     return node.tag >= 1U64 && node.tag <= 15U64
 }
 
+// Structural admission only. Execution additionally requires a verified
+// dominating guard, authority over the place and the certified access chain.
+fn midGuardedAppendIsWellFormed(arena: MidCanonicalArena, body: MidBodyNode, term: MidTerminatorNode) -> Bool {
+    if term.guardedAppend == 0U64 || term.guardedAppend > arena.guardedAppends.count() || term.target >= body.blocks.len { return false }
+    if term.accessScope != 0U64 || term.accessScopeRole != 0U64 || term.callTarget != 0U64 || term.callReceiver != 0U64 { return false }
+    if term.cases.len != 0U64 || term.args.len != 0U64 || term.discriminant != 0U64 || term.value != 0U64 || term.state != 0U64 || term.resume != 0U64 || term.exprId != 0U64 { return false }
+    if term.tag == 13U64 && (term.otherwise >= body.blocks.len || term.otherwise == term.target || term.destination != 0U64) { return false }
+    if term.tag == 14U64 && term.otherwise != 0U64 { return false }
+    val plan = arena.guardedAppends[term.guardedAppend - 1U64]
+    if body.bodyInstance == 0U64 || plan.bodyInstance != body.bodyInstance || plan.accessId == 0U64 || plan.get == 0U64 || plan.set == 0U64 || plan.append == 0U64 { return false }
+    if !midCanonicalPlaceIsWellFormed(arena: arena, place: plan.containerPlace) { return false }
+    val container = arena.places[plan.containerPlace - 1U64]
+    return container.rootTag == 1U64 && container.local < body.locals.len &&
+        midCanonicalOperandIsWellFormed(arena: arena, operand: plan.key) &&
+        midCanonicalOperandIsWellFormed(arena: arena, operand: plan.payload)
+}
+
 pub fn canonicalMidBodyIsWellFormed(arena: MidCanonicalArena, body: MidCanonicalBody) -> Bool {
     if body.body == 0U64 || body.body > arena.bodies.count() { return false }
     val node: MidBodyNode = arena.bodies[body.body - 1U64]
@@ -1330,6 +1366,9 @@ pub fn canonicalMidBodyIsWellFormed(arena: MidCanonicalArena, body: MidCanonical
         }
         val terminator: MidTerminatorNode = arena.terminators[block.terminator - 1U64]
         if !terminator.hasKnownOpcode() { return false }
+        if terminator.isGuardedAppend() {
+            if !midGuardedAppendIsWellFormed(arena: arena, body: node, term: terminator) { return false }
+        } else if terminator.guardedAppend != 0U64 { return false }
         if terminator.discriminant != 0U64 && !midCanonicalOperandIsWellFormed(arena: arena, operand: terminator.discriminant) { return false }
         if terminator.value != 0U64 && !midCanonicalOperandIsWellFormed(arena: arena, operand: terminator.value) { return false }
         if !midRangeFits(range: terminator.cases, count: arena.switchCases.count()) || !midRangeFits(range: terminator.args, count: arena.callArguments.count()) { return false }
@@ -1348,7 +1387,7 @@ pub fn canonicalMidBodyIsWellFormed(arena: MidCanonicalArena, body: MidCanonical
         }
         if terminator.tag == 11U64 || terminator.tag == 12U64 {
             if !midCanonicalOperandIsWellFormed(arena: arena, operand: terminator.discriminant) || terminator.target >= node.blocks.len || terminator.otherwise >= node.blocks.len { return false }
-        } else if terminator.tag < 1U64 || terminator.tag > 10U64 { return false }
+        }
         blockI = blockI + 1U64
     }
     return true
