@@ -4,9 +4,10 @@
 use @Std/Io only { eprint }
 use ../Diag only { eprintU64 }
 use ../Frontend only { Comp }
-use ../Ir only { InstanceEnvironment, CallReceiverPassing, CallArgumentPassing, CallTarget }
+use ../Ir only { InstanceEnvironment, CallReceiverPassing, CallArgumentPassing, CallTarget, BufferIntrinsic }
 use @Plew/Syntax only { rangeEquals }
 use ./Ir only { MidCanonicalArena, MidBodyNode, MidPlaceNode, MidRvalueNode, MidStatementNode, MidTerminatorNode }
+use ./IndexedBuffer only { indexedBufferField, indexedBufferInstanceMatches, indexedBufferEndpointMatches }
 
 // Removing outer facets must not erase views inside generic arguments or
 // change nominal identity. This check is separate from conversion selection.
@@ -233,6 +234,58 @@ pub fn canonicalMidGlobalSnapshotReceiverMatches(arena: MidCanonicalArena, body:
     return matchingOrigin && local.homeStability.key() == 2U64 && !local.isUnique && !local.isParameter && !local.isBorrowed && !local.isInout && !local.isCaptureCell && !local.ownsAtEntry && !local.isReturnPlace && !local.isDropFlag
 }
 
+// Verify the concrete storage and intrinsic signatures carried by the plan.
+// The authority to update this occurrence is checked separately from types.
+fn midGuardedAppendTypesMatch(c: inout Comp, body: MidBodyNode, term: MidTerminatorNode) -> Bool {
+    val plan = c.mid.guardedAppends[term.guardedAppend - 1U64]
+    if plan.accessId == 0U64 || plan.accessId > c.arena.semanticAccesses.count() { return false }
+    val access = c.arena.semanticAccesses[plan.accessId - 1U64]
+    if access.bodyId != body.bodyInstance || !access.write || access.accessInput == 0U64 || access.accessInput > c.arena.semanticAccessInputs.count() { return false }
+    if !midPlaceTypeIsValid(c: inout c, body: body, placeId: plan.containerPlace) { return false }
+    val container = c.mid.places[plan.containerPlace - 1U64].typeTerm
+    if !midTypesEqual(c: inout c, left: container, right: access.baseTerm) { return false }
+
+    val field = c.arena.semanticAccessInputs[access.accessInput - 1U64]
+    if field.tag != 3U64 || field.fieldIsBoxed || field.fieldIndex != plan.fieldIndex || field.typeTerm != access.accessTerm { return false }
+    val elementLayout = c.finalDestructionIndex(typeRef: access.valueTerm)
+    if elementLayout == 0U64 || elementLayout > c.arena.finalDestructions.count() { return false }
+    val element = c.arena.finalDestructions[elementLayout - 1U64]
+    if !element.ready || element.underlying != 0U64 || plan.fieldIndex >= element.fieldTypes.count() || plan.fieldIndex >= element.fieldBoxed.count() || element.fieldBoxed[plan.fieldIndex] { return false }
+    if !midTypesEqual(c: inout c, left: element.fieldTypes[plan.fieldIndex], right: field.typeTerm) { return false }
+
+    val outer = indexedBufferField(arena: c.arena, array: container, declaration: c.langArrayDeclOffset)
+    val inner = indexedBufferField(arena: c.arena, array: field.typeTerm, declaration: c.langArrayDeclOffset)
+    if outer == 0U64 || inner == 0U64 { return false }
+    val count = c.arena.finalCalleeCount()
+    if plan.get == 0U64 || plan.get > count || plan.set == 0U64 || plan.set > count || plan.append == 0U64 || plan.append > count { return false }
+    val get = c.arena.finalCalleeAt(index: plan.get - 1U64)
+    val set = c.arena.finalCalleeAt(index: plan.set - 1U64)
+    val append = c.arena.finalCalleeAt(index: plan.append - 1U64)
+    if !indexedBufferEndpointMatches(target: get.target, operation: <BufferIntrinsic.Get />) || !indexedBufferEndpointMatches(target: set.target, operation: <BufferIntrinsic.Set />) || !indexedBufferEndpointMatches(target: append.target, operation: <BufferIntrinsic.Append />) { return false }
+    if get.parameterTypeRefs.len != 2U64 || set.parameterTypeRefs.len != 3U64 || append.parameterTypeRefs.len != 2U64 { return false }
+    for parameters in [get.parameterTypeRefs, set.parameterTypeRefs, append.parameterTypeRefs] {
+        val count = c.arena.finalCalleeParameterCount()
+        if parameters.start > count || parameters.len > count - parameters.start { return false }
+    }
+    if !indexedBufferInstanceMatches(arena: c.arena, expected: outer, actual: c.arena.finalCalleeParameterTypeAt(types: get.parameterTypeRefs, index: 0U64)) ||
+        !indexedBufferInstanceMatches(arena: c.arena, expected: outer, actual: c.arena.finalCalleeParameterTypeAt(types: set.parameterTypeRefs, index: 0U64)) ||
+        !indexedBufferInstanceMatches(arena: c.arena, expected: inner, actual: c.arena.finalCalleeParameterTypeAt(types: append.parameterTypeRefs, index: 0U64)) { return false }
+    if !midTypesEqual(c: inout c, left: get.resultTypeRef, right: access.valueTerm) { return false }
+    val key = midOperandType(arena: c.mid, operandId: plan.key)
+    val getKey = c.arena.finalCalleeParameterTypeAt(types: get.parameterTypeRefs, index: 1U64)
+    val setKey = c.arena.finalCalleeParameterTypeAt(types: set.parameterTypeRefs, index: 1U64)
+    val setValue = c.arena.finalCalleeParameterTypeAt(types: set.parameterTypeRefs, index: 2U64)
+    if !midTypesEqual(c: inout c, left: key, right: getKey) || !midTypesEqual(c: inout c, left: key, right: setKey) || !midTypesEqual(c: inout c, left: access.valueTerm, right: setValue) { return false }
+    if !c.arena.callableResultIsUnit(ref: set.resultTypeRef) || !c.arena.callableResultIsUnit(ref: append.resultTypeRef) { return false }
+    if term.tag == 14U64 {
+        val actual = midOperandType(arena: c.mid, operandId: plan.payload)
+        val expected = c.arena.finalCalleeParameterTypeAt(types: append.parameterTypeRefs, index: 1U64)
+        if !midTypesEqual(c: inout c, left: actual, right: expected) { return false }
+        if term.destination != 0U64 && !c.arena.callableResultIsUnit(ref: c.mid.places[term.destination - 1U64].typeTerm) { return false }
+    }
+    return true
+}
+
 pub fn canonicalMidTerminatorTypesMatch(c: inout Comp, body: MidBodyNode, term: MidTerminatorNode) -> Bool {
     if term.destination != 0U64 && !midPlaceTypeIsValid(c: inout c, body: body, placeId: term.destination) { return false }
     mut val index = 0U64
@@ -240,6 +293,7 @@ pub fn canonicalMidTerminatorTypesMatch(c: inout Comp, body: MidBodyNode, term: 
         if !midOperandTypesAreValid(c: inout c, body: body, operandId: c.mid.terminatorOperandAt(term: term, index: index)) { return false }
         index += 1U64
     }
+    if term.isGuardedAppend() { return midGuardedAppendTypesMatch(c: inout c, body: body, term: term) }
     if term.tag == 4U64 {
         if term.callTarget == 0U64 || term.callTarget > c.mid.callTargets.count() { return false }
         val target = c.mid.callTargets[term.callTarget - 1U64]

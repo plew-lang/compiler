@@ -148,3 +148,10 @@ from the fallback. The direct block has no intervening statements. The
 private regression reproduced the missing check before the change and passed
 after it. The ordinary Mid verifier still blocks execution of the new
 operations until their types, access authority and ownership are validated.
+
+Mid type verification now checks the published physical field, the outer
+and inner Array storage types, and the selected Get/Set/Append signatures.
+Access publishes the field index with the plan. A native fixed-carrier probe
+reproduced acceptance of the getter result as outer storage before the
+change. The retained GuardedAppendPlan probe passed after the change with
+the valid plan, wrong outer storage, wrong field and exchanged endpoints.

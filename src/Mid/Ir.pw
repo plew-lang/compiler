@@ -238,6 +238,7 @@ pub struct MidGuardedAppendNode {
     pub val bodyInstance: U64
     pub val accessId: U64
     pub val containerPlace: U64
+    pub val fieldIndex: U64 = 0U64
     pub val key: U64
     pub val payload: U64
     pub val get: U64

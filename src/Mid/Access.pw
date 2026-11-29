@@ -980,7 +980,8 @@ fn canonicalAppendGuardedAppend(c: inout Comp, body: MidBodyNode, layout: MidCan
     }
     val key = canonicalAccessAppendSelectedArgument(c: inout c, operandId: rawKey, resolution: access.readResolution, index: 0U64)
     if key == 0U64 { return <MidAccessError.UnsupportedAccessKey /> }
-    c.mid.guardedAppends.append(<MidGuardedAppendNode bodyInstance=body.bodyInstance accessId=guarded.accessId containerPlace=container key=key payload=guarded.payload get=guarded.calls.get set=guarded.calls.set append=guarded.calls.append />)
+    val field = c.arena.semanticAccessInputs[access.accessInput - 1U64]
+    c.mid.guardedAppends.append(<MidGuardedAppendNode bodyInstance=body.bodyInstance accessId=guarded.accessId containerPlace=container fieldIndex=field.fieldIndex key=key payload=guarded.payload get=guarded.calls.get set=guarded.calls.set append=guarded.calls.append />)
     val planId = c.mid.guardedAppends.count()
     c.mid.terminators.append(<MidTerminatorNode tag=13U64 guardedAppend=planId target=blockStart + 1U64 otherwise=blockStart + 2U64 />)
     c.mid.blocks.append(<MidBlockNode statements=statements terminator=c.mid.terminators.count() />)

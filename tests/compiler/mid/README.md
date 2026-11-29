@@ -7,6 +7,14 @@ behavior across projection/root/reference shapes, type-reader snapshot lifetime,
 and the real Overwrite/Drop refusal codes. Require native exit0 and empty
 stdout/stderr. The runner and finite results are linked from `com-p2qh`.
 
+`GuardedAppendPlan.pw` is a private native probe injected into
+`src/CheckedProgram.pw` in a frozen snapshot. Run it from the compiler root
+with LLVM and the same standard library as the fixture. It instantiates the
+nested receiver fixture, opts in to guarded Access planning, and checks the
+typed plan and fallback getter. Its negative controls substitute the getter
+result for the outer storage, change the projected field, or exchange getter
+and setter IDs. Require native exit 0 and empty stdout/stderr.
+
 `ParametricBodyCoverage.pw` enumerates authored function bodies after the real
 declaration-only frontend has recorded declaration-time facts, before executable
 finalization. The executable worklist and final destruction table must remain

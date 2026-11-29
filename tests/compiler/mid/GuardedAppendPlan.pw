@@ -1,0 +1,52 @@
+// Inject into CheckedProgram to inspect the actual instantiated Access plan.
+use ./Mid/Ir only { MidCanonicalArena, MidGuardedAppendNode }
+use ./Mid/Access only { elaborateCanonicalMidAccesses, MidAccessError }
+use ./Mid/Prepare only { MidParametricBody, MidInstantiatedBody }
+use ./Mid/Types only { canonicalMidTerminatorTypesMatch }
+
+fn checkGuardedAppendPlan(program: move CheckedProgram) {
+    mut val checked = move program
+    checked.session.startFinalization().unwrap()
+    checked.session.completeExecutableDependencies().unwrap()
+    mut val compiler = checked.session.compiler
+    mut val count = 0U64
+    for bodyId in compiler.monoWork.bodies() {
+        val instance = compiler.arena.bodyInstanceAt(index: bodyId - 1U64)
+        val template = checked.session.templates.preparedBody(function: instance.fnIdx, session: compiler.sourceFactSession())
+        if template.body == 0U64 { continue }
+        val instanceBody = MidInstantiatedBody.instantiate(c: inout compiler, body: <MidParametricBody.input canonical=template />, bodyId: bodyId).unwrap()
+        val expanded = elaborateCanonicalMidAccesses(c: inout compiler, canonical: instanceBody.canonical, templates: <Optional.Some v=checked.session.templates />)
+        match expanded.error { MidAccessError.None => {} _ => { panic("guarded expansion failed") } }
+        if !compiler.mid.isWellFormed(body: expanded.body) { panic("invalid Access output") }
+        val body = compiler.mid.bodies[expanded.body.body - 1U64]
+        for blockIndex in 0U64..<body.blocks.len {
+            val term = compiler.mid.terminators[compiler.mid.blocks[body.blocks.start + blockIndex].terminator - 1U64]
+            if term.tag != 13U64 { continue }
+            count += 1U64
+            val direct = compiler.mid.terminators[compiler.mid.blocks[body.blocks.start + term.target].terminator - 1U64]
+            val fallback = compiler.mid.terminators[compiler.mid.blocks[body.blocks.start + term.otherwise].terminator - 1U64]
+            val row = term.guardedAppend - 1U64
+            val saved = compiler.mid.guardedAppends[row]
+            val read = compiler.arena.semanticAccesses[saved.accessId - 1U64].readResolution
+            if fallback.tag != 4U64 || compiler.mid.callTargets[fallback.callTarget - 1U64].resolution != read { panic("fallback lost selected getter") }
+            if !canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: term) ||
+                !canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: direct) { panic("valid guarded append failed type verification") }
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=fallback.destination fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
+            if canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: term) { panic("guard accepted the getter result as outer storage") }
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex + 1U64 key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
+            if canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: direct) { panic("append accepted a different field") }
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.set set=saved.get append=saved.append />
+            if canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: direct) { panic("append accepted exchanged getter and setter") }
+            compiler.mid.guardedAppends[row] = saved
+        }
+    }
+    if count != 1U64 { panic("expected one guarded append plan") }
+}
+
+fn main() {
+    val input = <FrontendInput.File path="tests/fixtures/run/mid_access_nested_field_receiver.pw" />
+    match CheckedProgram.check(input: input, sources: <SourceAccess stdRoot="std/".bytes() />) {
+        ProgramCheckResult.Success(program: val value) => { checkGuardedAppendPlan(program: move value) }
+        ProgramCheckResult.Failure(diagnostic: _) => { panic("guarded append fixture failed frontend checks") }
+    }
+}
