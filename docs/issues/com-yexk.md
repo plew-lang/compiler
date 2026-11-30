@@ -1,6 +1,6 @@
 ---
 id: com-yexk
-status: open
+status: in_progress
 deps: []
 links: [com-nkn6]
 created: 2026-11-30T08:22:56Z
@@ -45,3 +45,25 @@ shape concrete. Both must be rejected as an implementation limit without
 emitting a dispatch through an unavailable slot. Verify existing
 unavailable-Self and retained witness controls with unchanged expected results.
 Independent review must check the first source consumer and final vtable.
+
+## Targeted validation and remaining boundary
+
+The `ef3ef08a` generation-3 carrier (`4a539a0b31c6`) reproduced the
+formation failure in check, LLVM AOT and ORC for both the unused generic
+method and the mixed layout. The scratch V2 candidate accepted both. The
+mixed AOT executable and ORC printed 41 and 42. LLVM retained the layout
+`[copy, drop, fixed, null, other]` and used exact method indices 2 and 4.
+Two direct calls returned the typed Limit through the CLI failure channel
+in check, AOT and ORC. The candidate alone does not satisfy the issue.
+
+Independent review and follow-up probes found that a selector-only candidate
+with a wrong concrete argument type was diagnosed as Limit. Calls with a
+missing `inout`, an unsatisfied requirement condition, or an incompatible
+known result also reached the availability guard before source checking.
+Keep the selected source status and validate arguments and applicable proof
+obligations before requesting a fixed execution slot. Keep the formation
+reader independent of an invocation. Confirm that omitted type arguments
+on the concrete-signature control do not stand in for a fully checked
+generic invocation. Source-call validation, including context and condition
+handling, can reuse the authored requirement readers and ordinary written
+argument checker.

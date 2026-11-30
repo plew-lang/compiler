@@ -166,3 +166,31 @@ The independently surfaced existential path is tracked under [com-upis](com-upis
 Existing direct generic and nongeneric existential calls pass; forming an
 existential with an unused generic requirement currently fails. That separate
 investigation does not broaden this static requirement repair.
+
+Independent review at `ef3ef08a` found a remaining handoff from a generic
+requirement pattern to projection closure. On the generation-3 fixed-point
+carrier (SHA prefix `4a539a0b31c6`), the following source-check shape fails
+when the projection is written through Child. The same input naming Parent
+directly succeeds. The fixture has no implementation for Process and does
+not request executable code, keeping implementation conformance matching out
+of the oracle.
+
+```plew
+trait Parent[A, B] { type Output }
+trait Child[C]: Parent[Array[C], Bool] {}
+struct Leaf {}
+impl Leaf as Parent[Array[I64], Bool] { type Output = U32 }
+impl Leaf as Child[I64] {}
+trait Process {
+    fn project[Value](fixed: Self, value: Value, projected: Value#Child[I64].Output) -> Value#Child[I64].Output where Value: Child[I64]
+}
+fn check[Receiver](receiver: Receiver) -> U32 where Receiver: Process {
+    return receiver.project(fixed: receiver, value: <Leaf />, projected: 42U32)
+}
+fn main() {}
+```
+
+The call's earlier operand determines Value. The later parameter must keep
+the originally admitted declaring Parent instance and projection proof.
+Use this paired check to verify the repair. Separately verify rollback of a
+candidate that has already bound a method argument before a later mismatch.
