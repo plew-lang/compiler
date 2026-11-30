@@ -202,3 +202,21 @@ closure fallback. The first candidate preserved all 25 nearby check outcomes.
 This is a positive result for the initial handoff only. Candidate rollback,
 proof identity for different written occurrences and final consumers remain
 to be verified.
+
+An executable companion writes the Process implementation signature through
+the declaring Parent and keeps the public requirement and caller projection
+through Child. The fixed carrier refuses check, AOT and JIT at projection
+selection; scratch V2 accepts check and prints 42 in both executors. Writing
+Parent throughout passes on both. This isolates the call's retained selection
+from the implementation-header matching path.
+
+Independent follow-up found that V2 leaves a symbolic Parent projection when
+the requirement's where clause lacks an associated equality. Ordinary
+compatibility then closes it through the ambient conformance query. This
+explains the simple runtime success and does not establish that consumers
+reuse evidence. Contextual array, factory and closure handling must consume
+the normalized output's shape without walking projection syntax as if it
+were the output type. Result-only inference must interpret pending terms
+after collecting independent substitutions and reject incomplete or invalid
+proposals before committing. Keep the original occurrence identity and the
+admitted declaring path when performing these reads.

@@ -68,14 +68,17 @@ generic invocation. Source-call validation, including context and condition
 handling, can reuse the authored requirement readers and ordinary written
 argument checker.
 
-The required phantom-call oracle needs a scope correction before closure.
-In `fn fixed[Value]() -> I64`, a call to `fixed()` has no source evidence
-for `Value`. The spec's valid way to supply that argument is an explicit
-type argument, but the current frontend rejects `erased.fixed[I64]()`
-as a method value before it reaches selection. Explicit call arguments are
-tracked outside phase three by [com-uutc](com-uutc.md). The direct call control
-should use a method whose arguments can be inferred and whose source
-conditions are satisfied. Keep the phantom declaration as a formation/layout
-control, and assign the valid explicitly bound phantom call to
-[com-nkn6](com-nkn6.md) with the explicit-call prerequisite. Do not accept
-the V2 Limit from an underconstrained call as proof of a valid selection.
+The fixed physical signature control uses an inferable method argument:
+`fn fixed[Value](token: Token[Value]) -> I64`, with `Token[Value]` storing
+one `I64`. This keeps both guarantees in scope. The concrete-receiver calls
+with `Token[I64]` and `Token[Bool]` compile on the fixed carrier. Generated
+LLVM uses separate named struct types with the same `{ i64 }` storage and
+the same argument passing and return conventions. The existential-receiver
+variant still needs the source-checking and fixed-slot rejection guarantees
+above. V2 rejects it with Limit, which alone does not prove valid selection.
+
+A declaration with a binder absent from all source parameters and the result
+(`fn fixed[Value]() -> I64`) can still be a formation control. Its `fixed()`
+call has no type evidence for `Value`; the explicitly bound call belongs to
+[com-nkn6](com-nkn6.md) with the explicit-call prerequisite
+[com-uutc](com-uutc.md). No phase-three dependency on that feature is needed.
