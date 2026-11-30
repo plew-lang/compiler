@@ -1,0 +1,35 @@
+fn main() {
+    mut val compiler = <Comp />
+    val path = "tests/compiler/frontend/fixtures/ProjectionMembers/RequirementClosureRanking.pw"
+    match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val diagnostic) => { panic("closure rank setup: " + diagnostic.message()) }
+    }
+    val traitName = compiler.internBytes(s: "ClosureRank").nameId
+    val callName = compiler.internBytes(s: "rankProbe").nameId
+    for index in 0U64..<compiler.decls.traitCount() {
+        val declaration = compiler.decls.traitAt(index: index)
+        if declaration.nameId != traitName { continue }
+        val requirement = compiler.admittedRequirementDeclaration(traitIndex: index, slot: 0U64, offset: declaration.nameStart).unwrap()
+        val binder = compiler.funcBindAt(binds: requirement.typeParams, index: 0U64)
+        val subject = compiler.pushType(t: <TypeRef nameStart=binder.nameStart nameLen=binder.nameLen nameId=binder.nameId paramId=binder.paramId args=[] />)
+        val proof = <StaticConformanceProof.TraitSelf traitIdx=index receiverRef=subject traitArgs=[] />
+        val selected = <StaticMemberResolution.Requirement proof=proof traitIdx=index reqIdx=0U64 />
+        mut val ranks: Array[U64] = []
+        for expression in compiler.arena.exprs {
+            match expression {
+                Expr.Call(val nameStart, val nameLen, val args) => {
+                    if intern(c: inout compiler, start: nameStart, len: nameLen) == callName {
+                        ranks.append(compiler.staticRequirementMatchRank(resolution: selected, args: args).unwrap())
+                    }
+                }
+                _ => {}
+            }
+        }
+        if ranks.count() != 2U64 { panic("closure rank did not read both authored arguments") }
+        if ranks[0U64] != 1U64 { panic("ranking ignored an explicit mismatch in the fixed closure parameter") }
+        if ranks[1U64] != 2U64 { panic("a failed rank contaminated the next closure") }
+        return
+    }
+    panic("closure rank did not load its requirement")
+}

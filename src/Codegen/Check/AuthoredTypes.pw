@@ -2152,13 +2152,24 @@ impl Comp {
 
     inout fn readStaticRequirementResult(signature: RequirementSignatureRead) -> Result[U64, CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
-        val declaration = admitted.declaration
+        val environment = self.requirementSignatureEnvironment(bound: signature.bound, traitIndex: admitted.source.traitIndex)
+        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+        return self.readStaticRequirementResultInEnvironment(signature: signature, environment: environment, memo: inout memo)
+    }
+
+    // Complete projections of method arguments after the simultaneous
+    // signature read. The result contains caller terms already substituted.
+    inout fn readSelectedRequirementCallResult(signature: RequirementSignatureRead, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead]) -> Result[U64, CompileDiagnostic] {
+        val term = try self.readStaticRequirementResultInEnvironment(signature: signature, environment: environment, memo: inout memo)
+        return self.closeBodyProjectionTerms(ref: term, environment: <InstanceEnvironment />, selfRef: 0U64, itemRef: 0U64)
+    }
+
+    inout fn readStaticRequirementResultInEnvironment(signature: RequirementSignatureRead, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead]) -> Result[U64, CompileDiagnostic] {
+        val declaration = self.authoredRequirementViews[signature.scope].declaration
         if !declaration.hasRet {
             if declaration.isAsync { return <Result.Ok value=self.semanticCallableReturnTerm(function: declaration) /> }
             return <Result.Ok value=0U64 />
         }
-        val environment = self.requirementSignatureEnvironment(bound: signature.bound, traitIndex: admitted.source.traitIndex)
-        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
         return self.readRequirementResult(interface: signature, environment: environment, memo: inout memo)
     }
 

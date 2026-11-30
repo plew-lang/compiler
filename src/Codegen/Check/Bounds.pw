@@ -982,12 +982,11 @@ pub impl Comp {
         if context.isNone() { return <Result.Ok value=0U64 /> }
         val signature = context.unwrap()
         val declaration = self.authoredRequirementViews[signature.scope].declaration
-        val result = try self.readStaticRequirementResult(signature: signature)
-        if declaration.typeParams.count() == 0U64 { return <Result.Ok value=result /> }
-        val types = try self.requirementParameterTypes(signature: signature)
-        val arguments = try self.inferFnArgs(f: declaration, args: args, parameterTypes: types)
-        val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: declaration.typeParams) args=arguments />
-        return self.groundTermForBody(ref: result, environment: environment, selfRef: 0U64, itemRef: 0U64)
+        if declaration.typeParams.count() == 0U64 { return self.readStaticRequirementResult(signature: signature) }
+        val arguments = try self.inferRequirementMethodArguments(signature: signature, args: args)
+        val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: arguments)
+        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+        return self.readSelectedRequirementCallResult(signature: signature, environment: environment, memo: inout memo)
     }
 
     inout fn staticRequirementResultType(resolution: StaticMemberResolution) -> Result[U64, CompileDiagnostic] {

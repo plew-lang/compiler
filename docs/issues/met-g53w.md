@@ -1,7 +1,7 @@
 ---
 id: met-g53w
 status: in_progress
-deps: [com-qlnc, met-tfbl]
+deps: [com-qlnc, met-tfbl, com-upis]
 links: [com-y8l4]
 created: 2026-10-25T12:03:16Z
 type: bug
@@ -320,3 +320,8 @@ The [exact scoped outcome](../../../evidence/existing-feature-conformance/audit-
 Row61: Preserve directional erasure/plain unique call, lexical independent binders/Unproved/AnalysisLimit and existing WIP failed positives. New ranking or generic invocation not adopted; prior strict proposal/slice success cannot close current contract. met-g53w shared structural overload declaration admission/selected identity remains current. Exact capability-erasure overload safe call oracle needs canonical ranking; unused generic requirement box formation/nongeneric member use is expressly unclassified and cannot be dismissed as future invocation. Required admission: met-ucze, met-ia09.
 
 Preserve the original finite contract and meaningful controls; intake does not choose unresolved source semantics, implement new APIs, certify product GREEN or close a mixed future/optional parent. Required repair/investigation must finish before its affected admission; classification closure cannot bypass it.
+
+The previously unassigned existential formation observation has a finite
+investigation owner in [com-upis](com-upis.md). A fixed-point carrier still
+fails formation with an unused generic requirement. The investigation
+separately classifies direct invocation of generic existential requirements.

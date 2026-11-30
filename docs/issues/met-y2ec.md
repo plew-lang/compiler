@@ -141,3 +141,28 @@ The direct combined-environment change in the preliminary result reader
 regressed standard library checking; only the verified parameter change is
 retained at this checkpoint. Exercise the production rank and a rejected
 operand followed by a successful rank before treating the task as complete.
+
+The next checkpoint routes selected requirement parameter and where-clause
+checks through the admitted recipe with one receiver-and-method environment.
+The selected recorder owns result computation and preserves separate projection
+normalization after substitution. The first combined reader left the standard
+`Format.format` result's `Output.Error` projection open. This incorrectly
+rejected the following `Result[(), Infallible].value()` call in Core.
+Explicit closure of the remaining projection after the single substitution
+preserves that standard-library path.
+
+`RequirementClosureRankMain.pw` now calls the production static rank on two
+authored closure shapes in `RequirementClosureRanking.pw`. Before the change,
+an interpreted caller binder was mistaken for a callee inference hole and
+the wrong explicitly annotated closure retained a full rank. The corrected
+rank is 1 for the mismatch and 2 immediately afterward for the valid operand.
+Invoke the private test by injecting it into an otherwise frozen Frontend
+snapshot and running from the compiler root. The whole compiler scratch build,
+25 neighboring check outcomes, and check/AOT/JIT of the public contextual
+requirement case passed. Final same-source timing and independent re-review
+of the selected checks and final consumers are still required.
+
+The independently surfaced existential path is tracked under [com-upis](com-upis.md).
+Existing direct generic and nongeneric existential calls pass; forming an
+existential with an unused generic requirement currently fails. That separate
+investigation does not broaden this static requirement repair.

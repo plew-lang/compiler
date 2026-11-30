@@ -590,9 +590,9 @@ impl Comp {
     // An unbound callee variable can still receive a numeric expectation from
     // the call's result context. A rigid caller parameter cannot. A known
     // nonnumeric constructor remains impossible regardless of its arguments.
-    inout fn callArgumentHasRootInferenceHole(expected: U64, parameters: FuncBindRange, values: Array[U64]) -> Bool {
+    inout fn callArgumentHasRootInferenceHole(signature: U64, expected: U64, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]]) -> Bool {
         if self.bareInferenceParamId(ref: expected) == 0U64 && !self.arena.typeTermAt(index: expected).isProjection() { return false }
-        return self.callArgumentHasInferenceHole(expected: expected, parameters: parameters, values: values)
+        return self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms)
     }
 
     // Observe an unfinished value, never reconstruct a lexical scope or replace
@@ -677,6 +677,29 @@ impl Comp {
     inout fn callArgumentHasInferenceHole(expected: U64, parameters: FuncBindRange, values: Array[U64]) -> Bool {
         for index in 0U64..<parameters.count() {
             if values[index] == 0U64 && self.typeTermContainsParameter(ref: expected, parameter: self.funcBindAt(binds: parameters, index: index).paramId) { return true }
+        }
+        return false
+    }
+
+    // Check the original pattern when it carries opaque replacements.
+    // A caller binder inside a replacement is never an unresolved callee slot.
+    inout fn callPatternHasInferenceHole(signature: U64, expected: U64, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]]) -> Bool {
+        match rigidPatternTerms {
+            Optional.None => { return self.callArgumentHasInferenceHole(expected: expected, parameters: parameters, values: values) }
+            Optional.Some(v: val boundaries) => {
+                for index in 0U64..<parameters.count() {
+                    if values[index] == 0U64 && self.callPatternContainsParameter(ref: signature, parameter: self.funcBindAt(binds: parameters, index: index).paramId, boundaries: boundaries) { return true }
+                }
+                return false
+            }
+        }
+    }
+
+    inout fn callPatternContainsParameter(ref: U64, parameter: U64, boundaries: Dictionary[U64, U64]) -> Bool {
+        if parameter == 0U64 || ref >= self.arena.typeCount() || boundaries.contains(key: ref) { return false }
+        if self.arena.typeTermAt(index: ref).paramId == parameter { return true }
+        for index in 0U64..<self.typeTermRefChildCount(ref: ref) {
+            if self.callPatternContainsParameter(ref: self.typeTermRefChildRef(ref: ref, index: index), parameter: parameter, boundaries: boundaries) { return true }
         }
         return false
     }
@@ -801,7 +824,7 @@ impl Comp {
     // expose only their authored shape; prepared children keep their saved facts.
     // Only the first array element can contribute an element inference frontier.
     inout fn matchContextualArrayArgument(expression: U64, elements: ExprRange, signature: U64, expected: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
-        if self.callArgumentHasRootInferenceHole(expected: expected, parameters: parameters, values: values) {
+        if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) {
             val actual = try self.inferenceArgumentType(exprId: expression)
             if actual != 0U64 && self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)), needsContext: false, hasValue: true) /> }
             return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) />
@@ -814,14 +837,15 @@ impl Comp {
         mut val pending = elements.len == 0U64
         mut val needsContext = pending
         for index in 0U64..<elements.len {
-            val matched = try self.matchPreparedCallArgument(expression: self.exprAt(exprs: elements, index: index), signature: self.arena.typeArgumentAt(index: self.arena.typeTermAt(index: signature).args.start), parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+            val elementPattern = self.arena.typeArgumentAt(index: self.arena.typeTermAt(index: signature).args.start)
+            val matched = try self.matchPreparedCallArgument(expression: self.exprAt(exprs: elements, index: index), signature: elementPattern, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
             if index == 0U64 { needsContext = matched.needsContext }
             match matched.matched {
                 TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=matched /> }
                 TypeArgumentMatch.Deferred => {
                     pending = true
                     // Later elements cannot repair an unfinished first element.
-                    if index == 0U64 && self.callArgumentHasInferenceHole(expected: element, parameters: parameters, values: values) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
+                    if index == 0U64 && self.callPatternHasInferenceHole(signature: elementPattern, expected: element, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
                 }
                 _ => {}
             }
@@ -835,7 +859,7 @@ impl Comp {
         val actual = (try self.exprType(id: expression)).ref
         if !self.isFnType(ref: actual) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
         if !self.isFnType(ref: expected) {
-            if self.callArgumentHasInferenceHole(expected: expected, parameters: parameters, values: values) {
+            if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) {
                 if self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)), needsContext: false, hasValue: true) /> }
                 return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) />
             }
@@ -858,7 +882,8 @@ impl Comp {
             val component = self.arena.typeArgumentAt(index: source.args.start + index)
             if component == 0U64 { pending = true continue }
             val destination = self.arena.typeArgumentAt(index: context.args.start + index)
-            if self.callArgumentHasInferenceHole(expected: destination, parameters: parameters, values: values) { pending = true continue }
+            val slotPattern = if self.isFnType(ref: signature) { give self.typeTermRefChildRef(ref: signature, index: index) } else { give signature }
+            if self.callPatternHasInferenceHole(signature: slotPattern, expected: destination, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { pending = true continue }
             if !(try self.typesCompatible(expected: destination, inferred: component)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
         }
         return <Result.Ok value=(matched: if pending { give <TypeArgumentMatch.Deferred /> } else { give matched }, needsContext: pending, hasValue: true) />
@@ -903,7 +928,7 @@ impl Comp {
         }
         val term = self.rebuildTypeTermChildren(ref: signature, children: children)
         if self.arena.typeTermAt(index: term).assocNameId != 0U64 {
-            if self.callArgumentHasInferenceHole(expected: signature, parameters: parameters, values: values) { return <Result.Ok value=term /> }
+            if self.callPatternHasInferenceHole(signature: signature, expected: signature, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=term /> }
             return self.closeBodyProjectionTerms(ref: term, environment: <InstanceEnvironment />, selfRef: 0U64, itemRef: 0U64, assumptions: self.functionBoundAssumptions(fnIdx: self.cur.checkFn))
         }
         return <Result.Ok value=term />
@@ -954,7 +979,7 @@ impl Comp {
         if self.contextualNumericArgument(exprId: expression) {
             val term = self.arena.typeTermAt(index: expected)
             if self.isFloatType(start: term.nameStart, len: term.nameLen) || ((try self.argIsUntypedIntLit(argExpr: expression)) && self.isIntType(start: term.nameStart, len: term.nameLen)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Matched />, needsContext: true, hasValue: true) /> }
-            if self.callArgumentHasRootInferenceHole(expected: expected, parameters: parameters, values: values) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
+            if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
             return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) />
         }
         if requiresContext {
@@ -968,7 +993,7 @@ impl Comp {
                 Expr.Make(typeStart: _, typeLen: val typeLen, variantStart: val variantStart, variantLen: val variantLen, isEnum: val isEnum, ty: val written, fields: val fields) => {
                     val structural = !isEnum && typeLen == 0U64 && !self.pendingConstructionContexts.contains(expression)
                     if structural || (try self.contextualConstructionArgument(exprId: expression)) {
-                        if self.callArgumentHasRootInferenceHole(expected: expected, parameters: parameters, values: values) {
+                        if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) {
                             val actual = try self.inferenceArgumentType(exprId: expression)
                             if actual != 0U64 && self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)), needsContext: false, hasValue: true) /> }
                             return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) />
@@ -1002,9 +1027,9 @@ impl Comp {
                     match (try self.prepareCallTemplateResult(kind: template.kind, expectedTerm: expected, receiverTerm: template.receiverTypeTerm, offset: self.exprOffset(id: expression))) {
                         Optional.Some(v: val completion) => {
                             if !(try self.typesCompatible(expected: expected, inferred: completion.result.resultType)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
-                            return <Result.Ok value=(matched: if self.callArgumentHasInferenceHole(expected: expected, parameters: parameters, values: values) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Matched /> }, needsContext: true, hasValue: true) />
+                            return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Matched /> }, needsContext: true, hasValue: true) />
                         }
-                        Optional.None => { return <Result.Ok value=(matched: if self.callArgumentHasInferenceHole(expected: expected, parameters: parameters, values: values) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Mismatch /> }, needsContext: true, hasValue: true) /> }
+                        Optional.None => { return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Mismatch /> }, needsContext: true, hasValue: true) /> }
                     }
                 }
                 Optional.None => {}
@@ -1028,7 +1053,7 @@ impl Comp {
         // Projection equality can depend on another independent operand's
         // callee-owned slot. Keep that obligation until the common retry;
         // rigid caller parameters do not satisfy this predicate.
-        if (match matched { TypeArgumentMatch.Deferred => true _ => false }) && self.callArgumentHasInferenceHole(expected: expected, parameters: parameters, values: values) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
+        if (match matched { TypeArgumentMatch.Deferred => true _ => false }) && self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
         return <Result.Ok value=if (try self.typesCompatible(expected: expected, inferred: actual)) { give <TypeArgumentMatch.Matched /> } else { give <TypeArgumentMatch.Mismatch /> } />
     }
     // A contextual construction may contain omitted nominal arguments below
@@ -1060,7 +1085,7 @@ impl Comp {
         }
         if !self.preparedConstructionTermHasHoles(ref: actual) { return self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms) }
         val expected = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)
-        if actual == 0U64 || self.callArgumentHasRootInferenceHole(expected: expected, parameters: parameters, values: values) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
+        if actual == 0U64 || self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
         if !self.typeTermRefSameHead(a: actual, b: expected) { return <Result.Ok value=<TypeArgumentMatch.Mismatch /> /> }
         val count = self.typeTermRefChildCount(ref: actual)
         if count == 0U64 { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }

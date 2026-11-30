@@ -1084,14 +1084,15 @@ pub impl Comp {
 
     inout fn selectedStaticCallSignature(template: CallTemplate, function: Func, typeArgs: CallTemplateTypeArgumentRange, resolution: StaticMemberResolution) -> Result[SourceCallSignature, CompileDiagnostic] {
         match resolution {
-            StaticMemberResolution.Requirement(proof: val proof, traitIdx: _, reqIdx: _) => {
+            StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                 val context = try self.staticRequirementSignatureContext(resolution: resolution)
                 if context.isNone() { return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "selected requirement has no signature environment", failureDomain: <FailureDomain.Internal />) /> }
                 val signature = context.unwrap()
-                val declaration = self.authoredRequirementViews[signature.scope].declaration
-                val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: declaration.typeParams) args=self.callTemplateTypeArgs(range: typeArgs) receiverRef=template.receiverTypeTerm proof=proof />
-                val types = try self.requirementParameterTypes(signature: signature)
-                return <Result.Ok value=<SourceCallSignature.RequirementParameters types=types environment=environment /> />
+                val admitted = self.authoredRequirementViews[signature.scope]
+                val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: self.callTemplateTypeArgs(range: typeArgs))
+                mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+                val types = try self.readRequirementParameters(admitted: admitted, interface: signature, environment: environment, memo: inout memo)
+                return <Result.Ok value=<SourceCallSignature.AdmittedParameters types=types /> />
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
                 val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: template.receiverTypeTerm, typeArgs: self.callTemplateTypeArgs(range: typeArgs), proof: proof)

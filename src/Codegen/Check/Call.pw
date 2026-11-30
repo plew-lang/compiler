@@ -186,7 +186,7 @@ pub impl Comp {
         }
         val resolution = selected.resolution
         match resolution {
-            StaticMemberResolution.Requirement(val proof, val traitIdx, val reqIdx) => {
+            StaticMemberResolution.Requirement(val proof, traitIdx: _, reqIdx: _) => {
                 // Only symbolic proofs own declaration-time argument types.
                 // Concrete witnesses retain the ordinary callable checks.
                 mut val symbolic = false
@@ -198,25 +198,24 @@ pub impl Comp {
                     _ => {}
                 }
                 if !symbolic { return <Result.Ok value=false /> }
-                val requirement = self.traitReqAt(reqs: self.decls.traitAt(index: traitIdx).reqs, index: reqIdx)
-                // Consume the selected substitution, including result-context
-                // inference. Re-inferring from arguments here would discard it.
-                val methodParameters = self.copyFuncBinds(binds: requirement.typeParams)
+                val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                if context.isNone() {
+                    return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "internal error: selected requirement has no trait instance", failureDomain: <FailureDomain.Internal />) />
+                }
+                val signature = context.unwrap()
+                val admitted = self.authoredRequirementViews[signature.scope]
+                val requirement = admitted.declaration
+                // Read the selected recipe with receiver and method
+                // arguments together. Each replacement stays a caller type.
                 val methodArguments = self.callTemplateTypeArgs(range: selected.arguments)
+                val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: methodArguments)
+                mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
                 if requirement.signatureBounds.len != 0U64 {
-                    val traitBound = try self.staticProofBound(proof: proof, traitIdx: traitIdx)
-                    if traitBound.subject == 0U64 {
-                        return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "internal error: selected requirement has no trait instance") />
-                    }
-                    mut val boundIndex = 0U64
-                    while boundIndex < requirement.signatureBounds.len {
-                        val bound = self.conformBoundAt(bounds: requirement.signatureBounds, index: boundIndex)
-                        val subject = self.groundTermInEnvironment(ref: self.traitBoundTypeTerm(ref: bound.subject, bound: traitBound, traitIndex: traitIdx), params: methodParameters, values: methodArguments)
-                        val constraint = self.groundTraitConstraintInEnvironment(constraint: self.traitConstraintInBound(constraint: bound.constraint, bound: traitBound, traitIndex: traitIdx), params: methodParameters, args: methodArguments)
-                        if !(try self.viewedTypeConformsTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: subject, constraint: constraint, assumptions: self.functionBoundAssumptions(fnIdx: fnIdx))) {
+                    val bounds = try self.readRequirementBoundsInEnvironment(signature: signature, environment: environment, memo: inout memo)
+                    for bound in bounds {
+                        if !(try self.viewedTypeConformsTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: bound.subject, constraint: bound.constraint, assumptions: self.functionBoundAssumptions(fnIdx: fnIdx))) {
                             return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "type argument does not conform to the trait required by the method's `where`") />
                         }
-                        boundIndex += 1U64
                     }
                 }
                 mut val index = 0U64
@@ -226,8 +225,7 @@ pub impl Comp {
                         val parameter = self.funcParamAt(params: requirement.params, index: parameterIndex)
                         val argument = self.argAt(args: args, index: index)
                         try self.checkArgInoutMode(p: parameter, arg: argument)
-                        val traitExpected = try self.staticRequirementParamType(resolution: resolution, args: args, argIdx: index)
-                        val expected = self.groundTermInEnvironment(ref: traitExpected, params: methodParameters, values: methodArguments, selfRef: receiverRef)
+                        val expected = try self.readRequirementParameter(admitted: admitted, index: parameterIndex, interface: signature, environment: environment, memo: inout memo)
                         if expected != 0U64 {
                             val type = self.typeInfoOfRef(ref: expected)
                             try self.checkLitSpanCtx(id: argument.expr, tyStart: type.nameStart, tyLen: type.nameLen, isArray: type.kind == 3, ctxRef: expected)

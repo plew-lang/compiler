@@ -1154,13 +1154,13 @@ impl Comp {
                 if self.typeParameterQualifierTerm(exprId: receiverExpr) != 0U64 && !self.traitReqAt(reqs: self.decls.traitAt(index: traitIdx).reqs, index: reqIdx).isAssoc {
                     return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "a type qualifier can only call an associated function") />
                 }
-                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, resolution: resolution, resultTerm: (try self.staticRequirementCallResultType(resolution: resolution, args: args)), origin: origin, expectedOrigin: expectedOrigin)
+                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
             }
             StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val declaration) => {
                 if self.typeParameterQualifierTerm(exprId: receiverExpr) != 0U64 && !self.arena.functionAt(index: declaration).isAssoc {
                     return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "a type qualifier can only call an associated function") />
                 }
-                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, resolution: resolution, resultTerm: self.parametricExprTerm(exprId: exprId), origin: origin, expectedOrigin: expectedOrigin)
+                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
             }
             _ => {
                 val selected = try self.recordDynamicMethodCallWithOrigin(exprId: exprId, receiverExpr: receiverExpr, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, origin: origin, expectedOrigin: expectedOrigin)
@@ -3464,11 +3464,11 @@ impl Comp {
                 val resolution: StaticMemberResolution = (try self.writtenStaticMemberResolution(exprId: exprId, receiverRef: baseTerm, nameStart: callStart, nameLen: callLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
                 match resolution {
                     StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, resolution: resolution, resultTerm: (try self.staticRequirementCallResultType(resolution: resolution, args: args)), origin: origin, expectedOrigin: expectedOrigin)
+                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
                         return <Result.Ok value=() />
                     }
                     StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: _) => {
-                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, resolution: resolution, resultTerm: self.parametricExprTerm(exprId: exprId), origin: origin, expectedOrigin: expectedOrigin)
+                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
                         return <Result.Ok value=() />
                     }
                     _ => {}
@@ -3716,13 +3716,11 @@ impl Comp {
             val staticResolution: StaticMemberResolution = (try self.writtenStaticMemberResolution(exprId: exprId, receiverRef: receiverTerm, nameStart: f.nameStart, nameLen: f.nameLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
             match staticResolution {
                 StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                    val result: U64 = (try self.staticRequirementCallResultType(resolution: staticResolution, args: args))
-                    if result != 0U64 { self.recordSemanticExprTerm(exprId: exprId, term: result) }
-                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, resolution: staticResolution, resultTerm: result, origin: origin, expectedOrigin: expectedOrigin)
+                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, resolution: staticResolution, origin: origin, expectedOrigin: expectedOrigin)
                     return <Result.Ok value=() />
                 }
                 StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: _) => {
-                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, resolution: staticResolution, resultTerm: self.parametricExprTerm(exprId: exprId), origin: origin, expectedOrigin: expectedOrigin)
+                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, resolution: staticResolution, origin: origin, expectedOrigin: expectedOrigin)
                     return <Result.Ok value=() />
                 }
                 _ => {}
