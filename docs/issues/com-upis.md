@@ -1,6 +1,6 @@
 ---
 id: com-upis
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-11-30T08:18:10Z
@@ -11,7 +11,6 @@ parent: met-g53w
 tags: [frontend, generics, verification]
 ---
 # Separate existential box formation from generic member instantiation
-
 
 ## Contract and observed separation
 
@@ -61,3 +60,37 @@ That failure is separate from the unused-member formation failure.
 This is distinct from rigid substitution of a selected static requirement
 in [met-y2ec](met-y2ec.md). It does not authorize adding generic existential
 dispatch as part of that repair.
+
+## Source trace and disposition
+
+`prepareExistentialBox` preserves the selected conformance and iterates all
+interface slots. `prepareExistentialMember` checks static-member and hidden
+Self availability, then asks `existentialImplementation` to supply every
+implementation binder from the concrete conformance's map. The map can carry
+receiver/impl arguments but cannot carry the generic method's call-time
+arguments. The unchecked assumption causes the failure even for an unused slot.
+The prepared vector already has explicit absent slots. Final publication
+preserves them and LLVM emits null entries while keeping the copy/drop prefix
+and positional offsets.
+
+Direct generic method invocation is absent from the current execution path.
+Ranking can temporarily bind a method parameter, but the dynamic template
+retains only trait, slot and interface root. Source parameter/condition readers
+and final selection have no retained method argument vector. LLVM loads the
+single pointer and signature for that fixed slot. A valid generic call would
+need method-instance selection and prepared adapter evidence as well as a
+source signature. The failure is not an overload-oracle reason to forbid the
+call in the language.
+
+The finite phase-three formation and unavailable-call diagnostic repair is
+assigned to [com-yexk](com-yexk.md), now required by met-g53w. Direct generic dispatch
+design is assigned to [com-nkn6](com-nkn6.md) outside the phase-three gate.
+
+Independent read-only review at `ef3ef08a` traced the authored member scope
+through `Codegen/Mono/InterfaceEvidence.pw`, `Codegen/Mono/Call.pw`, and the
+LLVM vtable in `Backend/Llvm/Any.pw`. It confirmed that formation can reuse
+the absent-slot representation under the existing design. The call-site guard
+must reject a generic method even when its immediate ABI uses concrete types.
+The review also confirmed that [met-30q7](met-30q7.md) is the distinct
+implicit-opening oracle. The exact mixed fixture and candidate outcomes are
+required inputs to the repair, not proof of generic invocation support.

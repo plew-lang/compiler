@@ -1,7 +1,7 @@
 ---
 id: met-g53w
 status: in_progress
-deps: [com-qlnc, met-tfbl, com-upis]
+deps: [com-qlnc, met-tfbl, com-upis, com-yexk]
 links: [com-y8l4]
 created: 2026-10-25T12:03:16Z
 type: bug
