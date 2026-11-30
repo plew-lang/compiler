@@ -228,3 +228,14 @@ still fails. Through direct Parent the untyped closure succeeds on the fixed
 carrier and regresses on V2. This confirms that the retained recipe must
 supply the interpreted output shape to the contextual matcher; the scratch
 implementation is not an adoption candidate.
+
+A scratch V3 shape probe supplied the projected function output as one rigid
+replacement before contextual recursion. Both Child and Parent now pass
+with either the typed or contextual closure, and both reject an explicit Bool
+parameter where I64 is required. This confirms the shape handoff. The probe
+uses the ambient closure routine to obtain that output, so it still lacks
+the required proof handoff. The source operation must retain the original
+projection occurrence and the selected where-clause proof, follow the admitted
+supertrait path, and pass the interpreted output to the same matcher used by
+ordinary call arguments. Keep this proof local to the tentative candidate
+until selection and reuse it after selection.
