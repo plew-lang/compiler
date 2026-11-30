@@ -220,3 +220,11 @@ were the output type. Result-only inference must interpret pending terms
 after collecting independent substitutions and reject incomplete or invalid
 proposals before committing. Keep the original occurrence identity and the
 admitted declaring path when performing these reads.
+
+Executing the projected-function control confirmed the contextual regression:
+with `Leaf.Output = fn(number: I64) -> I64`, a typed closure isolates the
+Child-owner failure and succeeds on V2. An untyped closure through Child
+still fails. Through direct Parent the untyped closure succeeds on the fixed
+carrier and regresses on V2. This confirms that the retained recipe must
+supply the interpreted output shape to the contextual matcher; the scratch
+implementation is not an adoption candidate.
