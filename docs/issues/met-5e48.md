@@ -1,6 +1,6 @@
 ---
 id: met-5e48
-status: in_progress
+status: closed
 deps: [com-0dx6]
 links: []
 created: 2026-11-28T15:39:46Z
@@ -14,7 +14,7 @@ tags: [mid, performance]
 
 ## Guarantee and scope
 
-This task is **not complete**. Eliminate redundant draft statement-prefix copies while preserving bounds/closed-block no-op, statement order/payload, terminators, sibling blocks and external CoW snapshots. No canonical storage change, compiler-only ARC exemption, check bypass or selected-call semantic change is delegated. [Mid storage](../design/mid.md#draft-construction-and-canonical-storage) permits owned temporary arrays; the general indexed access meaning remains spec03.
+Eliminate redundant draft statement-prefix copies while preserving bounds/closed-block no-op, statement order/payload, terminators, sibling blocks and external CoW snapshots. No canonical storage change, compiler-only ARC exemption, check bypass or selected-call semantic change is delegated. [Mid storage](../design/mid.md#draft-construction-and-canonical-storage) permits owned temporary arrays; the general indexed access meaning remains spec03.
 
 ## Confirmed evidence and rejected prototype
 
@@ -238,4 +238,20 @@ shared reallocations fell from 259,421 to zero and copied bytes from
 the nested receiver fixture under JIT, ASan/LSan on the generated guarded
 function, and all three allocation-failure preservation controls.
 
-The standard regression suite is running against the fixed-point carrier.
+The standard suite `20261130T060003-test-c21777` finished with unchanged
+inputs and 297 failures. The same test inputs and standard work units
+reproduced all 295 failing fixture classifications with the pre-optimization
+`ac8fcfa6` carrier. The two private frontend gates reproduced the same
+diagnostic or native abort on pre-optimization and immediate-predecessor
+sources. No additional suite failure was attributed to this change. Whole-suite
+green, main admission and the parent phase's wall-time target are outside
+this scoped result.
+
+Independent re-review checked the fixed-point and normal-suite source hashes
+and carrier, the exact fixture failure classifications, and the two private
+probe reproductions. This closes the scoped copy-elimination work. The
+fixed-point carrier is retained under run `20261130T054026-self-host-0fec1d`
+until replaced by a later verified development carrier. Standard-suite
+failure outputs are retained for the existing failing cases. The redundant
+instrumented LLVM and native probe binaries were retired after evidence
+capture and review.
