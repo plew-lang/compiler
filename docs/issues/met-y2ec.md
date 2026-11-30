@@ -102,3 +102,25 @@ against `4a3de39a`. This verifies result-context delivery. The original
 requirement pattern and its rigid boundaries still need inspection for ranking
 and completion, and the finite cost comparison and independent task review
 remain open.
+
+
+Checkpoint `eb051257` reached generation 2 with unchanged inputs in standard
+self-host run `20261130T074137-self-host-402ebb`. The three times were
+8.474893, 7.991188 and 7.991242 seconds, with median 7.991242 seconds.
+The measured carrier is `5afeca248eff` (prior `4a3de39aee2e`). On the same
+source in five alternating pairs, the two carriers' medians were 7.765690 and
+7.790760 seconds. Input hashes did not change and each carrier's output was
+stable. This measures the result context checkpoint under the 8.5-second
+phase-three limit, before the remaining rigid-pattern controls.
+
+The native `RequirementResultBoundaryMain.pw` probe injects a test main into
+`src/Frontend.pw`. It supplies a fixed subject with the same ParamId as an
+unresolved method argument to the selected requirement result reader. The
+ordinary noncolliding control succeeds, but ruling out a second substitution
+of the fixed subject fails at the targeted assertion on `eb051257`. Retaining
+the original admitted recipe and the interpreted fixed subtrees at the shared
+matcher boundary makes the native probe succeed, including rejection of a
+different fixed subject and an immediately repeated successful proposal.
+The retained public requirement fixture passes JIT and the 25 nearby check
+controls have unchanged outcomes. Static requirement argument ranking and
+argument inference still read a flattened parameter vector.

@@ -2082,6 +2082,43 @@ impl Comp {
         }
     }
 
+    // Traverse the original admitted recipe for inference. Only a source
+    // subtree with no open method binder can be read as a fixed input.
+    inout fn retainRequirementPatternBoundaries(recipe: U64, signature: RequirementSignatureRead, environment: InstanceEnvironment, arguments: Array[U64], memo: inout Dictionary[U64, AuthoredRecipeRead], boundaries: inout Dictionary[U64, U64]) -> Result[(), CompileDiagnostic] {
+        val admitted = self.authoredRequirementViews[signature.scope]
+        val node = match self.sourceTypeUses.recipeAt(id: recipe) {
+            Optional.Some(v: val node) => node,
+            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: signature.bound.offset, msg: "requirement inference lost its admitted recipe", failureDomain: <FailureDomain.Internal />) /> }
+        }
+        if !self.callArgumentHasInferenceHole(expected: node.term, parameters: admitted.declaration.typeParams, values: arguments) {
+            val read = try self.readAuthoredTypeRecipe(proofs: admitted.proofs, recipe: recipe, environment: environment, memo: inout memo, context: <SignatureRecipeContext.Requirement signature=signature />)
+            if read.term != node.term { boundaries[node.term] = read.term }
+            return <Result.Ok value=() />
+        }
+        for child in node.children {
+            try self.retainRequirementPatternBoundaries(recipe: child, signature: signature, environment: environment, arguments: arguments, memo: inout memo, boundaries: inout boundaries)
+        }
+        return <Result.Ok value=() />
+    }
+
+    inout fn requirementResultPattern(signature: RequirementSignatureRead, arguments: Array[U64]) -> Result[(term: U64, boundaries: Optional[Dictionary[U64, U64]]), CompileDiagnostic] {
+        val admitted = self.authoredRequirementViews[signature.scope]
+        val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: arguments)
+        if admitted.source.result != 0U64 {
+            for value in environment.args {
+                if !self.arena.typeIsClosed(ref: value) {
+                    val occurrence = try self.signatureOccurrence(id: admitted.source.result)
+                    mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+                    mut val boundaries: Dictionary[U64, U64] = [:]
+                    try self.retainRequirementPatternBoundaries(recipe: occurrence.recipe, signature: signature, environment: environment, arguments: arguments, memo: inout memo, boundaries: inout boundaries)
+                    if boundaries.count() != 0U64 { return <Result.Ok value=(term: occurrence.term, boundaries: <Optional.Some v=boundaries />) /> }
+                    break
+                }
+            }
+        }
+        return <Result.Ok value=(term: (try self.readStaticRequirementResult(signature: signature)), boundaries: <Optional.None />) />
+    }
+
     inout fn readStaticRequirementResult(signature: RequirementSignatureRead) -> Result[U64, CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
         val declaration = admitted.declaration

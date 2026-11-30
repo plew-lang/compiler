@@ -2013,8 +2013,8 @@ impl Comp {
     inout fn prepareStaticRequirementResult(signature: RequirementSignatureRead, current: Array[U64], expectedTerm: U64) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
         val function = admitted.declaration
-        val pattern = try self.readStaticRequirementResult(signature: signature)
-        val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: pattern, expectedTerm: expectedTerm)
+        val pattern = try self.requirementResultPattern(signature: signature, arguments: current)
+        val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: pattern.term, expectedTerm: expectedTerm, rigidPatternTerms: pattern.boundaries)
         if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<Optional.None /> /> }
         val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: completed)
         mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]

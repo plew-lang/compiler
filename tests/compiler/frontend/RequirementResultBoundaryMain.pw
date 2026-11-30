@@ -1,0 +1,50 @@
+// A retained requirement signature can receive a caller type that mentions a
+// parameter identity which is also a hole of the proposed call. The synthetic
+// subject tests that compiler boundary independently of source lookup.
+fn requirementResultBoundary(compiler: inout Comp, scope: U64, subject: U64, expectedSubject: U64, accepted: Bool) {
+    val admitted = compiler.authoredRequirementViews[scope]
+    val trait = compiler.decls.traitAt(index: admitted.source.traitIndex)
+    val signature = <RequirementSignatureRead scope=scope bound=<TraitBound subject=subject constraint=<TraitConstraint key=<TraitInstanceKey owner=trait.nameStart positionalArgs=[] /> assocPredicates=[] /> offset=trait.nameStart /> />
+    val binder = compiler.funcBindAt(binds: admitted.declaration.typeParams, index: 0U64)
+    val shape = compiler.arena.typeAt(index: compiler.readStaticRequirementResult(signature: signature).unwrap())
+    val boolean = compiler.langTypeRef(name: "Bool", args: [])
+    mut val fields: Array[U64] = []
+    for index in 0U64..<shape.recordFieldLabels.count() {
+        if shape.recordFieldLabels[index] == compiler.internBytes(s: "transform").nameId {
+            fields.append(compiler.groundTermInEnvironment(ref: shape.recordFieldTerms[index], params: [binder], values: [boolean]))
+        } else { fields.append(expectedSubject) }
+    }
+    val expected = compiler.rebuildRecordTypeTerm(t: shape, fieldTerms: fields)
+    val proposal = compiler.prepareStaticRequirementResult(signature: signature, current: [0U64], expectedTerm: expected).unwrap()
+    if proposal.isSome() != accepted { panic("requirement result completion confused the fixed subject with its method binder") }
+    if proposal.isSome() {
+        val completed = proposal.unwrap()
+        if !compiler.typeRefEq(a: completed.arguments[0U64], b: boolean) ||
+            !compiler.typeRefEq(a: completed.result.resultType, b: expected) { panic("requirement result publication changed the subject or method argument") }
+    }
+}
+
+fn main() {
+    mut val compiler = <Comp />
+    val path = "tests/fixtures/run/requirement_contextual_callable_result.pw"
+    match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val diagnostic) => { panic("requirement boundary setup: " + diagnostic.message()) }
+    }
+    val traitName = compiler.internBytes(s: "Reshape").nameId
+    for index in 0U64..<compiler.decls.traitCount() {
+        val declaration = compiler.decls.traitAt(index: index)
+        if declaration.nameId != traitName { continue }
+        val scope = compiler.requireAdmittedRawRequirement(traitIndex: index, slot: 0U64, offset: declaration.nameStart).unwrap()
+        val requirement = compiler.authoredRequirementViews[scope].declaration
+        val binder = compiler.funcBindAt(binds: requirement.typeParams, index: 0U64)
+        val subject = compiler.pushType(t: <TypeRef nameStart=binder.nameStart nameLen=binder.nameLen nameId=binder.nameId paramId=binder.paramId args=[] />)
+        val other = compiler.langTypeRef(name: "I64", args: [])
+        requirementResultBoundary(compiler: inout compiler, scope: scope, subject: other, expectedSubject: other, accepted: true)
+        requirementResultBoundary(compiler: inout compiler, scope: scope, subject: subject, expectedSubject: subject, accepted: true)
+        requirementResultBoundary(compiler: inout compiler, scope: scope, subject: subject, expectedSubject: other, accepted: false)
+        requirementResultBoundary(compiler: inout compiler, scope: scope, subject: subject, expectedSubject: subject, accepted: true)
+        return
+    }
+    panic("requirement result boundary did not load a declaration")
+}
