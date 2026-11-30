@@ -41,6 +41,8 @@ pub struct MidTerminatingInitializer {
 pub impl MidTerminatingInitializer { factory }
 
 pub struct MidBodyNode {
+    // Access expansion provenance, preserved by later block-index-preserving passes.
+    pub val accessOrigin: U64 = 0U64
     pub val terminatingInitializers: MidRange = <MidRange start=0U64 len=0U64 />
     pub val storageOrder: MidRange = <MidRange start=0U64 len=0U64 />
     pub val bodyInstance: U64 = 0U64
@@ -247,11 +249,16 @@ pub impl MidPreparedTemplateLookup {
     }
 }
 
+pub struct MidAccessOrigin {
+    pub val sourceBody: U64
+    pub val blockRemap: MidRange
+}
+pub impl MidAccessOrigin { factory }
+
 // A guarded append preserves the source access identity and selected chain.
 // The two operations refer to this immutable row. No projected address is
 // stored in Mid, and the guard's true edge only authorizes the paired append.
 pub struct MidGuardedAppendNode {
-    pub val sourceBody: U64 = 0U64
     pub val sourceBlock: U64 = 0U64
     pub val bodyInstance: U64
     pub val accessId: U64
@@ -327,6 +334,8 @@ pub struct MidCanonicalArena {
     pub mut val statements: Array[MidStatementNode] = []
     pub mut val enumDestinations: Array[MidEnumDestinationNode] = []
     pub mut val terminators: Array[MidTerminatorNode] = []
+    pub mut val accessOrigins: Array[MidAccessOrigin] = []
+    pub mut val accessBlockRemaps: Array[U64] = []
     pub mut val guardedAppends: Array[MidGuardedAppendNode] = []
     pub mut val places: Array[MidPlaceNode] = []
     pub mut val projections: Array[MidProjectionNode] = []

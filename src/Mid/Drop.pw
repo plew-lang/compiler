@@ -1089,7 +1089,7 @@ pub fn elaborateCanonicalMidDropsWithOwnership(arena: inout MidCanonicalArena, c
     if arena.locals.count() > locals.start + source.locals.len {
         entry = canonicalMidAppendDropFlagEntry(arena: inout arena, body: source, plan: plan, target: source.entry, blockStart: blockStart)
     }
-    val result: MidBodyNode = <MidBodyNode bodyInstance=source.bodyInstance sourceFunction=source.sourceFunction locals=locals scopes=scopes blocks=<MidRange start=blockStart len=arena.blocks.count() - blockStart /> entry=entry />
+    val result: MidBodyNode = <MidBodyNode accessOrigin=source.accessOrigin bodyInstance=source.bodyInstance sourceFunction=source.sourceFunction locals=locals scopes=scopes blocks=<MidRange start=blockStart len=arena.blocks.count() - blockStart /> entry=entry />
     val resultId: MidCanonicalBody = <MidCanonicalBody body=arena.bodies.count() + 1U64 />
     arena.bodies.append(result)
     if !arena.isWellFormed(body: resultId) { return <MidCanonicalBody body=0U64 /> }

@@ -9,7 +9,7 @@ use @Std/Io only { eprint }
 use ./Build only { MidFunctionTemplates }
 use ./AccessScopes only { guardedAppendReadOperand }
 use ./IndexedMutation only { MidIndexedAppendCalls, indexedAppendCalls }
-use ./Ir only { MidCanonicalArena, MidRange, MidBodyNode, MidBlockNode, MidPlaceNode, MidProjectionNode, MidOperandNode, MidCallTargetNode, MidCallReceiverNode, MidStatementNode, MidRvalueNode, MidTerminatorNode, MidGuardedAppendNode, MidSwitchCase, MidCanonicalBody, MidTerminator, MidLocalDecl, MidBody, canonicalMidBorrowPlace, canonicalMidMovePlace }
+use ./Ir only { MidCanonicalArena, MidRange, MidBodyNode, MidBlockNode, MidPlaceNode, MidProjectionNode, MidOperandNode, MidCallTargetNode, MidCallReceiverNode, MidStatementNode, MidRvalueNode, MidTerminatorNode, MidGuardedAppendNode, MidAccessOrigin, MidSwitchCase, MidCanonicalBody, MidTerminator, MidLocalDecl, MidBody, canonicalMidBorrowPlace, canonicalMidMovePlace }
 
 pub enum MidAccessError {
     None
@@ -358,14 +358,16 @@ fn canonicalAccessMarkerCount(arena: MidCanonicalArena, term: MidTerminatorNode)
 struct MidCanonicalAccessLayout {
     pub mut val plans: Array[MidCanonicalAccessPlan] = []
     pub mut val blockStarts: Array[U64] = []
+    pub mut val accessOrigin: U64 = 0U64
     pub mut val localBases: Array[U64] = []
     pub mut val mutableLocalCounts: Array[U64] = []
 }
 pub impl MidCanonicalAccessLayout { factory }
 
-fn canonicalAccessLayout(c: inout Comp, body: MidBodyNode, templates: Optional[MidFunctionTemplates]) -> MidCanonicalAccessLayout {
+fn canonicalAccessLayout(c: inout Comp, body: MidBodyNode, sourceBody: U64, templates: Optional[MidFunctionTemplates]) -> MidCanonicalAccessLayout {
     mut val layout: MidCanonicalAccessLayout = <MidCanonicalAccessLayout />
     mut val blockStart: U64 = 0U64
+    mut val hasGuardedAppend = false
     mut val localBase: U64 = body.locals.len
     mut val blockI: U64 = 0U64
     while blockI < body.blocks.len {
@@ -386,7 +388,10 @@ fn canonicalAccessLayout(c: inout Comp, body: MidBodyNode, templates: Optional[M
                     match templates {
                         Optional.Some(v: val prepared) => {
                             plan.guarded = guardedAppendInputs(c: inout c, body: body, term: term, templates: prepared)
-                            if plan.guarded.accessId != 0U64 { width += 2U64 }
+                            if plan.guarded.accessId != 0U64 {
+                                width += 2U64
+                                hasGuardedAppend = true
+                            }
                         }
                         Optional.None => {}
                     }
@@ -402,6 +407,15 @@ fn canonicalAccessLayout(c: inout Comp, body: MidBodyNode, templates: Optional[M
     // Preserve the old prefix mapping at the end of the source slice. Invalid
     // CFG edges remain subject to the existing downstream verifier.
     layout.blockStarts.append(blockStart)
+    // Keep the source-to-expanded block mapping only for bodies with a guard.
+    if hasGuardedAppend {
+        val start = c.mid.accessBlockRemaps.count()
+        for index in 0U64..<body.blocks.len {
+            c.mid.accessBlockRemaps.append(layout.blockStarts[index])
+        }
+        c.mid.accessOrigins.append(<MidAccessOrigin sourceBody=sourceBody blockRemap=<MidRange start=start len=body.blocks.len /> />)
+        layout.accessOrigin = c.mid.accessOrigins.count()
+    }
     return layout
 }
 
@@ -968,7 +982,7 @@ fn canonicalAccessMutableLocalCount(c: Comp, body: MidBodyNode, term: MidTermina
     return count
 }
 
-fn canonicalAppendGuardedAppend(c: inout Comp, sourceBody: U64, sourceBlock: U64, body: MidBodyNode, layout: MidCanonicalAccessLayout, term: MidTerminatorNode, blockStart: U64, localBase: U64, plan: MidCanonicalAccessPlan, mutableLocalCount: U64, statements: MidRange) -> MidAccessError {
+fn canonicalAppendGuardedAppend(c: inout Comp, sourceBlock: U64, body: MidBodyNode, layout: MidCanonicalAccessLayout, term: MidTerminatorNode, blockStart: U64, localBase: U64, plan: MidCanonicalAccessPlan, mutableLocalCount: U64, statements: MidRange) -> MidAccessError {
     val guarded = plan.guarded
     val access = c.arena.semanticAccesses[guarded.accessId - 1U64]
     val container = canonicalAccessInputPlace(c: inout c, body: body, inputId: access.baseInput, root: 0U64, plan: plan, recipeLocalBase: localBase, mutableLocalCount: mutableLocalCount)
@@ -982,7 +996,7 @@ fn canonicalAppendGuardedAppend(c: inout Comp, sourceBody: U64, sourceBlock: U64
     val key = canonicalAccessAppendSelectedArgument(c: inout c, operandId: rawKey, resolution: access.readResolution, index: 0U64)
     if key == 0U64 { return <MidAccessError.UnsupportedAccessKey /> }
     val field = c.arena.semanticAccessInputs[access.accessInput - 1U64]
-    c.mid.guardedAppends.append(<MidGuardedAppendNode sourceBody=sourceBody sourceBlock=sourceBlock bodyInstance=body.bodyInstance accessId=guarded.accessId containerPlace=container fieldIndex=field.fieldIndex key=key payload=guarded.payload get=guarded.calls.get set=guarded.calls.set append=guarded.calls.append />)
+    c.mid.guardedAppends.append(<MidGuardedAppendNode sourceBlock=sourceBlock bodyInstance=body.bodyInstance accessId=guarded.accessId containerPlace=container fieldIndex=field.fieldIndex key=key payload=guarded.payload get=guarded.calls.get set=guarded.calls.set append=guarded.calls.append />)
     val planId = c.mid.guardedAppends.count()
     c.mid.terminators.append(<MidTerminatorNode tag=13U64 guardedAppend=planId target=blockStart + 1U64 otherwise=blockStart + 2U64 />)
     c.mid.blocks.append(<MidBlockNode statements=statements terminator=c.mid.terminators.count() />)
@@ -991,7 +1005,7 @@ fn canonicalAppendGuardedAppend(c: inout Comp, sourceBody: U64, sourceBlock: U64
     return <MidAccessError.None />
 }
 
-fn canonicalAccessExpandBlock(c: inout Comp, sourceBody: U64, body: MidBodyNode, layout: MidCanonicalAccessLayout, blockI: U64, block: MidBlockNode) -> MidAccessError {
+fn canonicalAccessExpandBlock(c: inout Comp, body: MidBodyNode, layout: MidCanonicalAccessLayout, blockI: U64, block: MidBlockNode) -> MidAccessError {
     if block.terminator == 0U64 || block.terminator > c.mid.terminators.count() { return <MidAccessError.UnresolvedAccessCall /> }
     val term: MidTerminatorNode = c.mid.terminators[block.terminator - 1U64]
     val markerCount: U64 = canonicalAccessMarkerCount(arena: c.mid, term: term)
@@ -1008,7 +1022,7 @@ fn canonicalAccessExpandBlock(c: inout Comp, sourceBody: U64, body: MidBodyNode,
     val mutableLocalCount: U64 = layout.mutableLocalCounts[blockI]
     mut val statements: MidRange = canonicalAccessCopyStatements(c: inout c, block: block)
     if plan.guarded.accessId != 0U64 {
-        val error = canonicalAppendGuardedAppend(c: inout c, sourceBody: sourceBody, sourceBlock: blockI, body: body, layout: layout, term: term, blockStart: blockStart, localBase: localBase, plan: plan, mutableLocalCount: mutableLocalCount, statements: statements)
+        val error = canonicalAppendGuardedAppend(c: inout c, sourceBlock: blockI, body: body, layout: layout, term: term, blockStart: blockStart, localBase: localBase, plan: plan, mutableLocalCount: mutableLocalCount, statements: statements)
         match error { MidAccessError.None => {} _ => { return error } }
         blockStart += 2U64
         statements = <MidRange start=0U64 len=0U64 />
@@ -1059,7 +1073,7 @@ pub fn elaborateCanonicalMidAccesses(c: inout Comp, canonical: MidCanonicalBody,
         scanBlock = scanBlock + 1U64
     }
     if !hasAccess { return <MidCanonicalAccessElaboration body=canonical /> }
-    val layout = canonicalAccessLayout(c: inout c, body: body, templates: templates)
+    val layout = canonicalAccessLayout(c: inout c, body: body, sourceBody: canonical.body, templates: templates)
     val localStart: U64 = c.mid.locals.count()
     val localError: MidAccessError = canonicalAccessAppendLocals(c: inout c, body: body, layout: layout)
     match localError { MidAccessError.None => {} _ => { return <MidCanonicalAccessElaboration error=localError /> } }
@@ -1080,13 +1094,13 @@ pub fn elaborateCanonicalMidAccesses(c: inout Comp, canonical: MidCanonicalBody,
             if terminator == 0U64 { return <MidCanonicalAccessElaboration error=<MidAccessError.UnresolvedAccessCall /> /> }
             c.mid.blocks.append(<MidBlockNode statements=statements terminator=terminator />)
         } else {
-            val error: MidAccessError = canonicalAccessExpandBlock(c: inout c, sourceBody: canonical.body, body: body, layout: layout, blockI: blockI, block: block)
+            val error: MidAccessError = canonicalAccessExpandBlock(c: inout c, body: body, layout: layout, blockI: blockI, block: block)
             match error { MidAccessError.None => {} _ => { return <MidCanonicalAccessElaboration error=error /> } }
         }
         blockI = blockI + 1U64
     }
     val result: MidCanonicalBody = <MidCanonicalBody body=c.mid.bodies.count() + 1U64 />
-    c.mid.bodies.append(<MidBodyNode bodyInstance=body.bodyInstance sourceFunction=body.sourceFunction locals=<MidRange start=localStart len=c.mid.locals.count() - localStart /> scopes=<MidRange start=scopeStart len=body.scopes.len /> blocks=<MidRange start=blockStart len=c.mid.blocks.count() - blockStart /> entry=canonicalAccessRemapTarget(layout: layout, target: body.entry) />)
+    c.mid.bodies.append(<MidBodyNode accessOrigin=layout.accessOrigin bodyInstance=body.bodyInstance sourceFunction=body.sourceFunction locals=<MidRange start=localStart len=c.mid.locals.count() - localStart /> scopes=<MidRange start=scopeStart len=body.scopes.len /> blocks=<MidRange start=blockStart len=c.mid.blocks.count() - blockStart /> entry=canonicalAccessRemapTarget(layout: layout, target: body.entry) />)
     if !c.mid.isWellFormed(body: result) { return <MidCanonicalAccessElaboration error=<MidAccessError.InvalidAccessChain /> /> }
     return <MidCanonicalAccessElaboration body=result />
 }

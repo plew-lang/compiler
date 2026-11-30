@@ -279,6 +279,6 @@ pub fn optimizeCanonicalMidCopies(arena: inout MidCanonicalArena, canonical: Mid
         }
         blockIndex += 1U64
     }
-    arena.bodies.append(<MidBodyNode bodyInstance=body.bodyInstance sourceFunction=body.sourceFunction locals=body.locals scopes=body.scopes blocks=<MidRange start=blockStart len=body.blocks.len /> entry=body.entry />)
+    arena.bodies.append(<MidBodyNode accessOrigin=body.accessOrigin bodyInstance=body.bodyInstance sourceFunction=body.sourceFunction locals=body.locals scopes=body.scopes blocks=<MidRange start=blockStart len=body.blocks.len /> entry=body.entry />)
     return <MidCanonicalBody body=arena.bodies.count() />
 }

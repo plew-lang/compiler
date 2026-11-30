@@ -98,16 +98,24 @@ fn guardedAppendOnlyDropFlags(arena: MidCanonicalArena, body: MidBodyNode, block
 // The unexpanded Mid call supplies the original receiver root, payload and
 // prepared inputs. The semantic recipe supplies the selected storage path.
 // The ordinary fallback is checked separately against these same inputs.
-fn guardedAppendOriginValid(arena: MidCanonicalArena, body: MidBodyNode, plan: MidGuardedAppendNode, access: SemanticAccess, inputs: Array[SemanticAccessInput]) -> Bool {
-    if plan.sourceBody == 0U64 || plan.sourceBody > arena.bodies.count() { return false }
-    val source = arena.bodies[plan.sourceBody - 1U64]
+fn guardedAppendOriginValid(arena: MidCanonicalArena, body: MidBodyNode, plan: MidGuardedAppendNode, guardBlock: U64, append: MidTerminatorNode, access: SemanticAccess, inputs: Array[SemanticAccessInput]) -> Bool {
+    if body.accessOrigin == 0U64 || body.accessOrigin > arena.accessOrigins.count() { return false }
+    val origin = arena.accessOrigins[body.accessOrigin - 1U64]
+    if origin.sourceBody == 0U64 || origin.sourceBody > arena.bodies.count() { return false }
+    val source = arena.bodies[origin.sourceBody - 1U64]
     if source.bodyInstance != body.bodyInstance || source.sourceFunction != body.sourceFunction || plan.sourceBlock >= source.blocks.len ||
         source.blocks.start > arena.blocks.count() || source.blocks.len > arena.blocks.count() - source.blocks.start ||
         source.locals.start > arena.locals.count() || source.locals.len > arena.locals.count() - source.locals.start { return false }
+    val remap = origin.blockRemap
+    if remap.len != source.blocks.len || remap.start > arena.accessBlockRemaps.count() ||
+        remap.len > arena.accessBlockRemaps.count() - remap.start ||
+        arena.accessBlockRemaps[remap.start + plan.sourceBlock] != guardBlock { return false }
     val block = arena.blocks[source.blocks.start + plan.sourceBlock]
     if block.terminator == 0U64 || block.terminator > arena.terminators.count() { return false }
     val term = arena.terminators[block.terminator - 1U64]
     if !guardedAppendCallMatches(arena: arena, term: term, resolution: access.parentResolution, arguments: 1U64, role: 0U64) || arena.callArguments[term.args.start] != plan.payload { return false }
+    if term.destination != append.destination || term.target >= remap.len ||
+        arena.accessBlockRemaps[remap.start + term.target] != append.target { return false }
     val marker = arena.operands[arena.callReceivers[term.callReceiver - 1U64].operand - 1U64]
     if marker.tag != 8U64 || marker.accessCandidate != access.candidateIndex || marker.accessOwner == 0U64 || marker.accessOwner > arena.places.count() { return false }
 
@@ -146,7 +154,7 @@ fn guardedAppendOriginValid(arena: MidCanonicalArena, body: MidBodyNode, plan: M
 // The certified operation and the fallback use the same reservation, inputs
 // and continuation. Check this against the selected occurrence, independent
 // of the types and the proof of the successful control-flow edge.
-fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard: MidTerminatorNode, append: MidTerminatorNode, access: SemanticAccess) -> Bool {
+fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard: MidTerminatorNode, append: MidTerminatorNode, access: SemanticAccess, incoming: Array[U64]) -> Bool {
     if access.bodyId != body.bodyInstance || !access.write || access.nestedCandidate != 0U64 || access.role != 1U64 { return false }
     val plan = arena.guardedAppends[guard.guardedAppend - 1U64]
     val container = arena.places[plan.containerPlace - 1U64]
@@ -160,6 +168,7 @@ fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard
     if !guardedAppendReadOperand(arena: arena, body: body, operand: key, containerLocal: container.local) ||
         !guardedAppendReadOperand(arena: arena, body: body, operand: arena.operands[plan.payload - 1U64], containerLocal: container.local) { return false }
 
+    if guard.otherwise == body.entry || incoming[guard.otherwise] != 1U64 { return false }
     val getterBlock = arena.blocks[body.blocks.start + guard.otherwise]
     val getter = arena.terminators[getterBlock.terminator - 1U64]
     if getterBlock.statements.len != 0U64 || !guardedAppendCallMatches(arena: arena, term: getter, resolution: access.readResolution, arguments: 1U64, role: 0U64) || getter.target >= body.blocks.len || !ownedScopeTemporary(arena: arena, body: body, placeId: getter.destination) { return false }
@@ -167,6 +176,7 @@ fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard
     if readReceiver.tag != 3U64 || readReceiver.capability != 1U64 || !sameScopeStorage(arena: arena, first: readReceiver.place, second: plan.containerPlace) { return false }
     if !sameGuardedAppendKey(arena: arena, left: key, right: arena.operands[arena.callArguments[getter.args.start] - 1U64]) { return false }
 
+    if getter.target == body.entry || incoming[getter.target] != 1U64 { return false }
     val parentBlock = arena.blocks[body.blocks.start + getter.target]
     val parent = arena.terminators[parentBlock.terminator - 1U64]
     if !guardedAppendOnlyDropFlags(arena: arena, body: body, block: parentBlock) || !guardedAppendCallMatches(arena: arena, term: parent, resolution: access.parentResolution, arguments: 1U64, role: 1U64) || parent.target >= body.blocks.len || parent.destination != append.destination || arena.callArguments[parent.args.start] != plan.payload { return false }
@@ -188,6 +198,7 @@ fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard
     val writeValue = arena.operands[arena.callArguments[setter.args.start + 1U64] - 1U64]
     if writeValue.tag != 3U64 || writeValue.capability != 1U64 || !sameScopeStorage(arena: arena, first: writeValue.place, second: getter.destination) { return false }
 
+    if setter.target == body.entry || incoming[setter.target] != 1U64 { return false }
     val cleanupBlock = arena.blocks[body.blocks.start + setter.target]
     val cleanup = arena.terminators[cleanupBlock.terminator - 1U64]
     if cleanup.tag != 2U64 || cleanup.target != append.target || cleanupBlock.statements.len != 2U64 || setter.destination == 0U64 { return false }
@@ -244,8 +255,8 @@ pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode
             val plan = arena.guardedAppends[term.guardedAppend - 1U64]
             if plan.accessId == 0U64 || plan.accessId > accesses.count() { return false }
             val access = accesses[plan.accessId - 1U64]
-            if !guardedAppendOriginValid(arena: arena, body: body, plan: plan, access: access, inputs: inputs) ||
-                !guardedAppendFallbackValid(arena: arena, body: body, guard: term, append: append, access: access) { return false }
+            if !guardedAppendOriginValid(arena: arena, body: body, plan: plan, guardBlock: index, append: append, access: access, inputs: inputs) ||
+                !guardedAppendFallbackValid(arena: arena, body: body, guard: term, append: append, access: access, incoming: incoming) { return false }
         }
         if term.accessScopeRole == 1U64 {
             val scope = index + 1U64

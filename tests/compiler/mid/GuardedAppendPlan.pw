@@ -50,22 +50,22 @@ fn checkGuardedAppendPlan(program: move CheckedProgram) {
             val container = compiler.mid.places[saved.containerPlace - 1U64]
             if body.locals.start + body.locals.len != compiler.mid.locals.count() { panic("expected the last local slice") }
             compiler.mid.locals.append(compiler.mid.locals[body.locals.start + container.local])
-            val alternateBody = <MidBodyNode bodyInstance=body.bodyInstance sourceFunction=body.sourceFunction locals=<MidRange start=body.locals.start len=body.locals.len + 1U64 /> scopes=body.scopes blocks=body.blocks entry=body.entry />
+            val alternateBody = <MidBodyNode accessOrigin=body.accessOrigin bodyInstance=body.bodyInstance sourceFunction=body.sourceFunction locals=<MidRange start=body.locals.start len=body.locals.len + 1U64 /> scopes=body.scopes blocks=body.blocks entry=body.entry />
             compiler.mid.places.append(<MidPlaceNode local=body.locals.len typeTerm=container.typeTerm projections=container.projections />)
-            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBody=saved.sourceBody sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=compiler.mid.places.count() fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=compiler.mid.places.count() fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
             if !canonicalMidTerminatorTypesMatch(c: inout compiler, body: alternateBody, term: term) { panic("alternate storage was not the same type") }
             if canonicalMidAccessScopesValid(arena: compiler.mid, body: alternateBody, accesses: compiler.arena.semanticAccesses, inputs: compiler.arena.semanticAccessInputs) { panic("guard accepted a same-typed sibling container") }
             val key = compiler.mid.operands[saved.key - 1U64]
             val keyType = if key.place != 0U64 { give compiler.mid.places[key.place - 1U64].typeTerm } else { give key.typeTerm }
             compiler.mid.operands.append(<MidOperandNode tag=5U64 typeTerm=keyType integerValue=key.integerValue + 1U64 />)
-            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBody=saved.sourceBody sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex key=compiler.mid.operands.count() payload=saved.payload get=saved.get set=saved.set append=saved.append />
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex key=compiler.mid.operands.count() payload=saved.payload get=saved.get set=saved.set append=saved.append />
             if !canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: term) { panic("alternate key was not the same type") }
             if canonicalMidAccessScopesValid(arena: compiler.mid, body: body, accesses: compiler.arena.semanticAccesses, inputs: compiler.arena.semanticAccessInputs) { panic("guard accepted a same-typed alternate key") }
-            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBody=saved.sourceBody sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=fallback.destination fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=fallback.destination fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
             if canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: term) { panic("guard accepted the getter result as outer storage") }
-            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBody=saved.sourceBody sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex + 1U64 key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex + 1U64 key=saved.key payload=saved.payload get=saved.get set=saved.set append=saved.append />
             if canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: direct) { panic("append accepted a different field") }
-            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBody=saved.sourceBody sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.set set=saved.get append=saved.append />
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex key=saved.key payload=saved.payload get=saved.set set=saved.get append=saved.append />
             if canonicalMidTerminatorTypesMatch(c: inout compiler, body: body, term: direct) { panic("append accepted exchanged getter and setter") }
             compiler.mid.guardedAppends[row] = saved
 
@@ -73,12 +73,42 @@ fn checkGuardedAppendPlan(program: move CheckedProgram) {
             // evaluated key even if every copy in the current CFG agrees.
             val parent = compiler.mid.terminators[compiler.mid.blocks[body.blocks.start + fallback.target].terminator - 1U64]
             val setter = compiler.mid.terminators[compiler.mid.blocks[body.blocks.start + parent.target].terminator - 1U64]
+            if direct.target == body.entry { panic("expected a distinct continuation") }
+            val cleanupId = compiler.mid.blocks[body.blocks.start + setter.target].terminator - 1U64
+            val cleanup = compiler.mid.terminators[cleanupId]
+            compiler.mid.terminators[directId] = <MidTerminatorNode tag=14U64 guardedAppend=term.guardedAppend target=body.entry destination=direct.destination />
+            compiler.mid.terminators[cleanupId] = <MidTerminatorNode tag=2U64 target=body.entry />
+            val wrongContinuation = canonicalMidAccessScopesValid(arena: compiler.mid, body: body, accesses: compiler.arena.semanticAccesses, inputs: compiler.arena.semanticAccessInputs)
+            compiler.mid.terminators[directId] = direct
+            compiler.mid.terminators[cleanupId] = cleanup
+
+            val parentId = compiler.mid.blocks[body.blocks.start + fallback.target].terminator - 1U64
+            val otherDestination = if direct.destination == 0U64 { give fallback.destination } else { give 0U64 }
+            compiler.mid.terminators[directId] = <MidTerminatorNode tag=14U64 guardedAppend=term.guardedAppend target=direct.target destination=otherDestination />
+            compiler.mid.terminators[parentId] = <MidTerminatorNode tag=parent.tag accessScope=parent.accessScope accessScopeRole=parent.accessScopeRole target=parent.target args=parent.args destination=otherDestination callTarget=parent.callTarget callReceiver=parent.callReceiver />
+            val wrongDestination = canonicalMidAccessScopesValid(arena: compiler.mid, body: body, accesses: compiler.arena.semanticAccesses, inputs: compiler.arena.semanticAccessInputs)
+            compiler.mid.terminators[directId] = direct
+            compiler.mid.terminators[parentId] = parent
+            if wrongContinuation && wrongDestination { panic("both paired continuation and destination substitutions were accepted") }
+            if wrongContinuation { panic("paired continuation substitution was accepted") }
+            if wrongDestination { panic("paired destination substitution was accepted") }
+
+            if body.entry == blockIndex { panic("expected key evaluation before the guard") }
+            val entryId = compiler.mid.blocks[body.blocks.start + body.entry].terminator - 1U64
+            val entry = compiler.mid.terminators[entryId]
+            compiler.mid.terminators[entryId] = <MidTerminatorNode tag=2U64 target=term.otherwise />
+            val wrongGetterEntry = canonicalMidAccessScopesValid(arena: compiler.mid, body: body, accesses: compiler.arena.semanticAccesses, inputs: compiler.arena.semanticAccessInputs)
+            compiler.mid.terminators[entryId] = <MidTerminatorNode tag=2U64 target=fallback.target />
+            val wrongParentEntry = canonicalMidAccessScopesValid(arena: compiler.mid, body: body, accesses: compiler.arena.semanticAccesses, inputs: compiler.arena.semanticAccessInputs)
+            compiler.mid.terminators[entryId] = entry
+            if wrongGetterEntry || wrongParentEntry { panic("writeback accepted an entry outside the guarded path") }
+
             val getterKey = compiler.mid.callArguments[fallback.args.start]
             val setterKey = compiler.mid.callArguments[setter.args.start]
             val alternateKey = compiler.mid.operands.count()
             compiler.mid.callArguments[fallback.args.start] = alternateKey
             compiler.mid.callArguments[setter.args.start] = alternateKey
-            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBody=saved.sourceBody sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex key=alternateKey payload=saved.payload get=saved.get set=saved.set append=saved.append />
+            compiler.mid.guardedAppends[row] = <MidGuardedAppendNode sourceBlock=saved.sourceBlock bodyInstance=saved.bodyInstance accessId=saved.accessId containerPlace=saved.containerPlace fieldIndex=saved.fieldIndex key=alternateKey payload=saved.payload get=saved.get set=saved.set append=saved.append />
             if canonicalMidAccessScopesValid(arena: compiler.mid, body: body, accesses: compiler.arena.semanticAccesses, inputs: compiler.arena.semanticAccessInputs) { panic("both paths accepted a replacement for the saved key") }
             compiler.mid.callArguments[fallback.args.start] = getterKey
             compiler.mid.callArguments[setter.args.start] = setterKey

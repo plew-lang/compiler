@@ -145,10 +145,11 @@ assert 'body: MidParametricBody' in analysis
 assert '-> Result[MidDeclarationOwnership, MidVerification]' in analysis
 assert 'pub impl MidDeclarationOwnership' not in analysis, 'ownership proof must not expose a constructor'
 request = analysis.split('inout fn request(', 1)[1].split('inout fn destructionBody(', 1)[0]
-assert request.index('verifyDeclarationMidOwnership(') < request.index('<MidDeclarationOwnership ')
-assert '<MidDeclarationOwnership ' in request.split('MidVerifyError.None =>', 1)[1].split('\n            _ =>', 1)[0]
-assert 'elaborateCanonicalMidDrops(' not in request, 'local verification must not eagerly expand cleanup'
-assert analysis.count('elaborateCanonicalMidDrops(') == 1
+assert request.index('verifyDeclarationMidOwnershipWithFlow(') < request.index('<MidDeclarationOwnership ')
+accepted = request.split('Result.Ok(value: val computed) =>', 1)[1].split('Result.Err(error:', 1)[0]
+assert '<MidDeclarationOwnership ' in accepted and 'computed=computed' in accepted
+assert 'elaborateCanonicalMidDrops' not in request, 'local verification must not eagerly expand cleanup'
+assert analysis.count('elaborateCanonicalMidDropsWithOwnership(') == 1
 for stage in ['MidInstantiatedBody', 'MidAccessResolvedBody', 'MidDropElaboratedBody', 'MidExecutableBody']:
     assert '<' + stage not in analysis, 'analysis must not forge executable stage tokens'
 assert 'registerMidGlobalAccessBody(' not in analysis
@@ -169,7 +170,7 @@ assert 'exit(' not in Path('src/PreparedProgram.pw').read_text()
 for symbol in ['reportMidBuildError', 'midPreparationDiagnostic', 'traceMidVerificationFailure']:
     assert symbol + '(' in diagnostics, f'shared preparation lost failure diagnostics: {symbol}'
 program = Path('src/Mid/Program.pw').read_text()
-assert 'MidExecutableBody.prepare(c: inout c, body: <MidParametricBody.input canonical=built.canonical />, bodyId: bodyId)' in program
+assert 'MidExecutableBody.prepare(c: inout c, body: <MidParametricBody.input canonical=built.canonical />, bodyId: bodyId, templates: <Optional.Some v=templates />)' in program
 assert 'self.midProgram.body(bodyId: bodyId)' in backend
 assert 'Array[Optional[MidExecutableBody]]' in program
 assert 'templates.globalInitializer(c: inout c)' in program
@@ -226,7 +227,7 @@ python3 - <<'PYVERIFY'
 from pathlib import Path
 source = Path('src/Mid/Verify.pw').read_text()
 body = source.split('pub fn verifyExecutableCanonicalMidBody(', 1)[1].split('pub fn verifyCanonicalMidBody(', 1)[0]
-assert 'verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />)' in body
+assert 'verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />, retainFlow: false, retained: inout retained, templates: templates)' in body
 instantiated = source.split('pub fn verifyCanonicalMidBody(', 1)[1].split('pub fn verifyDeclarationMidOwnership(', 1)[0]
 assert 'stage: <MidVerificationStage.Instantiated />' in instantiated
 assert 'MissingOwnershipContract' in source
