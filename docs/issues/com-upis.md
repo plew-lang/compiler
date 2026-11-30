@@ -1,6 +1,6 @@
 ---
 id: com-upis
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-30T08:18:10Z
@@ -94,3 +94,54 @@ must reject a generic method even when its immediate ABI uses concrete types.
 The review also confirmed that [met-30q7](met-30q7.md) is the distinct
 implicit-opening oracle. The exact mixed fixture and candidate outcomes are
 required inputs to the repair, not proof of generic invocation support.
+
+## Reproduction and closure evidence
+
+Save the following as `ExistentialGenericMixed.pw` (SHA-256
+`7152adb1211627d818914ae13b5e5c83b22312d93efcda9f0cd4f1423d1daa29`).
+
+```plew
+use @Std/Io only { print }
+
+trait Erased {
+    fn fixed() -> I64
+    fn identity[Value](value: Value) -> Value
+    fn other() -> I64
+}
+
+struct Concrete {}
+
+impl Concrete as Erased {
+    fn fixed() -> I64 { return 41I64 }
+    fn identity[Value](value: Value) -> Value { return value }
+    fn other() -> I64 { return 42I64 }
+}
+
+fn main() {
+    val erased: any Erased = <Concrete />
+    print(erased.fixed())
+    print(erased.other())
+}
+```
+
+From the compiler root, run the same saved input through `CARRIER --check INPUT`,
+`CARRIER INPUT` (LLVM emission), and `CARRIER --run INPUT`. For the native
+control, link the emitted LLVM and frozen runtime with the selected LLVM clang
+at O0. The `ef3ef08a` fixed-point baseline (`4a539a0b31c6`) rejected all three
+at formation with “existential witness has an unbound implementation parameter”.
+Scratch candidate V2 (`a78245fc1311`) accepted check, native and JIT. Native
+and JIT both printed 41 then 42. The LLVM vector was
+`[copy, drop, fixed, null, other]`; generated dispatch loaded indices 2 and 4.
+
+The same baseline's concrete or nongeneric direct call succeeds; the valid
+erased generic call reaches a type mismatch. V2 demonstrates a typed Limit but
+can mask source failures (wrong argument type, missing `inout`, unsatisfied
+`where`, wrong expected result). com-yexk owns that source/ABI boundary and
+the final formation repair. The same-layout inferable Token control is in
+com-yexk. This evidence does not establish same-name overload closure, direct
+generic dispatch, or readiness of the parent. com-nkn6 owns direct execution
+and explicitly bound calls, while met-30q7 owns implicit opening.
+
+An independent close review at `25bd228d` verified the command outputs,
+vtable offsets, source trace, and issue graph. It found the evidence needed
+to be reproducible beyond scratch and confirmed the assignees above.
