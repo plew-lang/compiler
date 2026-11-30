@@ -262,3 +262,22 @@ independent first operand before trying the closure. It checks that binding
 explicitly, then runs production ranking on a candidate that binds I64 and
 fails on the fixed closure parameter, followed by a separate Bool candidate
 that succeeds. The tracked harness passed after native compilation.
+
+The current scratch candidate routes the argument proposal and its
+proofs through the selected written call. Two projections of the same
+instantiated clause share one proof in the trial harness. A trial that
+fails on a later argument exports neither tentative bindings nor proofs.
+Instrumentation confined to the scratch compilers counted one reused proof
+at the actual call-constraint consumer in each of the argument-inference
+and result-inference controls.
+
+For expected result `(value: Leaf, projected: U32)`, the plain field now
+determines the method argument before its projected sibling is checked.
+Child and Parent forms pass in both field orders. Changing the projected
+field's expected type to Bool is rejected without publishing the proposal.
+The executable companion derives `Optional[Leaf]` and `Optional[U32]` from
+the expected record and prints 42 with both AOT and JIT. The fixed carrier
+rejects it at the method where check. The scratch compiler matched all 25
+nearby baseline outcomes and passed the six projected-closure controls.
+Normal validation `20261130T093926-test-3ac185` and independent review
+are pending. The compiler product branch has not adopted this candidate.
