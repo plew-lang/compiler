@@ -379,3 +379,24 @@ output interpretation together, keep unrelated where predicates out of shape
 ranking, and replay the normalized child when comparing the declared path.
 The prior call row must receive the argument receipts before contextual
 completion; a new call row must publish the operation and receipts together.
+
+The subsequent diagnostic candidate sits at
+`tmp/phase3-requirement-rigidity/requirement-selected-result-root`; its native
+compiler is `selected-bounds-context-compiler.plewc` (SHA prefix
+`d0b04b92b4d9`). The untyped width pair now refuses ambiguity, I32 alone
+accepts, and I64 reaches the required where rejection. The result-only
+absent/present-root internal comparison passed on the first follow-up.
+The latest native compiler preserves the existing 25 check diagnostics,
+passes inherited closure controls and the canonical AOT/JIT case, and allows
+the nested positional projection at check time.
+
+The nested positional Parent-written implementation fails AOT and JIT with
+`requirement evidence has a different public substitution` despite check
+success. Keep the selected child normalization in the actual call plan
+through Mono; the current bounds reader returns only the normalized term,
+discarding the evidence-specific equation needed for public substitution
+replay. Before closing, verify the earlier pass also avoids waiting on an
+unrelated where predicate's result-only binder; this variant of the width
+pair was identified in source review and remains unexecuted. The independent
+declaration-side defect when the implementation is also written through Child
+is tracked in [com-vbzz](com-vbzz.md) with a call-free baseline reproduction.
