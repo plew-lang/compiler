@@ -248,3 +248,17 @@ printed 42 in AOT and JIT. All 25 existing check outcomes matched the fixed
 carrier. This version still queries the instantiated clause during each
 read. Carrying the candidate-local proof into the selected signature and
 the separately verified result-context and rollback paths are still required.
+
+The closed-input path now tests the existing receiver, trait arguments and
+known method arguments before allocating an instance environment. Zero
+method slots are still inference holes and arity is checked on both paths.
+The fixed carrier and the local candidate emitted byte-identical LLVM
+for the same updated compiler sources, matched 25 existing check outcomes,
+and preserved the contextual-callable and direct-Parent execution controls.
+The prior proof-retention and contextual-result checks are still required.
+
+The internal closure-rank control now binds the method parameter from an
+independent first operand before trying the closure. It checks that binding
+explicitly, then runs production ranking on a candidate that binds I64 and
+fails on the fixed closure parameter, followed by a separate Bool candidate
+that succeeds. The tracked harness passed after native compilation.

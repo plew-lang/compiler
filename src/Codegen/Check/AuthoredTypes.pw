@@ -2043,12 +2043,17 @@ impl Comp {
         return <InstanceEnvironment params=parameters args=values receiverRef=bound.subject />
     }
 
-    inout fn requirementCallSignatureEnvironment(signature: RequirementSignatureRead, methodArguments: Array[U64]) -> Result[InstanceEnvironment, CompileDiagnostic] {
-        val admitted = self.authoredRequirementViews[signature.scope]
-        val methodParameters = admitted.declaration.typeParams
-        if methodArguments.count() != methodParameters.count() {
+    fn checkRequirementMethodArgumentCount(signature: RequirementSignatureRead, count: U64) -> Result[(), CompileDiagnostic] {
+        if count != self.authoredRequirementViews[signature.scope].declaration.typeParams.count() {
             return <Result.Err error=self.diagnosticAt(offset: signature.bound.offset, msg: "requirement argument map has the wrong size", failureDomain: <FailureDomain.Internal />) />
         }
+        return <Result.Ok value=() />
+    }
+
+    inout fn requirementCallSignatureEnvironment(signature: RequirementSignatureRead, methodArguments: Array[U64]) -> Result[InstanceEnvironment, CompileDiagnostic] {
+        try self.checkRequirementMethodArgumentCount(signature: signature, count: methodArguments.count())
+        val admitted = self.authoredRequirementViews[signature.scope]
+        val methodParameters = admitted.declaration.typeParams
         val base = self.requirementSignatureEnvironment(bound: signature.bound, traitIndex: admitted.source.traitIndex)
         mut val parameters = base.params
         mut val arguments = base.args
@@ -2101,12 +2106,24 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
+    fn requirementPatternHasOpenInput(bound: TraitBound, methodArguments: Array[U64]) -> Bool {
+        if !self.arena.typeIsClosed(ref: bound.subject) { return true }
+        for argument in bound.constraint.key.positionalArgs {
+            if !self.arena.typeIsClosed(ref: argument) { return true }
+        }
+        // A zero method slot is an inference hole, not a substituted term.
+        for argument in methodArguments {
+            if argument != 0U64 && !self.arena.typeIsClosed(ref: argument) { return true }
+        }
+        return false
+    }
+
     inout fn requirementParameterPatterns(signature: RequirementSignatureRead, values: Array[U64]) -> Result[(types: Array[U64], boundaries: Optional[Dictionary[U64, U64]]), CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
         if admitted.declaration.typeParams.count() != 0U64 {
-            val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: values)
-            for value in environment.args {
-                if self.arena.typeIsClosed(ref: value) { continue }
+            try self.checkRequirementMethodArgumentCount(signature: signature, count: values.count())
+            if self.requirementPatternHasOpenInput(bound: signature.bound, methodArguments: values) {
+                val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: values)
                 mut val patterns: Array[U64] = []
                 mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
                 mut val boundaries: Dictionary[U64, U64] = [:]
@@ -2117,7 +2134,6 @@ impl Comp {
                     patterns.append(occurrence.term)
                 }
                 if boundaries.count() != 0U64 { return <Result.Ok value=(types: patterns, boundaries: <Optional.Some v=boundaries />) /> }
-                break
             }
         }
         return <Result.Ok value=(types: (try self.requirementParameterTypes(signature: signature)), boundaries: <Optional.None />) />
@@ -2134,18 +2150,14 @@ impl Comp {
 
     inout fn requirementResultPattern(signature: RequirementSignatureRead, arguments: Array[U64]) -> Result[(term: U64, boundaries: Optional[Dictionary[U64, U64]]), CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
-        val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: arguments)
-        if admitted.source.result != 0U64 {
-            for value in environment.args {
-                if !self.arena.typeIsClosed(ref: value) {
-                    val occurrence = try self.signatureOccurrence(id: admitted.source.result)
-                    mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-                    mut val boundaries: Dictionary[U64, U64] = [:]
-                    try self.retainRequirementPatternBoundaries(recipe: occurrence.recipe, signature: signature, environment: environment, arguments: arguments, memo: inout memo, boundaries: inout boundaries)
-                    if boundaries.count() != 0U64 { return <Result.Ok value=(term: occurrence.term, boundaries: <Optional.Some v=boundaries />) /> }
-                    break
-                }
-            }
+        try self.checkRequirementMethodArgumentCount(signature: signature, count: arguments.count())
+        if admitted.source.result != 0U64 && self.requirementPatternHasOpenInput(bound: signature.bound, methodArguments: arguments) {
+            val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: arguments)
+            val occurrence = try self.signatureOccurrence(id: admitted.source.result)
+            mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+            mut val boundaries: Dictionary[U64, U64] = [:]
+            try self.retainRequirementPatternBoundaries(recipe: occurrence.recipe, signature: signature, environment: environment, arguments: arguments, memo: inout memo, boundaries: inout boundaries)
+            if boundaries.count() != 0U64 { return <Result.Ok value=(term: occurrence.term, boundaries: <Optional.Some v=boundaries />) /> }
         }
         return <Result.Ok value=(term: (try self.readStaticRequirementResult(signature: signature)), boundaries: <Optional.None />) />
     }

@@ -1,12 +1,13 @@
 trait ClosureRank {
-    fn rank[Output](transform: fn(fixed: Self, other: Output) -> I64) -> I64
+    fn rank[Output](first: Output, transform: fn(fixed: Self, other: Output) -> I64) -> I64
 }
 
-fn rankProbe(transform: fn(fixed: I64, other: Bool) -> I64) {}
+fn firstProbe(first: I64, transform: fn(fixed: I64, other: I64) -> I64) {}
+fn nextProbe(first: Bool, transform: fn(fixed: I64, other: Bool) -> I64) {}
 
 fn candidates() {
-    rankProbe(transform: fn(fixed: I64, other) -> I64 { return 1I64 })
-    rankProbe(transform: fn(fixed, other: Bool) -> I64 { return 2I64 })
+    firstProbe(first: 1I64, transform: fn(fixed: I64, other: I64) -> I64 { return 1I64 })
+    nextProbe(first: true, transform: fn(fixed, other: Bool) -> I64 { return 2I64 })
 }
 
 fn main() {}
