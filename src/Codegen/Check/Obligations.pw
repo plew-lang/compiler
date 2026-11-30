@@ -1091,7 +1091,8 @@ pub impl Comp {
                 val admitted = self.authoredRequirementViews[signature.scope]
                 val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: self.callTemplateTypeArgs(range: typeArgs))
                 mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-                val types = try self.readRequirementParameters(admitted: admitted, interface: signature, environment: environment, memo: inout memo)
+                val selected = try self.selectedRequirementCallProofs(site: template.siteKey, scope: signature.scope)
+                val types = try self.readRequirementParameters(admitted: admitted, interface: signature, environment: environment, memo: inout memo, selectedProofs: selected)
                 return <Result.Ok value=<SourceCallSignature.AdmittedParameters types=types /> />
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
@@ -1199,7 +1200,7 @@ pub impl Comp {
 
     // Interpret only the already-selected public signature. Requirement
     // obligations remain distinct from its eventual witness body's bounds.
-    inout fn sourceSelectedCallBounds(template: CallTemplate) -> Result[Array[TraitBound], CompileDiagnostic] {
+    inout fn sourceSelectedCallBounds(template: CallTemplate, normalizations: inout Array[ProjectionNormalizationStep]) -> Result[Array[TraitBound], CompileDiagnostic] {
         match template.kind {
             CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: val arguments, proofId: val proofId) => {
                 val function = self.arena.functionAt(index: callee)
@@ -1212,12 +1213,12 @@ pub impl Comp {
                 return self.sourceDeclarationCallBounds(indices: indices, signature: <SourceCallSignature.Direct environment=environment />)
             }
             CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: val arguments, resultTerm: _) => {
-                return self.sourceSelectedStaticSignatureBounds(resolution: resolution, receiverTerm: template.receiverTypeTerm, arguments: self.callTemplateTypeArgs(range: arguments), offset: template.siteKey.originStart)
+                return self.sourceSelectedStaticSignatureBounds(resolution: resolution, receiverTerm: template.receiverTypeTerm, arguments: self.callTemplateTypeArgs(range: arguments), site: template.siteKey, normalizations: inout normalizations)
             }
             CallTemplateKind.Operator(op: _, operands: _, resolution: val selection, resultTerm: _) => {
                 match selection {
                     OperatorSelection.Direct(callee: val callee) => { return self.sourceSelectedReceiverBounds(callee: callee, receiverTerm: template.receiverTypeTerm, proof: <StaticConformanceProof.Missing />) }
-                    OperatorSelection.Static(resolution: val resolution) => { return self.sourceSelectedStaticSignatureBounds(resolution: resolution, receiverTerm: template.receiverTypeTerm, arguments: [], offset: template.siteKey.originStart) }
+                    OperatorSelection.Static(resolution: val resolution) => { return self.sourceSelectedStaticSignatureBounds(resolution: resolution, receiverTerm: template.receiverTypeTerm, arguments: [], site: template.siteKey, normalizations: inout normalizations) }
                     _ => { return <Result.Ok value=[] /> }
                 }
             }
@@ -1229,7 +1230,7 @@ pub impl Comp {
             }
             CallTemplateKind.Protocol(receiver: _, selection: val selection, resultTerm: _) => {
                 match selection {
-                    ProtocolSelection.Static(resolution: val resolution) => { return self.sourceSelectedStaticSignatureBounds(resolution: resolution, receiverTerm: template.receiverTypeTerm, arguments: [], offset: template.siteKey.originStart) }
+                    ProtocolSelection.Static(resolution: val resolution) => { return self.sourceSelectedStaticSignatureBounds(resolution: resolution, receiverTerm: template.receiverTypeTerm, arguments: [], site: template.siteKey, normalizations: inout normalizations) }
                     ProtocolSelection.Existential(traitIdx: val traitIndex, slot: val slot, interfaceRoot: val root) => { return self.sourceInterfaceSignatureBounds(template: template, root: root, traitIndex: traitIndex, slot: slot) }
                     _ => { return <Result.Ok value=[] /> }
                 }
@@ -1254,12 +1255,15 @@ pub impl Comp {
         return self.sourceDeclarationCallBounds(indices: indices, signature: <SourceCallSignature.Direct environment=environment />)
     }
 
-    inout fn sourceSelectedStaticSignatureBounds(resolution: StaticMemberResolution, receiverTerm: U64, arguments: Array[U64], offset: U64) -> Result[Array[TraitBound], CompileDiagnostic] {
+    inout fn sourceSelectedStaticSignatureBounds(resolution: StaticMemberResolution, receiverTerm: U64, arguments: Array[U64], site: CallSiteKey, normalizations: inout Array[ProjectionNormalizationStep]) -> Result[Array[TraitBound], CompileDiagnostic] {
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                 val context = try self.staticRequirementSignatureContext(resolution: resolution)
-                if context.isNone() { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement has no clause environment", failureDomain: <FailureDomain.Internal />) /> }
-                return self.readRequirementBounds(signature: context.unwrap(), methodArguments: arguments)
+                if context.isNone() { return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "selected requirement has no clause environment", failureDomain: <FailureDomain.Internal />) /> }
+                val signature = context.unwrap()
+                if self.authoredRequirementViews[signature.scope].declaration.signatureBounds.len == 0U64 { return <Result.Ok value=[] /> }
+                val proofs = try self.selectedRequirementCallProofs(site: site, scope: signature.scope)
+                return self.readSelectedRequirementBounds(signature: signature, methodArguments: arguments, selectedProofs: proofs, normalizations: inout normalizations)
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
                 if self.isAuthoredProvidedDeclaration(function: callee) {
@@ -1273,7 +1277,7 @@ pub impl Comp {
                 val environment = try self.recordedDirectCallEnvironment(function: declaration, receiverTerm: receiverTerm, typeArgs: arguments, proof: proof)
                 return self.sourceDeclarationCallBounds(indices: indices, signature: <SourceCallSignature.Direct environment=environment />)
             }
-            StaticMemberResolution.Missing => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "deferred declaration obligation has no selected member") /> }
+            StaticMemberResolution.Missing => { return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "deferred declaration obligation has no selected member") /> }
         }
     }
 
@@ -1310,7 +1314,7 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkSelectedCallConstraintPlan(template: CallTemplate, expected: Array[TraitBound], plan: SelectedCallConstraints) -> Result[(), CompileDiagnostic] {
+    inout fn checkSelectedCallConstraintPlan(template: CallTemplate, expected: Array[TraitBound], plan: SelectedCallConstraints, requiredNormalizations: Array[ProjectionNormalizationStep] = []) -> Result[(), CompileDiagnostic] {
         val scope = try self.callConstraintScope(template: template)
         val assumptions = try self.declarationScopeAssumptions(scope: scope)
         if plan.owner != scope.owner || plan.bounds.count() != expected.count() || plan.proofs.count() != expected.count() {
@@ -1318,6 +1322,14 @@ pub impl Comp {
         }
         try self.checkProjectionNormalizations(normalizations: plan.normalizations, offset: template.siteKey.originStart, assumptions: assumptions)
         try self.requireDeclarationProofSupport(dependencies: (try self.scopedProjectionDependencies(equations: plan.normalizations, context: plan.normalizations, scope: scope, offset: template.siteKey.originStart)), offset: template.siteKey.originStart)
+        for equation in requiredNormalizations {
+            val offset = template.siteKey.originStart
+            val observed = try self.replayProjectionNormalizations(ref: equation.source, normalizations: plan.normalizations, offset: offset)
+            val expectedOutput = try self.replayProjectionNormalizations(ref: equation.output, normalizations: plan.normalizations, offset: offset)
+            if !self.typeRefEq(a: observed, b: expectedOutput) {
+                return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected call is missing a required projection equation", failureDomain: <FailureDomain.Internal />) />
+            }
+        }
         mut val index = 0U64
         while index < expected.count() {
             val bound = expected[index]
@@ -1335,12 +1347,33 @@ pub impl Comp {
 
     // This is the construction frontier. A repeated request consumes the
     // existing plan; it cannot repair a missing or inconsistent selected proof.
+    inout fn selectedRequirementPatternContext(templateIndex: U64, template: CallTemplate) -> Result[Optional[(first: U64, proofs: Array[RequirementPatternClauseProof])], CompileDiagnostic] {
+        val state = self.sourceOperationConstraints(index: templateIndex)
+        if state.isNone() { return <Result.Ok value=<Optional.None /> /> }
+        match state.unwrap() {
+            CallConstraintPlanState.SelectedRequirement(scope: val scope, proofs: val proofs) => {
+                match template.kind {
+                    CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: _, resultTerm: _) => {
+                        val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                        if context.isSome() && context.unwrap().scope == scope {
+                            return <Result.Ok value=<Optional.Some v=(first: self.rawRequirementRanges[scope].first, proofs: proofs) /> />
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+        return <Result.Ok value=<Optional.None /> />
+    }
+
     inout fn prepareCallTemplateConstraints(templateIndex: U64) -> Result[(), CompileDiagnostic] {
         val template = self.callTemplateAt(index: templateIndex)
         try self.checkCallTemplateSelection(template: template)
-        val bounds = try self.sourceSelectedCallBounds(template: template)
+        mut val normalizations: Array[ProjectionNormalizationStep] = []
+        val bounds = try self.sourceSelectedCallBounds(template: template, normalizations: inout normalizations)
         match self.selectedCallConstraintPlan(index: templateIndex) {
-            Optional.Some(v: val plan) => { return self.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan) }
+            Optional.Some(v: val plan) => { return self.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan, requiredNormalizations: normalizations) }
             Optional.None => {}
         }
         // An empty signature needs no new evidence, but any retained plan
@@ -1349,7 +1382,7 @@ pub impl Comp {
         val scope = try self.callConstraintScope(template: template)
         val assumptions = try self.declarationScopeAssumptions(scope: scope)
         mut val proofs: Array[U64] = []
-        mut val normalizations: Array[ProjectionNormalizationStep] = []
+        try self.checkProjectionNormalizations(normalizations: normalizations, offset: template.siteKey.originStart, assumptions: assumptions)
         val retained = match template.kind {
             CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: _, proofId: _) => {
                 val matchResult = self.findInherentReceiverMatch(function: self.arena.functionAt(index: callee), receiver: template.receiverTypeTerm, assumptions: assumptions)
@@ -1369,7 +1402,15 @@ pub impl Comp {
                 _ => {}
             }
         }
+        val requirementPattern = try self.selectedRequirementPatternContext(templateIndex: templateIndex, template: template)
         for bound in bounds {
+            val savedRequirement = match requirementPattern {
+                Optional.Some(v: val pattern) => {
+                    val clause = self.rawRequirementPremises[pattern.first + proofs.count()].sourceClause
+                    give self.savedRequirementPatternClauseProof(clause: clause, bound: bound, proofs: pattern.proofs)
+                }
+                Optional.None => <Optional.None />,
+            }
             if retained.isSome() {
                 val matchResult = retained.unwrap()
                 val declarationIndex = declarationIndices[proofs.count()]
@@ -1388,7 +1429,10 @@ pub impl Comp {
                     continue
                 }
             }
-            val answer = try self.queryViewedTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: bound.subject, constraint: bound.constraint, assumptions: assumptions)
+            val answer = match savedRequirement {
+                Optional.Some(v: val proof) => <ConformanceProofResult.Found proof=proof />,
+                Optional.None => { give try self.queryViewedTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: bound.subject, constraint: bound.constraint, assumptions: assumptions) },
+            }
             val proof = match answer {
                 ConformanceProofResult.Found(proof: val selected) => selected,
                 ConformanceProofResult.Missing => <StaticConformanceProof.Missing />,
@@ -1466,9 +1510,10 @@ impl Comp {
 pub impl Comp {
 
     inout fn checkRecordedCallConstraintEvidence(templateIndex: U64, template: CallTemplate) -> Result[(), CompileDiagnostic] {
-        val bounds = try self.sourceSelectedCallBounds(template: template)
+        mut val normalizations: Array[ProjectionNormalizationStep] = []
+        val bounds = try self.sourceSelectedCallBounds(template: template, normalizations: inout normalizations)
         match self.selectedCallConstraintPlan(index: templateIndex) {
-            Optional.Some(v: val plan) => { return self.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan) }
+            Optional.Some(v: val plan) => { return self.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan, requiredNormalizations: normalizations) }
             Optional.None => {
                 if bounds.count() == 0U64 { return <Result.Ok value=() /> }
                 return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "selected call has no retained constraint evidence") />

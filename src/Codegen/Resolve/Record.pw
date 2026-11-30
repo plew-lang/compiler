@@ -1148,19 +1148,20 @@ impl Comp {
         return selected.hasDecl && written.hasDecl && selected.declOffset == written.declOffset && self.offsetIsLoaded(offset: written.declOffset)
     }
 
-    inout fn recordUnresolvedMethodTemplate(exprId: U64, receiver: CallTemplateReceiver, receiverExpr: U64, receiverTerm: U64, nameStart: U64, nameLen: U64, args: ArgRange, resolution: StaticMemberResolution, requiredTraitOwner: U64, lookupPerformed: Bool = true, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
+    inout fn recordUnresolvedMethodTemplate(exprId: U64, receiver: CallTemplateReceiver, receiverExpr: U64, receiverTerm: U64, nameStart: U64, nameLen: U64, args: ArgRange, selection: SelectedStaticMemberMatch, requiredTraitOwner: U64, lookupPerformed: Bool = true, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
+        val resolution = selection.resolution
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: val traitIdx, reqIdx: val reqIdx) => {
                 if self.typeParameterQualifierTerm(exprId: receiverExpr) != 0U64 && !self.traitReqAt(reqs: self.decls.traitAt(index: traitIdx).reqs, index: reqIdx).isAssoc {
                     return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "a type qualifier can only call an associated function") />
                 }
-                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
+                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, selection: selection, origin: origin, expectedOrigin: expectedOrigin)
             }
             StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val declaration) => {
                 if self.typeParameterQualifierTerm(exprId: receiverExpr) != 0U64 && !self.arena.functionAt(index: declaration).isAssoc {
                     return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "a type qualifier can only call an associated function") />
                 }
-                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
+                try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiver, args: args, selection: selection, origin: origin, expectedOrigin: expectedOrigin)
             }
             _ => {
                 val selected = try self.recordDynamicMethodCallWithOrigin(exprId: exprId, receiverExpr: receiverExpr, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, origin: origin, expectedOrigin: expectedOrigin)
@@ -2150,7 +2151,7 @@ impl Comp {
 // Source inference and candidate applicability interpret the same prepared
 // values. An unfinished child owns its own holes, never a caller binding.
 impl Comp {
-    inout fn inferPreparedCallTypeArguments(f: Func, args: ArgRange, parameterTypes: Array[U64] = [], selfRef: U64 = 0U64, initialValues: Array[U64] = [], inferenceOrigin: GenericCallInferenceOrigin = <GenericCallInferenceOrigin.Raw />, rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[Array[U64], CompileDiagnostic] {
+    inout fn inferPreparedCallTypeArguments(f: Func, args: ArgRange, parameterTypes: Array[U64] = [], selfRef: U64 = 0U64, initialValues: Array[U64] = [], inferenceOrigin: GenericCallInferenceOrigin = <GenericCallInferenceOrigin.Raw />, rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Result[Array[U64], CompileDiagnostic] {
         mut val out = initialValues
         if parameterTypes.count() != 0U64 && parameterTypes.count() != f.params.count() { return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "internal error: prepared inference parameter vector has the wrong size") /> }
         if out.count() != 0U64 && out.count() != f.typeParams.count() { return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "internal error: prepared inference binder vector has the wrong size") /> }
@@ -2747,8 +2748,8 @@ impl Comp {
                     // chooses the concrete witness only in the body environment.
                 }
                 val lookupPerformed = match methodSelection { MemberCallLookup.CachedNonStatic => false, _ => true }
-                val boundMember: StaticMemberResolution = (try self.writtenStaticMemberResolution(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner))
-                match boundMember {
+                val boundMember = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner))
+                match boundMember.resolution {
                     StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => { methodSelection = <MemberCallLookup.NoCandidate /> }
                     StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: _) => { methodSelection = <MemberCallLookup.NoCandidate /> }
                     _ => {}
@@ -2758,7 +2759,7 @@ impl Comp {
                 val receiverSource = if admittedFactoryReceiver != 0U64 { give <CallTemplateReceiver.Term term=admittedFactoryReceiver /> } else { give try self.writtenCallReceiverTemplate(exprId: exprId, receiverExpr: recv) }
                 try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: methodCallee, receiverSource: receiverSource, receiverTerm: receiverTerm, args: args, origin: origin, expectedOrigin: contextOrigin)
                 if methodCallee >= self.arena.functionCount() {
-                    try self.recordUnresolvedMethodTemplate(exprId: exprId, receiver: receiverSource, receiverExpr: recv, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, resolution: boundMember, requiredTraitOwner: requiredTraitOwner, lookupPerformed: lookupPerformed, origin: origin, expectedOrigin: contextOrigin)
+                    try self.recordUnresolvedMethodTemplate(exprId: exprId, receiver: receiverSource, receiverExpr: recv, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, selection: boundMember, requiredTraitOwner: requiredTraitOwner, lookupPerformed: lookupPerformed, origin: origin, expectedOrigin: contextOrigin)
                 }
                 // The standard array Index witness returns the element type.
                 // Use the synthesized operation's origin and its checked result
@@ -2865,8 +2866,8 @@ impl Comp {
                 }
                 if methodCallee >= self.arena.functionCount() {
                     val requiredTraitOwner = self.syntheticRequiredTraitOwner(exprId: exprId)
-                    val resolution = try self.writtenStaticMemberResolution(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner)
-                    try self.recordUnresolvedMethodTemplate(exprId: exprId, receiver: receiverSource, receiverExpr: recv, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, resolution: resolution, requiredTraitOwner: requiredTraitOwner, lookupPerformed: match methodSelection { MemberCallLookup.CachedNonStatic => false, _ => true }, origin: origin, expectedOrigin: contextOrigin)
+                    val selection = try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner)
+                    try self.recordUnresolvedMethodTemplate(exprId: exprId, receiver: receiverSource, receiverExpr: recv, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, selection: selection, requiredTraitOwner: requiredTraitOwner, lookupPerformed: match methodSelection { MemberCallLookup.CachedNonStatic => false, _ => true }, origin: origin, expectedOrigin: contextOrigin)
                 }
                 if methodCallee < self.arena.functionCount() {
                     try self.recordAccessUse(parentExpr: exprId, readExpr: recv, role: 1U64, argIndex: 0U64, parameterIndex: 0U64, modeKnown: true, write: self.arena.functionAt(index: methodCallee).selfInout)
@@ -3461,14 +3462,14 @@ impl Comp {
             val baseTerm: U64 = self.parametricExprTerm(exprId: baseExpr)
             if baseTerm != 0U64 && baseTerm < self.arena.typeCount() {
                 val baseReceiver: CallTemplateReceiver = (try self.directReceiverTemplateForExpr(exprId: baseExpr))
-                val resolution: StaticMemberResolution = (try self.writtenStaticMemberResolution(exprId: exprId, receiverRef: baseTerm, nameStart: callStart, nameLen: callLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
-                match resolution {
+                val selected = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: baseTerm, nameStart: callStart, nameLen: callLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
+                match selected.resolution {
                     StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
+                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, selection: selected, origin: origin, expectedOrigin: expectedOrigin)
                         return <Result.Ok value=() />
                     }
                     StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: _) => {
-                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, resolution: resolution, origin: origin, expectedOrigin: expectedOrigin)
+                        try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, selection: selected, origin: origin, expectedOrigin: expectedOrigin)
                         return <Result.Ok value=() />
                     }
                     _ => {}
@@ -3713,14 +3714,14 @@ impl Comp {
             sourceTraitReceiver = self.methodRecvIsTrait(f: self.arena.functionAt(index: self.cur.checkFn))
         }
         if (sourceTraitReceiver || self.methodRecvIsTrait(f: f)) && (sourceTraitReceiver || f.originTraitId != 0U64) {
-            val staticResolution: StaticMemberResolution = (try self.writtenStaticMemberResolution(exprId: exprId, receiverRef: receiverTerm, nameStart: f.nameStart, nameLen: f.nameLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
-            match staticResolution {
+            val selected = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: f.nameStart, nameLen: f.nameLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
+            match selected.resolution {
                 StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, resolution: staticResolution, origin: origin, expectedOrigin: expectedOrigin)
+                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, selection: selected, origin: origin, expectedOrigin: expectedOrigin)
                     return <Result.Ok value=() />
                 }
                 StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: _) => {
-                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, resolution: staticResolution, origin: origin, expectedOrigin: expectedOrigin)
+                    try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, selection: selected, origin: origin, expectedOrigin: expectedOrigin)
                     return <Result.Ok value=() />
                 }
                 _ => {}

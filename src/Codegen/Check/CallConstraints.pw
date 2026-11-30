@@ -41,6 +41,7 @@ pub impl Comp {
         match self.sourceOperationConstraints(index: index) {
             Optional.Some(v: val state) => {
                 match state {
+                    CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) => {}
                     CallConstraintPlanState.Building(plan: val plan) => { return <Optional.Some v=plan /> }
                     CallConstraintPlanState.Prepared(snapshot: val snapshot) => { return <Optional.Some v=snapshot.constraints() /> }
                 }
@@ -55,7 +56,7 @@ pub impl Comp {
             Optional.Some(v: val state) => {
                 match state {
                     CallConstraintPlanState.Prepared(snapshot: val snapshot) => { return <Optional.Some v=snapshot /> }
-                    CallConstraintPlanState.Building(plan: _) => {}
+                    CallConstraintPlanState.Building(plan: _) | CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) => {}
                 }
             }
             Optional.None => {}
@@ -66,6 +67,56 @@ pub impl Comp {
 
 // Only the source query constructor writes an unprepared constraint plan.
 impl Comp {
+    inout fn selectedRequirementCallProofs(site: CallSiteKey, scope: U64) -> Result[Array[RequirementPatternClauseProof], CompileDiagnostic] {
+        val index = self.callTemplateIndex(siteKey: site)
+        val state = self.sourceOperationConstraints(index: index)
+        if state.isNone() { return <Result.Ok value=[] /> }
+        val plan = match state.unwrap() {
+            CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val proofs) => {
+                if savedScope == scope { return <Result.Ok value=proofs /> }
+                return <Result.Ok value=[] />
+            }
+            CallConstraintPlanState.Building(plan: val plan) => plan,
+            CallConstraintPlanState.Prepared(snapshot: val snapshot) => snapshot.constraints(),
+        }
+        val count = self.authoredRequirementViews[scope].declaration.signatureBounds.len
+        if plan.bounds.count() != count || plan.proofs.count() != count {
+            return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "requirement constraint plan does not match its declaration", failureDomain: <FailureDomain.Internal />) />
+        }
+        val first = self.rawRequirementRanges[scope].first
+        mut val proofs: Array[RequirementPatternClauseProof] = []
+        for position in 0U64..<count {
+            val clause = self.rawRequirementPremises[first + position].sourceClause
+            proofs.append(<RequirementPatternClauseProof clause=clause bound=plan.bounds[position] proof=self.thawStaticConformanceProof(id: plan.proofs[position]) />)
+        }
+        return <Result.Ok value=proofs />
+    }
+
+    inout fn recordSelectedRequirementPatternProofs(index: U64, scope: U64, proofs: Array[RequirementPatternClauseProof]) -> Bool {
+        if proofs.count() == 0U64 { return true }
+        if self.selectedCallConstraintPlan(index: index).isSome() { return true }
+        mut val retained = proofs
+        match self.sourceOperationConstraints(index: index) {
+            Optional.Some(v: val state) => {
+                match state {
+                    CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val earlier) => {
+                        if savedScope != scope { return false }
+                        retained = earlier
+                        for receipt in proofs {
+                            val prior = self.savedRequirementPatternClauseProof(clause: receipt.clause, bound: receipt.bound, proofs: retained)
+                            if prior.isSome() {
+                                if !self.sameStaticConformanceProof(a: prior.unwrap(), b: receipt.proof) { return false }
+                            } else { retained.append(receipt) }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Optional.None => {}
+        }
+        return self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.SelectedRequirement scope=scope proofs=retained />)
+    }
+
     inout fn recordBuildingCallConstraints(index: U64, plan: SelectedCallConstraints) -> Bool {
         return self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.Building plan=plan />)
     }
@@ -241,8 +292,8 @@ impl Comp {
         }
     }
 
-    inout fn appendSourceCallTemplate(template: CallTemplate, resultExpression: Optional[U64] = <Optional.None />) {
-        if !self.appendCallTemplateRow(template: template, resultExpression: resultExpression, publishedFromSource: true) {
+    inout fn appendSourceCallTemplate(template: CallTemplate, resultExpression: Optional[U64] = <Optional.None />, initialConstraints: Optional[CallConstraintPlanState] = <Optional.None />) {
+        if !self.appendCallTemplateRow(template: template, resultExpression: resultExpression, publishedFromSource: true, initialConstraints: initialConstraints) {
             panic("internal error: cannot append to a completed source call owner")
         }
     }

@@ -1,0 +1,39 @@
+fn main() {
+    mut val compiler = <Comp />
+    val path = "tests/compiler/frontend/fixtures/ProjectionMembers/MissingRequirementRoot.pw"
+    match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val diagnostic) => { panic("candidate proof setup: " + diagnostic.message()) }
+    }
+    val traitName = compiler.internBytes(s: "Process").nameId
+    val rejected = compiler.internBytes(s: "rejected").nameId
+    val accepted = compiler.internBytes(s: "accepted").nameId
+    for index in 0U64..<compiler.decls.traitCount() {
+        val declaration = compiler.decls.traitAt(index: index)
+        if declaration.nameId != traitName { continue }
+        val requirement = compiler.admittedRequirementDeclaration(traitIndex: index, slot: 0U64, offset: declaration.nameStart).unwrap()
+        val binder = compiler.funcBindAt(binds: requirement.typeParams, index: 0U64)
+        val subject = compiler.pushType(t: <TypeRef nameStart=binder.nameStart nameLen=binder.nameLen nameId=binder.nameId paramId=binder.paramId args=[] />)
+        val proof = <StaticConformanceProof.TraitSelf traitIdx=index receiverRef=subject traitArgs=[] />
+        val resolution = <StaticMemberResolution.Requirement proof=proof traitIdx=index reqIdx=0U64 />
+        mut val checked = 0U64
+        for expression in compiler.arena.exprs {
+            match expression {
+                Expr.Call(val nameStart, val nameLen, val args) => {
+                    val name = intern(c: inout compiler, start: nameStart, len: nameLen)
+                    if name == rejected || name == accepted {
+                        val matchResult = compiler.matchStaticRequirementArguments(resolution: resolution, args: args).unwrap()
+                        if matchResult.rank == 2U64 || matchResult.arguments.count() != 0U64 || matchResult.proofs.count() != 0U64 {
+                            panic("declaring Parent satisfied a requirement selected through absent Child")
+                        }
+                        checked += 1U64
+                    }
+                }
+                _ => {}
+            }
+        }
+        if checked != 2U64 { panic("did not exercise both candidate trials") }
+        return
+    }
+    panic("trial requirement not loaded")
+}

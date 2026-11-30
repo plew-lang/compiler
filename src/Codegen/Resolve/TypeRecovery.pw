@@ -263,29 +263,38 @@ pub impl Comp {
     // One candidate-local forward type matcher for ordinary and requirement
     // calls. Entries normalize only their receiver/trait environment; this owner
     // keeps method inference transactional and checks the complete parameter.
-    inout fn callableParameterTypeMatchRank(function: Func, args: ArgRange, signatures: Array[U64], receiver: U64, initialValues: Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
+    inout fn callableParameterTypeMatchRank(function: Func, args: ArgRange, signatures: Array[U64], receiver: U64, initialValues: Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
+        val proposal = try self.matchCallableParameterPatterns(function: function, args: args, signatures: signatures, receiver: receiver, initialValues: initialValues, rigidPatternTerms: rigidPatternTerms)
+        return <Result.Ok value=proposal.rank />
+    }
+
+    inout fn matchCallableParameterPatterns(function: Func, args: ArgRange, signatures: Array[U64], receiver: U64, initialValues: Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Result[(rank: U64, arguments: Array[U64]), CompileDiagnostic] {
         mut val values = initialValues
-        mut val deferred: Array[(expression: U64, signature: U64)] = []
+        mut val deferred: Array[(expression: U64, signature: U64, recipe: U64)] = []
         for index in 0U64..<args.len {
             val parameter = self.paramIndexForArg(params: function.params, args: args, argIdx: index)
-            if parameter >= signatures.count() { return <Result.Ok value=1U64 /> }
+            if parameter >= signatures.count() { return <Result.Ok value=(rank: 1U64, arguments: initialValues) /> }
             val signature = signatures[parameter]
+            mut val recipe = 0U64
+            if rigidPatternTerms.isSome() && parameter < rigidPatternTerms.unwrap().parameterRecipes.count() {
+                recipe = rigidPatternTerms.unwrap().parameterRecipes[parameter]
+            }
             val expression = self.argAt(args: args, index: index).expr
-            match (try self.matchPreparedCallArgument(expression: expression, signature: signature, parameters: function.typeParams, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)).matched {
+            match (try self.matchPreparedCallArgument(expression: expression, signature: signature, parameters: function.typeParams, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)).matched {
                 TypeArgumentMatch.Matched => {}
-                TypeArgumentMatch.Deferred => { deferred.append((expression: expression, signature: signature)) }
-                TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=1U64 /> }
+                TypeArgumentMatch.Deferred => { deferred.append((expression: expression, signature: signature, recipe: recipe)) }
+                TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=(rank: 1U64, arguments: initialValues) /> }
             }
         }
         // Only context-dependent operands are revisited. Independently typed
         // operands have already contributed their one candidate-local map.
         for context in deferred {
-            match (try self.matchPreparedCallArgument(expression: context.expression, signature: context.signature, parameters: function.typeParams, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)).matched {
-                TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=1U64 /> }
+            match (try self.matchPreparedCallArgument(expression: context.expression, signature: context.signature, parameters: function.typeParams, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: context.recipe)).matched {
+                TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=(rank: 1U64, arguments: initialValues) /> }
                 _ => {}
             }
         }
-        return <Result.Ok value=2U64 />
+        return <Result.Ok value=(rank: 2U64, arguments: values) />
     }
 
     // Rank 0: no selector; 1: selector-only diagnostic fallback; 2: full match.
@@ -350,14 +359,14 @@ pub impl Comp {
 
     // Closed values contain no caller binders, so their direct substitution
     // needs no extra boundary allocation. Symbolic replacements stay atomic.
-    inout fn prepareCallParameterPatterns(patterns: Array[U64], environment: InstanceEnvironment, parameters: FuncBindRange, values: Array[U64], item: U64) -> Result[(types: Array[U64], boundaries: Optional[Dictionary[U64, U64]]), CompileDiagnostic] {
+    inout fn prepareCallParameterPatterns(patterns: Array[U64], environment: InstanceEnvironment, parameters: FuncBindRange, values: Array[U64], item: U64) -> Result[(types: Array[U64], boundaries: Optional[CallPatternBoundaries]), CompileDiagnostic] {
         mut val symbolic = false
         for term in environment.args { if !self.arena.typeIsClosed(ref: term) { symbolic = true break } }
         mut val types = patterns
         if symbolic {
             mut val boundaries: Dictionary[U64, U64] = [:]
             for pattern in patterns { try self.prepareCallPatternBoundaries(ref: pattern, environment: environment, parameters: parameters, values: values, rigidPatternTerms: inout boundaries) }
-            val retained: Optional[Dictionary[U64, U64]] = if boundaries.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=boundaries /> }
+            val retained: Optional[CallPatternBoundaries] = if boundaries.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=<CallPatternBoundaries fixed=boundaries /> /> }
             return <Result.Ok value=(types: types, boundaries: retained) />
         }
         for index in 0U64..<types.count() {
@@ -590,9 +599,9 @@ impl Comp {
     // An unbound callee variable can still receive a numeric expectation from
     // the call's result context. A rigid caller parameter cannot. A known
     // nonnumeric constructor remains impossible regardless of its arguments.
-    inout fn callArgumentHasRootInferenceHole(signature: U64, expected: U64, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]]) -> Bool {
+    inout fn callArgumentHasRootInferenceHole(signature: U64, expected: U64, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries], recipe: U64 = 0U64) -> Bool {
         if self.bareInferenceParamId(ref: expected) == 0U64 && !self.arena.typeTermAt(index: expected).isProjection() { return false }
-        return self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms)
+        return self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
     }
 
     // Observe an unfinished value, never reconstruct a lexical scope or replace
@@ -683,23 +692,66 @@ impl Comp {
 
     // Check the original pattern when it carries opaque replacements.
     // A caller binder inside a replacement is never an unresolved callee slot.
-    inout fn callPatternHasInferenceHole(signature: U64, expected: U64, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]]) -> Bool {
+    inout fn callPatternHasInferenceHole(signature: U64, expected: U64, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries], recipe: U64 = 0U64) -> Bool {
+        if self.callPatternHasUnboundBinder(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { return true }
+        if rigidPatternTerms.isNone() || rigidPatternTerms.unwrap().pending.isNone() { return false }
+        val pending = rigidPatternTerms.unwrap().pending.unwrap()
+        return self.callPatternHasBlockedProjection(recipe: recipe, blocked: pending.evidence->blocked)
+    }
+
+    fn callPatternProjectionRejected(boundaries: Optional[CallPatternBoundaries]) -> Bool {
+        if boundaries.isNone() || boundaries.unwrap().pending.isNone() { return false }
+        return boundaries.unwrap().pending.unwrap().evidence->rejected
+    }
+
+    fn callPatternChildRecipe(recipe: U64, index: U64) -> U64 {
+        if recipe == 0U64 { return 0U64 }
+        match self.sourceTypeUses.recipeAt(id: recipe) {
+            Optional.Some(v: val node) => { if index < node.children.count() { return node.children[index] } }
+            Optional.None => {}
+        }
+        return 0U64
+    }
+
+    inout fn callPatternHasBlockedProjection(recipe: U64, blocked: Dictionary[U64, Bool]) -> Bool {
+        if blocked.count() == 0U64 || recipe == 0U64 { return false }
+        if blocked.getOr(key: recipe, fallback: false) { return true }
+        match self.sourceTypeUses.recipeAt(id: recipe) {
+            Optional.Some(v: val node) => {
+                for child in node.children {
+                    if self.callPatternHasBlockedProjection(recipe: child, blocked: blocked) { return true }
+                }
+            }
+            Optional.None => {}
+        }
+        return false
+    }
+
+    fn callPatternFixedReplacement(term: U64, recipe: U64, boundaries: CallPatternBoundaries) -> Optional[U64] {
+        if boundaries.authored {
+            if recipe == 0U64 { return <Optional.None /> }
+            return boundaries.fixed.get(key: recipe)
+        }
+        return boundaries.fixed.get(key: term)
+    }
+
+    inout fn callPatternHasUnboundBinder(signature: U64, expected: U64, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries], recipe: U64 = 0U64) -> Bool {
         match rigidPatternTerms {
             Optional.None => { return self.callArgumentHasInferenceHole(expected: expected, parameters: parameters, values: values) }
             Optional.Some(v: val boundaries) => {
                 for index in 0U64..<parameters.count() {
-                    if values[index] == 0U64 && self.callPatternContainsParameter(ref: signature, parameter: self.funcBindAt(binds: parameters, index: index).paramId, boundaries: boundaries) { return true }
+                    if values[index] == 0U64 && self.callPatternContainsParameter(ref: signature, parameter: self.funcBindAt(binds: parameters, index: index).paramId, boundaries: boundaries, recipe: recipe) { return true }
                 }
                 return false
             }
         }
     }
 
-    inout fn callPatternContainsParameter(ref: U64, parameter: U64, boundaries: Dictionary[U64, U64]) -> Bool {
-        if parameter == 0U64 || ref >= self.arena.typeCount() || boundaries.contains(key: ref) { return false }
+    inout fn callPatternContainsParameter(ref: U64, parameter: U64, boundaries: CallPatternBoundaries, recipe: U64) -> Bool {
+        if parameter == 0U64 || ref >= self.arena.typeCount() || self.callPatternFixedReplacement(term: ref, recipe: recipe, boundaries: boundaries).isSome() { return false }
         if self.arena.typeTermAt(index: ref).paramId == parameter { return true }
         for index in 0U64..<self.typeTermRefChildCount(ref: ref) {
-            if self.callPatternContainsParameter(ref: self.typeTermRefChildRef(ref: ref, index: index), parameter: parameter, boundaries: boundaries) { return true }
+            if self.callPatternContainsParameter(ref: self.typeTermRefChildRef(ref: ref, index: index), parameter: parameter, boundaries: boundaries, recipe: self.callPatternChildRecipe(recipe: recipe, index: index)) { return true }
         }
         return false
     }
@@ -804,7 +856,7 @@ impl Comp {
     // Compatibility can hold under a candidate expectation without an
     // independently determined source value. Carry that distinction through
     // the existing recipe walk; hasValue skips source-nonnormal branch exits.
-    inout fn matchPreparedArgumentBlock(blockId: U64, signature: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
+    inout fn matchPreparedArgumentBlock(blockId: U64, signature: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
         match self.constructionValueBlock(blockId: blockId) {
             SemanticValueBlockTyping.Checked(completion: val completion, resultTerm: _) => {
                 if !completion.source.normal() { return <Result.Ok value=(matched: <TypeArgumentMatch.Matched />, needsContext: false, hasValue: false) /> }
@@ -817,16 +869,16 @@ impl Comp {
         // A raw normal block without a yield is diagnosed by its source owner.
         // Candidate probing must neither invent a value nor read the sentinel.
         if yielded >= self.arena.exprs.count() { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
-        return self.matchPreparedCallArgument(expression: yielded, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+        return self.matchPreparedCallArgument(expression: yielded, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
     }
 
     // A missing aggregate term is not a failed type comparison. Raw literals
     // expose only their authored shape; prepared children keep their saved facts.
     // Only the first array element can contribute an element inference frontier.
-    inout fn matchContextualArrayArgument(expression: U64, elements: ExprRange, signature: U64, expected: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
-        if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) {
+    inout fn matchContextualArrayArgument(expression: U64, elements: ExprRange, signature: U64, expected: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
+        if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) {
             val actual = try self.inferenceArgumentType(exprId: expression)
-            if actual != 0U64 && self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)), needsContext: false, hasValue: true) /> }
+            if actual != 0U64 && self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)), needsContext: false, hasValue: true) /> }
             return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) />
         }
         if !self.isLangArrayType(ref: expected) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
@@ -838,14 +890,14 @@ impl Comp {
         mut val needsContext = pending
         for index in 0U64..<elements.len {
             val elementPattern = self.arena.typeArgumentAt(index: self.arena.typeTermAt(index: signature).args.start)
-            val matched = try self.matchPreparedCallArgument(expression: self.exprAt(exprs: elements, index: index), signature: elementPattern, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+            val matched = try self.matchPreparedCallArgument(expression: self.exprAt(exprs: elements, index: index), signature: elementPattern, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: 0U64))
             if index == 0U64 { needsContext = matched.needsContext }
             match matched.matched {
                 TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=matched /> }
                 TypeArgumentMatch.Deferred => {
                     pending = true
                     // Later elements cannot repair an unfinished first element.
-                    if index == 0U64 && self.callPatternHasInferenceHole(signature: elementPattern, expected: element, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
+                    if index == 0U64 && self.callPatternHasInferenceHole(signature: elementPattern, expected: element, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: 0U64)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
                 }
                 _ => {}
             }
@@ -855,19 +907,19 @@ impl Comp {
 
     // Observe explicit closure slots without checking its body or publishing a
     // closure descriptor. Missing slots remain obligations of the chosen call.
-    inout fn matchContextualFunctionArgument(expression: U64, signature: U64, expected: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
+    inout fn matchContextualFunctionArgument(expression: U64, signature: U64, expected: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
         val actual = (try self.exprType(id: expression)).ref
         if !self.isFnType(ref: actual) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
         if !self.isFnType(ref: expected) {
-            if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) {
-                if self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)), needsContext: false, hasValue: true) /> }
+            if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) {
+                if self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)), needsContext: false, hasValue: true) /> }
                 return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) />
             }
             return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) />
         }
-        val matched = self.matchTypeArgumentConstraints(pattern: signature, argument: actual, params: <PatternBindInput.Function range=parameters />, values: inout values, rigidPatternTerms: rigidPatternTerms)
+        val matched = self.matchTypeArgumentConstraints(pattern: signature, argument: actual, params: <PatternBindInput.Function range=parameters />, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
         match matched { TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=(matched: matched, needsContext: false, hasValue: true) /> } _ => {} }
-        val target = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)
+        val target = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
         val source = self.arena.typeTermAt(index: actual)
         val context = self.arena.typeTermAt(index: target)
         // A bare callee binder already holding a symbolic function can defer
@@ -883,7 +935,7 @@ impl Comp {
             if component == 0U64 { pending = true continue }
             val destination = self.arena.typeArgumentAt(index: context.args.start + index)
             val slotPattern = if self.isFnType(ref: signature) { give self.typeTermRefChildRef(ref: signature, index: index) } else { give signature }
-            if self.callPatternHasInferenceHole(signature: slotPattern, expected: destination, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { pending = true continue }
+            if self.callPatternHasInferenceHole(signature: slotPattern, expected: destination, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: if self.isFnType(ref: signature) { give self.callPatternChildRecipe(recipe: recipe, index: index) } else { give recipe }) { pending = true continue }
             if !(try self.typesCompatible(expected: destination, inferred: component)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
         }
         return <Result.Ok value=(matched: if pending { give <TypeArgumentMatch.Deferred /> } else { give matched }, needsContext: pending, hasValue: true) />
@@ -891,12 +943,32 @@ impl Comp {
 
     // Fixed replacements are caller types. Contextual syntax may be checked
     // against them, but cannot infer any of the callee's binders inside them.
-    inout fn fixedCallPatternReplacement(signature: U64, parameters: FuncBindRange, values: Array[U64], receiver: U64, rigidPatternTerms: Optional[Dictionary[U64, U64]]) -> Result[Optional[U64], CompileDiagnostic] {
+    inout fn fixedCallPatternReplacement(signature: U64, parameters: FuncBindRange, values: Array[U64], receiver: U64, rigidPatternTerms: Optional[CallPatternBoundaries], recipe: U64 = 0U64) -> Result[Optional[U64], CompileDiagnostic] {
         match rigidPatternTerms {
             Optional.Some(v: val boundaries) => {
-                match boundaries.get(key: signature) {
+                match self.callPatternFixedReplacement(term: signature, recipe: recipe, boundaries: boundaries) {
                     Optional.Some(v: val term) => { return <Result.Ok value=<Optional.Some v=term /> /> }
                     Optional.None => {}
+                }
+                if boundaries.pending.isSome() {
+                    val pending = boundaries.pending.unwrap()
+                    match pending.recipes.get(key: recipe) {
+                        Optional.Some(v: val projectionRecipe) => {
+                            if self.callPatternHasUnboundBinder(signature: signature, expected: signature, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) {
+                                return <Result.Ok value=<Optional.None /> />
+                            }
+                            match (try self.readPendingRequirementProjection(signature: pending.signature, recipe: projectionRecipe, arguments: values, assumptions: pending.assumptions, evidence: pending.evidence)) {
+                                RequirementPatternProjectionRead.Resolved(term: val term) => {
+                                    if pending.evidence->blocked.contains(key: recipe) { pending.evidence->blocked[recipe] = false }
+                                    return <Result.Ok value=<Optional.Some v=term /> />
+                                }
+                                RequirementPatternProjectionRead.Deferred => { pending.evidence->blocked[recipe] = true }
+                                RequirementPatternProjectionRead.Missing => { pending.evidence->rejected = true }
+                            }
+                            return <Result.Ok value=<Optional.None /> />
+                        }
+                        Optional.None => {}
+                    }
                 }
             }
             Optional.None => {}
@@ -913,48 +985,50 @@ impl Comp {
         return <Result.Ok value=<Optional.None /> />
     }
 
-    inout fn interpretCallPattern(signature: U64, parameters: FuncBindRange, values: Array[U64], receiver: U64, rigidPatternTerms: Optional[Dictionary[U64, U64]]) -> Result[U64, CompileDiagnostic] {
+    inout fn interpretCallPattern(signature: U64, parameters: FuncBindRange, values: Array[U64], receiver: U64, rigidPatternTerms: Optional[CallPatternBoundaries], recipe: U64 = 0U64) -> Result[U64, CompileDiagnostic] {
         if rigidPatternTerms.isNone() { return self.groundKnownCallTypeArguments(ref: signature, params: parameters, values: values, receiver: receiver) }
-        match (try self.fixedCallPatternReplacement(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)) {
+        match (try self.fixedCallPatternReplacement(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: recipe)) {
             Optional.Some(v: val term) => { return <Result.Ok value=term /> }
             Optional.None => {}
         }
         if signature == 0U64 || signature >= self.arena.typeTermCount() { return <Result.Ok value=signature /> }
+        val pending = rigidPatternTerms.unwrap().pending
+        if pending.isSome() && pending.unwrap().recipes.contains(key: recipe) { return <Result.Ok value=signature /> }
         val count = self.typeTermRefChildCount(ref: signature)
         if count == 0U64 { return self.groundKnownCallTypeArguments(ref: signature, params: parameters, values: values, receiver: receiver) }
         mut val children: Array[U64] = []
         for index in 0U64..<count {
-            children.append(try self.interpretCallPattern(signature: self.typeTermRefChildRef(ref: signature, index: index), parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms))
+            children.append(try self.interpretCallPattern(signature: self.typeTermRefChildRef(ref: signature, index: index), parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: index)))
         }
         val term = self.rebuildTypeTermChildren(ref: signature, children: children)
         if self.arena.typeTermAt(index: term).assocNameId != 0U64 {
-            if self.callPatternHasInferenceHole(signature: signature, expected: signature, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=term /> }
+            if self.callPatternHasInferenceHole(signature: signature, expected: signature, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { return <Result.Ok value=term /> }
             return self.closeBodyProjectionTerms(ref: term, environment: <InstanceEnvironment />, selfRef: 0U64, itemRef: 0U64, assumptions: self.functionBoundAssumptions(fnIdx: self.cur.checkFn))
         }
         return <Result.Ok value=term />
     }
 
-    inout fn matchPreparedCallArgument(expression: U64, signature: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
-        match (try self.fixedCallPatternReplacement(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)) {
+    inout fn matchPreparedCallArgument(expression: U64, signature: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> Result[(matched: TypeArgumentMatch, needsContext: Bool, hasValue: Bool), CompileDiagnostic] {
+        match (try self.fixedCallPatternReplacement(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: recipe)) {
             Optional.Some(v: val term) => {
                 mut val fixedValues: Array[U64] = []
                 return self.matchPreparedCallArgument(expression: expression, signature: term, parameters: <FuncBindRange start=0U64 len=0U64 />, receiver: 0U64, values: inout fixedValues)
             }
             Optional.None => {}
         }
-        mut val expected = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)
-        if expected == 0U64 || expected >= self.arena.typeCount() { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
+        mut val expected = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
+        if self.callPatternProjectionRejected(boundaries: rigidPatternTerms) || expected == 0U64 || expected >= self.arena.typeCount() { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
         val requiresContext = try self.argumentRequiresResultContext(exprId: expression)
         if requiresContext {
             match self.arena.exprs[expression] {
-                Expr.Block(val body, offset: _) | Expr.Sequence(val body) => { return self.matchPreparedArgumentBlock(blockId: body, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms) }
+                Expr.Block(val body, offset: _) | Expr.Sequence(val body) => { return self.matchPreparedArgumentBlock(blockId: body, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) }
                 Expr.IfChain(conditions: _, val thenBlk, val elseBlk) | Expr.IfExpr(cond: _, val thenBlk, val elseBlk) => {
-                    val first = try self.matchPreparedArgumentBlock(blockId: thenBlk, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+                    val first = try self.matchPreparedArgumentBlock(blockId: thenBlk, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
                     match first.matched { TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=first /> } _ => {} }
                     // Explicit information in the first normal value may filter
                     // candidates. Its missing context cannot come from a later arm.
                     if first.hasValue && first.needsContext { return <Result.Ok value=first /> }
-                    val second = try self.matchPreparedArgumentBlock(blockId: elseBlk, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+                    val second = try self.matchPreparedArgumentBlock(blockId: elseBlk, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
                     match second.matched { TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=second /> } _ => {} }
                     return <Result.Ok value=(matched: if (match first.matched { TypeArgumentMatch.Deferred => true _ => false }) || (match second.matched { TypeArgumentMatch.Deferred => true _ => false }) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Matched /> }, needsContext: if first.hasValue { give first.needsContext } else { give second.needsContext }, hasValue: first.hasValue || second.hasValue) />
                 }
@@ -962,7 +1036,7 @@ impl Comp {
                     mut val pending = false
                     mut val hasValue = false
                     for index in 0U64..<arms.len {
-                        val matched = try self.matchPreparedArgumentBlock(blockId: self.matchArmAt(arms: arms, index: index).body, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+                        val matched = try self.matchPreparedArgumentBlock(blockId: self.matchArmAt(arms: arms, index: index).body, signature: signature, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
                         match matched.matched {
                             TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=matched /> }
                             TypeArgumentMatch.Deferred => { pending = true }
@@ -979,23 +1053,23 @@ impl Comp {
         if self.contextualNumericArgument(exprId: expression) {
             val term = self.arena.typeTermAt(index: expected)
             if self.isFloatType(start: term.nameStart, len: term.nameLen) || ((try self.argIsUntypedIntLit(argExpr: expression)) && self.isIntType(start: term.nameStart, len: term.nameLen)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Matched />, needsContext: true, hasValue: true) /> }
-            if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
+            if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) /> }
             return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) />
         }
         if requiresContext {
             match self.arena.exprs[expression] {
                 Expr.Array(elems: val elements) => {
-                    return self.matchContextualArrayArgument(expression: expression, elements: elements, signature: signature, expected: expected, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+                    return self.matchContextualArrayArgument(expression: expression, elements: elements, signature: signature, expected: expected, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
                 }
                 Expr.Closure(params: _, hasRet: _, retStart: _, retLen: _, retIsArray: _, retTy: _, body: _, isDiverging: _) => {
-                    return self.matchContextualFunctionArgument(expression: expression, signature: signature, expected: expected, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+                    return self.matchContextualFunctionArgument(expression: expression, signature: signature, expected: expected, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
                 }
                 Expr.Make(typeStart: _, typeLen: val typeLen, variantStart: val variantStart, variantLen: val variantLen, isEnum: val isEnum, ty: val written, fields: val fields) => {
                     val structural = !isEnum && typeLen == 0U64 && !self.pendingConstructionContexts.contains(expression)
                     if structural || (try self.contextualConstructionArgument(exprId: expression)) {
-                        if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) {
+                        if self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) {
                             val actual = try self.inferenceArgumentType(exprId: expression)
-                            if actual != 0U64 && self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)), needsContext: false, hasValue: true) /> }
+                            if actual != 0U64 && self.sourceTypeHasCompleteArguments(ref: actual) { return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)), needsContext: false, hasValue: true) /> }
                             return <Result.Ok value=(matched: <TypeArgumentMatch.Deferred />, needsContext: true, hasValue: true) />
                         }
                         if structural && self.arena.typeTermAt(index: expected).hasTopLevelView() { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
@@ -1006,12 +1080,22 @@ impl Comp {
                             val field = self.makeFieldAt(fields: fields, index: index)
                             val term = if isEnum { give (try self.genericEnumFieldType(instRef: signature, variantStart: variantStart, variantLen: variantLen, fieldStart: field.nameStart, fieldLen: field.nameLen)).term } else { give try self.fieldTypeRefOfReceiver(receiverRef: signature, fieldStart: field.nameStart, fieldLen: field.nameLen) }
                             if term == 0U64 { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
-                            val matched = try self.matchPreparedCallArgument(expression: field.value, signature: term, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+                            mut val fieldRecipe = 0U64
+                            if structural && recipe != 0U64 {
+                                val label = intern(c: inout self, start: field.nameStart, len: field.nameLen)
+                                for slot in 0U64..<self.typeTermRefChildCount(ref: signature) {
+                                    if self.typeTermRefIdentityChildLabel(ref: signature, index: slot) == label {
+                                        fieldRecipe = self.callPatternChildRecipe(recipe: recipe, index: slot)
+                                        break
+                                    }
+                                }
+                            }
+                            val matched = try self.matchPreparedCallArgument(expression: field.value, signature: term, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: fieldRecipe)
                             match matched.matched { TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=matched /> } _ => {} }
                             if structural { needsContext = needsContext || matched.needsContext }
                             pending = pending || (match matched.matched { TypeArgumentMatch.Deferred => true _ => false })
                         }
-                        val retained = try self.matchPreparedConstructionTerm(signature: signature, actual: self.semanticExprTerm(exprId: expression), parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+                        val retained = try self.matchPreparedConstructionTerm(signature: signature, actual: self.semanticExprTerm(exprId: expression), parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
                         match retained {
                             TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=(matched: retained, needsContext: false, hasValue: true) /> }
                             TypeArgumentMatch.Deferred => { pending = true }
@@ -1024,12 +1108,12 @@ impl Comp {
             }
             match (try self.incompleteArgumentCall(exprId: expression)) {
                 Optional.Some(v: val template) => {
-                    match (try self.prepareCallTemplateResult(kind: template.kind, expectedTerm: expected, receiverTerm: template.receiverTypeTerm, offset: self.exprOffset(id: expression))) {
+                    match (try self.prepareCallTemplateResult(kind: template.kind, expectedTerm: expected, receiverTerm: template.receiverTypeTerm, site: template.siteKey, offset: self.exprOffset(id: expression))) {
                         Optional.Some(v: val completion) => {
                             if !(try self.typesCompatible(expected: expected, inferred: completion.result.resultType)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
-                            return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Matched /> }, needsContext: true, hasValue: true) />
+                            return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Matched /> }, needsContext: true, hasValue: true) />
                         }
-                        Optional.None => { return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Mismatch /> }, needsContext: true, hasValue: true) /> }
+                        Optional.None => { return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Mismatch /> }, needsContext: true, hasValue: true) /> }
                     }
                 }
                 Optional.None => {}
@@ -1038,22 +1122,23 @@ impl Comp {
         if self.expressionNeedsTypeContext(exprId: expression) {
             return <Result.Ok value=(matched: if (try self.contextualArgumentMatchesType(exprId: expression, expected: expected)) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Mismatch /> }, needsContext: true, hasValue: true) />
         }
-        return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: (try self.inferenceArgumentType(exprId: expression)), parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)), needsContext: false, hasValue: true) />
+        return <Result.Ok value=(matched: (try self.matchPreparedArgumentTerm(signature: signature, actual: (try self.inferenceArgumentType(exprId: expression)), parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe)), needsContext: false, hasValue: true) />
     }
 
-    inout fn matchPreparedArgumentTerm(signature: U64, actual: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[TypeArgumentMatch, CompileDiagnostic] {
+    inout fn matchPreparedArgumentTerm(signature: U64, actual: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> Result[TypeArgumentMatch, CompileDiagnostic] {
         mut val candidate = values
-        val matched = self.matchTypeArgumentConstraints(pattern: signature, argument: actual, params: <PatternBindInput.Function range=parameters />, values: inout candidate, rigidPatternTerms: rigidPatternTerms)
+        val matched = self.matchTypeArgumentConstraints(pattern: signature, argument: actual, params: <PatternBindInput.Function range=parameters />, values: inout candidate, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
         match matched {
             TypeArgumentMatch.Matched | TypeArgumentMatch.Deferred => { values = candidate }
             TypeArgumentMatch.Mismatch => {}
             TypeArgumentMatch.Conflict => { return <Result.Ok value=<TypeArgumentMatch.Conflict /> /> }
         }
-        val expected = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)
+        val expected = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
+        if self.callPatternProjectionRejected(boundaries: rigidPatternTerms) { return <Result.Ok value=<TypeArgumentMatch.Mismatch /> /> }
         // Projection equality can depend on another independent operand's
         // callee-owned slot. Keep that obligation until the common retry;
         // rigid caller parameters do not satisfy this predicate.
-        if (match matched { TypeArgumentMatch.Deferred => true _ => false }) && self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
+        if (match matched { TypeArgumentMatch.Deferred => true _ => false }) && self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
         return <Result.Ok value=if (try self.typesCompatible(expected: expected, inferred: actual)) { give <TypeArgumentMatch.Matched /> } else { give <TypeArgumentMatch.Mismatch /> } />
     }
     // A contextual construction may contain omitted nominal arguments below
@@ -1075,24 +1160,25 @@ impl Comp {
         return false
     }
 
-    inout fn matchPreparedConstructionTerm(signature: U64, actual: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[TypeArgumentMatch, CompileDiagnostic] {
-        match (try self.fixedCallPatternReplacement(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)) {
+    inout fn matchPreparedConstructionTerm(signature: U64, actual: U64, parameters: FuncBindRange, receiver: U64, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> Result[TypeArgumentMatch, CompileDiagnostic] {
+        match (try self.fixedCallPatternReplacement(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: recipe)) {
             Optional.Some(v: val term) => {
                 mut val fixedValues: Array[U64] = []
                 return self.matchPreparedConstructionTerm(signature: term, actual: actual, parameters: <FuncBindRange start=0U64 len=0U64 />, receiver: 0U64, values: inout fixedValues)
             }
             Optional.None => {}
         }
-        if !self.preparedConstructionTermHasHoles(ref: actual) { return self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms) }
-        val expected = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms)
-        if actual == 0U64 || self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
+        if !self.preparedConstructionTermHasHoles(ref: actual) { return self.matchPreparedArgumentTerm(signature: signature, actual: actual, parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) }
+        val expected = try self.interpretCallPattern(signature: signature, parameters: parameters, values: values, receiver: receiver, rigidPatternTerms: rigidPatternTerms, recipe: recipe)
+        if self.callPatternProjectionRejected(boundaries: rigidPatternTerms) { return <Result.Ok value=<TypeArgumentMatch.Mismatch /> /> }
+        if actual == 0U64 || self.callArgumentHasRootInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
         if !self.typeTermRefSameHead(a: actual, b: expected) { return <Result.Ok value=<TypeArgumentMatch.Mismatch /> /> }
         val count = self.typeTermRefChildCount(ref: actual)
         if count == 0U64 { return <Result.Ok value=<TypeArgumentMatch.Deferred /> /> }
         if count != self.typeTermRefChildCount(ref: expected) { return <Result.Ok value=<TypeArgumentMatch.Mismatch /> /> }
         mut val pending = false
         for index in 0U64..<count {
-            val matched = try self.matchPreparedConstructionTerm(signature: self.typeTermRefChildRef(ref: signature, index: index), actual: self.typeTermRefChildRef(ref: actual, index: index), parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms)
+            val matched = try self.matchPreparedConstructionTerm(signature: self.typeTermRefChildRef(ref: signature, index: index), actual: self.typeTermRefChildRef(ref: actual, index: index), parameters: parameters, receiver: receiver, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: index))
             match matched {
                 TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=matched /> }
                 TypeArgumentMatch.Deferred => { pending = true }

@@ -400,3 +400,21 @@ unrelated where predicate's result-only binder; this variant of the width
 pair was identified in source review and remains unexecuted. The independent
 declaration-side defect when the implementation is also written through Child
 is tracked in [com-vbzz](com-vbzz.md) with a call-free baseline reproduction.
+
+The executable nested projection now returns 42 in native AOT and JIT.
+Its call-plan reader forwards the actual caller's projection equations,
+ordered with prerequisites first, to the existing evidence verifier and Mono
+replay. The root readiness check ignores unrelated predicate binders; a
+predicate that defines the projected output still defers while its RHS binder
+is open. Direct paired operands verify both cases without changing overload
+rules. Fixed-point run `20261130T110151-self-host-1f4a6f` for the handoff
+candidate reached generation three, median 8.173868 seconds, frozen inputs
+unchanged. [Formal evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/requirement-projection-plan-formal.json).
+
+The missing-equation internal test proved RED by removing the normalizations
+while keeping the plan's normalized bounds and proofs. The current follow-up
+also rejects that corruption at source validation using the derived
+requirements and the plan's validated equations; the intact comparison
+still passes. The prior phase's suite `20261130T112801-test-1e2fca` is for the
+previous formal candidate. An exact candidate review and final verification
+remain before closure. `com-vbzz` still owns declaration matching.

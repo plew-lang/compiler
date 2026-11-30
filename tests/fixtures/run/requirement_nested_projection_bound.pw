@@ -1,0 +1,30 @@
+use @Std/Io only { print }
+
+trait Source { type Item }
+trait Parent[A] { type Output }
+trait Child[A]: Parent[A] {}
+
+struct Argument {}
+impl Argument as Source { type Item = Bool }
+struct Leaf {}
+impl Leaf as Parent[Bool] { type Output = U32 }
+impl Leaf as Child[Bool] {}
+
+trait Process {
+    fn project[Value, Argument](value: Value, other: Argument, projected: Value#Child[Argument#Source.Item].Output) -> I64 where Argument: Source, Value: Child[Argument#Source.Item]
+}
+
+fn check[Receiver](receiver: Receiver) -> I64 where Receiver: Process {
+    return receiver.project(value: <Leaf />, other: <Argument />, projected: 42U32)
+}
+
+struct Processor {}
+impl Processor as Process {
+    fn project[Value, Subject](value: Value, other: Subject, projected: Value#Parent[Subject#Source.Item].Output) -> I64 where Subject: Source, Value: Child[Subject#Source.Item] {
+        return 42I64
+    }
+}
+
+fn main() {
+    print(check(receiver: <Processor />))
+}

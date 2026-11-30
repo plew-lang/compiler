@@ -1,0 +1,13 @@
+trait Source { type Item }
+struct Leaf {}
+impl Leaf as Source { type Item = I64 }
+
+trait Process {
+    fn project[Value, Tag](value: Value, item: Value#Source.Item, tag: Tag) -> I64 where Value: Source[Item = Tag]
+}
+
+fn check[Receiver](receiver: Receiver) -> I64 where Receiver: Process {
+    return receiver.project(value: <Leaf />, item: 42I64, tag: 1I64)
+}
+
+fn main() {}

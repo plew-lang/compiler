@@ -1,3 +1,4 @@
+use @Std/Core only { MutableRef }
 use ./DeclarationLabels only { DeclarationLabelConflict, declarationLabelConflict, declarationLabelBytesEqual }
 use ./Ir only { SourceBindingOrigin, SourceStatementRange, SourceValueRegion, CheckedLocalStorageRequest, RecordedStorageValueType }
 use ./SourceTypeUses only { SourceTypeRecipe, SourceTypeRecipeOrigin, SourceTypeUses, SourceTypeScope, SourceTypeScopeKind, SourceTypeScopeState, SourceTypeUseRole, AuthoredTypeUse, AuthoredFunctionSignature, LoweredSourceSignature, SourceRequirementOwner, SourceImplementationOwner, SourceImplementationKind, SourceBoundRange }
@@ -244,6 +245,7 @@ pub impl PreparedCallConstraints {
 }
 
 enum CallConstraintPlanState {
+    SelectedRequirement(scope: U64, proofs: Array[RequirementPatternClauseProof])
     Building(plan: SelectedCallConstraints)
     Prepared(snapshot: PreparedCallConstraints)
 }
@@ -626,6 +628,7 @@ struct ContextualCallResult {
     val publishResultSelector: Bool = false
     val arguments: Array[U64]
     val result: RetainedCallableTypes
+    val requirementProofs: Array[RequirementPatternClauseProof] = []
 }
 impl ContextualCallResult { factory }
 
@@ -667,6 +670,8 @@ enum SignatureRecipeContext {
     Declaration
     Concrete
     Requirement(signature: RequirementSignatureRead)
+    RequirementPattern(signature: RequirementSignatureRead, assumptions: Array[DeclarationBoundRef], evidence: MutableRef[RequirementPatternProofs], arguments: Array[U64])
+    RequirementSelected(signature: RequirementSignatureRead, proofs: Array[RequirementPatternClauseProof])
     SourceSelection(owner: U64)
     AssociatedBinding(requirement: Optional[AssociatedBindingRequirementRead])
 }
@@ -702,6 +707,60 @@ struct SelectedProjectionOutput {
     val outputOccurrence: U64 = 0U64
 }
 impl SelectedProjectionOutput { factory }
+
+// Each proof belongs to the exact instantiated authored clause.
+struct RequirementPatternClauseProof {
+    val clause: U64
+    val bound: TraitBound
+    val proof: StaticConformanceProof
+}
+impl RequirementPatternClauseProof { factory }
+
+enum RequirementPatternProjectionStatus { Ready Deferred Missing }
+
+enum RequirementPatternProjectionRead {
+    Resolved(term: U64)
+    Deferred
+    Missing
+}
+
+struct RequirementPatternProofs {
+    mut val clauses: Array[RequirementPatternClauseProof] = []
+    mut val projectionStatus: RequirementPatternProjectionStatus = <RequirementPatternProjectionStatus.Ready />
+    mut val rejected: Bool = false
+    mut val blocked: Dictionary[U64, Bool] = [:]
+}
+impl RequirementPatternProofs { factory }
+
+struct StaticRequirementArgumentMatch {
+    val rank: U64
+    val arguments: Array[U64] = []
+    val proofs: Array[RequirementPatternClauseProof] = []
+}
+impl StaticRequirementArgumentMatch { factory }
+
+struct SelectedStaticMemberMatch {
+    val resolution: StaticMemberResolution
+    val requirement: Optional[StaticRequirementArgumentMatch] = <Optional.None />
+}
+impl SelectedStaticMemberMatch { factory }
+
+struct PendingRequirementProjections {
+    val signature: RequirementSignatureRead
+    val assumptions: Array[DeclarationBoundRef]
+    val recipes: Dictionary[U64, U64]
+    val evidence: MutableRef[RequirementPatternProofs]
+}
+impl PendingRequirementProjections { factory }
+
+struct CallPatternBoundaries {
+    val fixed: Dictionary[U64, U64]
+    val pending: Optional[PendingRequirementProjections] = <Optional.None />
+    val authored: Bool = false
+    val parameterRecipes: Array[U64] = []
+    val resultRecipe: U64 = 0U64
+}
+impl CallPatternBoundaries { factory }
 
 struct AuthoredRecipeRead {
     val term: U64

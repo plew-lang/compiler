@@ -130,6 +130,10 @@ pub impl Comp {
     // The synthetic producer has already chosen an implementation and its
     // conformance. Admit that pair; never choose the same-name omission adapter.
     inout fn writtenStaticMemberResolution(exprId: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64 = 0U64) -> Result[StaticMemberResolution, CompileDiagnostic] {
+        return <Result.Ok value=(try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner)).resolution />
+    }
+
+    inout fn selectWrittenStaticMember(exprId: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64 = 0U64) -> Result[SelectedStaticMemberMatch, CompileDiagnostic] {
         val index = self.syntheticCallSiteIndex(exprId: exprId)
         if index < self.decls.syntheticCallSites.count() {
             val site = self.decls.syntheticCallSites[index]
@@ -172,7 +176,7 @@ pub impl Comp {
                 // A nominal implementation is already a concrete declaration.
                 // Its selected source follows Direct; only a trait-subject body
                 // needs proof-driven placement onto a concrete provided copy.
-                if conformance.subjectTraitOwner == 0U64 { return <Result.Ok value=<StaticMemberResolution.Missing /> /> }
+                if conformance.subjectTraitOwner == 0U64 { return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> /> }
                 val assumptions = self.functionBoundAssumptions(fnIdx: self.cur.checkFn)
                 val candidates = try self.traitMemberInstanceProofs(baseRef: receiverRef, traitId: conformance.traitId, traitOwner: conformance.traitStart, assumptions: assumptions, includeConcrete: true)
                 mut val selection = <TraitProofSelection />
@@ -184,10 +188,10 @@ pub impl Comp {
                 val answer = try self.finishTraitProofSelection(selection: inout selection, traitOwner: conformance.traitStart, demand: <ConformanceProofDemand.MemberDispatch />)
                 val proof = try self.requireConformanceProof(answer: answer)
                 if self.proofIsMissing(proof: proof) { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "selected forwarding declaration has no conformance evidence") /> }
-                return <Result.Ok value=<StaticMemberResolution.Provided proof=proof traitIdx=traitIndex callee=selected /> />
+                return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Provided proof=proof traitIdx=traitIndex callee=selected /> /> />
             }
         }
-        return self.staticMemberResolutionWithOrigin(fnIdx: self.cur.checkFn, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />)
+        return self.selectStaticMemberMatch(fnIdx: self.cur.checkFn, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />)
     }
 
     inout fn syntheticSelectedTypeArguments(exprId: U64, declaration: U64) -> Result[Array[U64], CompileDiagnostic] {
@@ -1046,7 +1050,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn appendCallTemplateRow(template: CallTemplate, resultExpression: Optional[U64], publishedFromSource: Bool) -> Bool {
+    inout fn appendCallTemplateRow(template: CallTemplate, resultExpression: Optional[U64], publishedFromSource: Bool, initialConstraints: Optional[CallConstraintPlanState] = <Optional.None />) -> Bool {
         val owner = match self.currentSourceOwner() {
             Optional.Some(v: val owner) => owner
             Optional.None => { return false }
@@ -1066,7 +1070,7 @@ impl Comp {
         self.sourceFacts.activate(owner: owner)
         val localIndex = self.sourceFacts.activeBuilder.data.operations.count()
         self.sourceFacts.activeBuilder.data.operations.append(<CallTemplate siteKey=template.siteKey resultTypeRecipe=resultRecipe kind=template.kind expectedResultTerm=template.expectedResultTerm receiverTypeTerm=template.receiverTypeTerm />)
-        self.sourceFacts.activeBuilder.data.operationConstraints.append(<Optional.None />)
+        self.sourceFacts.activeBuilder.data.operationConstraints.append(initialConstraints)
         self.callTemplateLocations.append(<SourceCallLocation owner=owner siteKey=template.siteKey localIndex=localIndex publishedFromSource=publishedFromSource />)
         val capacity: U64 = self.callTemplateIndexSlots.count()
         mut val slot: U64 = sourceCallTemplateBucket(hash: template.siteKey.lookupHash(), capacity: capacity)
@@ -1207,7 +1211,7 @@ impl Comp {
         val index: U64 = self.callTemplateIndex(siteKey: siteKey)
         if index < self.callTemplateLocations.count() {
             val prior: CallTemplate = self.callTemplateAt(index: index)
-            val kind = (try self.completeCallTemplateResult(exprId: exprId, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm))
+            val kind = (try self.completeCallTemplateResult(exprId: exprId, site: prior.siteKey, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm))
             receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: receiverTerm)
             self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=siteKey kind=kind expectedResultTerm=prior.expectedResultTerm receiverTypeTerm=receiverTerm />, authored: authored)
             self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -1346,7 +1350,8 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordStaticMethodTemplate(exprId: U64, receiverTerm: U64, receiver: CallTemplateReceiver, args: ArgRange, resolution: StaticMemberResolution, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
+    inout fn recordStaticMethodTemplate(exprId: U64, receiverTerm: U64, receiver: CallTemplateReceiver, args: ArgRange, selection: SelectedStaticMemberMatch, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
+        val resolution = selection.resolution
         val offset = self.exprOffset(id: exprId)
         mut val resultOccurrence = 0U64
         val declaration = match resolution {
@@ -1376,6 +1381,8 @@ impl Comp {
         // a requirement. Compute its result from that signature rather than
         // reading the still-untyped call expression back into its own record.
         mut val methodArguments: Array[U64] = []
+        mut val retainedRequirementScope = 0U64
+        mut val retainedPatternProofs: Array[RequirementPatternClauseProof] = []
         mut val selectedResult = 0U64
         mut val selectedParameters: Array[U64] = []
         mut val resultSelector: Optional[ResolvedViewSource] = <Optional.None />
@@ -1388,16 +1395,22 @@ impl Comp {
                     selectedResult = try self.readStaticRequirementResult(signature: signature)
                 } else {
                     val admitted = self.authoredRequirementViews[signature.scope]
-                    methodArguments = try self.inferRequirementMethodArguments(signature: signature, args: args)
+                    val matched = match selection.requirement {
+                        Optional.Some(v: val matched) => matched,
+                        Optional.None => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement lost its argument match", failureDomain: <FailureDomain.Internal />) /> }
+                    }
+                    methodArguments = matched.arguments
                     mut val completedFromContext = false
+                    retainedPatternProofs = matched.proofs
                     if !self.fnArgsAllResolved(args: methodArguments) {
                         match expectedOrigin {
                             SourceExpectedContext.Contract(term: val term) => {
-                                match (try self.prepareStaticRequirementResult(signature: signature, current: methodArguments, expectedTerm: term)) {
+                                match (try self.prepareStaticRequirementResult(signature: signature, current: methodArguments, expectedTerm: term, owner: self.cur.checkFn, proofs: retainedPatternProofs)) {
                                     Optional.Some(v: val result) => {
                                         methodArguments = result.arguments
                                         selectedResult = result.result.resultType
-                                    completedFromContext = true
+                                        retainedPatternProofs = result.requirementProofs
+                                        completedFromContext = true
                                     }
                                     Optional.None => {}
                                 }
@@ -1405,11 +1418,14 @@ impl Comp {
                             SourceExpectedContext.None => {}
                         }
                     }
+                    retainedRequirementScope = signature.scope
                     val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: methodArguments)
                     mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-                    selectedParameters = try self.readRequirementParameters(admitted: admitted, interface: signature, environment: environment, memo: inout memo)
+                    selectedParameters = try self.readRequirementParameters(admitted: admitted, interface: signature, environment: environment, memo: inout memo, selectedProofs: retainedPatternProofs)
                     if !completedFromContext {
-                        selectedResult = try self.readSelectedRequirementCallResult(signature: signature, environment: environment, memo: inout memo)
+                        val result = try self.selectedRequirementResultProposal(signature: signature, arguments: methodArguments, environment: environment, owner: self.cur.checkFn, selectedProofs: retainedPatternProofs)
+                        selectedResult = result.term
+                        retainedPatternProofs = result.proofs
                     }
                 }
             }
@@ -1444,6 +1460,33 @@ impl Comp {
             }
             argumentIndex += 1U64
         }
+        // Keep the selected operation and its evidence available before
+        // exposing a result to a parent expression.
+        val siteKey = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId)
+        val templateArgs = try self.directCallTemplateArgs(args: args)
+        val index = self.callTemplateIndex(siteKey: siteKey)
+        if index < self.callTemplateLocations.count() {
+            val prior = self.callTemplateAt(index: index)
+            if !self.recordSelectedRequirementPatternProofs(index: index, scope: retainedRequirementScope, proofs: retainedPatternProofs) {
+                return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement proof lost its source operation", failureDomain: <FailureDomain.Internal />) />
+            }
+            val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
+            val kind = try self.completeCallTemplateResult(exprId: exprId, site: prior.siteKey, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
+            self.replaceSourceCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind receiverTypeTerm=receiverTerm expectedResultTerm=prior.expectedResultTerm />)
+            self.recordGlobalCallTemplateOwner(templateIndex: index)
+            match kind {
+                CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: _, methodTypeArgs: _, resultTerm: val term) => { selectedResult = term }
+                _ => {}
+            }
+        } else {
+            val constraints = if retainedPatternProofs.count() == 0U64 {
+                give <Optional[CallConstraintPlanState].None />
+            } else {
+                give <Optional.Some v=<CallConstraintPlanState.SelectedRequirement scope=retainedRequirementScope proofs=retainedPatternProofs /> />
+            }
+            val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
+            self.appendSourceCallTemplate(template: <CallTemplate siteKey=siteKey receiverTypeTerm=receiverTerm kind=<CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult /> />, resultExpression: <Optional.Some v=exprId />, initialConstraints: constraints)
+        }
         // Parent chains and match payloads read the expression term during
         // both Record walks, before call-template publication is enabled.
         if self.callableResultIsUnit(ref: self.semanticCallableReturnTerm(function: declaration)) {
@@ -1456,24 +1499,6 @@ impl Comp {
                 self.recordExpressionExtensionSources(exprId: exprId, proofs: self.authoredResultExtensionSources(occurrence: resultOccurrence))
             }
         }
-        // Like Direct calls, keep the unsealed selection during preparation.
-        // The generic checker needs its contextual substitution before the
-        // publication walk; closure still happens only after validation.
-        val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
-        val siteKey: CallSiteKey = (try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId))
-        mut val templateArgs: CallTemplateArgumentRange = (try self.directCallTemplateArgs(args: args))
-        val index: U64 = self.callTemplateIndex(siteKey: siteKey)
-        val hasPriorTemplate = index < self.callTemplateLocations.count()
-        // Defaults are completed from the recorded substitution after the
-        // expected-result join, through the same path as Direct calls.
-        if hasPriorTemplate {
-            val prior: CallTemplate = self.callTemplateAt(index: index)
-            val kind = try self.completeCallTemplateResult(exprId: exprId, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
-            self.replaceSourceCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind receiverTypeTerm=receiverTerm expectedResultTerm=prior.expectedResultTerm />)
-            self.recordGlobalCallTemplateOwner(templateIndex: index)
-            return <Result.Ok value=() />
-        }
-        self.appendSourceCallTemplate(template: <CallTemplate siteKey=siteKey receiverTypeTerm=receiverTerm kind=<CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult /> />, resultExpression: <Optional.Some v=exprId />)
         return <Result.Ok value=() />
     }
 
@@ -1567,7 +1592,7 @@ impl Comp {
                     val trait = self.decls.traitAt(index: traitIndex)
                     val proof = try self.staticTraitPatternProof(receiverRef: receiverTerm, traitId: trait.nameId, traitOwner: owner, traitArgs: [], patternParams: <PatternBindInput.Values values=[] />)
                     if !self.proofIsMissing(proof: proof) {
-                        val resolution = try self.selectStaticRequirement(proof: proof, traitIdx: traitIndex, memberId: name.nameId, args: arguments)
+                        val resolution = try self.selectStaticRequirement(proof: proof, traitIdx: traitIndex, memberId: name.nameId, args: arguments, assumptions: (try self.requirementPatternAssumptions(owner: self.cur.checkFn)))
                         match resolution {
                             StaticMemberResolution.Missing => {}
                             _ => {
@@ -1915,7 +1940,7 @@ impl Comp {
             return <Result.Ok value=() />
         }
         val prior: CallTemplate = self.callTemplateAt(index: index)
-        val kind = (try self.completeCallTemplateResult(exprId: exprId, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm))
+        val kind = (try self.completeCallTemplateResult(exprId: exprId, site: prior.siteKey, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm))
         val receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: prior.receiverTypeTerm)
         self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind expectedResultTerm=expectedTerm receiverTypeTerm=receiverTerm />, authored: authored)
         self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -1927,7 +1952,7 @@ impl Comp {
 pub impl Comp {
     // Expected results may fill only the selected declaration's unresolved
     // binders. A failed structural match never publishes a partial update.
-    inout fn completeCallTypeArguments(function: Func, current: Array[U64], resultPattern: U64, expectedTerm: U64, rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Array[U64] {
+    inout fn completeCallTypeArguments(function: Func, current: Array[U64], resultPattern: U64, expectedTerm: U64, rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Array[U64] {
         if expectedTerm == 0U64 || function.typeParams.count() == 0U64 || current.count() > function.typeParams.count() { return current }
         if current.count() == function.typeParams.count() && self.fnArgsAllResolved(args: current) { return current }
         mut val completed = current
@@ -2015,22 +2040,42 @@ impl Comp {
     // An admitted requirement can use its contextual result before the
     // selected arguments are recorded. Template completion has the same
     // inputs and shares this proposal.
-    inout fn prepareStaticRequirementResult(signature: RequirementSignatureRead, current: Array[U64], expectedTerm: U64) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+    inout fn prepareStaticRequirementResult(signature: RequirementSignatureRead, current: Array[U64], expectedTerm: U64, owner: U64, proofs: Array[RequirementPatternClauseProof] = []) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+        if expectedTerm == 0U64 { return <Result.Ok value=<Optional.None /> /> }
         val admitted = self.authoredRequirementViews[signature.scope]
         val function = admitted.declaration
-        val pattern = try self.requirementResultPattern(signature: signature, arguments: current)
-        val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: pattern.term, expectedTerm: expectedTerm, rigidPatternTerms: pattern.boundaries)
+        val pattern = try self.requirementResultPattern(signature: signature, arguments: current, assumptions: (try self.requirementPatternAssumptions(owner: owner)), proofs: proofs)
+        val recipe = if pattern.boundaries.isSome() { give pattern.boundaries.unwrap().resultRecipe } else { give 0U64 }
+        mut val completed = current
+        while completed.count() < function.typeParams.count() { completed.append(0U64) }
+        val matchResult = self.matchTypeArgumentConstraints(pattern: pattern.term, argument: expectedTerm, params: <PatternBindInput.Function range=function.typeParams />, values: inout completed, rigidPatternTerms: pattern.boundaries, recipe: recipe)
         if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<Optional.None /> /> }
+        match matchResult {
+            TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=<Optional.None /> /> }
+            _ => {}
+        }
+        mut val receipts = proofs
+        if pattern.boundaries.isSome() && pattern.boundaries.unwrap().pending.isSome() {
+            val pending = pattern.boundaries.unwrap().pending.unwrap()
+            val result = try self.interpretCallPattern(signature: pattern.term, parameters: function.typeParams, values: completed, receiver: signature.bound.subject, rigidPatternTerms: pattern.boundaries, recipe: recipe)
+            if pending.evidence->rejected || !self.typeRefEq(a: result, b: expectedTerm) { return <Result.Ok value=<Optional.None /> /> }
+            receipts = pending.evidence->clauses
+        } else {
+            match matchResult {
+                TypeArgumentMatch.Matched => {}
+                _ => { return <Result.Ok value=<Optional.None /> /> }
+            }
+        }
         val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: completed)
-        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-        val result = try self.readSelectedRequirementCallResult(signature: signature, environment: environment, memo: inout memo)
-        return <Result.Ok value=<Optional.Some v=<ContextualCallResult arguments=completed result=<RetainedCallableTypes parameterTypes=[] resultType=result /> /> /> />
+        val result = try self.selectedRequirementResultProposal(signature: signature, arguments: completed, environment: environment, owner: owner, selectedProofs: receipts)
+        if result.term == 0U64 { return <Result.Ok value=<Optional.None /> /> }
+        return <Result.Ok value=<Optional.Some v=<ContextualCallResult arguments=completed result=<RetainedCallableTypes parameterTypes=[] resultType=result.term /> requirementProofs=result.proofs /> /> />
     }
 
     // Compare an expectation with the already-selected declaration result.
     // Only local substitutions and interned terms are produced; Record owns
     // publication after selection. Incomplete or conflicting proposals stay absent.
-    inout fn prepareCallTemplateResult(kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64, offset: U64) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+    inout fn prepareCallTemplateResult(kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64, site: CallSiteKey, offset: U64) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
         if expectedTerm == 0U64 { return <Result.Ok value=<Optional.None /> /> }
         match kind {
             CallTemplateKind.Direct(callee: val callee, receiver: val receiver, args: val args, calleeTypeArgs: val typeArgs, proofId: val proofId) => {
@@ -2058,7 +2103,7 @@ impl Comp {
                 val partialPatternEnvironment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: selectedPatternReceiver, typeArgs: current, proof: proof)
                 val patternEnvironment = try self.knownMethodSignatureEnvironment(f: function, environment: partialPatternEnvironment)
                 try self.prepareCallPatternBoundaries(ref: resultPattern, environment: patternEnvironment, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms)
-                val boundaries: Optional[Dictionary[U64, U64]] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=rigidPatternTerms /> }
+                val boundaries: Optional[CallPatternBoundaries] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=<CallPatternBoundaries fixed=rigidPatternTerms /> /> }
                 val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: resultPattern, expectedTerm: expectedTerm, rigidPatternTerms: boundaries)
                 if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<Optional.None /> /> }
                 // The expected term constrains only this callee's binders.
@@ -2091,7 +2136,9 @@ impl Comp {
                     StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                         val context = try self.staticRequirementSignatureContext(resolution: resolution)
                         if context.isNone() { return <Result.Ok value=<Optional.None /> /> }
-                        return self.prepareStaticRequirementResult(signature: context.unwrap(), current: current, expectedTerm: expectedTerm)
+                        val signature = context.unwrap()
+                        val proofs = try self.selectedRequirementCallProofs(site: site, scope: signature.scope)
+                        return self.prepareStaticRequirementResult(signature: signature, current: current, expectedTerm: expectedTerm, owner: site.ownerFnIdx, proofs: proofs)
                     }
                     StaticMemberResolution.Provided(proof: val selectedProof, traitIdx: _, callee: val callee) => {
                         if self.isAuthoredProvidedDeclaration(function: callee) {
@@ -2108,7 +2155,7 @@ impl Comp {
                     }
                     StaticMemberResolution.Missing => { return <Result.Ok value=<Optional.None /> /> }
                 }
-                val boundaries: Optional[Dictionary[U64, U64]] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=rigidPatternTerms /> }
+                val boundaries: Optional[CallPatternBoundaries] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=<CallPatternBoundaries fixed=rigidPatternTerms /> /> }
                 val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: pattern, expectedTerm: expectedTerm, rigidPatternTerms: boundaries)
                 if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<Optional.None /> /> }
                 val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: function.typeParams) args=completed receiverRef=receiverTerm proof=proof />
@@ -2139,10 +2186,22 @@ impl Comp {
 pub impl Comp {
     // Publish exactly the local proposal used by candidate observation. No
     // selection or substitution is re-inferred at this boundary.
-    inout fn completeCallTemplateResult(exprId: U64, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64 = 0U64) -> Result[CallTemplateKind, CompileDiagnostic] {
-        val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, offset: self.exprOffset(id: exprId))) {
+    inout fn completeCallTemplateResult(exprId: U64, site: CallSiteKey, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64 = 0U64) -> Result[CallTemplateKind, CompileDiagnostic] {
+        val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, site: site, offset: self.exprOffset(id: exprId))) {
             Optional.Some(v: val completed) => completed,
             Optional.None => { return <Result.Ok value=kind /> }
+        }
+        if completed.requirementProofs.count() != 0U64 {
+            match kind {
+                CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: _, resultTerm: _) => {
+                    val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                    val index = self.callTemplateIndex(siteKey: site)
+                    if context.isNone() || !self.recordSelectedRequirementPatternProofs(index: index, scope: context.unwrap().scope, proofs: completed.requirementProofs) {
+                        return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "contextual result proof lost its selected requirement", failureDomain: <FailureDomain.Internal />) />
+                    }
+                }
+                _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "contextual result proof has no selected requirement", failureDomain: <FailureDomain.Internal />) /> }
+            }
         }
         val result = completed.result
         if completed.publishResultSelector && self.arena.typeViewSourceCount(ref: result.resultType) != 0U64 {
@@ -2320,11 +2379,11 @@ pub impl Comp {
         return self.matchTypeArgumentConstraints(pattern: pattern, argument: argument, params: <PatternBindInput.Function range=params />, values: inout values)
     }
 
-    inout fn matchTypeArgumentConstraints(pattern: U64, argument: U64, params: PatternBindInput, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> TypeArgumentMatch {
+    inout fn matchTypeArgumentConstraints(pattern: U64, argument: U64, params: PatternBindInput, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> TypeArgumentMatch {
         if pattern == 0U64 || argument == 0U64 || pattern >= self.arena.typeTermCount() || argument >= self.arena.typeTermCount() { return <TypeArgumentMatch.Deferred /> }
         match rigidPatternTerms {
             Optional.Some(v: val boundaries) => {
-                match boundaries.get(key: pattern) {
+                match self.callPatternFixedReplacement(term: pattern, recipe: recipe, boundaries: boundaries) {
                     Optional.Some(v: val replacement) => {
                         if self.typeRefEq(a: replacement, b: argument) { return <TypeArgumentMatch.Matched /> }
                         return <TypeArgumentMatch.Deferred />
@@ -2361,7 +2420,7 @@ pub impl Comp {
         mut val index = 0U64
         while index < count {
             if self.typeTermRefIdentityChildLabel(ref: pattern, index: index) != self.typeTermRefIdentityChildLabel(ref: argument, index: index) { return <TypeArgumentMatch.Mismatch /> }
-            match self.matchTypeArgumentConstraints(pattern: self.typeTermRefChildRef(ref: pattern, index: index), argument: self.typeTermRefChildRef(ref: argument, index: index), params: params, values: inout values, rigidPatternTerms: rigidPatternTerms) {
+            match self.matchTypeArgumentConstraints(pattern: self.typeTermRefChildRef(ref: pattern, index: index), argument: self.typeTermRefChildRef(ref: argument, index: index), params: params, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: index)) {
                 TypeArgumentMatch.Matched => {}
                 TypeArgumentMatch.Deferred => { deferred = true }
                 TypeArgumentMatch.Mismatch => { return <TypeArgumentMatch.Mismatch /> }
@@ -2375,7 +2434,7 @@ pub impl Comp {
 
     // Candidate writes are transactional: a mismatched constructor cannot
     // leak partially collected substitutions into the next argument.
-    inout fn extendCallTypeArguments(pattern: U64, argument: U64, params: FuncBindRange, values: Array[U64], offset: U64, rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[Array[U64], CompileDiagnostic] {
+    inout fn extendCallTypeArguments(pattern: U64, argument: U64, params: FuncBindRange, values: Array[U64], offset: U64, rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Result[Array[U64], CompileDiagnostic] {
         val extension = self.callTypeArgumentExtension(pattern: pattern, argument: argument, params: params, values: values, rigidPatternTerms: rigidPatternTerms)
         return match extension.matched {
             TypeArgumentMatch.Matched | TypeArgumentMatch.Deferred => <Result.Ok value=extension.values />
@@ -2386,7 +2445,7 @@ pub impl Comp {
 
     // Expected-result refinement needs a complete match; a deferred equation
     // supplies no proof that the expected result fits the selected callable.
-    inout fn matchCallResultArguments(pattern: U64, expected: U64, params: FuncBindRange, values: inout Array[U64], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Bool {
+    inout fn matchCallResultArguments(pattern: U64, expected: U64, params: FuncBindRange, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Bool {
         mut val candidate = values
         match self.matchTypeArgumentConstraints(pattern: pattern, argument: expected, params: <PatternBindInput.Function range=params />, values: inout candidate, rigidPatternTerms: rigidPatternTerms) {
             TypeArgumentMatch.Matched => {

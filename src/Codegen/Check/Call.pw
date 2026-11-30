@@ -203,37 +203,10 @@ pub impl Comp {
                     return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "internal error: selected requirement has no trait instance", failureDomain: <FailureDomain.Internal />) />
                 }
                 val signature = context.unwrap()
-                val admitted = self.authoredRequirementViews[signature.scope]
-                val requirement = admitted.declaration
-                // Read the selected recipe with receiver and method
-                // arguments together. Each replacement stays a caller type.
-                val methodArguments = self.callTemplateTypeArgs(range: selected.arguments)
-                val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: methodArguments)
-                mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-                if requirement.signatureBounds.len != 0U64 {
-                    val bounds = try self.readRequirementBoundsInEnvironment(signature: signature, environment: environment, memo: inout memo)
-                    for bound in bounds {
-                        if !(try self.viewedTypeConformsTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: bound.subject, constraint: bound.constraint, assumptions: self.functionBoundAssumptions(fnIdx: fnIdx))) {
-                            return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "type argument does not conform to the trait required by the method's `where`") />
-                        }
-                    }
-                }
-                mut val index = 0U64
-                while index < args.len {
-                    val parameterIndex = self.paramIndexForArg(params: requirement.params, args: args, argIdx: index)
-                    if parameterIndex < requirement.params.count() {
-                        val parameter = self.funcParamAt(params: requirement.params, index: parameterIndex)
-                        val argument = self.argAt(args: args, index: index)
-                        try self.checkArgInoutMode(p: parameter, arg: argument)
-                        val expected = try self.readRequirementParameter(admitted: admitted, index: parameterIndex, interface: signature, environment: environment, memo: inout memo)
-                        if expected != 0U64 {
-                            val type = self.typeInfoOfRef(ref: expected)
-                            try self.checkLitSpanCtx(id: argument.expr, tyStart: type.nameStart, tyLen: type.nameLen, isArray: type.kind == 3, ctxRef: expected)
-                        }
-                        try self.tcCheckValue(expectedRef: expected, valueExpr: argument.expr, pos: "arg")
-                    }
-                    index += 1U64
-                }
+                val requirement = self.authoredRequirementViews[signature.scope].declaration
+                val callSignature = try self.selectedStaticCallSignature(template: template, function: requirement, typeArgs: selected.arguments, resolution: resolution)
+                try self.checkWrittenCallArguments(exprId: exprId, function: requirement, args: args, signature: callSignature)
+                if requirement.signatureBounds.len != 0U64 { try self.prepareCallTemplateConstraints(templateIndex: templateIndex) }
                 return <Result.Ok value=true />
             }
             _ => { return <Result.Ok value=false /> }

@@ -265,10 +265,13 @@ impl Comp {
 pub impl Comp {
     // Source result queries interpret the selected signature and proof. They
     // cannot recover a receiver, lexical binder or another member from text.
-    inout fn staticMemberCallResultType(resolution: StaticMemberResolution, receiverTerm: U64, args: ArgRange) -> Result[U64, CompileDiagnostic] {
-        match resolution {
+    inout fn staticMemberCallResultType(selection: SelectedStaticMemberMatch, receiverTerm: U64, args: ArgRange, owner: U64) -> Result[U64, CompileDiagnostic] {
+        match selection.resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                return self.staticRequirementCallResultType(resolution: resolution, args: args)
+                if selection.requirement.isNone() {
+                    return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "selected requirement has no argument proposal", failureDomain: <FailureDomain.Internal />) />
+                }
+                return self.staticRequirementCallResultType(resolution: selection.resolution, matched: selection.requirement.unwrap(), owner: owner)
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
                 val environment = try self.staticProvidedCallEnvironment(callee: callee, proof: proof, receiverTerm: receiverTerm, args: args)
@@ -280,8 +283,8 @@ pub impl Comp {
 
     inout fn boundMethodRetInfo(fnIdx: U64, receiverRef: U64, tpStart: U64, tpLen: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64) -> Result[TypeInfo, CompileDiagnostic] {
         if receiverRef == 0U64 { return <Result.Ok value=scalarInfo() /> }
-        val resolution = try self.staticMemberResolution(fnIdx: fnIdx, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner)
-        val result = try self.staticMemberCallResultType(resolution: resolution, receiverTerm: receiverRef, args: args)
+        val selection = try self.selectStaticMemberMatch(fnIdx: fnIdx, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: <MethodLookupOrigin />)
+        val result = try self.staticMemberCallResultType(selection: selection, receiverTerm: receiverRef, args: args, owner: fnIdx)
         if result != 0U64 { return <Result.Ok value=self.typeInfoOfRef(ref: result) /> }
         return <Result.Ok value=scalarInfo() />
     }
@@ -937,11 +940,11 @@ pub impl Comp {
                     // Reusing a concrete implementation's return here would
                     // prematurely instantiate a rigid type parameter.
                     if self.cur.checkFn < self.arena.functionCount() {
-                        val staticResolution: StaticMemberResolution = (try self.staticMemberResolution(fnIdx: self.cur.checkFn, receiverRef: (try self.inferType(id: recv)), nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner))
-                        match staticResolution {
+                        val staticSelection = (try self.selectStaticMemberMatch(fnIdx: self.cur.checkFn, receiverRef: (try self.inferType(id: recv)), nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: <MethodLookupOrigin />))
+                        match staticSelection.resolution {
                             StaticMemberResolution.Missing => {}
                             _ => {
-                                val result = try self.staticMemberCallResultType(resolution: staticResolution, receiverTerm: (try self.inferType(id: recv)), args: args)
+                                val result = try self.staticMemberCallResultType(selection: staticSelection, receiverTerm: (try self.inferType(id: recv)), args: args, owner: self.cur.checkFn)
                                 if result != 0U64 { return <Result.Ok value=self.typeInfoOfRef(ref: result) /> }
                                 return <Result.Ok value=scalarInfo() />
                             }

@@ -82,7 +82,7 @@ pub impl Comp {
         }
     }
 
-    inout fn inferFnArgs(f: Func, args: ArgRange, parameterTypes: Array[U64] = [], rigidPatternTerms: Optional[Dictionary[U64, U64]] = <Optional.None />) -> Result[Array[U64], CompileDiagnostic] {
+    inout fn inferFnArgs(f: Func, args: ArgRange, parameterTypes: Array[U64] = [], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Result[Array[U64], CompileDiagnostic] {
         if parameterTypes.count() != 0U64 && parameterTypes.count() != f.params.count() { return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "internal error: selected callable has an incomplete parameter type vector") /> }
         mut val out: Array[U64] = []
         if f.typeParams.count() == 0U64 { return <Result.Ok value=out /> }

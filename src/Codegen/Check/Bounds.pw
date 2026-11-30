@@ -352,16 +352,29 @@ pub impl Comp {
         return <Result.Ok value=(try self.traitPatternProof(demand: <ConformanceProofDemand.SourceAdmission />, baseRef: receiverRef, traitId: traitId, traitOwner: traitOwner, traitArgs: <PatternTypeInput.Values values=traitArgs />, patternParams: patternParams, assumptions: assumptions)) />
     }
 
-    inout fn staticRequirementMatchRank(resolution: StaticMemberResolution, args: ArgRange) -> Result[U64, CompileDiagnostic] {
+    inout fn staticRequirementMatchRank(resolution: StaticMemberResolution, args: ArgRange, assumptions: Array[DeclarationBoundRef] = []) -> Result[U64, CompileDiagnostic] {
+        return <Result.Ok value=(try self.matchStaticRequirementArguments(resolution: resolution, args: args, assumptions: assumptions)).rank />
+    }
+
+    inout fn matchStaticRequirementArguments(resolution: StaticMemberResolution, args: ArgRange, assumptions: Array[DeclarationBoundRef] = []) -> Result[StaticRequirementArgumentMatch, CompileDiagnostic] {
         val context = try self.staticRequirementSignatureContext(resolution: resolution)
-        if context.isNone() { return <Result.Ok value=0U64 /> }
+        if context.isNone() { return <Result.Ok value=<StaticRequirementArgumentMatch rank=0U64 /> /> }
         val signature = context.unwrap()
         val requirement = self.authoredRequirementViews[signature.scope].declaration
-        if !self.paramsLabelsOk(params: requirement.params, args: args) { return <Result.Ok value=0U64 /> }
+        if !self.paramsLabelsOk(params: requirement.params, args: args) { return <Result.Ok value=<StaticRequirementArgumentMatch rank=0U64 /> /> }
         mut val values: Array[U64] = []
         while values.count() < requirement.typeParams.count() { values.append(0U64) }
-        val prepared = try self.requirementParameterPatterns(signature: signature, values: values)
-        return self.callableParameterTypeMatchRank(function: requirement, args: args, signatures: prepared.types, receiver: signature.bound.subject, initialValues: values, rigidPatternTerms: prepared.boundaries)
+        val prepared = try self.requirementParameterPatterns(signature: signature, values: values, assumptions: assumptions)
+        val result = try self.matchCallableParameterPatterns(function: requirement, args: args, signatures: prepared.types, receiver: signature.bound.subject, initialValues: values, rigidPatternTerms: prepared.boundaries)
+        if result.rank != 2U64 { return <Result.Ok value=<StaticRequirementArgumentMatch rank=result.rank /> /> }
+        mut val proofs: Array[RequirementPatternClauseProof] = []
+        if prepared.boundaries.isSome() {
+            match prepared.boundaries.unwrap().pending {
+                Optional.Some(v: val pending) => { proofs = pending.evidence->clauses }
+                Optional.None => {}
+            }
+        }
+        return <Result.Ok value=<StaticRequirementArgumentMatch rank=result.rank arguments=result.arguments proofs=proofs /> />
     }
 
     // A tentative map contains holes, unlike a complete instance environment.
@@ -409,7 +422,7 @@ pub impl Comp {
 
     // Canonical protocols already carry an exact admitted instance. Select
     // its requirement using the same argument rank as written member calls.
-    inout fn selectStaticRequirement(proof: StaticConformanceProof, traitIdx: U64, memberId: U64, args: ArgRange) -> Result[StaticMemberResolution, CompileDiagnostic] {
+    inout fn selectStaticRequirement(proof: StaticConformanceProof, traitIdx: U64, memberId: U64, args: ArgRange, assumptions: Array[DeclarationBoundRef] = []) -> Result[StaticMemberResolution, CompileDiagnostic] {
         val declaration = self.decls.traitAt(index: traitIdx)
         mut val selected: StaticMemberResolution = <StaticMemberResolution.Missing />
         mut val bestRank = 0U64
@@ -418,7 +431,7 @@ pub impl Comp {
             val requirement = self.traitReqAt(reqs: declaration.reqs, index: index)
             if requirement.nameId == memberId {
                 val candidate = <StaticMemberResolution.Requirement proof=proof traitIdx=traitIdx reqIdx=index />
-                val rank = try self.staticRequirementMatchRank(resolution: candidate, args: args)
+                val rank = try self.staticRequirementMatchRank(resolution: candidate, args: args, assumptions: assumptions)
                 if rank == 2U64 && bestRank == 2U64 { return <Result.Err error=self.diagnosticAt(offset: requirement.nameStart, msg: "ambiguous call: multiple trait requirements match the arguments") /> }
                 if rank > bestRank {
                     selected = candidate
@@ -512,7 +525,11 @@ impl Comp {
     }
 
     inout fn staticMemberResolutionWithOrigin(fnIdx: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64, methodOrigin: MethodLookupOrigin) -> Result[StaticMemberResolution, CompileDiagnostic] {
-        if receiverRef == 0U64 || receiverRef >= self.arena.typeCount() { return <Result.Ok value=<StaticMemberResolution.Missing /> /> }
+        return <Result.Ok value=(try self.selectStaticMemberMatch(fnIdx: fnIdx, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: methodOrigin)).resolution />
+    }
+
+    inout fn selectStaticMemberMatch(fnIdx: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64, methodOrigin: MethodLookupOrigin) -> Result[SelectedStaticMemberMatch, CompileDiagnostic] {
+        if receiverRef == 0U64 || receiverRef >= self.arena.typeCount() { return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> /> }
         val memberId = intern(c: inout self, start: nameStart, len: nameLen)
         val assumptions = self.functionBoundAssumptions(fnIdx: fnIdx)
         // Ordinary receivers without a matching lexical premise have no
@@ -524,7 +541,7 @@ impl Comp {
                 val bound = self.declarationBound(source: source)
                 if bound.subject != 0U64 && self.typeRefEq(a: bound.subject, b: receiver) { hasPremise = true break }
             }
-            if !hasPremise { return <Result.Ok value=<StaticMemberResolution.Missing /> /> }
+            if !hasPremise { return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> /> }
         }
         mut val candidates: Array[StaticMemberResolution] = []
         mut val preferredCandidates: Array[StaticMemberResolution] = []
@@ -588,35 +605,46 @@ impl Comp {
         mut val selected: StaticMemberResolution = <StaticMemberResolution.Missing />
         mut val mismatch = false
         mut val failure: Optional[CompileDiagnostic] = <Optional.None />
+        mut val requirementMatch: Optional[StaticRequirementArgumentMatch] = <Optional.None />
         mut val found = false
         for candidate in candidates {
             val ranking = match candidate {
-                StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => { give self.staticRequirementMatchRank(resolution: candidate, args: args) },
-                StaticMemberResolution.Provided(proof: val proof, traitIdx: val owner, callee: val function) => { give self.providedMemberMatchRank(proof: proof, traitIndex: owner, function: function, args: args) },
-                StaticMemberResolution.Missing => <Result.Ok value=0U64 />,
+                StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => { give self.matchStaticRequirementArguments(resolution: candidate, args: args, assumptions: assumptions) },
+                StaticMemberResolution.Provided(proof: val proof, traitIdx: val owner, callee: val function) => {
+                    give match self.providedMemberMatchRank(proof: proof, traitIndex: owner, function: function, args: args) {
+                        Result.Ok(value: val rank) => <Result.Ok value=<StaticRequirementArgumentMatch rank=rank /> />,
+                        Result.Err(error: val diagnostic) => <Result.Err error=diagnostic />,
+                    }
+                },
+                StaticMemberResolution.Missing => <Result.Ok value=<StaticRequirementArgumentMatch rank=0U64 /> />,
             }
-            val rank = match ranking {
-                Result.Ok(value: val rank) => rank,
-                Result.Err(error: val diagnostic) => { failure = <Optional.Some v=diagnostic /> give 0U64 },
+            val result = match ranking {
+                Result.Ok(value: val result) => result,
+                Result.Err(error: val diagnostic) => { failure = <Optional.Some v=diagnostic /> give <StaticRequirementArgumentMatch rank=0U64 /> },
             }
-            if rank == 2U64 {
+            if result.rank == 2U64 {
                 if found { return <Result.Err error=self.memberCallAmbiguityDiagnostic(kind: <MemberCallAmbiguityKind.StaticInstances />, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, methodOrigin: methodOrigin) /> }
                 selected = candidate
+                requirementMatch = match candidate {
+                    StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => <Optional.Some v=result />,
+                    _ => <Optional.None />,
+                }
                 found = true
-            } else if rank == 1U64 {
+            } else if result.rank == 1U64 {
                 mismatch = true
             }
         }
         if !found {
             match failure { Optional.Some(v: val diagnostic) => { return <Result.Err error=diagnostic /> } Optional.None => {} }
             if mismatch { return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "type mismatch: no trait member matches these arguments") /> }
-            return <Result.Ok value=<StaticMemberResolution.Missing /> />
+            return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> />
         }
         val domain = match methodOrigin.expression {
             Optional.Some(v: val expression) => if self.isAuthoredMethodLookup(exprId: expression, nameStart: nameStart, nameLen: nameLen, args: args) { give <FailureDomain.Source /> } else { give <FailureDomain.Unclassified /> },
             Optional.None => <FailureDomain.Unclassified />,
         }
-        return self.admitStaticMemberInstanceWithOrigin(resolution: selected, receiverRef: receiverRef, assumptions: assumptions, domain: domain)
+        val resolution = try self.admitStaticMemberInstanceWithOrigin(resolution: selected, receiverRef: receiverRef, assumptions: assumptions, domain: domain)
+        return <Result.Ok value=<SelectedStaticMemberMatch resolution=resolution requirement=requirementMatch /> />
     }
 
 }
@@ -977,16 +1005,15 @@ pub impl Comp {
         return self.requirementParameterTypeAt(signature: context.unwrap(), index: paramIdx)
     }
 
-    inout fn staticRequirementCallResultType(resolution: StaticMemberResolution, args: ArgRange) -> Result[U64, CompileDiagnostic] {
+    inout fn staticRequirementCallResultType(resolution: StaticMemberResolution, matched: StaticRequirementArgumentMatch, owner: U64 = 0U64) -> Result[U64, CompileDiagnostic] {
         val context = try self.staticRequirementSignatureContext(resolution: resolution)
         if context.isNone() { return <Result.Ok value=0U64 /> }
         val signature = context.unwrap()
         val declaration = self.authoredRequirementViews[signature.scope].declaration
         if declaration.typeParams.count() == 0U64 { return self.readStaticRequirementResult(signature: signature) }
-        val arguments = try self.inferRequirementMethodArguments(signature: signature, args: args)
-        val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: arguments)
-        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-        return self.readSelectedRequirementCallResult(signature: signature, environment: environment, memo: inout memo)
+        val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: matched.arguments)
+        val result = try self.selectedRequirementResultProposal(signature: signature, arguments: matched.arguments, environment: environment, owner: owner, selectedProofs: matched.proofs)
+        return <Result.Ok value=result.term />
     }
 
     inout fn staticRequirementResultType(resolution: StaticMemberResolution) -> Result[U64, CompileDiagnostic] {

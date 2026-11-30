@@ -1,0 +1,41 @@
+use @Std/Io only { print }
+
+trait Parent[A, B] { type Output }
+trait Child[C]: Parent[Array[C], Bool] {}
+
+struct Leaf {}
+impl Leaf as Parent[Array[I64], Bool] { type Output = U32 }
+impl Leaf as Child[I64] {}
+
+trait Process {
+    fn project[Value](fixed: Self) -> (value: Optional[Value], projected: Optional[Value#Child[I64].Output]) where Value: Child[I64]
+}
+
+struct Processor {}
+impl Processor as Process {
+    fn project[Value](fixed: Self) -> (value: Optional[Value], projected: Optional[Value#Parent[Array[I64], Bool].Output]) where Value: Child[I64] {
+        return (value: <Optional[Value].None />, projected: <Optional[Value#Parent[Array[I64], Bool].Output].None />)
+    }
+}
+
+fn keep(value: (value: Optional[Leaf], projected: Optional[U32])) -> (value: Optional[Leaf], projected: Optional[U32]) { return value }
+
+fn checkNested[Receiver](receiver: Receiver) -> (value: Optional[Leaf], projected: Optional[U32]) where Receiver: Process {
+    return keep(value: receiver.project(fixed: receiver))
+}
+
+fn checkDirect[Receiver](receiver: Receiver) -> (value: Optional[Leaf], projected: Optional[U32]) where Receiver: Process {
+    return receiver.project(fixed: receiver)
+}
+
+fn printProjection(result: (value: Optional[Leaf], projected: Optional[U32])) {
+    match result.projected {
+        Optional.None => { print(42I64) }
+        Optional.Some(v: val value) => { print(value) }
+    }
+}
+
+fn main() {
+    printProjection(result: checkDirect(receiver: <Processor />))
+    printProjection(result: checkNested(receiver: <Processor />))
+}

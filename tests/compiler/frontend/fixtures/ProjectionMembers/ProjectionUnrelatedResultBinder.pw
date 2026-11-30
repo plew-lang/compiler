@@ -1,0 +1,16 @@
+trait Parent { type Output }
+trait Child: Parent { type Tag }
+trait Process {
+    fn project[Value, Tag](kind: I64, value: Value, projected: Value#Child.Output) -> Tag where Value: Child[Tag = Tag]
+    fn project[Value](kind: I32, value: Value, projected: Bool) -> Bool
+}
+
+struct Leaf {}
+impl Leaf as Parent { type Output = U32 }
+impl Leaf as Child { type Tag = I64 }
+
+fn check[Receiver](receiver: Receiver) -> Bool where Receiver: Process {
+    return receiver.project(kind: 1, value: <Leaf />, projected: true)
+}
+
+fn main() {}
