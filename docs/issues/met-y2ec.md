@@ -437,3 +437,12 @@ pattern contexts restricted to the compiler module. Existing diagnostic
 entrances for result and bound observation and the two type-argument probes
 retain their public call shapes; the production path passes the selected
 proposal internally. This verification uses the unchanged fixture inputs.
+
+Signed source `ac935348` passed the unchanged-input official self-host run
+`20261130T115451-self-host-2ec5b8` at generation three. The three timings
+were 8.593918, 8.130417 and 8.152929 seconds, with a median of 8.152929
+seconds. The optimized candidate has identical check outcomes/diagnostics to
+the fixed carrier on the 25-case compatibility set. The raw Direct and
+provided-result probes pass with their explicit synthetic caller keys.
+[Formal evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/requirement-projection-final-formal.json).
+The same source/carrier's normal suite is `20261130T122107-test-25af70`.

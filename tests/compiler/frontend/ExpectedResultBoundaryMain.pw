@@ -10,7 +10,8 @@ impl Comp {
         val declaration = self.arena.functionAt(index: function)
         val range = self.publishCallTemplateTypeArgs(args: [known, 0U64])
         val kind = <CallTemplateKind.Direct callee=function receiver=<CallTemplateReceiver.None /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=range proofId=0U64 />
-        val result = self.prepareCallTemplateResult(kind: kind, expectedTerm: expected, receiverTerm: 0U64, offset: declaration.nameStart).unwrap()
+        val site = <CallSiteKey ownerFnIdx=self.cur.checkFn originKind=2U64 originStart=declaration.nameStart />
+        val result = self.prepareCallTemplateResult(kind: kind, expectedTerm: expected, receiverTerm: 0U64, site: site, offset: declaration.nameStart).unwrap()
         match result {
             Optional.None => { if accepted { panic("rigid known result prevented unknown binder completion") } }
             Optional.Some(v: val proposal) => {

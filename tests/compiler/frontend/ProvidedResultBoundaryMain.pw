@@ -22,7 +22,8 @@ impl Comp {
         val initial = self.signatureTypeArguments(f: function, environment: environment)
         val arguments = self.publishCallTemplateTypeArgs(args: initial)
         val kind = <CallTemplateKind.Direct callee=callee receiver=<CallTemplateReceiver.Term term=receiver /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=arguments proofId=self.freezeStaticConformanceProof(proof: environment.proof) />
-        val proposal = self.prepareCallTemplateResult(kind: kind, expectedTerm: expected, receiverTerm: receiver, offset: source.nameStart).unwrap()
+        val site = <CallSiteKey ownerFnIdx=owner originKind=2U64 originStart=source.nameStart />
+        val proposal = self.prepareCallTemplateResult(kind: kind, expectedTerm: expected, receiverTerm: receiver, site: site, offset: source.nameStart).unwrap()
         if proposal.isNone() {
             if accepted { panic("provided receiver replacement was re-inferred as a method binder") }
         } else {

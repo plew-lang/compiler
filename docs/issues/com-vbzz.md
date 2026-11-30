@@ -61,3 +61,17 @@ different declaring instance, and missing or unrelated evidence. Verify the
 selected witness identity with native and JIT execution after the dependent
 call path under met-y2ec is ready. Complete focused checks and independent
 review before closing.
+
+## Diagnostic checkpoint
+
+A traced compiler with the `ac935348` source observed the refusal at
+`conformanceRequirementParametersMatch`. Both compared terms print
+`Value@54.Output`, but the interpreted requirement has a declaring
+trait identity and the witness's written term still has a zero declaration
+offset (the Child selector). The Parent-written control succeeds. The
+source-side asymmetry is the checked requirement recipe versus the witness
+parameter's raw type passed through the conformance receiver's substitution.
+Inspect both the normal witness selection and the callable-form selection
+in Lower before replacing that read. The witness must keep its own method
+parameter IDs and exact declaration evidence; a name-only equivalence or
+another ambient lookup cannot repair the mismatch.
