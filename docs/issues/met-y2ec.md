@@ -239,3 +239,12 @@ projection occurrence and the selected where-clause proof, follow the admitted
 supertrait path, and pass the interpreted output to the same matcher used by
 ordinary call arguments. Keep this proof local to the tentative candidate
 until selection and reuse it after selection.
+
+The V4 scratch candidate instead reads the instantiated authored method
+clause and follows its saved supertrait path to obtain the output shape.
+Four typed/contextual Child/Parent closures passed, both explicit Bool
+parameters were rejected, and the canonical mixed Child/Parent executable
+printed 42 in AOT and JIT. All 25 existing check outcomes matched the fixed
+carrier. This version still queries the instantiated clause during each
+read. Carrying the candidate-local proof into the selected signature and
+the separately verified result-context and rollback paths are still required.
