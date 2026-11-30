@@ -67,3 +67,15 @@ on the concrete-signature control do not stand in for a fully checked
 generic invocation. Source-call validation, including context and condition
 handling, can reuse the authored requirement readers and ordinary written
 argument checker.
+
+The required phantom-call oracle needs a scope correction before closure.
+In `fn fixed[Value]() -> I64`, a call to `fixed()` has no source evidence
+for `Value`. The spec's valid way to supply that argument is an explicit
+type argument, but the current frontend rejects `erased.fixed[I64]()`
+as a method value before it reaches selection. Explicit call arguments are
+tracked outside phase three by [com-uutc](com-uutc.md). The direct call control
+should use a method whose arguments can be inferred and whose source
+conditions are satisfied. Keep the phantom declaration as a formation/layout
+control, and assign the valid explicitly bound phantom call to
+[com-nkn6](com-nkn6.md) with the explicit-call prerequisite. Do not accept
+the V2 Limit from an underconstrained call as proof of a valid selection.

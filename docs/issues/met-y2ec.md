@@ -194,3 +194,11 @@ The call's earlier operand determines Value. The later parameter must keep
 the originally admitted declaring Parent instance and projection proof.
 Use this paired check to verify the repair. Separately verify rollback of a
 candidate that has already bound a method argument before a later mismatch.
+
+The scratch candidate retained the authored recipe until its method arguments
+were known. Both Child and Parent checks succeed, including in the variant
+using the authored reader's result directly without the generic projection
+closure fallback. The first candidate preserved all 25 nearby check outcomes.
+This is a positive result for the initial handoff only. Candidate rollback,
+proof identity for different written occurrences and final consumers remain
+to be verified.
