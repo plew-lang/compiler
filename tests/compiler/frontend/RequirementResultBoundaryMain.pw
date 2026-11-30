@@ -15,6 +15,12 @@ fn requirementResultBoundary(compiler: inout Comp, scope: U64, subject: U64, exp
         } else { fields.append(expectedSubject) }
     }
     val expected = compiler.rebuildRecordTypeTerm(t: shape, fieldTerms: fields)
+    if accepted {
+        val patterns = compiler.requirementParameterPatterns(signature: signature, values: [0U64]).unwrap()
+        val first = compiler.callTypeArgumentExtension(pattern: patterns.types[0U64], argument: subject, params: admitted.declaration.typeParams, values: [0U64], rigidPatternTerms: patterns.boundaries)
+        val second = compiler.callTypeArgumentExtension(pattern: patterns.types[1U64], argument: fields[1U64], params: admitted.declaration.typeParams, values: first.values, rigidPatternTerms: patterns.boundaries)
+        if !compiler.typeRefEq(a: second.values[0U64], b: boolean) { panic("requirement parameter matching inferred the method binder from fixed Self") }
+    }
     val proposal = compiler.prepareStaticRequirementResult(signature: signature, current: [0U64], expectedTerm: expected).unwrap()
     if proposal.isSome() != accepted { panic("requirement result completion confused the fixed subject with its method binder") }
     if proposal.isSome() {

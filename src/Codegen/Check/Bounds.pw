@@ -358,10 +358,10 @@ pub impl Comp {
         val signature = context.unwrap()
         val requirement = self.authoredRequirementViews[signature.scope].declaration
         if !self.paramsLabelsOk(params: requirement.params, args: args) { return <Result.Ok value=0U64 /> }
-        val types = try self.requirementParameterTypes(signature: signature)
         mut val values: Array[U64] = []
         while values.count() < requirement.typeParams.count() { values.append(0U64) }
-        return self.callableParameterTypeMatchRank(function: requirement, args: args, signatures: types, receiver: signature.bound.subject, initialValues: values)
+        val prepared = try self.requirementParameterPatterns(signature: signature, values: values)
+        return self.callableParameterTypeMatchRank(function: requirement, args: args, signatures: prepared.types, receiver: signature.bound.subject, initialValues: values, rigidPatternTerms: prepared.boundaries)
     }
 
     // A tentative map contains holes, unlike a complete instance environment.

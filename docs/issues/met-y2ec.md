@@ -124,3 +124,20 @@ different fixed subject and an immediately repeated successful proposal.
 The retained public requirement fixture passes JIT and the 25 nearby check
 controls have unchanged outcomes. Static requirement argument ranking and
 argument inference still read a flattened parameter vector.
+
+The same fixture now checks the parameter-pattern reader against the shared
+directional matcher. The old interpreted vector inferred the method binder
+from the fixed Self operand; the new reader keeps that operand rigid and
+allows the second operand to infer Bool. The static rank and selected argument
+inference use this reader. JIT and 25 neighboring check outcomes remain
+unchanged on the isolated candidate.
+
+Independent review found remaining two-pass substitutions of the selected
+requirement in `checkSymbolicMethodArgs` (including its where clauses) and
+`selectedStaticCallSignature`. It also found that contextual operand ranking
+can treat a fixed subtree as an inference hole when checking an already
+interpreted term. These are within the existing contract and remain open.
+The direct combined-environment change in the preliminary result reader
+regressed standard library checking; only the verified parameter change is
+retained at this checkpoint. Exercise the production rank and a rejected
+operand followed by a successful rank before treating the task as complete.

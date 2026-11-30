@@ -2101,6 +2101,37 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
+    inout fn requirementParameterPatterns(signature: RequirementSignatureRead, values: Array[U64]) -> Result[(types: Array[U64], boundaries: Optional[Dictionary[U64, U64]]), CompileDiagnostic] {
+        val admitted = self.authoredRequirementViews[signature.scope]
+        if admitted.declaration.typeParams.count() != 0U64 {
+            val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: values)
+            for value in environment.args {
+                if self.arena.typeIsClosed(ref: value) { continue }
+                mut val patterns: Array[U64] = []
+                mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+                mut val boundaries: Dictionary[U64, U64] = [:]
+                for index in 0U64..<admitted.declaration.params.count() {
+                    val parameter = self.funcParamAt(params: admitted.declaration.params, index: index)
+                    val occurrence = try self.signatureOccurrence(id: parameter.authoredTypeUse)
+                    try self.retainRequirementPatternBoundaries(recipe: occurrence.recipe, signature: signature, environment: environment, arguments: values, memo: inout memo, boundaries: inout boundaries)
+                    patterns.append(occurrence.term)
+                }
+                if boundaries.count() != 0U64 { return <Result.Ok value=(types: patterns, boundaries: <Optional.Some v=boundaries />) /> }
+                break
+            }
+        }
+        return <Result.Ok value=(types: (try self.requirementParameterTypes(signature: signature)), boundaries: <Optional.None />) />
+    }
+
+    inout fn inferRequirementMethodArguments(signature: RequirementSignatureRead, args: ArgRange) -> Result[Array[U64], CompileDiagnostic] {
+        val function = self.authoredRequirementViews[signature.scope].declaration
+        if function.typeParams.count() == 0U64 { return <Result.Ok value=[] /> }
+        mut val empty: Array[U64] = []
+        while empty.count() < function.typeParams.count() { empty.append(0U64) }
+        val patterns = try self.requirementParameterPatterns(signature: signature, values: empty)
+        return self.inferFnArgs(f: function, args: args, parameterTypes: patterns.types, rigidPatternTerms: patterns.boundaries)
+    }
+
     inout fn requirementResultPattern(signature: RequirementSignatureRead, arguments: Array[U64]) -> Result[(term: U64, boundaries: Optional[Dictionary[U64, U64]]), CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
         val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: arguments)
