@@ -977,18 +977,6 @@ pub impl Comp {
         return self.requirementParameterTypeAt(signature: context.unwrap(), index: paramIdx)
     }
 
-    // Trait instance substitution and method binder substitution are distinct.
-    // The latter belongs to this call, including associated projections rooted
-    // in a method parameter (for example Output.Error).
-    inout fn staticRequirementCallArguments(resolution: StaticMemberResolution, args: ArgRange) -> Result[Array[U64], CompileDiagnostic] {
-        val context = try self.staticRequirementSignatureContext(resolution: resolution)
-        if context.isNone() { return <Result.Ok value=[] /> }
-        val signature = context.unwrap()
-        val requirement = self.authoredRequirementViews[signature.scope].declaration
-        val types = try self.requirementParameterTypes(signature: signature)
-        return self.inferFnArgs(f: requirement, args: args, parameterTypes: types)
-    }
-
     inout fn staticRequirementCallResultType(resolution: StaticMemberResolution, args: ArgRange) -> Result[U64, CompileDiagnostic] {
         val context = try self.staticRequirementSignatureContext(resolution: resolution)
         if context.isNone() { return <Result.Ok value=0U64 /> }

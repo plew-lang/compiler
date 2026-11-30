@@ -1,0 +1,28 @@
+use @Std/Io only { print }
+
+trait Reshape {
+    fn reshape[Output](owner: Self, transform: fn(value: Output) -> Output) -> (fixed: Self, transform: fn(value: Output) -> Output)
+}
+
+struct Wrap[Value] {
+    pub val value: Value
+}
+
+impl[Value] Wrap[Value] as Reshape {
+    fn reshape[Output](owner: Self, transform: fn(value: Output) -> Output) -> (fixed: Self, transform: fn(value: Output) -> Output) {
+        return (fixed: owner, transform: transform)
+    }
+}
+
+fn useRequirement[Receiver](receiver: Receiver) -> Receiver where Receiver: Reshape {
+    val result: (fixed: Receiver, transform: fn(value: Bool) -> Bool) =
+        receiver.reshape(owner: receiver, transform: fn(value) { return value })
+    val transform = result.transform
+    print(transform(value: true))
+    return result.fixed
+}
+
+fn main() {
+    val result = useRequirement(receiver: <Wrap[I64] value=42I64 />)
+    print(result.value)
+}

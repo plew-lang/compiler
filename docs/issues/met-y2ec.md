@@ -82,3 +82,23 @@ This isolates expected-result rigidity from the earlier Source ranking refusal.
 The expected fixed field is explicitly the selected receiver, not a type inferred
 from the implementation pattern. Extend with mismatch/noncollision/candidate
 isolation before completion; do not treat this single RED as full coverage.
+
+## Selected requirement result context
+
+`tests/fixtures/run/requirement_contextual_callable_result.pw` reproduces a
+selected static requirement through a generic bound. Its result annotation
+determines the closure's `Output = Bool`, while its separate `fixed` field
+retains the original receiver type. Frozen carrier `4a3de39a` rejects the
+unannotated closure with “cannot infer closure parameter type”. Annotating the
+closure explicitly on the same input is a JIT control with output `1\n42\n`.
+
+The selected requirement now uses the existing result-completion operation
+before checking contextual operands. The completed method arguments feed one
+trait-and-method environment for the selected parameter recipe. The result
+recipe is evaluated in that same combined environment when completion fills
+the missing arguments. Check, JIT and native AOT passed on the fixed input;
+25 existing nearby check fixtures kept their status and error diagnostics
+against `4a3de39a`. This verifies result-context delivery. The original
+requirement pattern and its rigid boundaries still need inspection for ranking
+and completion, and the finite cost comparison and independent task review
+remain open.

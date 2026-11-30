@@ -1377,43 +1377,60 @@ impl Comp {
         // reading the still-untyped call expression back into its own record.
         mut val methodArguments: Array[U64] = []
         mut val selectedResult = resultTerm
-        mut val selectedEnvironment = <InstanceEnvironment />
-        mut val providedParameters: Array[U64] = []
+        mut val selectedParameters: Array[U64] = []
         mut val resultSelector: Optional[ResolvedViewSource] = <Optional.None />
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                methodArguments = try self.staticRequirementCallArguments(resolution: resolution, args: args)
-                selectedEnvironment = <InstanceEnvironment params=self.copyFuncBinds(binds: declaration.typeParams) args=methodArguments />
+                if declaration.typeParams.count() != 0U64 {
+                    val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                    if context.isSome() {
+                        val signature = context.unwrap()
+                        val admitted = self.authoredRequirementViews[signature.scope]
+                        val patterns = try self.requirementParameterTypes(signature: signature)
+                        methodArguments = try self.inferFnArgs(f: declaration, args: args, parameterTypes: patterns)
+                        if !self.fnArgsAllResolved(args: methodArguments) {
+                            match expectedOrigin {
+                                SourceExpectedContext.Contract(term: val term) => {
+                                    match (try self.prepareStaticRequirementResult(signature: signature, current: methodArguments, expectedTerm: term)) {
+                                        Optional.Some(v: val result) => {
+                                            methodArguments = result.arguments
+                                            selectedResult = result.result.resultType
+                                        }
+                                        Optional.None => {}
+                                    }
+                                }
+                                SourceExpectedContext.None => {}
+                            }
+                        }
+                        val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: methodArguments)
+                        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+                        selectedParameters = try self.readRequirementParameters(admitted: admitted, interface: signature, environment: environment, memo: inout memo)
+                    }
+                }
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
                 val function = self.arena.functionAt(index: callee)
                 val environment = try self.staticProvidedCallEnvironment(callee: callee, proof: proof, receiverTerm: receiverTerm, args: args, retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=false />)
-                selectedEnvironment = environment
                 methodArguments = self.signatureTypeArguments(f: function, environment: environment)
                 val signature = try self.providedSourceSignature(function: callee, environment: environment)
                 selectedResult = signature.resultType
                 resultOccurrence = signature.resultOccurrence
                 resultSelector = signature.resultSelector
-                providedParameters = signature.parameterTypes
+                selectedParameters = signature.parameterTypes
             }
             _ => {}
         }
-        // The selected provided environment supplies both parameter and result
-        // terms. Numeric literals need this context just as constructions do.
+        // The selected substitution supplies parameter context before
+        // recording contextual operands such as literals and closures.
         mut val argumentIndex = 0U64
         while argumentIndex < args.len {
             val argument = self.argAt(args: args, index: argumentIndex).expr
-            mut val expected = try self.staticRequirementParamType(resolution: resolution, args: args, argIdx: argumentIndex)
-            match resolution {
-                StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                    expected = try self.groundTermForBody(ref: expected, environment: selectedEnvironment, selfRef: receiverTerm, itemRef: 0U64)
-                }
-                StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val callee) => {
-                    val function = self.arena.functionAt(index: callee)
-                    val parameter = self.paramIndexForArg(params: function.params, args: args, argIdx: argumentIndex)
-                    if parameter < providedParameters.count() { expected = providedParameters[parameter] }
-                }
-                _ => {}
+            val parameter = self.paramIndexForArg(params: declaration.params, args: args, argIdx: argumentIndex)
+            val expected = if parameter < selectedParameters.count() {
+                give selectedParameters[parameter]
+            } else {
+                val term = try self.staticRequirementParamType(resolution: resolution, args: args, argIdx: argumentIndex)
+                give try self.groundTermForBody(ref: term, environment: <InstanceEnvironment />, selfRef: receiverTerm, itemRef: 0U64)
             }
             if expected != 0U64 {
                 if self.expressionNeedsTypeContext(exprId: argument) { try self.recordExprWithOrigin(exprId: argument, expectedTerm: expected, origin: origin, expectedOrigin: <SourceExpectedContext.Contract term=expected />) }
@@ -1990,6 +2007,21 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
+    // An admitted requirement can use its contextual result before the
+    // selected arguments are recorded. Template completion has the same
+    // inputs and shares this proposal.
+    inout fn prepareStaticRequirementResult(signature: RequirementSignatureRead, current: Array[U64], expectedTerm: U64) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+        val admitted = self.authoredRequirementViews[signature.scope]
+        val function = admitted.declaration
+        val pattern = try self.readStaticRequirementResult(signature: signature)
+        val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: pattern, expectedTerm: expectedTerm)
+        if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<Optional.None /> /> }
+        val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: completed)
+        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+        val result = try self.readRequirementResult(interface: signature, environment: environment, memo: inout memo)
+        return <Result.Ok value=<Optional.Some v=<ContextualCallResult arguments=completed result=<RetainedCallableTypes parameterTypes=[] resultType=result /> /> /> />
+    }
+
     // Compare an expectation with the already-selected declaration result.
     // Only local substitutions and interned terms are produced; Record owns
     // publication after selection. Incomplete or conflicting proposals stay absent.
@@ -2051,9 +2083,10 @@ impl Comp {
                 mut val proof = <StaticConformanceProof.Missing />
                 mut val rigidPatternTerms: Dictionary[U64, U64] = [:]
                 match resolution {
-                    StaticMemberResolution.Requirement(proof: val selectedProof, traitIdx: _, reqIdx: _) => {
-                        pattern = try self.staticRequirementResultType(resolution: resolution)
-                        proof = selectedProof
+                    StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
+                        val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                        if context.isNone() { return <Result.Ok value=<Optional.None /> /> }
+                        return self.prepareStaticRequirementResult(signature: context.unwrap(), current: current, expectedTerm: expectedTerm)
                     }
                     StaticMemberResolution.Provided(proof: val selectedProof, traitIdx: _, callee: val callee) => {
                         if self.isAuthoredProvidedDeclaration(function: callee) {

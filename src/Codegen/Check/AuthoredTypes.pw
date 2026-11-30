@@ -2043,6 +2043,24 @@ impl Comp {
         return <InstanceEnvironment params=parameters args=values receiverRef=bound.subject />
     }
 
+    inout fn requirementCallSignatureEnvironment(signature: RequirementSignatureRead, methodArguments: Array[U64]) -> Result[InstanceEnvironment, CompileDiagnostic] {
+        val admitted = self.authoredRequirementViews[signature.scope]
+        val methodParameters = admitted.declaration.typeParams
+        if methodArguments.count() != methodParameters.count() {
+            return <Result.Err error=self.diagnosticAt(offset: signature.bound.offset, msg: "requirement argument map has the wrong size", failureDomain: <FailureDomain.Internal />) />
+        }
+        val base = self.requirementSignatureEnvironment(bound: signature.bound, traitIndex: admitted.source.traitIndex)
+        mut val parameters = base.params
+        mut val arguments = base.args
+        for index in 0U64..<methodParameters.count() {
+            val argument = methodArguments[index]
+            if argument == 0U64 { continue }
+            parameters.append(self.funcBindAt(binds: methodParameters, index: index))
+            arguments.append(argument)
+        }
+        return <Result.Ok value=<InstanceEnvironment params=parameters args=arguments receiverRef=base.receiverRef /> />
+    }
+
     inout fn requireStaticSignatureProof(proof: StaticConformanceProof, offset: U64) -> Result[(), CompileDiagnostic] {
         if (try self.interfaceProofRoot(proof: proof)) != 0U64 {
             return <Result.Err error=self.diagnosticAt(offset: offset, msg: "universal interface evidence cannot authorize a static callable", failureDomain: <FailureDomain.Internal />) />
