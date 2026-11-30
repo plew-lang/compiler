@@ -281,3 +281,21 @@ rejects it at the method where check. The scratch compiler matched all 25
 nearby baseline outcomes and passed the six projected-closure controls.
 Normal validation `20261130T093926-test-3ac185` and independent review
 are pending. The compiler product branch has not adopted this candidate.
+
+Independent follow-up found remaining reads in `checkSymbolicMethodArgs`
+and `selectedStaticCallSignature` that bypassed the retained evidence,
+and a late expected-type path that dropped newly selected result proofs.
+The next scratch candidate routes those reads through the operation's
+constraint state and attaches late result receipts to the existing
+operation. Six closure controls and both runtime result-context examples
+pass. The result supplied by an outer call still needs a proof that it
+exercised the late completion path. Closed receivers, exact occurrence
+identity, and lexical assumptions also require coverage. In particular,
+`Value#Parent.Output` under `Value: Parent[Aux = Tag]` passes when a
+preceding argument binds Tag and still fails when a contextual closure
+precedes that independently typed argument. The pending state must track
+where-clause binder dependencies as well as the written type's children.
+
+The normal run `20261130T093926-test-3ac185` was cancelled by its
+60-second worker watchdog while compiling four compiler-embedding fixtures.
+The inputs were unchanged. No whole-suite verdict is available from that run.
