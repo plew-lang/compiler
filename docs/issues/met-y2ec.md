@@ -358,3 +358,24 @@ on this contrast. Carry the exact proof-read outcome to matching and preserve
 valid deferred and symbolic projections without asking ambient compatibility
 to select another root. The separately reproduced nominal factory context
 defect has its own phase-three owner, [com-hu03](com-hu03.md).
+
+## Exact root and result-only follow-through
+
+Internal absence-of-Child RED is GREEN on the next frozen candidate
+(`tmp/phase3-requirement-final-validation`). Focused closure 6, canonical AOT
+and JIT, and check 25 confirm the matching boundary. The second formal run
+`20261130T102906-self-host-60f22f` reached generation two with immutable inputs
+and median 8.097144 seconds. [Formal record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/requirement-exact-root-formal.json).
+This is evidence for the exact frozen source, not the subsequent edits.
+
+Independent completion review reproduced three further cases in this same
+boundary. Result-only projection borrowed Parent in a native internal probe
+with a plain argument; the companion actual Child must still yield U32.
+A disjoint I64/I32 overload pair incorrectly accepted an untyped literal
+because the I64 declaration's unrelated associated predicate failed. An
+authored projection in Child's positional argument lost its normalized term
+in the declaring Parent comparison. Store the selected root and associated
+output interpretation together, keep unrelated where predicates out of shape
+ranking, and replay the normalized child when comparing the declared path.
+The prior call row must receive the argument receipts before contextual
+completion; a new call row must publish the operation and receipts together.
