@@ -299,3 +299,16 @@ where-clause binder dependencies as well as the written type's children.
 The normal run `20261130T093926-test-3ac185` was cancelled by its
 60-second worker watchdog while compiling four compiler-embedding fixtures.
 The inputs were unchanged. No whole-suite verdict is available from that run.
+
+The deferred-clause scratch increment tracks substitutions needed by the
+selected where proof even when the output type's written children omit
+them. The preceding/following Tag cases now both accept, and an I64 Tag
+still rejects when the witness requires Bool. It preserves the six closure
+checks, the canonical AOT/JIT result and the 25 nearby baseline outcomes.
+
+Isolating `associated_bound_failure_domain` from the stalled normal run
+showed 66.53 seconds with the O0 baseline and 67.59 seconds with the O0
+result-receipt compiler. Both emitted LLVM and their native executables
+matched the expected output. The emitted LLVM was not byte-identical. A
+standard full run requires a release-style carrier or genuine per-stage
+progress; the watchdog and acceptance criteria remain in force.
