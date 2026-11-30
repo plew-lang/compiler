@@ -330,6 +330,31 @@ expectations together. The fixed carrier refuses it; the prior scratch
 compiler's JIT matches both expected output lines. The exact revised source
 and fixture are frozen in the detached worktree
 `tmp/phase3-requirement-validation` in the meta checkout. Official self-host
-run `20261130T100330-self-host-2ec5b6` is in progress with the 8.005510-second
-carrier. This run is a prerequisite to the optimized-carrier fixture and
-whole-suite checks and the integration decision.
+run `20261130T100330-self-host-2ec5b6` used the 8.005510-second carrier.
+
+The frozen run reached the second-generation fixed point with unchanged inputs.
+Three official samples were 8.625838, 8.046897 and 8.035648 seconds, median
+8.046897 seconds. The [formal record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/requirement-occurrence-formal.json)
+includes the artifact hashes. This candidate stays under the active 8.5-second limit and
+remains unadopted while its independent review findings are open.
+
+The review confirmed that the power form, trait-receiver forwarding and result
+observation could lose the selected argument proposal, and that contextual
+result completion could requery evidence or publish terms before validating
+evidence attachment. The follow-up source in
+`tmp/phase3-requirement-rigidity/requirement-proof-forwarding` forwards the
+selected match, seeds contextual reading with its receipts and attaches
+late receipts before publishing the resulting term. Its O0 carrier passed the
+six contextual closure controls, canonical AOT/JIT, and the direct and nested
+contextual result fixture. No formal or full-suite result applies to that newer
+follow-up.
+
+The missing-root internal contrast is RED on the occurrence candidate.
+`RequirementMissingRootProjectionTrialMain.pw` asserts that an instance of
+`Parent[Array[I64], Bool]` with no `Child[I64]` conformance cannot yield an
+applicable rank or retained proof for a requirement whose input projection
+was selected through `Child[I64]`. The matcher reported an applicable result
+on this contrast. Carry the exact proof-read outcome to matching and preserve
+valid deferred and symbolic projections without asking ambient compatibility
+to select another root. The separately reproduced nominal factory context
+defect has its own phase-three owner, [com-hu03](com-hu03.md).
