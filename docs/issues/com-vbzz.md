@@ -1,7 +1,7 @@
 ---
 id: com-vbzz
-status: open
-deps: []
+status: in_progress
+deps: [com-2yen]
 links: []
 created: 2026-11-30T10:56:50Z
 type: bug
@@ -75,3 +75,20 @@ Inspect both the normal witness selection and the callable-form selection
 in Lower before replacing that read. The witness must keep its own method
 parameter IDs and exact declaration evidence; a name-only equivalence or
 another ambient lookup cannot repair the mismatch.
+
+The retained-slot candidate reads an authored implementation slot through
+the existing lexical signature reader, including its receiver equations.
+Callable forms retain original parameter indices until comparison and
+synthesize a canonical output type from the selected source before
+registering a generated signature. The check-only Child/Parent and
+result-only cases pass; alpha-renamed and defaulted inputs execute.
+`requirement_nested_projection_default_witness` combines a defaulted witness
+and a projected return; exact native AOT and JIT stdout is 42. Differing
+unresolved trait instances and missing exact evidence remain rejected.
+No formal performance claim applies to this candidate.
+
+Independent review and execution found that the early path can demand the
+supertrait receipt of a different concrete conformance before its producer
+has run. This gates declaration-witness completion separately as
+[com-2yen](com-2yen.md). The licensed lexical read must not compensate by
+performing an ambient conformance search or weakening its evidence checks.

@@ -586,29 +586,30 @@ pub impl Comp {
     // Project one callable form using exactly the ordinary argument traversal.
     // Parameter types keep the implementation's lexical binders; conformance
     // checking substitutes the requirement in its own environment.
-    inout fn callableFormParameters(source: Func, requirement: Func) -> Optional[FuncParamRange] {
+    inout fn callableFormParameterSlots(source: Func, requirement: Func) -> Optional[Array[U64]] {
         val input = <CallableArgumentInput.Parameters range=requirement.params />
         if !self.callableInputLabelsOk(params: source.params, input: input) { return <Optional.None /> }
-        mut val parameters: Array[Param] = []
+        mut val slots: Array[U64] = []
         mut val position = 0U64
         mut val index = 0U64
         while index < requirement.params.count() {
             position = self.callableNextParameter(params: source.params, input: input, index: index, start: position)
-            val parameter = self.funcParamAt(params: source.params, index: position)
-            parameters.append(<Param nameStart=parameter.nameStart nameLen=parameter.nameLen nameId=parameter.nameId
-                tyStart=parameter.tyStart tyLen=parameter.tyLen tyNameId=parameter.tyNameId tyIsArray=parameter.tyIsArray ty=parameter.ty
-                isInout=parameter.isInout isMove=parameter.isMove isBorrow=parameter.isBorrow noLabel=parameter.noLabel
-                hasDefault=false defaultExpr=0U64 />)
+            slots.append(position)
             position += 1U64
             index += 1U64
         }
-        return <Optional.Some v=self.pushFuncParams(params: parameters) />
+        return <Optional.Some v=slots />
     }
 
-    inout fn createCallableFormWitness(sourceIndex: U64, conformanceIndex: U64, requirement: Func, parameters: FuncParamRange) -> Result[U64, CompileDiagnostic] {
+    inout fn createCallableFormWitness(sourceIndex: U64, conformanceIndex: U64, traitIndex: U64, requirement: Func, parameters: FuncParamRange) -> Result[U64, CompileDiagnostic] {
         val source = self.arena.functionAt(index: sourceIndex)
         val unitBridge = !source.isAsync && self.callableResultIsUnit(ref: source.retTy) && self.callableResultIsUnit(ref: requirement.retTy)
         val result = if unitBridge { give requirement } else { give source }
+        val resultType = if !unitBridge && self.arena.typeContainsAssociatedProjection(ref: result.retTy) {
+            val conformance = self.decls.conformAt(index: conformanceIndex)
+            val bound = self.conformanceTraitBound(conformance: conformance, index: conformanceIndex)
+            give try self.readConformanceWitnessResult(witness: sourceIndex, raw: result.retTy, bound: bound, traitIndex: traitIndex)
+        } else { give result.retTy }
         val receiver = <Bind nameStart=source.recvStart nameLen=source.recvLen fieldStart=source.recvStart fieldLen=source.recvLen />
         val target = <Bind nameStart=source.nameStart nameLen=source.nameLen fieldStart=source.nameStart fieldLen=source.nameLen />
         mut val forwardedTypes: Array[U64] = []
@@ -617,12 +618,12 @@ pub impl Comp {
         }
         val forwarding = try self.lowerViaBody(params: self.copyFuncParams(params: parameters), receiver: receiver,
             receiverType: source.recvTy, target: target, isAssoc: source.isAssoc, isAsync: source.isAsync,
-            hasRet: result.hasRet, resultType: result.retTy, isFactory: source.isFactory, offset: source.defOffset, selectedDeclaration: <Optional.Some v=sourceIndex />, selectedConformance: conformanceIndex + 1U64, selectedTypeArgs: forwardedTypes)
+            hasRet: result.hasRet, resultType: resultType, isFactory: source.isFactory, offset: source.defOffset, selectedDeclaration: <Optional.Some v=sourceIndex />, selectedConformance: conformanceIndex + 1U64, selectedTypeArgs: forwardedTypes)
         val index = self.arena.functionCount()
         try self.registerDeclaredFunc(f: <Func nameStart=requirement.nameStart nameLen=requirement.nameLen nameId=requirement.nameId
             recvId=source.recvId recvTy=source.recvTy recvPatternParams=source.recvPatternParams recvTraitArgs=source.recvTraitArgs
             typeParams=source.typeParams params=parameters hasRet=result.hasRet retStart=result.retStart retLen=result.retLen
-            retIsArray=result.retIsArray retTy=result.retTy body=forwarding.body hasRecv=source.hasRecv recvStart=source.recvStart recvLen=source.recvLen
+            retIsArray=result.retIsArray retTy=resultType body=forwarding.body hasRecv=source.hasRecv recvStart=source.recvStart recvLen=source.recvLen
             selfInout=source.selfInout selfMove=source.selfMove isAssoc=source.isAssoc isFactory=source.isFactory
             isAnonymousFactory=source.isAnonymousFactory isAsync=source.isAsync isDiverging=source.isDiverging isExtern=false isPub=source.isPub extId=source.extId
             originTraitId=source.originTraitId originTraitOwner=source.originTraitOwner originTraitArity=source.originTraitArity
@@ -694,14 +695,17 @@ impl Comp {
                         val sameName = source.nameId == requirement.nameId || (source.isAnonymousFactory && requirement.isAnonymousFactory)
                         val unitBridge = !source.isAsync && source.hasRet != requirement.hasRet && self.callableResultIsUnit(ref: source.retTy) && self.callableResultIsUnit(ref: requirement.retTy)
                         if sameName && (source.params.count() > requirement.params.count() || (source.params.count() == requirement.params.count() && unitBridge)) && source.isFactory == requirement.isFactory && source.isAnonymousFactory == requirement.isAnonymousFactory {
-                            match self.callableFormParameters(source: source, requirement: requirement) {
+                            match self.callableFormParameterSlots(source: source, requirement: requirement) {
                                 Optional.Some(v: val parameters) => {
-                                    if (try self.conformanceCallableFormParametersMatch(conformanceIndex: conformanceIndex, traitIndex: traitIndex, slot: requirementIndex, witness: source, parameters: parameters, preparedParents: inout preparedParents, origin: origin)) {
-                                        if found { return <Result.Err error=self.diagnosticAt(offset: conformance.defOffset, msg: "ambiguous callable form for trait requirement") /> }
-                                        found = true
-                                        selected = functionIndex
-                                        selectedSourceIndex = sourceIndex
-                                        selectedParameters = parameters
+                                    match (try self.matchConformanceCallableForm(conformanceIndex: conformanceIndex, traitIndex: traitIndex, slot: requirementIndex, witnessIndex: functionIndex, parameterSlots: parameters, preparedParents: inout preparedParents, origin: origin)) {
+                                        Optional.Some(v: val form) => {
+                                            if found { return <Result.Err error=self.diagnosticAt(offset: conformance.defOffset, msg: "ambiguous callable form for trait requirement") /> }
+                                            found = true
+                                            selected = functionIndex
+                                            selectedSourceIndex = sourceIndex
+                                            selectedParameters = form
+                                        }
+                                        Optional.None => {}
                                     }
                                 }
                                 Optional.None => {}
@@ -711,7 +715,7 @@ impl Comp {
                     }
                     if found {
                         changed = true
-                        val adapter = try self.createCallableFormWitness(sourceIndex: selected, conformanceIndex: conformanceIndex, requirement: requirement, parameters: selectedParameters)
+                        val adapter = try self.createCallableFormWitness(sourceIndex: selected, conformanceIndex: conformanceIndex, traitIndex: traitIndex, requirement: requirement, parameters: selectedParameters)
                         if self.arena.functionAt(index: selected).params.count() == requirement.params.count() {
                             witnesses.set(i: selectedSourceIndex, value: self.arena.functionAt(index: adapter))
                             functions.set(i: selectedSourceIndex, value: adapter)

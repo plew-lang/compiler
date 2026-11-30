@@ -1308,7 +1308,7 @@ impl Comp {
                     val signature = <RequirementSignatureRead scope=scope bound=traitBound evidence=<RequirementSelfEvidence.Conformance index=conformIndex /> />
                     val environment = self.conformanceRequirementEnvironment(base: traitEnvironment, parameters: parameters, arguments: arguments)
                     mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-                    if !(try self.conformanceRequirementParametersMatch(signature: signature, environment: environment, traitIndex: traitIndex, parameters: function.params, memo: inout memo)) {
+                    if !(try self.conformanceRequirementParametersMatch(signature: signature, environment: environment, witness: functionIndex, parameters: function.params, memo: inout memo)) {
                         witnessIndex += 1U64
                         continue
                     }
@@ -1332,7 +1332,7 @@ impl Comp {
                         parameterIndex += 1U64
                     }
                     val expectedResult = try self.readRequirementResult(interface: signature, environment: environment, memo: inout memo)
-                    val actualResult = self.traitBoundTypeTerm(ref: self.groundTermInEnvironment(ref: self.semanticCallableReturnTerm(function: function), params: [], values: [], selfRef: traitBound.subject), bound: traitBound, traitIndex: traitIndex)
+                    val actualResult = try self.readConformanceWitnessResult(witness: functionIndex, raw: self.semanticCallableReturnTerm(function: function), bound: traitBound, traitIndex: traitIndex)
                     if !self.callableResultTypesEqual(a: expectedResult, b: actualResult) {
                         val domain = match origin { FrontendDeclarationOrigin.SourceAdmission => <FailureDomain.Source />, FrontendDeclarationOrigin.Raw => <FailureDomain.Unclassified /> }
                         if requirement.isFactory { return <Result.Err error=self.diagnosticAt(offset: function.defOffset, msg: "factory return type does not match the trait requirement", failureDomain: domain) /> }
@@ -2163,10 +2163,11 @@ impl Comp {
         return <InstanceEnvironment params=bindings args=values receiverRef=base.receiverRef />
     }
 
-    inout fn conformanceCallableFormParametersMatch(conformanceIndex: U64, traitIndex: U64, slot: U64, witness: Func, parameters: FuncParamRange, preparedParents: inout Dictionary[U64, Bool], origin: FrontendDeclarationOrigin) -> Result[Bool, CompileDiagnostic] {
+    inout fn matchConformanceCallableForm(conformanceIndex: U64, traitIndex: U64, slot: U64, witnessIndex: U64, parameterSlots: Array[U64], preparedParents: inout Dictionary[U64, Bool], origin: FrontendDeclarationOrigin) -> Result[Optional[FuncParamRange], CompileDiagnostic] {
         val conformance = self.decls.conformAt(index: conformanceIndex)
+        val witness = self.arena.functionAt(index: witnessIndex)
         val requirement = self.traitReqAt(reqs: self.decls.traitAt(index: traitIndex).reqs, index: slot)
-        if parameters.count() != requirement.params.count() || witness.typeParams.count() != conformance.typeParams.count() + requirement.typeParams.count() { return <Result.Ok value=false /> }
+        if parameterSlots.count() != requirement.params.count() || witness.typeParams.count() != conformance.typeParams.count() + requirement.typeParams.count() { return <Result.Ok value=<Optional.None /> /> }
         try self.prepareCallableFormEvidenceForAdmission(conformanceIndex: conformanceIndex, traitIndex: traitIndex, prepared: inout preparedParents, origin: origin)
         val scope = try self.requireAdmittedRawRequirement(traitIndex: traitIndex, slot: slot, offset: requirement.defOffset)
         val signature = <RequirementSignatureRead scope=scope bound=self.conformanceTraitBound(conformance: conformance, index: conformanceIndex) evidence=<RequirementSelfEvidence.Conformance index=conformanceIndex /> />
@@ -2174,19 +2175,74 @@ impl Comp {
         val base = self.requirementSignatureEnvironment(bound: signature.bound, traitIndex: traitIndex)
         val environment = self.conformanceRequirementEnvironment(base: base, parameters: self.copyFuncBinds(binds: requirement.typeParams), arguments: arguments)
         mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-        return self.conformanceRequirementParametersMatch(signature: signature, environment: environment, traitIndex: traitIndex, parameters: parameters, memo: inout memo)
+        mut val form: Array[Param] = []
+        for index in 0U64..<parameterSlots.count() {
+            val sourceSlot = parameterSlots[index]
+            val parameter = self.funcParamAt(params: witness.params, index: sourceSlot)
+            val term = try self.readMatchingConformanceParameter(signature: signature, environment: environment, witness: witnessIndex, parameter: parameter, sourceSlot: sourceSlot, index: index, memo: inout memo)
+            if term.isNone() { return <Result.Ok value=<Optional.None /> /> }
+            // The adapter owns a generated signature, with the selected
+            // source type already interpreted in the witness's scope.
+            form.append(<Param nameStart=parameter.nameStart nameLen=parameter.nameLen nameId=parameter.nameId
+                tyStart=parameter.tyStart tyLen=parameter.tyLen tyNameId=parameter.tyNameId tyIsArray=parameter.tyIsArray ty=term.unwrap()
+                isInout=parameter.isInout isMove=parameter.isMove isBorrow=parameter.isBorrow noLabel=parameter.noLabel
+                hasDefault=false defaultExpr=0U64 />)
+        }
+        return <Result.Ok value=<Optional.Some v=self.pushFuncParams(params: form) /> />
     }
 
-    inout fn conformanceRequirementParametersMatch(signature: RequirementSignatureRead, environment: InstanceEnvironment, traitIndex: U64, parameters: FuncParamRange, memo: inout Dictionary[U64, AuthoredRecipeRead]) -> Result[Bool, CompileDiagnostic] {
+    inout fn readConformanceWitnessResult(witness: U64, raw: U64, bound: TraitBound, traitIndex: U64) -> Result[U64, CompileDiagnostic] {
+        if self.arena.typeContainsAssociatedProjection(ref: raw) {
+            val owner = try self.semanticBodyOwner(fnIdx: witness)
+            match self.sourceTypeUses.signatureFor(function: owner) {
+                Optional.Some(v: val source) => {
+                    if source.result != 0U64 {
+                        return self.readConformanceWitnessType(ref: raw, slot: <SourceSignatureSlot.Result />, witness: witness, bound: bound, traitIndex: traitIndex)
+                    }
+                    if source.factoryError != 0U64 {
+                        val error = try self.readConformanceWitnessType(ref: self.typeTermRefChildRef(ref: raw, index: 1U64), slot: <SourceSignatureSlot.FactoryError />, witness: witness, bound: bound, traitIndex: traitIndex)
+                        return <Result.Ok value=self.rebuildTypeTermChildren(ref: raw, children: [bound.subject, error]) />
+                    }
+                }
+                Optional.None => {}
+            }
+        }
+        val written = self.groundTermInEnvironment(ref: raw, params: [], values: [], selfRef: bound.subject)
+        return <Result.Ok value=self.traitBoundTypeTerm(ref: written, bound: bound, traitIndex: traitIndex) />
+    }
+
+    inout fn readConformanceWitnessType(ref: U64, slot: SourceSignatureSlot, witness: U64, bound: TraitBound, traitIndex: U64) -> Result[U64, CompileDiagnostic] {
+        if self.arena.typeContainsAssociatedProjection(ref: ref) {
+            val owner = try self.semanticBodyOwner(fnIdx: witness)
+            if self.sourceTypeUses.signatureFor(function: owner).isSome() {
+                if !self.authoredSignatureViews.contains(key: owner) { try self.admittedSourceSignature(function: owner) }
+                match (try self.lexicalBodySignatureType(function: witness, slot: slot, ref: ref, receiver: bound.subject)) {
+                    Optional.Some(v: val written) => {
+                        return <Result.Ok value=self.traitBoundTypeTerm(ref: written, bound: bound, traitIndex: traitIndex) />
+                    }
+                    Optional.None => {}
+                }
+            }
+        }
+        val written = self.groundTermInEnvironment(ref: ref, params: [], values: [], selfRef: bound.subject)
+        return <Result.Ok value=self.traitBoundTypeTerm(ref: written, bound: bound, traitIndex: traitIndex) />
+    }
+
+    inout fn readMatchingConformanceParameter(signature: RequirementSignatureRead, environment: InstanceEnvironment, witness: U64, parameter: Param, sourceSlot: U64, index: U64, memo: inout Dictionary[U64, AuthoredRecipeRead]) -> Result[Optional[U64], CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
-        val requirement = admitted.declaration
+        val expected = self.funcParamAt(params: admitted.declaration.params, index: index)
+        if parameter.noLabel != expected.noLabel || (!expected.noLabel && parameter.nameId != expected.nameId) { return <Result.Ok value=<Optional.None /> /> }
+        val expectedType = try self.readRequirementParameter(admitted: admitted, index: index, interface: signature, environment: environment, memo: inout memo)
+        val actualType = try self.readConformanceWitnessType(ref: parameter.ty, slot: <SourceSignatureSlot.Parameter index=sourceSlot />, witness: witness, bound: signature.bound, traitIndex: admitted.source.traitIndex)
+        if !self.typeRefEq(a: expectedType, b: actualType) { return <Result.Ok value=<Optional.None /> /> }
+        return <Result.Ok value=<Optional.Some v=actualType /> />
+    }
+
+    inout fn conformanceRequirementParametersMatch(signature: RequirementSignatureRead, environment: InstanceEnvironment, witness: U64, parameters: FuncParamRange, memo: inout Dictionary[U64, AuthoredRecipeRead]) -> Result[Bool, CompileDiagnostic] {
         for index in 0U64..<parameters.count() {
-            val actual = self.funcParamAt(params: parameters, index: index)
-            val expected = self.funcParamAt(params: requirement.params, index: index)
-            if actual.noLabel != expected.noLabel || (!expected.noLabel && actual.nameId != expected.nameId) { return <Result.Ok value=false /> }
-            val expectedType = try self.readRequirementParameter(admitted: admitted, index: index, interface: signature, environment: environment, memo: inout memo)
-            val actualType = self.traitBoundTypeTerm(ref: self.groundTermInEnvironment(ref: actual.ty, params: [], values: [], selfRef: signature.bound.subject), bound: signature.bound, traitIndex: traitIndex)
-            if !self.typeRefEq(a: expectedType, b: actualType) { return <Result.Ok value=false /> }
+            val parameter = self.funcParamAt(params: parameters, index: index)
+            val term = try self.readMatchingConformanceParameter(signature: signature, environment: environment, witness: witness, parameter: parameter, sourceSlot: index, index: index, memo: inout memo)
+            if term.isNone() { return <Result.Ok value=false /> }
         }
         return <Result.Ok value=true />
     }
