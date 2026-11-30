@@ -1,0 +1,19 @@
+trait Parent[A, B] { type Output }
+trait Child[C]: Parent[Array[C], Bool, Output = U32] {}
+struct ParentOnly {}
+impl ParentOnly as Parent[Array[I64], Bool] { type Output = U32 }
+struct Both {}
+impl Both as Parent[Array[I64], Bool] { type Output = U32 }
+impl Both as Child[I64] {}
+
+trait Process {
+    fn project[Value](value: Value) -> Value#Child[I64].Output where Value: Child[I64]
+}
+
+fn noChild(value: ParentOnly) {}
+fn withChild(value: Both) {}
+fn probes() {
+    noChild(value: <ParentOnly />)
+    withChild(value: <Both />)
+}
+fn main() {}

@@ -17,7 +17,7 @@ fn main() {
                 if compiler.decls.traitAt(index: traitIndex).nameId != process { continue }
                 val plan = compiler.preparedCallConstraints(index: index).unwrap().constraints()
                 mut val required: Array[ProjectionNormalizationStep] = []
-                val bounds = compiler.sourceSelectedCallBounds(template: template, normalizations: inout required).unwrap()
+                val bounds = compiler.readSourceSelectedCallBounds(template: template, normalizations: inout required).unwrap()
                 if required.count() == 0U64 || plan.normalizations.count() == 0U64 { panic("nested projection plan did not carry its input equation") }
                 compiler.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan, requiredNormalizations: required).unwrap()
                 val missing = <SelectedCallConstraints owner=plan.owner bounds=plan.bounds proofs=plan.proofs normalizations=[] />

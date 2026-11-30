@@ -259,7 +259,9 @@ pub impl Comp {
         }
         return <Result.Ok value=self.isIntType(start: p.tyStart, len: p.tyLen) />
     }
+}
 
+impl Comp {
     // One candidate-local forward type matcher for ordinary and requirement
     // calls. Entries normalize only their receiver/trait environment; this owner
     // keeps method inference transactional and checks the complete parameter.
@@ -296,7 +298,9 @@ pub impl Comp {
         }
         return <Result.Ok value=(rank: 2U64, arguments: values) />
     }
+}
 
+pub impl Comp {
     // Rank 0: no selector; 1: selector-only diagnostic fallback; 2: full match.
     inout fn callableArgMatchRank(function: U64, args: ArgRange) -> Result[U64, CompileDiagnostic] {
         val declaration = self.arena.functionAt(index: function)
@@ -356,7 +360,9 @@ pub impl Comp {
         val prepared = try self.prepareCallParameterPatterns(patterns: signatures, environment: calleeEnvironment, parameters: f.typeParams, values: values, item: item)
         return self.callableParameterTypeMatchRank(function: f, args: args, signatures: prepared.types, receiver: receiver, initialValues: values, rigidPatternTerms: prepared.boundaries)
     }
+}
 
+impl Comp {
     // Closed values contain no caller binders, so their direct substitution
     // needs no extra boundary allocation. Symbolic replacements stay atomic.
     inout fn prepareCallParameterPatterns(patterns: Array[U64], environment: InstanceEnvironment, parameters: FuncBindRange, values: Array[U64], item: U64) -> Result[(types: Array[U64], boundaries: Optional[CallPatternBoundaries]), CompileDiagnostic] {
@@ -374,7 +380,9 @@ pub impl Comp {
         }
         return <Result.Ok value=(types: types, boundaries: <Optional.None />) />
     }
+}
 
+pub impl Comp {
     // An argument that is an unsuffixed integer literal carries no type name, so it
     // adapts to any integer parameter (argMatchesParam's last clause). Such an
     // argument is the only source of "one call matches two overloads": a typed value

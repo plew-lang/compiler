@@ -418,3 +418,22 @@ requirements and the plan's validated equations; the intact comparison
 still passes. The prior phase's suite `20261130T112801-test-1e2fca` is for the
 previous formal candidate. An exact candidate review and final verification
 remain before closure. `com-vbzz` still owns declaration matching.
+
+Independent review of `552de2ba` exposed an additional exact-root route:
+an authored equality on the declaring instance could bypass selected
+conformance during the pattern and result read. The result-only contrast
+with `Child: Parent[Output = U32]` executed RED. The paired argument/result
+controls with an inherited equation now pass, including the actual Child
+positive. The caller reader obtains the exact root and reads the projected
+output from that proof. A declared equality alone is not a witness. The
+unrelated equality remains a full where check after selection; the wrong Tag
+control now reaches that check. Dependent operand and nested runtime
+controls still pass targeted verification.
+
+The normal suite on the earlier intermediates caught an embedding regression:
+the new private pattern context appeared in public Comp method signatures.
+Embedding inputs now reach package API closure with the new selection and
+pattern contexts restricted to the compiler module. Existing diagnostic
+entrances for result and bound observation and the two type-argument probes
+retain their public call shapes; the production path passes the selected
+proposal internally. This verification uses the unchanged fixture inputs.

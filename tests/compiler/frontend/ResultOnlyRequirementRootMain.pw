@@ -1,6 +1,5 @@
-fn main() {
+fn checkResultOnlyRequirementRoot(path: String) {
     mut val compiler = <Comp />
-    val path = "tests/compiler/frontend/fixtures/ProjectionMembers/ResultOnlyRequirementRoot.pw"
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}
         Result.Err(error: val diagnostic) => { panic("candidate proof setup: " + diagnostic.message()) }
@@ -43,4 +42,9 @@ fn main() {
         return
     }
     panic("trial requirement not loaded")
+}
+
+fn main() {
+    checkResultOnlyRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/ResultOnlyRequirementRoot.pw")
+    checkResultOnlyRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/ResultOnlyKnownEquality.pw")
 }

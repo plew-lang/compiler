@@ -266,7 +266,6 @@ impl Comp {
 }
 
 pub impl Comp {
-
     // Ground every term owned by a constraint through one explicit instance
     // map.  This is the sole substitution boundary for a bound's trait key
     // and associated-output predicates; callers must not separately ground
@@ -355,7 +354,9 @@ pub impl Comp {
     inout fn staticRequirementMatchRank(resolution: StaticMemberResolution, args: ArgRange, assumptions: Array[DeclarationBoundRef] = []) -> Result[U64, CompileDiagnostic] {
         return <Result.Ok value=(try self.matchStaticRequirementArguments(resolution: resolution, args: args, assumptions: assumptions)).rank />
     }
+}
 
+impl Comp {
     inout fn matchStaticRequirementArguments(resolution: StaticMemberResolution, args: ArgRange, assumptions: Array[DeclarationBoundRef] = []) -> Result[StaticRequirementArgumentMatch, CompileDiagnostic] {
         val context = try self.staticRequirementSignatureContext(resolution: resolution)
         if context.isNone() { return <Result.Ok value=<StaticRequirementArgumentMatch rank=0U64 /> /> }
@@ -376,7 +377,9 @@ pub impl Comp {
         }
         return <Result.Ok value=<StaticRequirementArgumentMatch rank=result.rank arguments=result.arguments proofs=proofs /> />
     }
+}
 
+pub impl Comp {
     // A tentative map contains holes, unlike a complete instance environment.
     // Substitute only known slots; zero must not erase an unbound method term.
     inout fn groundKnownCallTypeArguments(ref: U64, params: FuncBindRange, values: Array[U64], receiver: U64) -> Result[U64, CompileDiagnostic] {
@@ -694,7 +697,6 @@ impl Comp {
 }
 
 pub impl Comp {
-
     inout fn staticOperatorResolution(fnIdx: U64, receiverRef: U64, traitName: String, memberName: String, arity: U64, traitArity: U64 = 0U64) -> Result[StaticMemberResolution, CompileDiagnostic] {
         val targetOwner: U64 = self.coreTraitOwner(name: traitName, arity: traitArity)
         if targetOwner == 0U64 { return <Result.Ok value=<StaticMemberResolution.Missing /> />}
@@ -1004,7 +1006,9 @@ pub impl Comp {
         if context.isNone() { return <Result.Ok value=0U64 /> }
         return self.requirementParameterTypeAt(signature: context.unwrap(), index: paramIdx)
     }
+}
 
+impl Comp {
     inout fn staticRequirementCallResultType(resolution: StaticMemberResolution, matched: StaticRequirementArgumentMatch, owner: U64 = 0U64) -> Result[U64, CompileDiagnostic] {
         val context = try self.staticRequirementSignatureContext(resolution: resolution)
         if context.isNone() { return <Result.Ok value=0U64 /> }
@@ -1015,7 +1019,9 @@ pub impl Comp {
         val result = try self.selectedRequirementResultProposal(signature: signature, arguments: matched.arguments, environment: environment, owner: owner, selectedProofs: matched.proofs)
         return <Result.Ok value=result.term />
     }
+}
 
+pub impl Comp {
     inout fn staticRequirementResultType(resolution: StaticMemberResolution) -> Result[U64, CompileDiagnostic] {
         val context = try self.staticRequirementSignatureContext(resolution: resolution)
         if context.isNone() { return <Result.Ok value=0U64 /> }

@@ -1,6 +1,5 @@
-fn main() {
+fn checkMissingRequirementRoot(path: String) {
     mut val compiler = <Comp />
-    val path = "tests/compiler/frontend/fixtures/ProjectionMembers/MissingRequirementRoot.pw"
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}
         Result.Err(error: val diagnostic) => { panic("candidate proof setup: " + diagnostic.message()) }
@@ -36,4 +35,9 @@ fn main() {
         return
     }
     panic("trial requirement not loaded")
+}
+
+fn main() {
+    checkMissingRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/MissingRequirementRoot.pw")
+    checkMissingRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/KnownEqualityMissingRoot.pw")
 }

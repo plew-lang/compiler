@@ -265,7 +265,21 @@ impl Comp {
 pub impl Comp {
     // Source result queries interpret the selected signature and proof. They
     // cannot recover a receiver, lexical binder or another member from text.
-    inout fn staticMemberCallResultType(selection: SelectedStaticMemberMatch, receiverTerm: U64, args: ArgRange, owner: U64) -> Result[U64, CompileDiagnostic] {
+    inout fn staticMemberCallResultType(resolution: StaticMemberResolution, receiverTerm: U64, args: ArgRange) -> Result[U64, CompileDiagnostic] {
+        val owner = self.cur.checkFn
+        val requirement = match resolution {
+            StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
+                val matchResult = try self.matchStaticRequirementArguments(resolution: resolution, args: args, assumptions: self.functionBoundAssumptions(fnIdx: owner))
+                give <Optional.Some v=matchResult />
+            }
+            _ => <Optional.None />,
+        }
+        return self.selectedStaticMemberCallResultType(selection: <SelectedStaticMemberMatch resolution=resolution requirement=requirement />, receiverTerm: receiverTerm, args: args, owner: owner)
+    }
+}
+
+impl Comp {
+    inout fn selectedStaticMemberCallResultType(selection: SelectedStaticMemberMatch, receiverTerm: U64, args: ArgRange, owner: U64) -> Result[U64, CompileDiagnostic] {
         match selection.resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                 if selection.requirement.isNone() {
@@ -280,11 +294,13 @@ pub impl Comp {
             StaticMemberResolution.Missing => { return <Result.Ok value=0U64 /> }
         }
     }
+}
 
+pub impl Comp {
     inout fn boundMethodRetInfo(fnIdx: U64, receiverRef: U64, tpStart: U64, tpLen: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64) -> Result[TypeInfo, CompileDiagnostic] {
         if receiverRef == 0U64 { return <Result.Ok value=scalarInfo() /> }
         val selection = try self.selectStaticMemberMatch(fnIdx: fnIdx, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: <MethodLookupOrigin />)
-        val result = try self.staticMemberCallResultType(selection: selection, receiverTerm: receiverRef, args: args, owner: fnIdx)
+        val result = try self.selectedStaticMemberCallResultType(selection: selection, receiverTerm: receiverRef, args: args, owner: fnIdx)
         if result != 0U64 { return <Result.Ok value=self.typeInfoOfRef(ref: result) /> }
         return <Result.Ok value=scalarInfo() />
     }
@@ -944,7 +960,7 @@ pub impl Comp {
                         match staticSelection.resolution {
                             StaticMemberResolution.Missing => {}
                             _ => {
-                                val result = try self.staticMemberCallResultType(selection: staticSelection, receiverTerm: (try self.inferType(id: recv)), args: args, owner: self.cur.checkFn)
+                                val result = try self.selectedStaticMemberCallResultType(selection: staticSelection, receiverTerm: (try self.inferType(id: recv)), args: args, owner: self.cur.checkFn)
                                 if result != 0U64 { return <Result.Ok value=self.typeInfoOfRef(ref: result) /> }
                                 return <Result.Ok value=scalarInfo() />
                             }

@@ -5,7 +5,6 @@
 
 
 pub impl Comp {
-
     inout fn isGenericFreeFn(fi: U64) -> Bool {
         if fi >= self.arena.functionCount() {
             return false
@@ -81,7 +80,9 @@ pub impl Comp {
             }
         }
     }
+}
 
+impl Comp {
     inout fn inferFnArgs(f: Func, args: ArgRange, parameterTypes: Array[U64] = [], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Result[Array[U64], CompileDiagnostic] {
         if parameterTypes.count() != 0U64 && parameterTypes.count() != f.params.count() { return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "internal error: selected callable has an incomplete parameter type vector") /> }
         mut val out: Array[U64] = []
@@ -100,14 +101,16 @@ pub impl Comp {
                         // the lexical Self of the caller evaluating the operand.
                         give self.groundTermInEnvironment(ref: parameter.ty, params: [], values: [], selfRef: f.recvTy)
                     } else { give parameter.ty }
-                    out = try self.extendCallTypeArguments(pattern: pattern, argument: argument, params: f.typeParams, values: out, offset: self.exprOffset(id: expression), rigidPatternTerms: rigidPatternTerms)
+                    out = try self.extendPreparedCallTypeArguments(pattern: pattern, argument: argument, params: f.typeParams, values: out, offset: self.exprOffset(id: expression), rigidPatternTerms: rigidPatternTerms)
                 }
             }
             index += 1U64
         }
         return <Result.Ok value=out />
     }
+}
 
+pub impl Comp {
     inout fn fnArgsAllGround(args: Array[U64]) -> Result[Bool, CompileDiagnostic] {
         if args.count() == 0 {
             return <Result.Ok value=false />

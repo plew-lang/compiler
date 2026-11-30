@@ -784,7 +784,8 @@ inside the owning Frontend module. Its source contains a concrete Parent
 conformance with an associated output and lacks the Child conformance that
 the admitted projection selected. The matcher must refuse both the
 otherwise matching call and the independent wrong-argument control, and
-publish neither provisional substitutions nor clause proofs. Append the
+publish neither provisional substitutions nor clause proofs, even when the
+Child supertrait declaration fixes the projected output. Append the
 probe to a frozen `src/Frontend.pw` and call its main from the synthetic
 root, as for the other private probes. Require native exit 0 and empty
 stdout/stderr. The language-level fixture suite remains separate.
@@ -792,7 +793,8 @@ stdout/stderr. The language-level fixture suite remains separate.
 `ResultOnlyRequirementRootMain.pw` checks private result observation after
 plain arguments have established the method type argument without producing
 projection proofs. The Parent-only input cannot publish a type. The input
-that also satisfies the admitted Child produces U32. Require native exit 0
+that also satisfies the admitted Child produces U32. Both forms also run with
+an explicit output equation on the selected inheritance edge. Require native exit 0
 and empty stdout/stderr in the same frozen owner-module procedure.
 
 `RequirementPlanMissingEquationMain.pw` prepares the executable nested

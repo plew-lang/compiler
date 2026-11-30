@@ -1198,9 +1198,14 @@ pub impl Comp {
         return <Result.Ok value=bounds />
     }
 
+    inout fn sourceSelectedCallBounds(template: CallTemplate) -> Result[Array[TraitBound], CompileDiagnostic] {
+        mut val normalizations: Array[ProjectionNormalizationStep] = []
+        return self.readSourceSelectedCallBounds(template: template, normalizations: inout normalizations)
+    }
+
     // Interpret only the already-selected public signature. Requirement
     // obligations remain distinct from its eventual witness body's bounds.
-    inout fn sourceSelectedCallBounds(template: CallTemplate, normalizations: inout Array[ProjectionNormalizationStep]) -> Result[Array[TraitBound], CompileDiagnostic] {
+    inout fn readSourceSelectedCallBounds(template: CallTemplate, normalizations: inout Array[ProjectionNormalizationStep]) -> Result[Array[TraitBound], CompileDiagnostic] {
         match template.kind {
             CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: val arguments, proofId: val proofId) => {
                 val function = self.arena.functionAt(index: callee)
@@ -1344,7 +1349,9 @@ pub impl Comp {
         }
         return <Result.Ok value=() />
     }
+}
 
+impl Comp {
     // This is the construction frontier. A repeated request consumes the
     // existing plan; it cannot repair a missing or inconsistent selected proof.
     inout fn selectedRequirementPatternContext(templateIndex: U64, template: CallTemplate) -> Result[Optional[(first: U64, proofs: Array[RequirementPatternClauseProof])], CompileDiagnostic] {
@@ -1366,12 +1373,14 @@ pub impl Comp {
         }
         return <Result.Ok value=<Optional.None /> />
     }
+}
 
+pub impl Comp {
     inout fn prepareCallTemplateConstraints(templateIndex: U64) -> Result[(), CompileDiagnostic] {
         val template = self.callTemplateAt(index: templateIndex)
         try self.checkCallTemplateSelection(template: template)
         mut val normalizations: Array[ProjectionNormalizationStep] = []
-        val bounds = try self.sourceSelectedCallBounds(template: template, normalizations: inout normalizations)
+        val bounds = try self.readSourceSelectedCallBounds(template: template, normalizations: inout normalizations)
         match self.selectedCallConstraintPlan(index: templateIndex) {
             Optional.Some(v: val plan) => { return self.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan, requiredNormalizations: normalizations) }
             Optional.None => {}
@@ -1511,7 +1520,7 @@ pub impl Comp {
 
     inout fn checkRecordedCallConstraintEvidence(templateIndex: U64, template: CallTemplate) -> Result[(), CompileDiagnostic] {
         mut val normalizations: Array[ProjectionNormalizationStep] = []
-        val bounds = try self.sourceSelectedCallBounds(template: template, normalizations: inout normalizations)
+        val bounds = try self.readSourceSelectedCallBounds(template: template, normalizations: inout normalizations)
         match self.selectedCallConstraintPlan(index: templateIndex) {
             Optional.Some(v: val plan) => { return self.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan, requiredNormalizations: normalizations) }
             Optional.None => {

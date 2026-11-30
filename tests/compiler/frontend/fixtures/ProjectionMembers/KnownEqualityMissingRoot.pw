@@ -1,0 +1,17 @@
+trait Parent[A, B] { type Output }
+trait Child[C]: Parent[Array[C], Bool, Output = U32] {}
+struct Leaf {}
+impl Leaf as Parent[Array[I64], Bool] { type Output = U32 }
+
+trait Process {
+    fn project[Value](value: Value, first: Value#Child[I64].Output, second: Value#Child[I64].Output, flag: Bool) -> I64 where Value: Child[I64]
+}
+
+fn rejected(value: Leaf, first: U32, second: U32, flag: I64) {}
+fn accepted(value: Leaf, first: U32, second: U32, flag: Bool) {}
+fn probes() {
+    rejected(value: <Leaf />, first: 41U32, second: 42U32, flag: 0I64)
+    accepted(value: <Leaf />, first: 41U32, second: 42U32, flag: false)
+}
+
+fn main() {}

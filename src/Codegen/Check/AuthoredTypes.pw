@@ -2745,18 +2745,10 @@ impl Comp {
                 Optional.Some(v: val trial) => <SignatureRecipeContext.RequirementPattern signature=interface assumptions=trial.assumptions evidence=trial.evidence arguments=trial.arguments />,
                 Optional.None => self.requirementReadContext(signature: interface, selectedProofs: selectedProofs),
             }
-            val bound = try self.readSignatureProjectionClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, steps: premise.steps, member: member, offset: offset)
+            val callerRead = patternProofs.isSome() || selectedProofs.count() != 0U64
+            val bound = try self.readSignatureProjectionClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, steps: premise.steps, member: member, offset: offset, includePredicates: !callerRead)
             mut val selected: Optional[StaticConformanceProof] = <Optional.None />
-            if patternProofs.isSome() && bound.constraint.assocPredicates.count() != 0U64 {
-                val trial = patternProofs.unwrap()
-                for predicate in prepared.constraint.assocPredicates {
-                    if predicate.member == member && self.callArgumentHasInferenceHole(expected: predicate.value, parameters: admitted.declaration.typeParams, values: trial.arguments) {
-                        self.deferRequirementProjectionRead(evidence: trial.evidence)
-                        return <Result.Ok value=0U64 />
-                    }
-                }
-            }
-            if (patternProofs.isSome() || selectedProofs.count() != 0U64) && bound.constraint.assocPredicates.count() == 0U64 {
+            if callerRead {
                 // For applicability, a projection depends on this exact
                 // instance. Unrelated associated predicates are checked on
                 // the conjunction only after choosing the declared method.
@@ -3087,9 +3079,9 @@ impl Comp {
         return <Result.Ok value=bounds />
     }
 
-    inout fn readSignatureProjectionClause(prepared: PreparedProjectionBound, proofs: Array[AuthoredTypeViewProof], context: SignatureRecipeContext, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead], steps: Array[SupertraitRef], member: U64, offset: U64) -> Result[TraitBound, CompileDiagnostic] {
+    inout fn readSignatureProjectionClause(prepared: PreparedProjectionBound, proofs: Array[AuthoredTypeViewProof], context: SignatureRecipeContext, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead], steps: Array[SupertraitRef], member: U64, offset: U64, includePredicates: Bool = true) -> Result[TraitBound, CompileDiagnostic] {
         if steps.count() == 0U64 {
-            return self.readAuthoredSignatureClause(prepared: prepared, proofs: proofs, context: context, environment: environment, memo: inout memo, onlyMember: member)
+            return self.readAuthoredSignatureClause(prepared: prepared, proofs: proofs, context: context, environment: environment, memo: inout memo, onlyMember: member, includePredicates: includePredicates)
         }
         val traitIndex = steps[0U64].traitIndex
         if traitIndex >= self.decls.traitCount() || self.decls.traitAt(index: traitIndex).nameStart != prepared.constraint.key.owner {
@@ -3118,10 +3110,12 @@ impl Comp {
             arguments.append(try self.readInheritedSignatureTerm(ref: argument, read: read, memo: inout memo))
         }
         mut val predicates: Array[TraitAssocPredicate] = []
-        for predicate in terminal.constraint.assocPredicates {
-            if predicate.member == member {
-                val value = try self.readInheritedSignatureTerm(ref: predicate.value, read: read, memo: inout memo)
-                predicates.append(<TraitAssocPredicate member=predicate.member value=value span=predicate.span />)
+        if includePredicates {
+            for predicate in terminal.constraint.assocPredicates {
+                if predicate.member == member {
+                    val value = try self.readInheritedSignatureTerm(ref: predicate.value, read: read, memo: inout memo)
+                    predicates.append(<TraitAssocPredicate member=predicate.member value=value span=predicate.span />)
+                }
             }
         }
         return <Result.Ok value=<TraitBound subject=subject constraint=<TraitConstraint key=<TraitInstanceKey owner=terminal.constraint.key.owner positionalArgs=arguments /> positionalArgsOpen=terminal.constraint.positionalArgsOpen assocPredicates=predicates /> offset=terminal.offset /> />
