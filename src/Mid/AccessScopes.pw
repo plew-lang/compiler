@@ -1,8 +1,8 @@
 // Writeback delegation is a Mid capability, not an inference from LLVM order.
 // Its region is a single-entry linear continuation from the parent call to
 // the final setter. Calls can contain arbitrary control flow in their bodies.
-use ../Ir only { SemanticAccess }
-use ./Ir only { MidCanonicalArena, MidBodyNode, MidBlockNode, MidTerminatorNode, MidOperandNode }
+use ../Ir only { SemanticAccess, SemanticAccessInput }
+use ./Ir only { MidCanonicalArena, MidBodyNode, MidBlockNode, MidTerminatorNode, MidOperandNode, MidGuardedAppendNode }
 
 fn ownedScopeTemporary(arena: MidCanonicalArena, body: MidBodyNode, placeId: U64) -> Bool {
     if placeId == 0U64 || placeId > arena.places.count() { return false }
@@ -79,7 +79,9 @@ fn sameGuardedAppendKey(arena: MidCanonicalArena, left: MidOperandNode, right: M
 }
 
 fn guardedAppendCallMatches(arena: MidCanonicalArena, term: MidTerminatorNode, resolution: U64, arguments: U64, role: U64) -> Bool {
-    if term.tag != 4U64 || term.callReceiver == 0U64 || term.callTarget == 0U64 || term.args.len != arguments || term.accessScopeRole != role { return false }
+    if term.tag != 4U64 || term.callReceiver == 0U64 || term.callReceiver > arena.callReceivers.count() ||
+        term.callTarget == 0U64 || term.callTarget > arena.callTargets.count() || term.args.len != arguments || term.accessScopeRole != role ||
+        term.args.start > arena.callArguments.count() || term.args.len > arena.callArguments.count() - term.args.start { return false }
     val target = arena.callTargets[term.callTarget - 1U64]
     val receiver = arena.callReceivers[term.callReceiver - 1U64]
     return target.tag == 2U64 && target.resolution == resolution && receiver.tag == 2U64 && receiver.operand != 0U64 && receiver.operand <= arena.operands.count()
@@ -91,6 +93,54 @@ fn guardedAppendOnlyDropFlags(arena: MidCanonicalArena, body: MidBodyNode, block
         if statement.tag != 5U64 || statement.flag >= body.locals.len || !arena.locals[body.locals.start + statement.flag].isDropFlag { return false }
     }
     return true
+}
+
+// The unexpanded Mid call supplies the original receiver root, payload and
+// prepared inputs. The semantic recipe supplies the selected storage path.
+// The ordinary fallback is checked separately against these same inputs.
+fn guardedAppendOriginValid(arena: MidCanonicalArena, body: MidBodyNode, plan: MidGuardedAppendNode, access: SemanticAccess, inputs: Array[SemanticAccessInput]) -> Bool {
+    if plan.sourceBody == 0U64 || plan.sourceBody > arena.bodies.count() { return false }
+    val source = arena.bodies[plan.sourceBody - 1U64]
+    if source.bodyInstance != body.bodyInstance || source.sourceFunction != body.sourceFunction || plan.sourceBlock >= source.blocks.len ||
+        source.blocks.start > arena.blocks.count() || source.blocks.len > arena.blocks.count() - source.blocks.start ||
+        source.locals.start > arena.locals.count() || source.locals.len > arena.locals.count() - source.locals.start { return false }
+    val block = arena.blocks[source.blocks.start + plan.sourceBlock]
+    if block.terminator == 0U64 || block.terminator > arena.terminators.count() { return false }
+    val term = arena.terminators[block.terminator - 1U64]
+    if !guardedAppendCallMatches(arena: arena, term: term, resolution: access.parentResolution, arguments: 1U64, role: 0U64) || arena.callArguments[term.args.start] != plan.payload { return false }
+    val marker = arena.operands[arena.callReceivers[term.callReceiver - 1U64].operand - 1U64]
+    if marker.tag != 8U64 || marker.accessCandidate != access.candidateIndex || marker.accessOwner == 0U64 || marker.accessOwner > arena.places.count() { return false }
+
+    val container = arena.places[plan.containerPlace - 1U64]
+    val owner = arena.places[marker.accessOwner - 1U64]
+    if owner.rootTag != 1U64 || owner.projections.len != 0U64 || owner.local >= source.locals.len || owner.local != container.local { return false }
+    mut val recipe = access.baseInput
+    mut val fields = container.projections.len
+    while fields != 0U64 {
+        if recipe == 0U64 || recipe > inputs.count() { return false }
+        val step = inputs[recipe - 1U64]
+        fields -= 1U64
+        val projection = arena.projections[container.projections.start + fields]
+        if step.tag != 3U64 || step.fieldIsBoxed || projection.tag != 1U64 || projection.isBoxed || projection.index != step.fieldIndex { return false }
+        recipe = step.base
+    }
+    if recipe == 0U64 || recipe > inputs.count() { return false }
+    val root = inputs[recipe - 1U64]
+    val originalLocal = arena.locals[source.locals.start + owner.local]
+    val local = arena.locals[body.locals.start + container.local]
+    if root.tag != 1U64 || root.declarationTarget == 0U64 || originalLocal.sourceNameStart != root.declarationTarget || local.sourceNameStart != root.declarationTarget { return false }
+
+    if access.keyInput == 0U64 || access.keyInput > inputs.count() { return false }
+    val key = arena.operands[plan.key - 1U64]
+    val keyInput = inputs[access.keyInput - 1U64]
+    if keyInput.tag == 2U64 {
+        return key.tag == 5U64 && key.place == 0U64 && key.integerValue == keyInput.integerValue && key.integerNegative == keyInput.integerNegative && key.integerBool == keyInput.integerBool
+    }
+    if keyInput.tag != 8U64 || key.tag != 3U64 || key.place == 0U64 || key.place > arena.places.count() { return false }
+    val keyPlace = arena.places[key.place - 1U64]
+    if keyPlace.rootTag != 1U64 || keyPlace.projections.len != 0U64 || keyPlace.local >= source.locals.len || keyPlace.local >= body.locals.len || keyPlace.local < marker.preparedInputs.start || keyPlace.local - marker.preparedInputs.start >= marker.preparedInputs.len { return false }
+    val identity = keyInput.sourceExpr + 1U64
+    return arena.locals[source.locals.start + keyPlace.local].preparedExpr == identity && arena.locals[body.locals.start + keyPlace.local].preparedExpr == identity
 }
 
 // The certified operation and the fallback use the same reservation, inputs
@@ -148,7 +198,7 @@ fn guardedAppendFallbackValid(arena: MidCanonicalArena, body: MidBodyNode, guard
         sameScopeStorage(arena: arena, first: secondDrop.destination, second: setter.destination)
 }
 
-pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode, accesses: Array[SemanticAccess]) -> Bool {
+pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode, accesses: Array[SemanticAccess], inputs: Array[SemanticAccessInput] = []) -> Bool {
     mut val hasScopes = false
     mut val guards = 0U64
     mut val directAppends = 0U64
@@ -191,8 +241,11 @@ pub fn canonicalMidAccessScopesValid(arena: MidCanonicalArena, body: MidBodyNode
             val block = arena.blocks[body.blocks.start + term.target]
             val append = arena.terminators[block.terminator - 1U64]
             if append.tag != 14U64 || append.guardedAppend != term.guardedAppend || !guardedAppendOnlyDropFlags(arena: arena, body: body, block: block) { return false }
-            val accessId = arena.guardedAppends[term.guardedAppend - 1U64].accessId
-            if accessId == 0U64 || accessId > accesses.count() || !guardedAppendFallbackValid(arena: arena, body: body, guard: term, append: append, access: accesses[accessId - 1U64]) { return false }
+            val plan = arena.guardedAppends[term.guardedAppend - 1U64]
+            if plan.accessId == 0U64 || plan.accessId > accesses.count() { return false }
+            val access = accesses[plan.accessId - 1U64]
+            if !guardedAppendOriginValid(arena: arena, body: body, plan: plan, access: access, inputs: inputs) ||
+                !guardedAppendFallbackValid(arena: arena, body: body, guard: term, append: append, access: access) { return false }
         }
         if term.accessScopeRole == 1U64 {
             val scope = index + 1U64

@@ -3,9 +3,8 @@
 // evaluation, reservation, and stability proof for the specific occurrence.
 use ../Frontend only { Comp }
 use ../Ir only { Arena, BufferIntrinsic, CallArgumentPassing, CallResolution, CallReceiverPassing, CallResultProjection, CallTarget, SemanticAccess }
-use ./Build only { MidFunctionTemplates }
 use ./Forwarding only { MidForwardedReceiver, concreteForwardingCall }
-use ./Ir only { MidCanonicalArena }
+use ./Ir only { MidCanonicalArena, MidPreparedTemplateLookup }
 use ./IndexedBuffer only { indexedBufferField, indexedBufferEndpointMatches }
 
 pub struct MidIndexedAppendCalls {
@@ -16,7 +15,7 @@ pub struct MidIndexedAppendCalls {
 }
 pub impl MidIndexedAppendCalls { factory }
 
-fn indexedForwardingEdge(arena: Arena, mid: MidCanonicalArena, templates: MidFunctionTemplates, session: U64, selected: CallResolution, receiver: MidForwardedReceiver, arguments: U64, writes: Bool, returnsValue: Bool) -> U64 {
+fn indexedForwardingEdge(arena: Arena, mid: MidCanonicalArena, templates: MidPreparedTemplateLookup, session: U64, selected: CallResolution, receiver: MidForwardedReceiver, arguments: U64, writes: Bool, returnsValue: Bool) -> U64 {
     match selected.target { CallTarget.Direct => {} _ => { return 0U64 } }
     if selected.callee >= arena.functionCount() || selected.calleeBodyId == 0U64 || selected.calleeBodyId > arena.bodyInstanceCount() { return 0U64 }
     if arena.bodyInstanceAt(index: selected.calleeBodyId - 1U64).fnIdx != selected.callee { return 0U64 }
@@ -44,7 +43,7 @@ fn indexedForwardingEdge(arena: Arena, mid: MidCanonicalArena, templates: MidFun
 // Get has a wrapper that forwards the entire Array before projecting Buffer.
 // Set and Append project Buffer immediately. Each lookup uses the concrete
 // input selected by the previous edge rather than the lexical callee alone.
-fn indexedBufferEndpoint(c: inout Comp, templates: MidFunctionTemplates, entry: CallResolution, buffer: U64, operation: BufferIntrinsic) -> U64 {
+fn indexedBufferEndpoint(c: inout Comp, templates: MidPreparedTemplateLookup, entry: CallResolution, buffer: U64, operation: BufferIntrinsic) -> U64 {
     val session = c.sourceFactSession()
     val reads = match operation { BufferIntrinsic.Get => { give true } _ => { give false } }
     val arguments = match operation { BufferIntrinsic.Set => { give 2U64 } _ => { give 1U64 } }
@@ -70,7 +69,7 @@ fn indexedBufferEndpoint(c: inout Comp, templates: MidFunctionTemplates, entry: 
     return 0U64
 }
 
-pub fn indexedAppendCalls(c: inout Comp, templates: MidFunctionTemplates, access: SemanticAccess) -> MidIndexedAppendCalls {
+pub fn indexedAppendCalls(c: inout Comp, templates: MidPreparedTemplateLookup, access: SemanticAccess) -> MidIndexedAppendCalls {
     val count = c.arena.finalCalleeCount()
     if !access.write || access.nestedCandidate != 0U64 || access.readResolution >= count || access.writeResolution >= count || access.parentResolution >= count { return <MidIndexedAppendCalls /> }
     val get = c.arena.finalCalleeAt(index: access.readResolution)

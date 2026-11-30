@@ -193,5 +193,24 @@ against the published Buffer layout element. Access and the Mid verifier
 now share the existing type equality and final destruction lookup. The
 target probe selects one plan for the actual draft append. A full compiler
 rebuild and self-source emission are required to check the resulting path.
-The prior candidate passed focused bounds, owned-payload ASan/LSan, and a
-snapshot probe observing two direct and one fallback executions.
+The prior candidate passed focused bounds, an owned-payload run linked
+with the sanitized C runtime, and a snapshot probe observing two direct
+and one fallback executions.
+
+The independent review found that comparing the two lowered paths allowed
+both to agree on a different key. A native regression reproduced that result
+with both paths using the same replacement key. The corrected verifier
+checks the original instantiated call and its evaluated inputs, and validates
+the selected intrinsic endpoints against an immutable, session-bound lookup
+of the already prepared templates. The regression passed with the corrected
+source. Executable verification also rejects a guarded body when the lookup
+is unavailable. Preparation still uses ordinary writeback when no plan can
+be proved.
+
+The preceding source revision 9203834b reached a fixed point at generation
+3, with 8.371301, 7.879145, and 7.852532 seconds. The formal median was
+7.879145 seconds. The actual generated guarded append function passed the
+focused ASan/LSan control with confirmed instrumentation in the function.
+Injected allocation failures on direct inner growth, shared inner growth,
+and shared outer writeback left the original receiver intact. These runs
+predate the verifier correction.

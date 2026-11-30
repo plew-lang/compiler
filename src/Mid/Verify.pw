@@ -8,6 +8,8 @@ use ../Ir only { Global, MatchSource, SemanticMatchKind, SemanticMatchPayload, T
 use ./Ir only { MidCanonicalArena, canonicalMidPlaceIsWhole, MidBodyNode, MidBlockNode, MidPlaceNode, MidProjectionNode, MidOperandNode, MidRvalueNode, MidClosureCaptureNode, MidStatementNode, MidTerminatorNode, MidCanonicalBody, MidBody, MidOwnership, MidLocalDecl }
 use ./Types only { canonicalMidStatementTypesMatch, canonicalMidTerminatorTypesMatch, canonicalMidBodyParameterTypesMatch }
 use ./Drop only { MidComputedOwnership, computeCanonicalMidOwnership }
+use ./IndexedMutation only { indexedAppendCalls }
+use ./Ir only { MidPreparedTemplateLookup }
 
 // Verification phases have different representation contracts. Declaration
 // ownership may consume symbolic conversion boundaries; executable admission
@@ -613,9 +615,9 @@ fn verifyCanonicalEnumDestructure(c: inout Comp, body: MidBodyNode, statement: M
 }
 
 // Executable admission and earlier structural verification share one walk.
-pub fn verifyExecutableCanonicalMidBody(c: inout Comp, canonical: MidCanonicalBody) -> MidVerification {
+pub fn verifyExecutableCanonicalMidBody(c: inout Comp, canonical: MidCanonicalBody, templates: MidPreparedTemplateLookup = <MidPreparedTemplateLookup />) -> MidVerification {
     mut val retained: Optional[MidComputedOwnership] = <Optional.None />
-    return verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />, retainFlow: false, retained: inout retained)
+    return verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />, retainFlow: false, retained: inout retained, templates: templates)
 }
 
 pub fn verifyCanonicalMidBody(c: inout Comp, canonical: MidCanonicalBody) -> MidVerification {
@@ -918,7 +920,7 @@ fn verifyGuardedAppendOwnership(c: inout Comp, body: MidBodyNode, term: MidTermi
     return <MidVerification />
 }
 
-fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage: MidVerificationStage, retainFlow: Bool, retained: inout Optional[MidComputedOwnership]) -> MidVerification {
+fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage: MidVerificationStage, retainFlow: Bool, retained: inout Optional[MidComputedOwnership], templates: MidPreparedTemplateLookup = <MidPreparedTemplateLookup />) -> MidVerification {
     val executable = stage.isExecutable()
     if canonical.body == 0U64 || canonical.body > c.mid.bodies.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
     if !c.mid.isWellFormed(body: canonical) { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
@@ -942,6 +944,13 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
         val term = c.mid.terminators[block.terminator - 1U64]
         if term.accessScope != 0U64 || term.accessScopeRole != 0U64 || term.isGuardedAppend() { hasAccessScopes = true }
         if term.isGuardedAppend() && !executable { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+        if term.tag == 13U64 {
+            val plan = c.mid.guardedAppends[term.guardedAppend - 1U64]
+            if plan.accessId == 0U64 || plan.accessId > c.arena.semanticAccesses.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+            val access = c.arena.semanticAccesses[plan.accessId - 1U64]
+            val calls = indexedAppendCalls(c: inout c, templates: templates, access: access)
+            if calls.get != plan.get || calls.set != plan.set || calls.append != plan.append { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+        }
         if !reachable[blockI] {
             if executable {
                 mut val statement = 0U64
@@ -1205,6 +1214,6 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
     }
     // Discover metadata in the mandatory walk, including dead blocks. Never
     // trust an authored absence flag to bypass capability verification.
-    if executable && hasAccessScopes && !canonicalMidAccessScopesValid(arena: c.mid, body: body, accesses: c.arena.semanticAccesses) { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
+    if executable && hasAccessScopes && !canonicalMidAccessScopesValid(arena: c.mid, body: body, accesses: c.arena.semanticAccesses, inputs: c.arena.semanticAccessInputs) { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
     return verifyCanonicalMidFlagOwnership(arena: c.mid, body: body)
 }

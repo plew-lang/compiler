@@ -231,10 +231,28 @@ pub struct MidStatementNode {
 }
 pub impl MidStatementNode { factory }
 
+// Observes only published templates for the session which owns the Mid arena.
+pub struct MidPreparedTemplateLookup {
+    val session: U64 = 0U64
+    val bodies: Array[U64] = []
+}
+pub impl MidPreparedTemplateLookup {
+    factory
+
+    fn preparedBody(function: U64, session: U64) -> MidCanonicalBody {
+        if session == 0U64 || self.session != session || function >= self.bodies.count() {
+            return <MidCanonicalBody body=0U64 />
+        }
+        return <MidCanonicalBody body=self.bodies[function] />
+    }
+}
+
 // A guarded append preserves the source access identity and selected chain.
 // The two operations refer to this immutable row. No projected address is
 // stored in Mid, and the guard's true edge only authorizes the paired append.
 pub struct MidGuardedAppendNode {
+    pub val sourceBody: U64 = 0U64
+    pub val sourceBlock: U64 = 0U64
     pub val bodyInstance: U64
     pub val accessId: U64
     pub val containerPlace: U64

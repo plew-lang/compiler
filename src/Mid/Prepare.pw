@@ -2,7 +2,7 @@
 // Tokens describe pass history for one immutable snapshot in its owning arena.
 // They do not authorize mutation or transfer a body into a different arena.
 use ../Frontend only { Comp }
-use ./Ir only { MidCanonicalArena, MidCanonicalBody }
+use ./Ir only { MidCanonicalArena, MidCanonicalBody, MidPreparedTemplateLookup }
 use ./Instantiate only { MidInstantiateError, instantiateCanonicalMidBody }
 use ./Access only { MidAccessError, elaborateCanonicalMidAccesses }
 use ./Build only { MidFunctionTemplates }
@@ -82,8 +82,8 @@ pub impl MidDropElaboratedBody {
 }
 
 pub impl MidExecutableBody {
-    assoc fn verify(c: inout Comp, body: MidDropElaboratedBody) -> Result[MidExecutableBody, MidPreparationError] {
-        val verification = verifyExecutableCanonicalMidBody(c: inout c, canonical: body.canonical)
+    assoc fn verify(c: inout Comp, body: MidDropElaboratedBody, templates: MidPreparedTemplateLookup = <MidPreparedTemplateLookup />) -> Result[MidExecutableBody, MidPreparationError] {
+        val verification = verifyExecutableCanonicalMidBody(c: inout c, canonical: body.canonical, templates: templates)
         match verification.error {
             MidVerifyError.None => {
                 registerMidGlobalAccessBody(c: inout c, canonical: body.canonical)
@@ -107,6 +107,10 @@ pub impl MidExecutableBody {
             Result.Ok(value: val value) => { give value }
             Result.Err(error: val failure) => { return <Result.Err error=failure /> }
         }
-        return MidExecutableBody.verify(c: inout c, body: dropped)
+        val lookup = match templates {
+            Optional.Some(v: val cache) => { give cache.preparedLookup() }
+            Optional.None => { give <MidPreparedTemplateLookup /> }
+        }
+        return MidExecutableBody.verify(c: inout c, body: dropped, templates: lookup)
     }
 }
