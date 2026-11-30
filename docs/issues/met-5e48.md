@@ -214,3 +214,28 @@ focused ASan/LSan control with confirmed instrumentation in the function.
 Injected allocation failures on direct inner growth, shared inner growth,
 and shared outer writeback left the original receiver intact. These runs
 predate the verifier correction.
+
+## Final candidate and validation
+
+Revision `0d95af89` associates each Access-expanded body with the original
+body and the original-to-expanded block mapping. A guarded plan only selects
+its source block. The verifier compares the original result place and mapped
+continuation, and requires exclusive entry into the direct and writeback
+regions. Drop and Optimize carry the Access origin forward. The paired
+continuation and destination substitutions were both accepted at `eca85439`
+and rejected at `0d95af89`. Extra entries into the fallback getter and parent
+are rejected. The unmodified plan passes after Drop. The affected structural
+gate and limited independent re-review passed.
+
+The [final validation record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/performance-recovery/draft-append/guarded-final-validation.json)
+documents the second-generation fixed point, unchanged inputs, and median
+self-compilation time of 7.977551 s. Five same-source pairs had medians of
+7.740786 s with the frozen baseline carrier and 7.741579 s with the candidate.
+No wall-time improvement was demonstrated. In the scoped matched-LLVM
+experiment, both variants executed 386,036 appends. With the guard enabled,
+shared reallocations fell from 259,421 to zero and copied bytes from
+140,079,936 to zero, with byte-identical output. The final candidate passed
+the nested receiver fixture under JIT, ASan/LSan on the generated guarded
+function, and all three allocation-failure preservation controls.
+
+The standard regression suite is running against the fixed-point carrier.
