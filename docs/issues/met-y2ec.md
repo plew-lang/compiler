@@ -312,3 +312,24 @@ result-receipt compiler. Both emitted LLVM and their native executables
 matched the expected output. The emitted LLVM was not byte-identical. A
 standard full run requires a release-style carrier or genuine per-stage
 progress; the watchdog and acceptance criteria remain in force.
+
+The next candidate keys authored matches by recipe identity while the
+ordinary matcher retains its semantic-term inputs. Pattern descent carries
+the authored child recipe through parameters, closures, records and expected
+results. A native control supplies the same raw term for two actual recipes:
+each retrieves its own replacement, and cross-use is refused. The caller
+supplies lexical premises to pending projection reads. The source control
+with a caller's explicit Parent equality now succeeds, while removing that
+premise rejects. The closed-receiver raw control preserves both outcomes on
+old and new compilers, so it is a preservation check. Contextual closures,
+positive and negative Tag dependencies, and direct and nested result contexts
+passed focused checks.
+
+The new executable result-context fixture checks direct and outer-call
+expectations together. The fixed carrier refuses it; the prior scratch
+compiler's JIT matches both expected output lines. The exact revised source
+and fixture are frozen in the detached worktree
+`tmp/phase3-requirement-validation` in the meta checkout. Official self-host
+run `20261130T100330-self-host-2ec5b6` is in progress with the 8.005510-second
+carrier. This run is a prerequisite to the optimized-carrier fixture and
+whole-suite checks and the integration decision.
