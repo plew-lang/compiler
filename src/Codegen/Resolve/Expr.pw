@@ -1202,7 +1202,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool) -> Result[(), CompileDiagnostic] {
+    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[(), CompileDiagnostic] {
         mut val receiverTerm = receiverTypeTerm
         if receiverTerm == 0U64 {
             match receiver { CallTemplateReceiver.Term(term: val term) | CallTemplateReceiver.Binding(term: val term, exprId: _) => { receiverTerm = term } _ => {} }
@@ -1214,7 +1214,7 @@ impl Comp {
         val index: U64 = self.callTemplateIndex(siteKey: siteKey)
         if index < self.callTemplateLocations.count() {
             val prior: CallTemplate = self.callTemplateAt(index: index)
-            val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, authored: authored, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm))
+            val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm))
             receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: receiverTerm)
             self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=siteKey kind=kind expectedResultTerm=prior.expectedResultTerm receiverTypeTerm=receiverTerm />, authored: authored)
             self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -1514,7 +1514,7 @@ impl Comp {
                 Optional.None => {}
             }
             val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
-            val kind = try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, authored: true, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
+            val kind = try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: origin.request, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
             self.replaceSourceCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind receiverTypeTerm=receiverTerm expectedResultTerm=prior.expectedResultTerm />)
             self.recordGlobalCallTemplateOwner(templateIndex: index)
             match kind {
@@ -1960,7 +1960,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordExpectedCallResult(exprId: U64, expectedTerm: U64, authored: Bool) -> Result[(), CompileDiagnostic] {
+    inout fn recordExpectedCallResult(exprId: U64, expectedTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[(), CompileDiagnostic] {
         // Atomic values cannot select a call. Their contextual typing belongs
         // to SemanticExprType; publishing a Pending call here invents a call
         // obligation for a literal or a local read. Compound and synthetic
@@ -1988,7 +1988,7 @@ impl Comp {
             return <Result.Ok value=() />
         }
         val prior: CallTemplate = self.callTemplateAt(index: index)
-        val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, authored: authored, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm))
+        val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm))
         val receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: prior.receiverTypeTerm)
         self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind expectedResultTerm=expectedTerm receiverTypeTerm=receiverTerm />, authored: authored)
         self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -2284,19 +2284,18 @@ impl Comp {
 
 pub impl Comp {
     inout fn completeCallTemplateResult(exprId: U64, site: CallSiteKey, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64 = 0U64) -> Result[CallTemplateKind, CompileDiagnostic] {
-        return self.completeRecordedCallResult(exprId: exprId, site: site, authored: false, kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm)
+        return self.completeRecordedCallResult(exprId: exprId, site: site, request: <SourceRecordOrigin.Raw />, kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm)
     }
 }
 
 impl Comp {
     // Complete the selected declaration in its retained operand context.
     // Only the source recorder can authorize classification of a refusal.
-    inout fn completeRecordedCallResult(exprId: U64, site: CallSiteKey, authored: Bool, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64) -> Result[CallTemplateKind, CompileDiagnostic] {
+    inout fn completeRecordedCallResult(exprId: U64, site: CallSiteKey, request: SourceRecordOrigin, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64) -> Result[CallTemplateKind, CompileDiagnostic] {
         val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, site: site, offset: self.exprOffset(id: exprId))) {
             ContextualCallResultPreparation.Ready(result: val completed) => completed,
             ContextualCallResultPreparation.Refused(refusal: val refusal) => {
-                if !authored { return <Result.Err error=refusal.diagnostic /> }
-                return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, refusal: refusal) />
+                return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, request: request, refusal: refusal) />
             }
             ContextualCallResultPreparation.Incompatible => { return <Result.Ok value=kind /> }
         }
@@ -2896,7 +2895,7 @@ impl Comp {
         if normalizedContext == 0U64 || normalizedContext >= self.arena.typeCount() { return <Result.Ok value=() /> }
         if recordMissing && self.expressionNeedsTypeContext(exprId: exprId) { try self.recordExprWithOrigin(exprId: exprId, expectedTerm: normalizedContext, origin: origin, expectedOrigin: contextOrigin.projected(term: normalizedContext)) }
         val prior: SemanticExprType = self.constructionExpression(exprId: exprId)
-        try self.recordExpectedCallResult(exprId: exprId, expectedTerm: normalizedContext, authored: true)
+        try self.recordExpectedCallResult(exprId: exprId, expectedTerm: normalizedContext, authored: true, request: origin.request)
         // Array construction is a bidirectional value form: at its explicit
         // expected-result boundary the Array[E] term is the semantic result,
         // not merely a hint for an empty literal. Record also refreshes its
@@ -3598,7 +3597,7 @@ impl Comp {
         return []
     }
 
-    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[(), CompileDiagnostic] {
         val prior: SemanticExprType = self.constructionExpression(exprId: exprId)
         mut val contract = prior.invocation
         if callee < self.arena.functionCount() {
@@ -3663,7 +3662,7 @@ impl Comp {
             }
         }
         // Contextual completion may refine the initial result selector.
-        try self.recordDirectCallTemplate(exprId: exprId, callee: callee, receiver: receiver, args: args, calleeTypeArgs: calleeTypeArgs, proof: selectedProof, receiverTypeTerm: receiverTypeTerm, authored: true)
+        try self.recordDirectCallTemplate(exprId: exprId, callee: callee, receiver: receiver, args: args, calleeTypeArgs: calleeTypeArgs, proof: selectedProof, receiverTypeTerm: receiverTypeTerm, authored: true, request: request)
         return <Result.Ok value=() />
     }
 }

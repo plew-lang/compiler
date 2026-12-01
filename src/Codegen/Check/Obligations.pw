@@ -1603,15 +1603,26 @@ pub impl Comp {
 impl Comp {
     // A proof failure for a valid authored call can reject the source.
     // A synthetic operation or an unbound recipe still fails closed.
-    inout fn reportContextualCallRefusal(site: CallSiteKey, expression: U64, refusal: ContextualCallRefusal) -> CompileDiagnostic {
+    inout fn reportContextualCallRefusal(site: CallSiteKey, expression: U64, request: SourceRecordOrigin, refusal: ContextualCallRefusal) -> CompileDiagnostic {
+        val root = match request {
+            SourceRecordOrigin.Raw => { return refusal.diagnostic }
+            SourceRecordOrigin.CheckingRequest(session: val session, root: val root) => {
+                if session != self.sourceFactSession() { return refusal.diagnostic }
+                give root
+            }
+        }
         val index = self.callTemplateIndex(siteKey: site)
         if index >= self.callTemplateLocations.count() { return refusal.diagnostic }
+        val retained = self.callTemplateLocations[index]
+        if !self.sourceFacts.isActive(owner: retained.owner) || !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: retained.owner), prepared: root) {
+            return refusal.diagnostic
+        }
         val template = self.callTemplateAt(index: index)
         val recipe = template.resultTypeRecipe
         if recipe == 0U64 || recipe > self.arena.semanticTypeRecipes.count() || self.arena.semanticTypeRecipes[recipe - 1U64].sourceExpression.unwrapOr(fallback: self.arena.exprs.count()) != expression {
             return refusal.diagnostic
         }
-        val domain = self.retainedCallProofFailureDomain(template: template, bound: refusal.bound, authored: self.callTemplateLocations[index].publishedFromSource)
+        val domain = self.retainedCallProofFailureDomain(template: template, bound: refusal.bound, authored: retained.publishedFromSource)
         val diagnostic = refusal.diagnostic
         return <CompileDiagnostic severity=diagnostic.severity() failureDomain=domain location=diagnostic.location() message=diagnostic.message() notes=diagnostic.notes() />
     }

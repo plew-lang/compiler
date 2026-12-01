@@ -1,4 +1,4 @@
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, intern }
+use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, openFrontendForRequests, completeFrontendDeclarations, intern }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Ir only { Expr, CallSiteKey, CallTemplateKind, CallTemplateReceiver, CallTemplateArgumentRange, CallTemplateTypeArgumentRange }
 use @Std/Io only { print }
@@ -68,7 +68,8 @@ fn main() {
 
 fn checkRefusedWhereDoesNotPublish() {
     mut val compiler = <Comp />
-    val program = "trait Output {{ type Item }}\ntrait Needed {{}}\nstruct Source {{}}\nstruct Maybe[T] {{}}\nimpl Source as Output {{ type Item = U32 }}\nfn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output, T: Needed {{\n    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)\n}}\nfn expect(value: (value: Maybe[Source], item: Maybe[U32])) {{}}\nfn anchor() {{ val value = project() }}\nfn marker() {{}}\nfn recorded() {{ marker() }}\n"
+    val declarations = "trait Output {{ type Item }}\ntrait Needed {{}}\nstruct Source {{}}\nstruct Maybe[T] {{}}\nimpl Source as Output {{ type Item = U32 }}\nfn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output, T: Needed {{\n    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)\n}}\nfn expect(value: (value: Maybe[Source], item: Maybe[U32])) {{}}\n"
+    val program = declarations + "fn anchor() {{ val value = project() }}\nfn marker() {{}}\nfn recorded() {{ marker() }}\n"
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=program path="pending.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val project = compiler.internBytes(s: "project")
     val callee = compiler.arena.firstFunctionNamed(nameId: project.nameId)
@@ -107,6 +108,28 @@ fn checkRefusedWhereDoesNotPublish() {
     if compiler.callTemplateIndex(siteKey: recordedSite) >= compiler.callTemplateCount() { panic("missing recorded call row") }
     checkRawRefusal(c: inout compiler, expression: expression, site: recordedSite, pending: pending, expected: expected)
     checkRawRefusal(c: inout compiler, expression: recordedExpression, site: recordedSite, pending: pending, expected: expected)
+
+    compiler.cur.checkFn = recorded
+    compiler.recordSemanticExprExpectedResult(exprId: recordedExpression, expectedTerm: expected).unwrap()
+    val args = match compiler.arena.exprs[recordedExpression] {
+        Expr.Call(nameStart: _, nameLen: _, args: val args) => args,
+        _ => { panic("recorded source expression is not a call") }
+    }
+    match compiler.recordParametricFreeCall(exprId: recordedExpression, callee: callee, args: args) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.isSourceRejection() || diagnostic.message() != "type argument does not conform to the trait required by `where`" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("raw call recorder completed a refused proposal") }
+    }
+
+    val source = declarations + "fn main() {{ val value: (value: Maybe[Source], item: Maybe[U32]) = project() }}\n"
+    mut val checked = openFrontendForRequests(input: <FrontendInput.Text text=source path="source-where.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    match completeFrontendDeclarations(c: inout checked) {
+        Result.Err(error: val diagnostic) => {
+            if !diagnostic.isSourceRejection() || diagnostic.message() != "type argument does not conform to the trait required by `where`" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("source checking admitted the refused proposal") }
+    }
 }
 
 fn checkRawRefusal(c: inout Comp, expression: U64, site: CallSiteKey, pending: CallTemplateKind, expected: U64) {

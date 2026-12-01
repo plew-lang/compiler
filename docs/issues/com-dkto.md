@@ -131,6 +131,13 @@ Only the private source recorder can classify a contextual refusal as
 Source, and it checks the exact expression in the retained row. The public
 raw completion API cannot grant that classification.
 
+The distinction also applies when a Raw recorder handles an expression
+with a source-authored row. The checking request now travels separately
+from the row's authored flag. Refusal authentication checks the active
+session, lexical owner, and expression. The native probe reproduces the
+Raw recorder failure at `c3f87ef2` and verifies both the repaired Raw
+refusal and the authenticated Source refusal.
+
 The ambiguous projection fixture now reports the same ambiguity as the
 existing ordinary bound fixture. The native absence/nonpublication probe
 also exercises a genuine recorded site paired with the wrong expression

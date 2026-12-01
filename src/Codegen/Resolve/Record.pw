@@ -910,6 +910,12 @@ pub impl Comp {
     }
 
     inout fn recordParametricFreeCall(exprId: U64, callee: U64, args: ArgRange) -> Result[(), CompileDiagnostic] {
+        return self.recordParametricFreeCallWithRequest(exprId: exprId, callee: callee, args: args, request: <SourceRecordOrigin.Raw />)
+    }
+}
+
+impl Comp {
+    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
         try self.checkCallDeclarationKind(exprId: exprId, declaration: f)
@@ -924,10 +930,12 @@ pub impl Comp {
             val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: f.typeParams) args=calleeArgs />
             result = try self.selectedCallableSourceResult(callee: callee, environment: environment)
         }
-        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector)
+        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector, request: request)
         return <Result.Ok value=() />
     }
+}
 
+pub impl Comp {
     // A context-only row is not a callable selection. All written-call
     // families use this boundary once their lexical candidates are exhausted.
     inout fn recordedCallIsSelected(exprId: U64) -> Result[Bool, CompileDiagnostic] {
@@ -3512,7 +3520,7 @@ impl Comp {
             // this loop left two incompatible facts for the same
             // value (raw Array[Sq] in CallResolution, boxed elements
             // in SemanticAggregate).
-            try self.recordParametricFreeCall(exprId: exprId, callee: cfi, args: args)
+            try self.recordParametricFreeCallWithRequest(exprId: exprId, callee: cfi, args: args, request: origin.request)
         } else {
             // Only an exhausted free-function frontier reaches this diagnostic
             // lookup. It cannot reject a selected value or select another callee.
@@ -3679,7 +3687,7 @@ impl Comp {
                 // A partial receiver does not erase a method-owned binder
                 // already determined by an explicit argument. Result context
                 // can complete only the remaining declared unknowns.
-                try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: inferred, resultTerm: self.semanticCallableReturnTerm(function: f))
+                try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: inferred, resultTerm: self.semanticCallableReturnTerm(function: f), request: origin.request)
                 return <Result.Ok value=() />
             }
             // A compiler-internal receiver such as `Comp` has no language
@@ -3688,7 +3696,7 @@ impl Comp {
             // reopen the written call. Trait-provided calls are excluded:
             // their proof necessarily needs a real receiver term.
             if !(f.isProvided) {
-                try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.Opaque />, args: args, calleeTypeArgs: [], resultTerm: self.semanticCallableReturnTerm(function: f))
+                try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.Opaque />, args: args, calleeTypeArgs: [], resultTerm: self.semanticCallableReturnTerm(function: f), request: origin.request)
             }
             return <Result.Ok value=() />
         }
@@ -3756,7 +3764,7 @@ impl Comp {
         }
         val signatureEnvironment = <InstanceEnvironment params=finalEnvironment.params args=finalEnvironment.args receiverRef=finalEnvironment.receiverRef proof=proof />
         val result = try self.selectedCallableSourceResult(callee: callee, environment: signatureEnvironment)
-        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: finalReceiverSource, args: args, calleeTypeArgs: self.signatureTypeArguments(f: f, environment: finalEnvironment), resultTerm: result.term, proof: proof, receiverTypeTerm: receiverTerm, resultSelector: result.selector)
+        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: finalReceiverSource, args: args, calleeTypeArgs: self.signatureTypeArguments(f: f, environment: finalEnvironment), resultTerm: result.term, proof: proof, receiverTypeTerm: receiverTerm, resultSelector: result.selector, request: origin.request)
         return <Result.Ok value=() />
     }
 
