@@ -1,0 +1,18 @@
+use @Std/Io only { print }
+
+trait Output { type Item type Tag }
+struct Carrier[T] {}
+
+fn choose[V,U](source: V, item: V#Output.Item) -> Carrier[U] where V: Output[Tag=Bool] {
+    return <Carrier[U] />
+}
+
+fn caller[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64], V: Output[Item=U32] {
+    val value: Carrier[Bool] = choose(source: source, item: 1I64)
+    print(46I64)
+}
+
+struct Concrete {}
+impl Concrete as Output { type Item = I64 type Tag = Bool }
+
+fn main() { caller(source: <Concrete />) }

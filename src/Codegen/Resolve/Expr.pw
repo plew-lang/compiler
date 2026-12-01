@@ -258,7 +258,7 @@ pub impl Comp {
                 // pending or noncallable; a stale static cache cannot override it.
                 if self.lexicalValueBinding(start: start, len: len).isSome() { return <Result.Ok value=self.arena.functionCount() /> }
                 match (try self.resolvedFreeFunctionCall(id: id, nameStart: start, nameLen: len, args: args)) {
-                    FreeCallLookup.Selected(function: val function) => { return <Result.Ok value=function /> }
+                    FreeCallLookup.Selected(function: val function, operands: _) => { return <Result.Ok value=function /> }
                     FreeCallLookup.DiagnosticCandidate(function: _) | FreeCallLookup.NoCandidate | FreeCallLookup.CachedNonStatic => { return <Result.Ok value=self.arena.functionCount() /> }
                 }
             }
@@ -275,7 +275,7 @@ impl Comp {
             match self.typeCache.callee[id] {
                 CachedCallee.Selected(val callee) => {
                     if callee >= self.arena.functionCount() { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: id), msg: "cached free function selection is out of range") /> }
-                    return <Result.Ok value=<FreeCallLookup.Selected function=callee /> />
+                    return <Result.Ok value=<FreeCallLookup.Selected function=callee operands=<Optional.None /> /> />
                 }
                 // This free-only entry follows the absence of a value binding.
                 // A dynamic cache row is not an exhausted free frontier and
@@ -285,7 +285,7 @@ impl Comp {
             }
         }
         val selected = match (try self.selectFreeFunction(nameStart: nameStart, nameLen: nameLen, args: args)) {
-            FreeFunctionSelection.Selected(function: val function) => <FreeCallLookup.Selected function=function />
+            FreeFunctionSelection.Selected(function: val function, operands: val operands) => <FreeCallLookup.Selected function=function operands=operands />
             FreeFunctionSelection.DiagnosticCandidate(function: val function) => <FreeCallLookup.DiagnosticCandidate function=function />
             FreeFunctionSelection.NoCandidate => <FreeCallLookup.NoCandidate />
             FreeFunctionSelection.AmbiguousVisibleDeclarations => { return <Result.Err error=self.freeCallAmbiguityDiagnostic(kind: <FreeCallAmbiguityKind.VisibleDeclarations />, expression: id, nameStart: nameStart, nameLen: nameLen, args: args, offset: nameStart) /> }
@@ -294,8 +294,10 @@ impl Comp {
         // An incomplete probe is not a completed negative selection. Source
         // request failures retain their own outcome after recording instead.
         match selected {
-            FreeCallLookup.Selected(function: val function) => {
-                if id < self.typeCache.callee.count() { self.typeCache.callee.set(i: id, value: <CachedCallee.Selected callee=function />) }
+            FreeCallLookup.Selected(function: val function, operands: val operands) => {
+                // The scalar observation cache cannot carry a projected
+                // operand's substitution or evidence into Record.
+                if operands.isNone() && id < self.typeCache.callee.count() { self.typeCache.callee.set(i: id, value: <CachedCallee.Selected callee=function />) }
             }
             _ => {}
         }
@@ -543,13 +545,19 @@ pub impl Comp {
     }
 
     inout fn checkCallTemplateSelection(templateIndex: U64) -> Result[(), CompileDiagnostic] {
-        return self.checkCallTemplateSelection(template: self.callTemplateAt(index: templateIndex))
+        return self.checkCallTemplateSelectionWithOrigin(template: self.callTemplateAt(index: templateIndex), origin: <Optional.Some v=templateIndex />)
     }
 
     // A selection can be published before its substitution is complete.
     // Closing the owner proves the descriptor is ready; it never turns a
     // missing substitution into a successful semantic check.
     inout fn checkCallTemplateSelection(template: CallTemplate) -> Result[(), CompileDiagnostic] {
+        return self.checkCallTemplateSelectionWithOrigin(template: template, origin: <Optional.None />)
+    }
+}
+
+impl Comp {
+    inout fn checkCallTemplateSelectionWithOrigin(template: CallTemplate, origin: Optional[U64]) -> Result[(), CompileDiagnostic] {
         val offset = template.siteKey.originStart
         match template.kind {
             CallTemplateKind.Pending => {
@@ -579,7 +587,7 @@ pub impl Comp {
                 }
                 try self.checkCallTemplateArguments(args: args, parameterCount: function.params.count(), offset: offset)
                 try self.checkCallTemplateEvidence(template: template)
-                try self.checkSourceDirectCallArguments(template: template, callee: callee, arguments: args, typeArgs: calleeTypeArgs, proofId: proofId)
+                try self.checkSourceDirectCallArgumentsWithOrigin(origin: origin, template: template, callee: callee, arguments: args, typeArgs: calleeTypeArgs, proofId: proofId)
                 return <Result.Ok value=() />
             }
             CallTemplateKind.StaticMethod(receiver: _, args: val args, resolution: val resolution, methodTypeArgs: val typeArgs, resultTerm: _) => {
@@ -658,6 +666,9 @@ pub impl Comp {
         return self.checkCallTemplateEvidence(template: template)
     }
 
+}
+
+pub impl Comp {
     // Every selected call family uses the same frozen parameter-order plan.
     inout fn checkCallTemplateArguments(args: CallTemplateArgumentRange, parameterCount: U64, offset: U64) -> Result[(), CompileDiagnostic] {
         if args.len != parameterCount || args.start > self.callTemplateArgumentPool.count() || args.len > self.callTemplateArgumentPool.count() - args.start {
@@ -1202,7 +1213,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[(), CompileDiagnostic] {
+    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, operands: Optional[SelectedFreeOperands] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         mut val receiverTerm = receiverTypeTerm
         if receiverTerm == 0U64 {
             match receiver { CallTemplateReceiver.Term(term: val term) | CallTemplateReceiver.Binding(term: val term, exprId: _) => { receiverTerm = term } _ => {} }
@@ -1214,7 +1225,19 @@ impl Comp {
         val index: U64 = self.callTemplateIndex(siteKey: siteKey)
         if index < self.callTemplateLocations.count() {
             val prior: CallTemplate = self.callTemplateAt(index: index)
-            val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm))
+            if operands.isSome() {
+                val evidence = operands.unwrap()
+                if !(try self.recordSelectedCallableProofs(index: index, function: callee, proofs: evidence.proofs, normalizations: evidence.normalizations)) {
+                    return <Result.Err error=self.diagnosticAt(offset: siteKey.originStart, msg: "projected operands lost their callable selection", failureDomain: <FailureDomain.Internal />) />
+                }
+            }
+            // A raw direct recorder proposes a new operation even when it
+            // names a site that already has an authoritative selection.
+            val origin = match request {
+                SourceRecordOrigin.CheckingRequest(session: _, root: _) => <Optional.Some v=index />,
+                SourceRecordOrigin.Raw => <Optional[U64].None />,
+            }
+            val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm, recordedIndex: origin))
             receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: receiverTerm)
             self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=siteKey kind=kind expectedResultTerm=prior.expectedResultTerm receiverTypeTerm=receiverTerm />, authored: authored)
             self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -1222,7 +1245,11 @@ impl Comp {
         }
         val kind = <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />
         receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: receiverTerm)
-        self.appendRecordedCallTemplate(template: <CallTemplate siteKey=siteKey kind=kind receiverTypeTerm=receiverTerm />, expression: exprId, authored: authored)
+        val initial = if operands.isSome() {
+            val evidence = operands.unwrap()
+            give <Optional.Some v=<CallConstraintPlanState.SelectedCallable function=callee proofs=evidence.proofs normalizations=evidence.normalizations complete=false /> />
+        } else { give <Optional[CallConstraintPlanState].None /> }
+        self.appendRecordedCallTemplate(template: <CallTemplate siteKey=siteKey kind=kind receiverTypeTerm=receiverTerm />, expression: exprId, authored: authored, initialConstraints: initial)
         return <Result.Ok value=() />
     }
 
@@ -1521,7 +1548,7 @@ impl Comp {
                 Optional.None => {}
             }
             val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
-            val kind = try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: origin.request, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
+            val kind = try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: origin.request, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm, recordedIndex: <Optional.Some v=index />)
             self.replaceSourceCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind receiverTypeTerm=receiverTerm expectedResultTerm=prior.expectedResultTerm />)
             self.recordGlobalCallTemplateOwner(templateIndex: index)
             match kind {
@@ -1995,7 +2022,7 @@ impl Comp {
             return <Result.Ok value=() />
         }
         val prior: CallTemplate = self.callTemplateAt(index: index)
-        val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm))
+        val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm, recordedIndex: <Optional.Some v=index />))
         val receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: prior.receiverTypeTerm)
         self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind expectedResultTerm=expectedTerm receiverTypeTerm=receiverTerm />, authored: authored)
         self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -2022,7 +2049,7 @@ impl Comp {
         return <Optional.None />
     }
 
-    inout fn prepareCallableResultWithProofs(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64, checkResult: Bool, directReceiver: U64 = 0U64) -> Result[ContextualCallResultPreparation, CompileDiagnostic] {
+    inout fn prepareCallableResultWithProofs(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64, checkResult: Bool, directReceiver: U64 = 0U64, recordedIndex: Optional[U64] = <Optional.None />) -> Result[ContextualCallResultPreparation, CompileDiagnostic] {
         val provided = self.arena.functionAt(index: callee).isProvided && self.isAuthoredProvidedDeclaration(function: callee)
         if !checkResult && provided {
             val admitted = try self.admittedSourceSignature(function: callee)
@@ -2036,6 +2063,20 @@ impl Comp {
             give self.findInherentReceiverMatch(function: self.arena.functionAt(index: callee), receiver: directReceiver, assumptions: assumptions)
         } else { give <Optional[InherentReceiverMatch].None /> }
         val evidence = <MutableRef value=<RequirementPatternProofs /> />
+        mut val readOperands = false
+        if recordedIndex.isSome() {
+            val saved = try self.selectedCallableSignatureEvidence(index: recordedIndex.unwrap(), function: callee, offset: self.arena.functionAt(index: callee).defOffset)
+            if saved.isSome() {
+                match saved.unwrap() {
+                    CallableSignatureEvidence.Selected(proofs: val proofs, normalizations: val equations, complete: _) => {
+                        evidence->clauses = proofs
+                        evidence->normalizations = equations
+                        readOperands = true
+                    }
+                    _ => {}
+                }
+            }
+        }
         match receiverEvidence {
             Optional.Some(v: val selected) => {
                 // Receiver applicability already proved these exact impl clauses.
@@ -2047,7 +2088,7 @@ impl Comp {
             Optional.None => {}
         }
         val trial = <CallableSignatureEvidence.Collect assumptions=assumptions collected=evidence />
-        val read = if provided {
+        val read = if provided || readOperands {
             give <CallableSignatureRead.SourceCall />
         } else { give <CallableSignatureRead.SourceResult /> }
         match (try self.readRetainedCallableTypes(function: callee, environment: environment, read: read, evidence: <Optional.Some v=trial />)) {
@@ -2193,7 +2234,7 @@ impl Comp {
     // Compare an expectation with the already-selected declaration result.
     // Only local substitutions and interned terms are produced; Record owns
     // publication after selection. Incomplete or conflicting proposals stay absent.
-    inout fn prepareCallTemplateResult(kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64, site: CallSiteKey, offset: U64) -> Result[ContextualCallResultPreparation, CompileDiagnostic] {
+    inout fn prepareCallTemplateResult(kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64, site: CallSiteKey, offset: U64, recordedIndex: Optional[U64] = <Optional.None />) -> Result[ContextualCallResultPreparation, CompileDiagnostic] {
         if expectedTerm == 0U64 { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
         match kind {
             CallTemplateKind.Direct(callee: val callee, receiver: val receiver, args: val args, calleeTypeArgs: val typeArgs, proofId: val proofId) => {
@@ -2233,7 +2274,7 @@ impl Comp {
                 val canPrepare = !provided || environment.receiverRef != 0U64
                 val checkResult = trial.unwrap().deferred || self.arena.typeContainsAssociatedProjection(ref: resultPattern)
                 if checkResult || (canPrepare && (provided || self.sourceDeclarationHasCallBounds(functionIndex: callee))) {
-                    return self.prepareCallableResultWithProofs(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, checkResult: checkResult, directReceiver: receiverTerm)
+                    return self.prepareCallableResultWithProofs(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, checkResult: checkResult, directReceiver: receiverTerm, recordedIndex: recordedIndex)
                 }
                 val result = if provided {
                     give <RetainedCallableTypes parameterTypes=[] />
@@ -2319,26 +2360,25 @@ pub impl Comp {
 impl Comp {
     // Complete the selected declaration in its retained operand context.
     // Only the source recorder can authorize classification of a refusal.
-    inout fn completeRecordedCallResult(exprId: U64, site: CallSiteKey, request: SourceRecordOrigin, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64) -> Result[CallTemplateKind, CompileDiagnostic] {
-        val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, site: site, offset: self.exprOffset(id: exprId))) {
+    inout fn completeRecordedCallResult(exprId: U64, site: CallSiteKey, request: SourceRecordOrigin, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64, recordedIndex: Optional[U64] = <Optional.None />) -> Result[CallTemplateKind, CompileDiagnostic] {
+        val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, site: site, offset: self.exprOffset(id: exprId), recordedIndex: recordedIndex)) {
             ContextualCallResultPreparation.Ready(result: val completed) => completed,
             ContextualCallResultPreparation.Refused(refusal: val refusal) => {
                 return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, request: request, refusal: refusal) />
             }
             ContextualCallResultPreparation.Incompatible => { return <Result.Ok value=kind /> }
         }
-        if completed.callableProofs.count() != 0U64 {
+        if recordedIndex.isSome() && completed.callableProofs.count() != 0U64 {
             val callee = self.selectedCallableDeclaration(kind: kind)
-            if callee.isNone() || !(try self.recordSelectedCallableProofs(index: self.callTemplateIndex(siteKey: site), function: callee.unwrap(), proofs: completed.callableProofs, normalizations: completed.callableNormalizations, complete: true)) {
+            if callee.isNone() || !(try self.recordSelectedCallableProofs(index: recordedIndex.unwrap(), function: callee.unwrap(), proofs: completed.callableProofs, normalizations: completed.callableNormalizations, complete: true)) {
                 return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "contextual result proof lost its selected callable", failureDomain: <FailureDomain.Internal />) />
             }
         }
-        if completed.requirementProofs.count() != 0U64 {
+        if recordedIndex.isSome() && completed.requirementProofs.count() != 0U64 {
             match kind {
                 CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: _, resultTerm: _) => {
                     val context = try self.staticRequirementSignatureContext(resolution: resolution)
-                    val index = self.callTemplateIndex(siteKey: site)
-                    if context.isNone() || !(try self.recordSelectedRequirementPatternProofs(index: index, scope: context.unwrap().scope, proofs: completed.requirementProofs, normalizations: completed.requirementNormalizations, complete: true)) {
+                    if context.isNone() || !(try self.recordSelectedRequirementPatternProofs(index: recordedIndex.unwrap(), scope: context.unwrap().scope, proofs: completed.requirementProofs, normalizations: completed.requirementNormalizations, complete: true)) {
                         return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "contextual result proof lost its selected requirement", failureDomain: <FailureDomain.Internal />) />
                     }
                 }
@@ -3625,7 +3665,7 @@ impl Comp {
         return []
     }
 
-    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[(), CompileDiagnostic] {
+    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, operands: Optional[SelectedFreeOperands] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val prior: SemanticExprType = self.constructionExpression(exprId: exprId)
         mut val contract = prior.invocation
         if callee < self.arena.functionCount() {
@@ -3690,7 +3730,7 @@ impl Comp {
             }
         }
         // Contextual completion may refine the initial result selector.
-        try self.recordDirectCallTemplate(exprId: exprId, callee: callee, receiver: receiver, args: args, calleeTypeArgs: calleeTypeArgs, proof: selectedProof, receiverTypeTerm: receiverTypeTerm, authored: true, request: request)
+        try self.recordDirectCallTemplate(exprId: exprId, callee: callee, receiver: receiver, args: args, calleeTypeArgs: calleeTypeArgs, proof: selectedProof, receiverTypeTerm: receiverTypeTerm, authored: true, request: request, operands: operands)
         return <Result.Ok value=() />
     }
 }

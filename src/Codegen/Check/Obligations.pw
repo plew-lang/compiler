@@ -1060,19 +1060,33 @@ pub impl Comp {
     // Complete selections consume the same frozen operand plan. Root evidence
     // is admitted before either substitution context is constructed.
     inout fn checkSourceDirectCallArguments(template: CallTemplate, callee: U64, arguments: CallTemplateArgumentRange, typeArgs: CallTemplateTypeArgumentRange, proofId: U64) -> Result[(), CompileDiagnostic] {
-        if arguments.len == 0U64 { return <Result.Ok value=() /> }
-        val function = self.arena.functionAt(index: callee)
-        val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: template.receiverTypeTerm, typeArgs: self.callTemplateTypeArgs(range: typeArgs), proof: self.thawStaticConformanceProof(id: proofId))
-        return self.checkSourceCallArguments(template: template, function: function, arguments: arguments, signature: (try self.selectedDirectParameterSignature(callee: callee, environment: environment)))
+        return self.checkSourceDirectCallArgumentsWithOrigin(origin: <Optional.None />, template: template, callee: callee, arguments: arguments, typeArgs: typeArgs, proofId: proofId)
     }
 
     inout fn selectedDirectParameterSignature(callee: U64, environment: InstanceEnvironment) -> Result[SourceCallSignature, CompileDiagnostic] {
+        return self.readSelectedDirectParameterSignature(callee: callee, environment: environment, evidence: <Optional.None />)
+    }
+}
+
+impl Comp {
+    inout fn checkSourceDirectCallArgumentsWithOrigin(origin: Optional[U64], template: CallTemplate, callee: U64, arguments: CallTemplateArgumentRange, typeArgs: CallTemplateTypeArgumentRange, proofId: U64) -> Result[(), CompileDiagnostic] {
+        if arguments.len == 0U64 { return <Result.Ok value=() /> }
+        val function = self.arena.functionAt(index: callee)
+        val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: template.receiverTypeTerm, typeArgs: self.callTemplateTypeArgs(range: typeArgs), proof: self.thawStaticConformanceProof(id: proofId))
+        val evidence = if origin.isSome() {
+            give try self.selectedCallableSignatureEvidence(index: origin.unwrap(), function: callee, offset: template.siteKey.originStart)
+        } else { give <Optional[CallableSignatureEvidence].None /> }
+        return self.checkSourceCallArguments(template: template, function: function, arguments: arguments, signature: (try self.readSelectedDirectParameterSignature(callee: callee, environment: environment, evidence: evidence)))
+    }
+
+    inout fn readSelectedDirectParameterSignature(callee: U64, environment: InstanceEnvironment, evidence: Optional[CallableSignatureEvidence]) -> Result[SourceCallSignature, CompileDiagnostic] {
         if self.arena.functionAt(index: callee).isProvided && self.isAuthoredProvidedDeclaration(function: callee) {
-            val signature = try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceParameters />)
+            val signature = try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceParameters />, evidence: evidence)
             return <Result.Ok value=<SourceCallSignature.AdmittedParameters types=signature.parameterTypes /> />
         }
-        match (try self.readRetainedCallableTypes(function: callee, environment: environment, read: <CallableSignatureRead.SourceParameters />)) {
+        match (try self.readRetainedCallableTypes(function: callee, environment: environment, read: <CallableSignatureRead.SourceParameters />, evidence: evidence)) {
             Optional.Some(v: val signature) => {
+                if evidence.isSome() { return <Result.Ok value=<SourceCallSignature.AdmittedParameters types=signature.parameterTypes /> /> }
                 mut val terms: Array[U64] = []
                 for term in signature.parameterTypes { terms.append(try self.closeBodyProjectionTerms(ref: term, environment: environment, selfRef: environment.receiverRef, itemRef: 0U64)) }
                 return <Result.Ok value=<SourceCallSignature.AdmittedParameters types=terms /> />
@@ -1082,6 +1096,9 @@ pub impl Comp {
         return <Result.Ok value=<SourceCallSignature.Direct environment=environment /> />
     }
 
+}
+
+pub impl Comp {
     inout fn selectedStaticCallSignature(template: CallTemplate, function: Func, typeArgs: CallTemplateTypeArgumentRange, resolution: StaticMemberResolution) -> Result[SourceCallSignature, CompileDiagnostic] {
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
@@ -1097,7 +1114,7 @@ pub impl Comp {
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
                 val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: template.receiverTypeTerm, typeArgs: self.callTemplateTypeArgs(range: typeArgs), proof: proof)
-                val evidence = try self.providedSignatureEvidence(site: template.siteKey, function: callee)
+                val evidence = try self.selectedCallableSignatureEvidence(index: self.callTemplateIndex(siteKey: template.siteKey), function: callee, offset: template.siteKey.originStart)
                 val signature = try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceParameters />, evidence: evidence)
                 return <Result.Ok value=<SourceCallSignature.AdmittedParameters types=signature.parameterTypes /> />
             }
@@ -1405,7 +1422,7 @@ impl Comp {
         return <Result.Ok value=<Optional.None /> />
     }
 
-    inout fn partialRequirementClauseEvidence(clause: U64, bound: TraitBound, receipts: Array[CallClauseProof]) -> Result[(full: Optional[StaticConformanceProof], projection: Optional[StaticConformanceProof]), CompileDiagnostic] {
+    inout fn partialCallableClauseEvidence(clause: U64, bound: TraitBound, receipts: Array[CallClauseProof]) -> Result[(full: Optional[StaticConformanceProof], projection: Optional[StaticConformanceProof]), CompileDiagnostic] {
         mut val projection: Optional[StaticConformanceProof] = <Optional.None />
         for receipt in receipts {
             if receipt.clause != clause { continue }
@@ -1414,7 +1431,7 @@ impl Comp {
                 return <Result.Ok value=(full: <Optional.Some v=receipt.proof />, projection: alternate) />
             }
             if !self.sameCallProjectionRootBound(a: receipt.bound, b: bound) {
-                return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "requirement clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
+                return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "callable clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
             }
             if projection.isNone() { projection = <Optional.Some v=receipt.projectionProof.unwrapOr(fallback: receipt.proof) /> }
         }
@@ -1551,7 +1568,7 @@ impl Comp {
 pub impl Comp {
     inout fn prepareCallTemplateConstraints(templateIndex: U64) -> Result[(), CompileDiagnostic] {
         val template = self.callTemplateAt(index: templateIndex)
-        try self.checkCallTemplateSelection(template: template)
+        try self.checkCallTemplateSelectionWithOrigin(template: template, origin: <Optional.Some v=templateIndex />)
         val patternState = self.sourceOperationConstraints(index: templateIndex)
         val callablePattern = try self.selectedCallablePatternContext(state: patternState, template: template)
         val existingPlan = self.selectedCallConstraintPlan(index: templateIndex)
@@ -1623,7 +1640,7 @@ pub impl Comp {
                         projectionProof = receipt.projectionProof
                         give <Optional.Some v=receipt.proof />
                     } else {
-                        val partial = try self.partialRequirementClauseEvidence(clause: clause, bound: normalized, receipts: pattern.proofs)
+                        val partial = try self.partialCallableClauseEvidence(clause: clause, bound: normalized, receipts: pattern.proofs)
                         projectionProof = partial.projection
                         give partial.full
                     }
@@ -1645,9 +1662,11 @@ pub impl Comp {
                         give <Optional.Some v=receipt.proof />
                     } else {
                         val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
-                        give try self.retainedCallableClauseProof(clause: clause, bound: normalized, proofs: pattern.proofs)
+                        val partial = try self.partialCallableClauseEvidence(clause: clause, bound: normalized, receipts: pattern.proofs)
+                        projectionProof = partial.projection
+                        give partial.full
                     }
-                    if savedCallProof.isSome() { consumedCallableProofs += 1U64 }
+                    if savedCallProof.isSome() || projectionProof.isSome() { consumedCallableProofs += 1U64 }
                 }
                 Optional.None => {}
             }

@@ -1979,11 +1979,17 @@ pub impl Comp {
         return self.checkRecordedCallTemplateBound(templateIndex: templateIndex, template: self.callTemplateAt(index: templateIndex))
     }
 
+}
+
+impl Comp {
     inout fn checkRecordedCallTemplateBound(templateIndex: U64, template: CallTemplate) -> Result[(), CompileDiagnostic] {
-        try self.checkCallTemplateSelection(template: template)
+        try self.checkCallTemplateSelectionWithOrigin(template: template, origin: <Optional.Some v=templateIndex />)
         return self.checkRecordedCallConstraintEvidence(templateIndex: templateIndex, template: template)
     }
 
+}
+
+pub impl Comp {
     // Unused source calls still impose constraints. Symbolic substitutions
     // retain their bound-aware abstract checking and later instance obligations.
     // This pass never registers an executable body or resolves a new callee.

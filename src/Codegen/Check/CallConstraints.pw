@@ -134,19 +134,18 @@ impl Comp {
         return <Result.Ok value=proofs />
     }
 
-    inout fn providedSignatureEvidence(site: CallSiteKey, function: U64) -> Result[Optional[CallableSignatureEvidence], CompileDiagnostic] {
-        val index = self.callTemplateIndex(siteKey: site)
+    fn selectedCallableSignatureEvidence(index: U64, function: U64, offset: U64) -> Result[Optional[CallableSignatureEvidence], CompileDiagnostic] {
         val state = self.sourceOperationConstraints(index: index)
         if state.isNone() { return <Result.Ok value=<Optional.None /> /> }
         val plan = match state.unwrap() {
-            CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val proofs, normalizations: val normalizations, complete: _) => {
+            CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val proofs, normalizations: val normalizations, complete: val complete) => {
                 if owner != function {
-                    return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "provided signature has foreign call evidence", failureDomain: <FailureDomain.Internal />) />
+                    return <Result.Err error=self.diagnosticAt(offset: offset, msg: "callable signature has foreign call evidence", failureDomain: <FailureDomain.Internal />) />
                 }
-                return <Result.Ok value=<Optional.Some v=<CallableSignatureEvidence.Selected proofs=proofs normalizations=normalizations /> /> />
+                return <Result.Ok value=<Optional.Some v=<CallableSignatureEvidence.Selected proofs=proofs normalizations=normalizations complete=complete /> /> />
             }
             CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _, normalizations: _, complete: _) => {
-                return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "provided signature has requirement call evidence", failureDomain: <FailureDomain.Internal />) />
+                return <Result.Err error=self.diagnosticAt(offset: offset, msg: "callable signature has requirement call evidence", failureDomain: <FailureDomain.Internal />) />
             }
             CallConstraintPlanState.Building(plan: val plan) => plan,
             CallConstraintPlanState.Prepared(snapshot: val snapshot) => snapshot.constraints(),
@@ -197,9 +196,9 @@ impl Comp {
                         if !complete {
                             retained = previous
                             if !self.mergeCallClauseProofs(retained: inout retained, proofs: proofs) { return <Result.Ok value=false /> }
-                            equations = previousEquations
-                            for equation in normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations) }
                         }
+                        equations = previousEquations
+                        for equation in normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations) }
                     }
                     _ => { return <Result.Ok value=false /> }
                 }
@@ -247,7 +246,7 @@ impl Comp {
         while row != 0U64 && row <= self.callTemplateLocations.count() {
             val index = row - 1U64
             val template = self.callTemplateAt(index: index)
-            if wasClosed { try self.checkCallTemplateSelection(template: template) }
+            if wasClosed { try self.checkCallTemplateSelection(templateIndex: index) }
             admitted.append((try self.admitSelectedCallConstraints(templateIndex: index, template: template)))
             try self.checkClosedIterationProtocol(template: template)
             row = self.callTemplateBodyNext[index]
@@ -374,8 +373,8 @@ impl Comp {
         }
     }
 
-    inout fn appendRecordedCallTemplate(template: CallTemplate, expression: U64, authored: Bool) {
-        if !self.appendCallTemplateRow(template: template, resultExpression: <Optional.Some v=expression />, publishedFromSource: authored) {
+    inout fn appendRecordedCallTemplate(template: CallTemplate, expression: U64, authored: Bool, initialConstraints: Optional[CallConstraintPlanState] = <Optional.None />) {
+        if !self.appendCallTemplateRow(template: template, resultExpression: <Optional.Some v=expression />, publishedFromSource: authored, initialConstraints: initialConstraints) {
             panic("internal error: cannot append to a completed call owner")
         }
     }

@@ -300,7 +300,7 @@ pub impl Comp {
     // operations consume the typed selection outcome instead of this index.
     inout fn findFunc(nameStart: U64, nameLen: U64, args: ArgRange) -> Result[U64, CompileDiagnostic] {
         return match (try self.selectFreeFunction(nameStart: nameStart, nameLen: nameLen, args: args)) {
-            FreeFunctionSelection.Selected(function: val function) | FreeFunctionSelection.DiagnosticCandidate(function: val function) => <Result.Ok value=function />
+            FreeFunctionSelection.Selected(function: val function, operands: _) | FreeFunctionSelection.DiagnosticCandidate(function: val function) => <Result.Ok value=function />
             FreeFunctionSelection.NoCandidate => <Result.Ok value=self.arena.functionCount() />
             FreeFunctionSelection.AmbiguousVisibleDeclarations => <Result.Err error=self.diagnosticAt(offset: nameStart, msg: <FreeCallAmbiguityKind.VisibleDeclarations />.message()) />
             FreeFunctionSelection.AmbiguousNumericOverloads(offset: val offset) => <Result.Err error=self.diagnosticAt(offset: offset, msg: <FreeCallAmbiguityKind.NumericLiteralOverloads />.message()) />
@@ -340,15 +340,20 @@ impl Comp {
         mut val firstLabel = self.arena.functionCount()
         mut val typeMatch = self.arena.functionCount()
         mut val typeMatch2 = self.arena.functionCount()
+        mut val operands: Optional[SelectedFreeOperands] = <Optional.None />
         val candidates = self.visibleFreeFunctions(nameStart: nameStart, nameLen: nameLen)
         mut val i = 0U64
         while i < candidates.count() {
             val functionId = candidates[i]
-            val matchRank = (try self.callableArgMatchRank(function: functionId, args: args))
+            val rank = try self.matchFreeOperands(function: functionId, args: args)
+            val matchRank = rank.rank
             if matchRank != 0U64 {
                 if firstLabel == self.arena.functionCount() { firstLabel = functionId }
                 if matchRank == 2U64 {
-                    if typeMatch == self.arena.functionCount() { typeMatch = functionId }
+                    if typeMatch == self.arena.functionCount() {
+                        typeMatch = functionId
+                        operands = rank.operands
+                    }
                     else if typeMatch2 == self.arena.functionCount() { typeMatch2 = functionId }
                 }
             }
@@ -360,7 +365,7 @@ impl Comp {
             if typeMatch2 != self.arena.functionCount() {
                 return <Result.Ok value=<FreeFunctionSelection.AmbiguousVisibleDeclarations /> />
             }
-            return <Result.Ok value=<FreeFunctionSelection.Selected function=typeMatch /> />
+            return <Result.Ok value=<FreeFunctionSelection.Selected function=typeMatch operands=operands /> />
         }
         if firstLabel != self.arena.functionCount() { return <Result.Ok value=<FreeFunctionSelection.DiagnosticCandidate function=firstLabel /> /> }
         // gen mode (spec/16): the synthesized derive-runner harness calls force-loaded std
@@ -380,10 +385,11 @@ impl Comp {
                 val gf: Func = self.arena.functionAt(index: gc.funcIdx)
                 if !(gf.hasRecv || gf.isAssoc) {
                     if gf.nameId == qId {
-                        val matchRank: U64 = (try self.callableArgMatchRank(function: gc.funcIdx, args: args))
+                        val rank = try self.matchFreeOperands(function: gc.funcIdx, args: args)
+                        val matchRank = rank.rank
                         if matchRank != 0U64 {
                             if matchRank == 2U64 {
-                                return <Result.Ok value=<FreeFunctionSelection.Selected function=gc.funcIdx /> />
+                                return <Result.Ok value=<FreeFunctionSelection.Selected function=gc.funcIdx operands=rank.operands /> />
                             }
                             if gLabel == self.arena.functionCount() {
                                 gLabel = gc.funcIdx

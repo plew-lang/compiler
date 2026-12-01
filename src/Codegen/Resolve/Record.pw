@@ -915,12 +915,14 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[SelectedFreeOperands] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
         try self.checkCallDeclarationKind(exprId: exprId, declaration: f)
         mut val calleeArgs: Array[U64] = []
-        if f.typeParams.count() > 0U64 {
+        if operands.isSome() {
+            calleeArgs = operands.unwrap().arguments
+        } else if f.typeParams.count() > 0U64 {
             calleeArgs = try self.inferRecordedFreeCallArgs(callee: callee, args: args)
         }
         mut val result = <SelectedCallableSourceResult term=self.semanticCallableReturnTerm(function: f) />
@@ -930,7 +932,7 @@ impl Comp {
             val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: f.typeParams) args=calleeArgs />
             result = try self.selectedCallableSourceResult(callee: callee, environment: environment)
         }
-        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector, request: request)
+        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector, request: request, operands: operands)
         return <Result.Ok value=() />
     }
 }
@@ -1817,7 +1819,7 @@ pub impl Comp {
 impl Comp {
     inout fn recordFreeCallArgumentContexts(exprId: U64, context: FreeCallLookup, args: ArgRange, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
         val callee = match context {
-            FreeCallLookup.Selected(function: val function) | FreeCallLookup.DiagnosticCandidate(function: val function) => function
+            FreeCallLookup.Selected(function: val function, operands: _) | FreeCallLookup.DiagnosticCandidate(function: val function) => function
             _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: argument context has no declaration", failureDomain: <FailureDomain.Internal />) /> }
         }
         val argumentOrigin = match context {
@@ -1829,10 +1831,22 @@ impl Comp {
         // A complete substitution may contain caller-owned symbolic
         // terms. These are valid context in a generic declaration;
         // only unresolved callee binders must stay out of the body.
-        val parameterEnvironment = try self.freeCallParameterEnvironmentWithOrigin(callee: callee, args: args, inferenceOrigin: inferenceOrigin)
+        val projected = match context {
+            FreeCallLookup.Selected(function: _, operands: val operands) => operands,
+            _ => <Optional.None />,
+        }
+        val parameterEnvironment = if projected.isSome() {
+            give <InstanceEnvironment params=self.copyFuncBinds(binds: cf.typeParams) args=projected.unwrap().arguments />
+        } else {
+            give try self.freeCallParameterEnvironmentWithOrigin(callee: callee, args: args, inferenceOrigin: inferenceOrigin)
+        }
         val canSubstitute = cf.typeParams.count() == 0U64 || (parameterEnvironment.args.count() == cf.typeParams.count() && self.fnArgsAllResolved(args: parameterEnvironment.args))
         val retainedParameters = if canSubstitute {
-            give try self.readRetainedCallableTypes(function: callee, environment: parameterEnvironment, read: <CallableSignatureRead.SourceParameters />)
+            val evidence = if projected.isSome() {
+                val retained = projected.unwrap()
+                give <Optional.Some v=<CallableSignatureEvidence.Selected proofs=retained.proofs normalizations=retained.normalizations complete=false /> />
+            } else { give <Optional[CallableSignatureEvidence].None /> }
+            give try self.readRetainedCallableTypes(function: callee, environment: parameterEnvironment, read: <CallableSignatureRead.SourceParameters />, evidence: evidence)
         } else { give <Optional.None /> }
         mut val checkedValues = 0U64
         mut val k: U64 = 0
@@ -1844,7 +1858,7 @@ impl Comp {
                 mut val cctx = if retainedParameters.isSome() { give retainedParameters.unwrap().parameterTypes[parameterIndex] } else { give parameter.ty }
                 if cctx != 0U64 && canSubstitute {
                     if retainedParameters.isSome() {
-                        cctx = try self.closeBodyProjectionTerms(ref: cctx, environment: parameterEnvironment, selfRef: 0U64, itemRef: 0U64)
+                        if projected.isNone() { cctx = try self.closeBodyProjectionTerms(ref: cctx, environment: parameterEnvironment, selfRef: 0U64, itemRef: 0U64) }
                     } else if cf.typeParams.count() != 0U64 {
                         cctx = try self.groundTermForBody(ref: cctx, environment: parameterEnvironment, selfRef: 0U64, itemRef: 0U64)
                     }
@@ -3495,8 +3509,13 @@ impl Comp {
             Optional.Some(v: val binding) => { return self.recordBoundValueCall(exprId: exprId, binding: binding, args: args, origin: origin, expectedOrigin: expectedOrigin) }
             Optional.None => {}
         }
-        cfi = match (try self.resolvedFreeFunctionCall(id: exprId, nameStart: callStart, nameLen: callLen, args: args)) {
-            FreeCallLookup.Selected(function: val function) => function
+        val lookup = try self.resolvedFreeFunctionCall(id: exprId, nameStart: callStart, nameLen: callLen, args: args)
+        mut val projected: Optional[SelectedFreeOperands] = <Optional.None />
+        cfi = match lookup {
+            FreeCallLookup.Selected(function: val function, operands: val operands) => {
+                projected = operands
+                give function
+            }
             FreeCallLookup.DiagnosticCandidate(function: val function) => {
                 val diagnosticContext = <FreeCallLookup.DiagnosticCandidate function=function />
                 try self.recordFreeCallArgumentContexts(exprId: exprId, context: diagnosticContext, args: args, origin: origin, expectedOrigin: expectedOrigin)
@@ -3509,7 +3528,7 @@ impl Comp {
             FreeCallLookup.CachedNonStatic => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "no matching function for this argument list") /> }
         }
         if cfi < self.arena.functionCount() {
-            try self.recordFreeCallArgumentContexts(exprId: exprId, context: <FreeCallLookup.Selected function=cfi />, args: args, origin: origin, expectedOrigin: expectedOrigin)
+            try self.recordFreeCallArgumentContexts(exprId: exprId, context: lookup, args: args, origin: origin, expectedOrigin: expectedOrigin)
             // A call template owns the type of the value it actually
             // passes, not the pre-context probe used to choose a
             // parameter context.  In particular `[Sq]` at a selected
@@ -3520,7 +3539,7 @@ impl Comp {
             // this loop left two incompatible facts for the same
             // value (raw Array[Sq] in CallResolution, boxed elements
             // in SemanticAggregate).
-            try self.recordParametricFreeCallWithRequest(exprId: exprId, callee: cfi, args: args, request: origin.request)
+            try self.recordParametricFreeCallWithRequest(exprId: exprId, callee: cfi, args: args, request: origin.request, operands: projected)
         } else {
             // Only an exhausted free-function frontier reaches this diagnostic
             // lookup. It cannot reject a selected value or select another callee.

@@ -311,7 +311,27 @@ pub impl Comp {
         return self.callableParameterTypeMatchRank(function: declaration, args: args, signatures: signatures, receiver: 0U64, initialValues: values)
     }
 
+}
 
+impl Comp {
+    inout fn matchFreeOperands(function: U64, args: ArgRange) -> Result[(rank: U64, operands: Optional[SelectedFreeOperands]), CompileDiagnostic] {
+        val declaration = self.arena.functionAt(index: function)
+        if !self.paramsLabelsOk(params: declaration.params, args: args) { return <Result.Ok value=(rank: 0U64, operands: <Optional.None />) /> }
+        val patterns = try self.freeParameterPatterns(function: function)
+        mut val values: Array[U64] = []
+        while values.count() < declaration.typeParams.count() { values.append(0U64) }
+        val matched = try self.matchCallableParameterPatterns(function: declaration, args: args, signatures: patterns.types, receiver: 0U64, initialValues: values, rigidPatternTerms: patterns.boundaries)
+        if matched.rank != 2U64 || patterns.boundaries.isNone() || patterns.boundaries.unwrap().pending.isNone() {
+            return <Result.Ok value=(rank: matched.rank, operands: <Optional.None />) />
+        }
+        val evidence = patterns.boundaries.unwrap().pending.unwrap().evidence
+        return <Result.Ok value=(rank: matched.rank, operands: <Optional.Some v=<SelectedFreeOperands arguments=matched.arguments proofs=evidence->clauses normalizations=evidence->normalizations /> />) />
+    }
+
+
+}
+
+pub impl Comp {
     // Method declarations carry the receiver's generic binders in their
     // parameter types.  Overload selection must compare after substituting the
     // concrete receiver (`Optional[I32].unwrapOr` has `fallback: I32`, not
@@ -965,7 +985,7 @@ impl Comp {
                             if self.callPatternHasUnboundBinder(signature: signature, expected: signature, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) {
                                 return <Result.Ok value=<Optional.None /> />
                             }
-                            match (try self.readPendingRequirementProjection(signature: pending.signature, recipe: projectionRecipe, arguments: values, assumptions: pending.assumptions, evidence: pending.evidence)) {
+                            match (try self.readPendingCallProjection(pending: pending, recipe: projectionRecipe, arguments: values)) {
                                 RequirementPatternProjectionRead.Resolved(term: val term, normalizations: _) => {
                                     if pending.evidence->blocked.contains(key: recipe) { pending.evidence->blocked[recipe] = false }
                                     return <Result.Ok value=<Optional.Some v=term /> />
@@ -1116,7 +1136,7 @@ impl Comp {
             }
             match (try self.incompleteArgumentCall(exprId: expression)) {
                 Optional.Some(v: val template) => {
-                    match (try self.prepareCallTemplateResult(kind: template.kind, expectedTerm: expected, receiverTerm: template.receiverTypeTerm, site: template.siteKey, offset: self.exprOffset(id: expression))) {
+                    match (try self.prepareCallTemplateResult(kind: template.kind, expectedTerm: expected, receiverTerm: template.receiverTypeTerm, site: template.siteKey, offset: self.exprOffset(id: expression), recordedIndex: <Optional.Some v=self.callTemplateIndex(siteKey: template.siteKey) />)) {
                         ContextualCallResultPreparation.Ready(result: val completion) => {
                             if !(try self.typesCompatible(expected: expected, inferred: completion.result.resultType)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
                             return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Matched /> }, needsContext: true, hasValue: true) />

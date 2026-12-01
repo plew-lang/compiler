@@ -1,0 +1,90 @@
+use @Std/Io only { print }
+
+trait Output { type Item type Tag type Other }
+struct Carrier[T] {}
+
+fn choose[V,U](source: V, item: V#Output.Item) -> Carrier[U] where V: Output[Tag=Bool] {
+    return <Carrier[U] />
+}
+
+fn caller[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val value: Carrier[Bool] = choose(source: source, item: 1I64)
+    print(46I64)
+}
+
+fn fixed[V](source: V, item: V#Output.Item) -> I64 where V: Output[Tag=Bool] {
+    return 46I64
+}
+
+fn reverse[V](source: V) where V: Output[Item=I64], V: Output[Tag=Bool] {
+    print(fixed(source: source, item: 47I64))
+}
+
+fn combined[V](source: V) where V: Output[Tag=Bool, Item=I64] {
+    print(fixed(source: source, item: 48I64))
+}
+
+fn forwardFixed[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    print(fixed(source: source, item: 49I64))
+}
+
+fn mix[V,U](source: V, fields: (a: V#Output.Item, b: V#Output.Other)) where V: Output[Item=U] {
+    print(47I64)
+}
+
+fn mixed[V](source: V, fields: (a: I64, b: V#Output.Other)) where V: Output[Item=I64] {
+    mix(source: source, fields: fields)
+}
+
+fn fromResult[V](item: V#Output.Item) -> Carrier[V] where V: Output[Tag=Bool] {
+    print(48I64)
+    return <Carrier[V] />
+}
+
+fn inferredReceiver[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val value: Carrier[V] = fromResult(item: 1I64)
+}
+
+trait Secondary { type Item }
+
+fn split[V,W](source: V, target: W, first: V#Output.Item, second: W#Secondary.Item) where V: Output[Item=I64], W: Secondary {
+    print(first)
+}
+
+fn splitCaller[V,W](source: V, target: W) where V: Output[Item=I64], W: Secondary[Item=Bool] {
+    split(source: source, target: target, first: 49I64, second: true)
+}
+
+trait ParentOutput { type Item }
+trait ChildOutput[Tag]: ParentOutput {}
+
+fn inherited[V,U](source: V, item: V#ChildOutput[U].Item, witness: U) where V: ChildOutput[U] {
+    print(50I64)
+}
+
+fn inheritedReverse[V,U](source: V, witness: U, item: V#ChildOutput[U].Item) where V: ChildOutput[U] {
+    print(51I64)
+}
+
+fn inheritedCaller[V](source: V, item: V#ChildOutput[Bool].Item) where V: ChildOutput[Bool] {
+    inherited(source: source, item: item, witness: true)
+    inheritedReverse(source: source, witness: true, item: item)
+}
+
+struct Concrete {}
+impl Concrete as Output { type Item = I64 type Tag = Bool type Other = Bool }
+impl Concrete as Secondary { type Item = Bool }
+impl Concrete as ParentOutput { type Item = I64 }
+impl Concrete as ChildOutput[Bool] {}
+
+fn main() {
+    val source = <Concrete />
+    caller(source: source)
+    reverse(source: source)
+    combined(source: source)
+    forwardFixed(source: source)
+    mixed(source: source, fields: (a: 1I64, b: true))
+    inferredReceiver(source: source)
+    splitCaller(source: source, target: source)
+    inheritedCaller(source: source, item: 1I64)
+}

@@ -178,8 +178,17 @@ impl SourceRecordingScope {
     }
 }
 
+// Only a projected parameter needs to carry evidence past free-call
+// ranking. The saved arguments are the successful trial's substitution.
+struct SelectedFreeOperands {
+    val arguments: Array[U64]
+    val proofs: Array[CallClauseProof]
+    val normalizations: Array[ProjectionNormalizationStep]
+}
+impl SelectedFreeOperands { factory }
+
 enum FreeFunctionSelection {
-    Selected(function: U64)
+    Selected(function: U64, operands: Optional[SelectedFreeOperands])
     DiagnosticCandidate(function: U64)
     NoCandidate
     AmbiguousVisibleDeclarations
@@ -747,12 +756,14 @@ struct RequirementPatternProofs {
     mut val projectionStatus: RequirementPatternProjectionStatus = <RequirementPatternProjectionStatus.Ready />
     mut val rejected: Bool = false
     mut val blocked: Dictionary[U64, Bool] = [:]
+    val projectionRootsOnly: Bool = false
+    mut val resolvedTerms: Dictionary[U64, U64] = [:]
 }
 impl RequirementPatternProofs { factory }
 
 enum CallableSignatureEvidence {
     Collect(assumptions: Array[DeclarationBoundRef], collected: MutableRef[RequirementPatternProofs])
-    Selected(proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep])
+    Selected(proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep], complete: Bool)
     Planned(plan: SelectedCallConstraints)
 }
 
@@ -769,17 +780,22 @@ struct SelectedStaticMemberMatch {
 }
 impl SelectedStaticMemberMatch { factory }
 
-struct PendingRequirementProjections {
-    val signature: RequirementSignatureRead
+enum CallPatternProjectionSource {
+    Requirement(signature: RequirementSignatureRead)
+    Free(function: U64)
+}
+
+struct PendingCallProjections {
+    val source: CallPatternProjectionSource
     val assumptions: Array[DeclarationBoundRef]
     val recipes: Dictionary[U64, U64]
     val evidence: MutableRef[RequirementPatternProofs]
 }
-impl PendingRequirementProjections { factory }
+impl PendingCallProjections { factory }
 
 struct CallPatternBoundaries {
     val fixed: Dictionary[U64, U64]
-    val pending: Optional[PendingRequirementProjections] = <Optional.None />
+    val pending: Optional[PendingCallProjections] = <Optional.None />
     val authored: Bool = false
     val parameterRecipes: Array[U64] = []
     val resultRecipe: U64 = 0U64
@@ -996,7 +1012,7 @@ struct LexicalValueBinding {
 impl LexicalValueBinding { factory }
 
 enum FreeCallLookup {
-    Selected(function: U64)
+    Selected(function: U64, operands: Optional[SelectedFreeOperands])
     DiagnosticCandidate(function: U64)
     NoCandidate
     CachedNonStatic

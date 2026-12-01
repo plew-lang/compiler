@@ -1,6 +1,6 @@
 ---
 id: com-crlm
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-01T12:11:52Z
@@ -63,3 +63,27 @@ Exact reproductions are in meta `tmp/met-y2ec-closure-review/known_projected_arg
 - Run the focused check, AOT and JIT controls with independent review and
   applicable performance gate. Changes to trait semantics and unrelated
   nested-argument inference in met-fp1z are excluded.
+
+## Implementation checkpoint
+
+Free-call ranking retains unresolved authored parameter occurrences with the
+candidate-local substitution. Projection-root evidence is separate from proof
+of the full where clause. A root waits until its own inputs are known, even if
+an inherited terminal projection no longer mentions some of them. Completed
+operands retain their exact proof and equation; fresh raw proposals do not
+borrow or publish evidence on a recorded site. Before the whole-call plan is
+complete, an operand without a receipt can still use the equality written in
+its own declaration. The final plan independently checks the whole clauses.
+
+The new run fixture covers split premises in both orders, the combined premise,
+a fixed result, a sibling binder in a record, a receiver fixed by the expected
+result, independent clauses with lexical and caller-derived outputs, and an
+inherited root whose argument is inferred from an operand in either position.
+Wrong operand type and conflicting lexical outputs are rejection controls.
+The initial operand candidate also rejected mixed independent clauses and the
+inherited root before the final argument was available. The fixes were checked
+against those original reproducers before adding both to the shared fixture.
+
+The focused check/AOT/JIT matrix passed on the candidate before the final raw
+guard and legacy rank preservation. The final revision still needs independent
+completion review and an immutable-input formal self-host result.
