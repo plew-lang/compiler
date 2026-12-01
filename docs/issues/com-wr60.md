@@ -1,6 +1,6 @@
 ---
 id: com-wr60
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-01T02:30:58Z
@@ -61,7 +61,7 @@ written Child term.
   retired source fallback. Compare the affected performance and obtain an
   independent review before closing.
 
-## Checkpoint and completion blocker
+## Implementation and verification
 
 On carrier `ef5fec439d0f`, `callable_layout_inherited_projection.pw`
 reproduces the refusal in declaration layout collection. The development
@@ -109,9 +109,7 @@ shows a diagnostic same-source increase from 91.74 s to 94.66 s with
 `clang -O0`; emitted LLVM differs only in embedded TypeTerm symbol IDs.
 After applying the cheap receiver-name filter before the trait check, the
 24-method/28-receiver stress still spends about 0.116 s in layout collection
-versus 0.057 s before matching and reading the slots. Keep this task open.
-Attribute the increase between receiver matching and signature interpretation,
-then measure again with a same-profile optimized candidate.
+versus 0.057 s before matching and reading the slots.
 
 Revision `12cb01aa` reached generation-3 fixed point at 8.330692 s. On the
 same source, the optimized `ac935348` and `12cb01aa` compilers measured
@@ -129,7 +127,7 @@ substitution and keep the existing layout walk. The new fixture passes in
 check, AOT and JIT; 18 projection controls pass with unchanged inputs.
 Independent source re-review confirmed both changes. The closed-slot stress
 shift is below 1 ms in the collector, so it does not explain or recover the
-larger regression. Keep the issue open while isolating per-receiver work.
+larger regression.
 
 Layout discovery now reads the append-only callable catalog by receiver name
 in registration order. The bucket only filters candidates; nominal identity,
@@ -138,6 +136,19 @@ as before. The diagnostic O0 check of the same compiler source takes
 65.98 → 65.33 s overall and 5.42 → 4.69 s in layout collection. The AOT
 comparison emits byte-identical LLVM. With 1,200 unrelated functions the
 synthetic collector takes 0.132 → 0.117 s; the low-collection control is
-flat overall. Five run fixtures pass AOT and JIT and all 18 projection
-controls pass after the indexing change. Confirm the optimized fixed point
-and timing on the committed source before closing.
+flat overall.
+
+Resolved in `5fd83f68`. The declaration frontend completes
+`admitAuthoredFunctionViews` before either the direct declaration scan or
+recursive generic member scan. Both consume the same authored slots. A
+registered Source projection with missing or substituted admission data fails
+at the reader; a projection without source ownership keeps the Raw path.
+
+Final optimized carrier validation passed with unchanged inputs and a
+generation-3 fixed point at 8.187278 s. Against `12cb01aa` on the same
+`5fd83f68` source, total time was 8.054 → 8.052 s and layout collection
+0.331 → 0.211 s. On that carrier, five AOT/JIT fixtures, all 18 projection
+controls, and all three native workset/Raw/receipt probes passed.
+Independent closure review confirmed that the evidence satisfies the
+layout admission boundary. The separate dependent receiver execution
+and whole-matrix refusals remain owned by com-3jtd and met-2yhf.
