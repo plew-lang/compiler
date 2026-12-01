@@ -314,7 +314,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn matchFreeOperands(function: U64, args: ArgRange) -> Result[(rank: U64, operands: Optional[SelectedFreeOperands]), CompileDiagnostic] {
+    inout fn matchFreeOperands(function: U64, args: ArgRange) -> Result[(rank: U64, operands: Optional[Ref[SelectedFreeOperands]]), CompileDiagnostic] {
         val declaration = self.arena.functionAt(index: function)
         if !self.paramsLabelsOk(params: declaration.params, args: args) { return <Result.Ok value=(rank: 0U64, operands: <Optional.None />) /> }
         val patterns = try self.freeParameterPatterns(function: function)
@@ -325,7 +325,7 @@ impl Comp {
             return <Result.Ok value=(rank: matched.rank, operands: <Optional.None />) />
         }
         val evidence = patterns.boundaries.unwrap().pending.unwrap().evidence
-        return <Result.Ok value=(rank: matched.rank, operands: <Optional.Some v=<SelectedFreeOperands arguments=matched.arguments proofs=evidence->clauses normalizations=evidence->normalizations /> />) />
+        return <Result.Ok value=(rank: matched.rank, operands: <Optional.Some v=<Ref value=<SelectedFreeOperands arguments=matched.arguments proofs=evidence->clauses normalizations=evidence->normalizations /> /> />) />
     }
 
 

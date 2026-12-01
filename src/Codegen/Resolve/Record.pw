@@ -916,13 +916,13 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[SelectedFreeOperands] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[Ref[SelectedFreeOperands]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
         try self.checkCallDeclarationKind(exprId: exprId, declaration: f)
         mut val calleeArgs: Array[U64] = []
         if operands.isSome() {
-            calleeArgs = operands.unwrap().arguments
+            calleeArgs = operands.unwrap()->arguments
         } else if f.typeParams.count() > 0U64 {
             calleeArgs = try self.inferRecordedFreeCallArgs(callee: callee, args: args)
         }
@@ -1837,7 +1837,7 @@ impl Comp {
             _ => <Optional.None />,
         }
         val parameterEnvironment = if projected.isSome() {
-            give <InstanceEnvironment params=self.copyFuncBinds(binds: cf.typeParams) args=projected.unwrap().arguments />
+            give <InstanceEnvironment params=self.copyFuncBinds(binds: cf.typeParams) args=projected.unwrap()->arguments />
         } else {
             give try self.freeCallParameterEnvironmentWithOrigin(callee: callee, args: args, inferenceOrigin: inferenceOrigin)
         }
@@ -1845,7 +1845,7 @@ impl Comp {
         val retainedParameters = if canSubstitute {
             val evidence = if projected.isSome() {
                 val retained = projected.unwrap()
-                give <Optional.Some v=<CallableSignatureEvidence.Selected proofs=retained.proofs normalizations=retained.normalizations complete=false /> />
+                give <Optional.Some v=<CallableSignatureEvidence.Selected proofs=retained->proofs normalizations=retained->normalizations complete=false /> />
             } else { give <Optional[CallableSignatureEvidence].None /> }
             give try self.readRetainedCallableTypes(function: callee, environment: parameterEnvironment, read: <CallableSignatureRead.SourceParameters />, evidence: evidence)
         } else { give <Optional.None /> }
@@ -3511,7 +3511,7 @@ impl Comp {
             Optional.None => {}
         }
         val lookup = try self.resolvedFreeFunctionCall(id: exprId, nameStart: callStart, nameLen: callLen, args: args)
-        mut val projected: Optional[SelectedFreeOperands] = <Optional.None />
+        mut val projected: Optional[Ref[SelectedFreeOperands]] = <Optional.None />
         cfi = match lookup {
             FreeCallLookup.Selected(function: val function, operands: val operands) => {
                 projected = operands

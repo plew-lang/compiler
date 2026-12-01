@@ -188,7 +188,7 @@ struct SelectedFreeOperands {
 impl SelectedFreeOperands { factory }
 
 enum FreeFunctionSelection {
-    Selected(function: U64, operands: Optional[SelectedFreeOperands])
+    Selected(function: U64, operands: Optional[Ref[SelectedFreeOperands]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     AmbiguousVisibleDeclarations
@@ -1012,7 +1012,7 @@ struct LexicalValueBinding {
 impl LexicalValueBinding { factory }
 
 enum FreeCallLookup {
-    Selected(function: U64, operands: Optional[SelectedFreeOperands])
+    Selected(function: U64, operands: Optional[Ref[SelectedFreeOperands]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     CachedNonStatic

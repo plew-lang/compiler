@@ -340,7 +340,7 @@ impl Comp {
         mut val firstLabel = self.arena.functionCount()
         mut val typeMatch = self.arena.functionCount()
         mut val typeMatch2 = self.arena.functionCount()
-        mut val operands: Optional[SelectedFreeOperands] = <Optional.None />
+        mut val operands: Optional[Ref[SelectedFreeOperands]] = <Optional.None />
         val candidates = self.visibleFreeFunctions(nameStart: nameStart, nameLen: nameLen)
         mut val i = 0U64
         while i < candidates.count() {

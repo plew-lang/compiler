@@ -1223,7 +1223,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, operands: Optional[SelectedFreeOperands] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, operands: Optional[Ref[SelectedFreeOperands]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         mut val receiverTerm = receiverTypeTerm
         if receiverTerm == 0U64 {
             match receiver { CallTemplateReceiver.Term(term: val term) | CallTemplateReceiver.Binding(term: val term, exprId: _) => { receiverTerm = term } _ => {} }
@@ -1237,7 +1237,7 @@ impl Comp {
             val prior: CallTemplate = self.callTemplateAt(index: index)
             if operands.isSome() {
                 val evidence = operands.unwrap()
-                if !(try self.recordSelectedCallableProofs(index: index, function: callee, proofs: evidence.proofs, normalizations: evidence.normalizations)) {
+                if !(try self.recordSelectedCallableProofs(index: index, function: callee, proofs: evidence->proofs, normalizations: evidence->normalizations)) {
                     return <Result.Err error=self.diagnosticAt(offset: siteKey.originStart, msg: "projected operands lost their callable selection", failureDomain: <FailureDomain.Internal />) />
                 }
             }
@@ -1257,7 +1257,7 @@ impl Comp {
         receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: receiverTerm)
         val initial = if operands.isSome() {
             val evidence = operands.unwrap()
-            give <Optional.Some v=<CallConstraintPlanState.SelectedCallable function=callee proofs=evidence.proofs normalizations=evidence.normalizations complete=false /> />
+            give <Optional.Some v=<CallConstraintPlanState.SelectedCallable function=callee proofs=evidence->proofs normalizations=evidence->normalizations complete=false /> />
         } else { give <Optional[CallConstraintPlanState].None /> }
         self.appendRecordedCallTemplate(template: <CallTemplate siteKey=siteKey kind=kind receiverTypeTerm=receiverTerm />, expression: exprId, authored: authored, initialConstraints: initial)
         return <Result.Ok value=() />
@@ -3675,7 +3675,7 @@ impl Comp {
         return []
     }
 
-    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, operands: Optional[SelectedFreeOperands] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, operands: Optional[Ref[SelectedFreeOperands]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val prior: SemanticExprType = self.constructionExpression(exprId: exprId)
         mut val contract = prior.invocation
         if callee < self.arena.functionCount() {

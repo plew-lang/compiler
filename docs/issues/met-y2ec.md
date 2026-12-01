@@ -594,3 +594,15 @@ pairs were slower, four faster, and generated LLVM matched throughout.
 The remaining difference is small and variable across runs. A single
 matched-build diagnostic trial now bounds the wider return-layout
 hypothesis without modifying the published compiler.
+
+The retained operand receipt is shared as an immutable reference. A
+plain candidate carries an empty optional of the compact type, and a
+rank-2 projected candidate snapshots its own values once. No mutable
+candidate state escapes and canonical call storage keeps the same
+evidence. The trial matched the previous ThinLTO build on the final
+LLVM for frozen `b7be8323`; its median of eight paired differences
+was -45.5 ms (six faster pairs). A 2,400-call projected-input control
+had median paired difference -0.94 ms, within run-to-run spread, with
+identical LLVM. Independent source review also verified the rare-path
+allocation and evidence lifetime. The unchanged accepted/rejected
+matrix and the Raw/provenance controls cover that path.
