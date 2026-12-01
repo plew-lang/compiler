@@ -1436,6 +1436,7 @@ impl Comp {
                         val result = try self.selectedRequirementResultProposal(signature: signature, arguments: methodArguments, environment: environment, owner: self.cur.checkFn, selectedProofs: retainedPatternProofs)
                         selectedResult = result.term
                         retainedPatternProofs = result.proofs
+                        retainedRequirementEquations = result.normalizations
                     }
                 }
             }
@@ -2180,7 +2181,7 @@ impl Comp {
         if function.signatureBounds.len == 0U64 {
             return <Result.Ok value=<ContextualCallResultPreparation.Ready result=<ContextualCallResult arguments=completed result=<RetainedCallableTypes parameterTypes=[] resultType=result.term /> /> /> />
         }
-        val evidence = <MutableRef value=<RequirementPatternProofs clauses=result.proofs /> />
+        val evidence = <MutableRef value=<RequirementPatternProofs clauses=result.proofs normalizations=result.normalizations /> />
         val assumptions = try self.requirementPatternAssumptions(owner: owner)
         match (try self.completeRequirementProposalConstraints(signature: signature, environment: environment, assumptions: assumptions, collected: evidence)) {
             Optional.Some(v: val refusal) => { return <Result.Ok value=<ContextualCallResultPreparation.Refused refusal=refusal /> /> }
@@ -2230,7 +2231,7 @@ impl Comp {
                 val selectedReceiver = self.selectedCallableReceiver(function: function, receiver: receiver, receiverTerm: receiverTerm, params: self.copyFuncBinds(binds: function.typeParams), typeArgs: completed)
                 val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: selectedReceiver, typeArgs: completed, proof: proof)
                 val canPrepare = !provided || environment.receiverRef != 0U64
-                if trial.unwrap().deferred || (canPrepare && (provided || self.sourceDeclarationCallBoundIndices(functionIndex: callee).count() != 0U64)) {
+                if trial.unwrap().deferred || (canPrepare && (provided || self.sourceDeclarationHasCallBounds(functionIndex: callee))) {
                     return self.prepareCallableResultWithProofs(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, deferred: trial.unwrap().deferred, directReceiver: receiverTerm)
                 }
                 val result = if provided {

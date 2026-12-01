@@ -2213,6 +2213,8 @@ pub struct SelectedCallConstraints {
     pub val proofs: Array[U64]
     pub val normalizations: Array[ProjectionNormalizationStep] = []
     pub val replayCallableBounds: Bool = false
+    // When needed, one slot per clause for its alternate projection premise.
+    pub val projectionProofs: Array[U64] = []
 }
 pub impl SelectedCallConstraints { factory }
 

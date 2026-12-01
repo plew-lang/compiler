@@ -27,8 +27,7 @@ trait Output { type Item type Tag }
 trait Runner {
     fn project[T](source: T, item: T#Output.Item) -> I64 where T: Output[Tag=Bool]
 }
-fn caller[R,T](receiver: R, source: T)
-    where R: Runner, T: Output[Tag=Bool], T: Output[Item=I64] {
+fn caller[R,T](receiver: R, source: T) where R: Runner, T: Output[Tag=Bool], T: Output[Item=I64] {
     val value: I64 = receiver.project(source: source, item: 1I64)
 }
 fn main() {}
@@ -53,3 +52,8 @@ on contextual result completion. Reproducers are in meta
   native execution and JIT, then obtain independent review.
 - Do not change conformance selection, introduce new bound syntax, or let
   ordinary operand checking recover meaning via unrelated ambient lookup.
+
+The later diagnostic candidate still reproduces the rejection. Reversing
+the two split premises, with the same projected operand and no contextual
+result inference, succeeds on both the pre-repair and revised candidates.
+Keep both orders as controls for the operand repair.

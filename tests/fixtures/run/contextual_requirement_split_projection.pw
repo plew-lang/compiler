@@ -1,0 +1,25 @@
+use @Std/Io only { print }
+
+trait Output { type Item type Tag }
+trait Ready {}
+struct Allowed {}
+impl Allowed as Ready {}
+struct Carrier[T] {}
+trait Runner {
+    fn project[T,U](source: T) -> (value: Carrier[U], item: Carrier[T#Output.Item]) where T: Output[Tag=Bool], T#Output.Item: Ready, U: Ready
+}
+fn caller[R,T](receiver: R, source: T) where R: Runner, T: Output[Tag=Bool], T: Output[Item=Allowed] {
+    val value: (value: Carrier[Allowed], item: Carrier[Allowed]) = receiver.project(source: source)
+}
+struct Reporter {}
+impl Reporter as Runner {
+    fn project[T,U](source: T) -> (value: Carrier[U], item: Carrier[T#Output.Item]) where T: Output[Tag=Bool], T#Output.Item: Ready, U: Ready {
+        print(42I64)
+        return (value: <Carrier[U] />, item: <Carrier[T#Output.Item] />)
+    }
+}
+struct Concrete {}
+impl Concrete as Output { type Item = Allowed type Tag = Bool }
+fn main() {
+    caller(receiver: <Reporter />, source: <Concrete />)
+}

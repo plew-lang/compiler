@@ -92,6 +92,19 @@ impl Comp {
         return true
     }
 
+    fn plannedCallProjectionProof(plan: SelectedCallConstraints, position: U64, offset: U64) -> Result[Optional[StaticConformanceProof], CompileDiagnostic] {
+        if plan.projectionProofs.count() == 0U64 { return <Result.Ok value=<Optional.None /> /> }
+        if plan.projectionProofs.count() != plan.proofs.count() || position >= plan.projectionProofs.count() {
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected call has a misaligned alternate projection list", failureDomain: <FailureDomain.Internal />) />
+        }
+        val alternative = plan.projectionProofs[position]
+        if alternative == 0U64 { return <Result.Ok value=<Optional.None /> /> }
+        if !self.arena.hasStaticConformanceProof(id: alternative) {
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected call has invalid alternate projection evidence", failureDomain: <FailureDomain.Internal />) />
+        }
+        return <Result.Ok value=<Optional.Some v=self.thawStaticConformanceProof(id: alternative) /> />
+    }
+
     inout fn selectedRequirementCallProofs(site: CallSiteKey, scope: U64) -> Result[Array[CallClauseProof], CompileDiagnostic] {
         val index = self.callTemplateIndex(siteKey: site)
         val state = self.sourceOperationConstraints(index: index)
@@ -115,7 +128,8 @@ impl Comp {
         mut val proofs: Array[CallClauseProof] = []
         for position in 0U64..<count {
             val clause = self.rawRequirementPremises[first + position].sourceClause
-            proofs.append(<CallClauseProof clause=clause bound=plan.bounds[position] proof=self.thawStaticConformanceProof(id: plan.proofs[position]) />)
+            val projection = try self.plannedCallProjectionProof(plan: plan, position: position, offset: site.originStart)
+            proofs.append(<CallClauseProof clause=clause bound=plan.bounds[position] proof=self.thawStaticConformanceProof(id: plan.proofs[position]) projectionProof=projection />)
         }
         return <Result.Ok value=proofs />
     }

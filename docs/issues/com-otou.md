@@ -83,3 +83,20 @@ without contextual result completion and belongs to the enclosing
 projection-members task. Its split-premise input fails on the prior
 adopted compiler and on this candidate. The contextual repair stays open
 until final independent review and formal self-host complete.
+
+### Frozen projection evidence
+
+Independent review of `12370bf4` found that the plan kept the proof
+of the full clause and dropped the distinct projection proof. The
+requirement result reader also discarded its normalization equations.
+`contextual_requirement_split_projection.pw` uses two compatible lexical
+premises for one trait instance, one proving `Tag` and the other proving
+`Item`. The result's projection is also used as the subject of a later
+where clause. Its only operand is an ordinary `T`, which isolates this case
+from com-ssla. The previous candidate rejects it with a missing required
+projection equation. The revised candidate retains both authorities and
+the result equations through plan admission, and verifies a replacement
+projection proof's scope and equivalence. The accepted fixture prints
+42 through both native execution and JIT. The formal run for the
+superseded revision (`20261201T104111-self-host-7d473b`) was
+deliberately interrupted with its inputs unchanged.
