@@ -1,0 +1,15 @@
+trait Carrier { type Output }
+struct Plain[T] { val value: T }
+struct Projected[T] { val value: T }
+struct Holder[T] { val value: T }
+
+impl[T] Holder[T] as Carrier { type Output = Projected[T] }
+impl[Element] Holder[Element] {
+    fn layout(value: Plain[Element]) -> Holder[Element]#Carrier.Output {
+        return <Projected value=value.value />
+    }
+}
+
+fn request(value: Holder[Bool]) {}
+fn scalar(value: Bool) {}
+fn main() {}

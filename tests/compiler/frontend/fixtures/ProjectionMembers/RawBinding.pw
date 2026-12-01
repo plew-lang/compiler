@@ -1,0 +1,10 @@
+trait Carrier[T] { type Value }
+struct Number {}
+struct Other {}
+impl Number as Carrier[Bool] { type Value = I64 }
+
+fn exact(value: Number#Carrier[Bool].Value) {}
+fn other(value: Other) {}
+fn scalar(value: I64) {}
+
+fn main() {}

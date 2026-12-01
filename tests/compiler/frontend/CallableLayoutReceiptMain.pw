@@ -1,0 +1,32 @@
+// Append to a frozen copy of src/Frontend.pw, in the owning module.
+fn expectLayoutReceiptFailure(compiler: inout Comp, function: U64, message: String) {
+    match compiler.collectCallableLayoutTypes(function: function, environment: <InstanceEnvironment />) {
+        Result.Ok(value: _) => { panic("callable layout accepted a broken authored receipt") }
+        Result.Err(error: val diagnostic) => {
+            match diagnostic.failureDomain() {
+                FailureDomain.Internal => {}
+                _ => { panic("callable layout classified a broken receipt as source input") }
+            }
+            if diagnostic.message() != message { panic("unexpected layout diagnostic: " + diagnostic.message()) }
+        }
+    }
+}
+
+fn main() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/RawBinding.pw" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "exact").nameId)
+    val foreign = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "scalar").nameId)
+    val saved = compiler.authoredSignatureViews.get(key: function).unwrap()
+    val foreignSlot = compiler.sourceTypeUses.signatureFor(function: foreign).unwrap().parameters[0U64]
+    compiler.collectCallableLayoutTypes(function: function, environment: <InstanceEnvironment />).unwrap()
+    compiler.authoredSignatureViews.remove(key: function)
+    expectLayoutReceiptFailure(compiler: inout compiler, function: function, message: "authored signature has no admitted trait views")
+    val source = saved.signature
+    val substituted = <AuthoredFunctionSignature function=function scope=source.scope parameters=[foreignSlot] result=source.result declarationUses=source.declarationUses />
+    compiler.authoredSignatureViews[function] = <AuthoredSignatureViews signature=substituted proofs=saved.proofs />
+    expectLayoutReceiptFailure(compiler: inout compiler, function: function, message: "authored signature has a foreign slot occurrence")
+    compiler.authoredSignatureViews[function] = saved
+    compiler.collectCallableLayoutTypes(function: function, environment: <InstanceEnvironment />).unwrap()
+}

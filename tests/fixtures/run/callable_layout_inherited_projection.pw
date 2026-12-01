@@ -6,6 +6,14 @@ struct Leaf {}
 impl Leaf as Parent { type Output = I64 }
 impl Leaf as Child {}
 
+trait Hosted {}
+pub impl Hosted {
+    // The materialized method retains the provided declaration's signature.
+    fn keepLeaf(value: Leaf#Child.Output) -> I64 { return value }
+}
+struct ConcreteHost {}
+impl ConcreteHost as Hosted {}
+
 struct Holder[T] { val value: T }
 impl[T] Holder[T] as Parent { type Output = T }
 impl[T] Holder[T] as Child {}

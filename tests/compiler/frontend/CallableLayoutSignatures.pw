@@ -1,0 +1,31 @@
+use @Std/Core only { assert }
+use @Std/Io only { print }
+use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use ../../../src/SourceAccess only { SourceAccess }
+
+fn checkLayout(compiler: inout Comp, name: String, argument: U64) {
+    val key = compiler.internBytes(s: name)
+    val index = compiler.arena.firstGenericStructNamed(nameId: key.nameId)
+    assert(index < compiler.arena.structCount())
+    for position in 0U64..<compiler.monoWork.genericLayoutCount() {
+        val reference = compiler.monoWork.genericLayoutAt(index: position)
+        val layout = compiler.arena.typeAt(index: reference)
+        if compiler.structIndexForType(ref: reference) == index && layout.args.count() == 1U64 && compiler.typeRefEq(a: layout.args[0U64], b: argument) {
+            return
+        }
+    }
+    panic("missing callable layout " + name)
+}
+
+fn main() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/CallableLayout.pw" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "scalar").nameId)
+    assert(function < compiler.arena.functionCount())
+    val declaration = compiler.arena.functionAt(index: function)
+    val argument = compiler.funcParamAt(params: declaration.params, index: 0U64).ty
+    checkLayout(compiler: inout compiler, name: "Plain", argument: argument)
+    checkLayout(compiler: inout compiler, name: "Projected", argument: argument)
+    print("callable layout signatures verified")
+}

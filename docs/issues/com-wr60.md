@@ -82,18 +82,32 @@ matrix including that ordinary function passes 18/18 with unchanged inputs.
 retain the downstream non-Source refusal for Raw input; verify that refusal
 directly through its owning boundary as part of this task.
 
-Independent source review also found that presence of a saved signature
-alone does not validate the requested parameter/result slot. The collector
-still needs a strict authored-slot read, with failure for missing or foreign
-occurrences and Raw/synthetic behavior only for rows without authored roots.
-For generic method layout, the review found that the current reader receives
-the instantiated receiver without the implementation binder substitution.
-Add a projected layout-bearing output and a plain slot that uses the impl
-binder, and verify the actual collector workset as well as program output.
-For example, a method declared only by `impl Holder[Bool]` returning
-`Leaf#Child.Output` is incorrectly read while collecting `Holder[I64]`.
-The admission-order-only candidate accepts the program; `223654095e39`
-instead reports `method signature has a foreign selected receiver`.
-Apply the collector's method receiver pattern before opening the signature,
-and reuse its substitution for both parameter and result slots.
-Formal self-host performance of the development candidate is pending.
+The collector now matches the method receiver pattern before reading any
+slots. Parameters and results share the selected impl-binder substitution.
+Authored projection slots validate exact occurrences and read admitted roots;
+the physical walk consumes the resulting term and defers open projections
+while collecting independent concrete children. Raw rows retain the legacy
+resolver; a provided placement reads its source declaration's slot.
+
+`callable_layout_specialized_receiver` failed on `223654095e39` and now
+executes in AOT/JIT. The inherited callable control includes an unused provided
+placement, which failed when the reader used the placement's function ID.
+`CallableLayoutSignatures` observes both the plain parameter and projected
+result in the actual workset of an unused generic method.
+`CallableLayoutReceiptMain` rejects missing or substituted receipts at the
+collector and succeeds after restoration. `RawProjectionBinding` passed the
+two Unclassified negatives and its exact positive directly in the raw resolver.
+The dependent receiver fixture `inherent_receiver_projection_argument_binder`
+rejects after layout collection with the same error before and after this
+change; the matching and selected-execution path is tracked by [com-3jtd](com-3jtd.md).
+
+Independent review confirmed the repaired source/Raw distinction, provided
+owner, and handling of open children. [Timing evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/callable-layout-checkpoint.json)
+shows a diagnostic same-source increase from 91.74 s to 94.66 s with
+`clang -O0`; emitted LLVM differs only in embedded TypeTerm symbol IDs.
+After applying the cheap receiver-name filter before the trait check, the
+24-method/28-receiver stress still spends about 0.116 s in layout collection
+versus 0.057 s before matching and reading the slots. Keep this task open.
+Attribute the increase between receiver matching and signature interpretation,
+then measure again with a same-profile optimized candidate. No formal self-host
+median has been obtained for this revision.

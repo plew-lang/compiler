@@ -1,0 +1,38 @@
+use @Std/Core only { assert }
+use @Std/Io only { print }
+use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use ../../../src/SourceAccess only { SourceAccess }
+use ../../../src/Diag only { FailureDomain }
+
+fn parameterTerm(compiler: inout Comp, name: String) -> U64 {
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: name).nameId)
+    assert(function < compiler.arena.functionCount())
+    val declaration = compiler.arena.functionAt(index: function)
+    return compiler.funcParamAt(params: declaration.params, index: 0U64).ty
+}
+
+fn main() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/RawBinding.pw" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val exact = parameterTerm(compiler: inout compiler, name: "exact")
+    val other = parameterTerm(compiler: inout compiler, name: "other")
+    val scalar = parameterTerm(compiler: inout compiler, name: "scalar")
+    val projection = compiler.arena.typeAt(index: exact)
+    assert(compiler.typeRefEq(a: compiler.resolveAssocProjection(tyRef: exact).unwrap(), b: scalar))
+    val unrelated = compiler.rebuildProjectionTerm(source: projection.projectionRebuildSource(), receiver: other, traitArgs: projection.assocTraitArgs)
+    val wrongInstance = compiler.rebuildProjectionTerm(source: projection.projectionRebuildSource(), receiver: projection.projectionReceiver, traitArgs: [scalar])
+    for invalid in [unrelated, wrongInstance] {
+        match compiler.resolveAssocProjection(tyRef: invalid) {
+            Result.Ok(value: _) => { panic("Raw resolver accepted a foreign conformance") }
+            Result.Err(error: val diagnostic) => {
+                match diagnostic.failureDomain() {
+                    FailureDomain.Unclassified => {}
+                    _ => { panic("Raw resolver changed the failure domain") }
+                }
+                assert(diagnostic.message() == "associated-type projection names an associated type that is not bound by the selected conformance (spec/08)")
+            }
+        }
+    }
+    print("raw projection bindings verified")
+}

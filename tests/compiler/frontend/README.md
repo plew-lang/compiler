@@ -31,6 +31,22 @@ Use the manual procedure below: require exit0, empty runtime stderr and exact
 `TypeHeadResolution.out`. It does not establish source-wide conformance or
 replace the ordinary generic/associated-type language controls.
 
+`RawProjectionBinding.pw` loads a valid conformance, then directly invokes
+`Comp.resolveAssocProjection` with an unrelated receiver and a wrong trait
+instance. It checks the existing Unclassified diagnostic and an exact positive
+control. Use the manual native procedure and compare `RawProjectionBinding.out`.
+
+`CallableLayoutSignatures.pw` stops after declaration admission and observes
+the actual layout workset. It checks both the plain parameter and projected
+result from an unused generic method with a distinct implementation binder.
+Use the same procedure and compare `CallableLayoutSignatures.out`.
+
+`CallableLayoutReceiptMain.pw` appends to a frozen `src/Frontend.pw` and
+invokes the layout collector after dropping its saved signature or replacing
+the requested parameter occurrence. It requires Internal diagnostics and a
+successful retry after restoration. Use the native scratch procedure and
+require exit zero with empty stdout and stderr.
+
 `TypeGroundHead.pw` directly checks `Comp.tyRefIsGround` head-only returns,
 nominal canonical closedness and recursive ordinary/record/associated/view
 children, plus deferred and failed projections. Its synthetic declaration

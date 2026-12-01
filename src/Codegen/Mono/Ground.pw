@@ -1360,13 +1360,20 @@ pub impl Comp {
     }
 
     inout fn scanType(ref: U64) -> Result[(), CompileDiagnostic] {
+        return self.scanLayoutType(ref: ref, admitted: false)
+    }
+
+}
+
+impl Comp {
+    inout fn scanLayoutType(ref: U64, admitted: Bool) -> Result[(), CompileDiagnostic] {
         if ref >= self.arena.typeCount() {
             return <Result.Ok value=() />
         }
         // resolve any active env (a generic struct's field `Array[T]` -> `Array[I64]`)
         // so the grounded instantiation, not the template, is what gets registered.
         // (Shadows the parameter; the public label stays `ref` for all callers.)
-        val ref: U64 = (try self.groundTypeRef(ref: ref))
+        val ref = if admitted { give ref } else { give try self.groundTypeRef(ref: ref) }
         if ref >= self.arena.typeCount() {
             return <Result.Ok value=() />
         }
@@ -1376,8 +1383,14 @@ pub impl Comp {
         if t.assocNameId != 0U64 { return <Result.Ok value=() /> }
         mut val i: U64 = 0
         while i < t.args.count() {
-            try self.scanType(ref: t.args[i])
+            try self.scanLayoutType(ref: t.args[i], admitted: admitted)
             i += 1
+        }
+        if admitted && !self.arena.typeIsClosed(ref: ref) {
+            // An open callable layout can still contain independent concrete
+            // children. Its own physical layout waits for selection.
+            for field in t.recordFieldTerms { try self.scanLayoutType(ref: field, admitted: true) }
+            return <Result.Ok value=() />
         }
         // an `Array[E]` reached via a type argument (e.g. inside `Box[Array[I32]]`)
         // still needs its `PlewArray_E` runtime emitted — register the element.
@@ -1405,7 +1418,7 @@ pub impl Comp {
         if t.isRecord {
             mut val field: U64 = 0U64
             while field < t.recordFieldTerms.count() {
-                try self.scanType(ref: t.recordFieldTerms[field])
+                try self.scanLayoutType(ref: t.recordFieldTerms[field], admitted: admitted)
                 field += 1U64
             }
             try self.collectRecordLayout(ref: ref)
@@ -1455,6 +1468,9 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
+}
+
+pub impl Comp {
     inout fn scanGenInstFields(instRef: U64) -> Result[(), CompileDiagnostic] {
         val structIndex = self.structIndexForType(ref: instRef)
         if structIndex >= self.arena.structCount() { return <Result.Ok value=() /> }
@@ -1495,12 +1511,23 @@ pub impl Comp {
         mut val methodEnvironmentReady = false
         while index < self.arena.functionCount() {
             val method = self.arena.functionAt(index: index)
-            if method.hasRecv && !method.isProvided && !self.methodRecvIsTrait(f: method) && method.recvId == declaration.nameId && self.receiverDeclarationMatches(f: method, receiverRef: instRef) {
+            if method.hasRecv && method.recvId == declaration.nameId && !method.isProvided && !self.methodRecvIsTrait(f: method) && self.receiverDeclarationMatches(f: method, receiverRef: instRef) {
+                val selected = try self.methodReceiverEnvironment(f: method, instRef: instRef)
+                if selected.conformIdx == 0U64 {
+                    // A dependent receiver without a structural match needs
+                    // the selected execution proof, not a layout-time lookup.
+                    index += 1U64
+                    continue
+                }
                 if !methodEnvironmentReady {
                     try self.setSelfItemEnv(recvInstRef: instRef)
                     methodEnvironmentReady = true
                 }
-                try self.collectCallableLayoutTypes(function: index, receiver: instRef)
+                val parameters = self.copyFuncBinds(binds: method.typeParams)
+                val arguments: Array[U64] = if parameters.count() == 0U64 { give [] } else {
+                    give try self.receiverCallableArguments(f: method, receiverRef: instRef, receiverMatch: selected)
+                }
+                try self.collectCallableLayoutTypes(function: index, environment: <InstanceEnvironment params=parameters args=arguments receiverRef=instRef />)
             }
             index += 1U64
         }
@@ -1555,7 +1582,7 @@ pub impl Comp {
                 } else {
                     self.clearSelfItemEnv()
                 }
-                try self.collectCallableLayoutTypes(function: fi, receiver: receiver)
+                try self.collectCallableLayoutTypes(function: fi, environment: <InstanceEnvironment receiverRef=receiver />)
                 self.clearSelfItemEnv()
             }
             }
@@ -1597,52 +1624,94 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
+}
+
+impl Comp {
     // Layout discovery follows the same admitted callable roots as source
     // checking. Raw and synthetic rows without authored slots keep their own
     // terms; a source selector is not an owner to resolve again.
-    inout fn collectCallableLayoutTypes(function: U64, receiver: U64) -> Result[(), CompileDiagnostic] {
+    inout fn collectCallableLayoutTypes(function: U64, environment: InstanceEnvironment) -> Result[(), CompileDiagnostic] {
         val declaration = self.arena.functionAt(index: function)
-        mut val signatureReceiver = receiver
-        mut val checked = false
+        // Keep method-local binders open. The admitted recipe reader interprets
+        // zero arguments as open; the structural raw substitution uses the
+        // same selected bindings with those slots filtered out.
+        val known = if environment.args.count() != 0U64 && !self.fnArgsAllResolved(args: environment.args) {
+            give try self.knownMethodSignatureEnvironment(f: declaration, environment: environment)
+        } else { give environment }
         if declaration.hasRet {
-            val result = if self.arena.typeContainsAssociatedProjection(ref: declaration.retTy) {
-                try self.requireCallableLayoutSignature(function: function)
-                checked = true
-                if signatureReceiver == 0U64 && declaration.recvLen != 0U64 {
-                    signatureReceiver = self.parametricSelfRef(f: declaration)
-                }
-                give try self.lexicalCallableResultType(function: function, receiver: <Optional.Some v=signatureReceiver />)
-            } else { give declaration.retTy }
-            try self.scanType(ref: result)
+            try self.collectCallableLayoutType(function: function, slot: <SourceSignatureSlot.Result />, ref: declaration.retTy, environment: environment, known: known)
         }
         for index in 0U64..<declaration.params.count() {
             val parameter = self.funcParamAt(params: declaration.params, index: index)
-            mut val term = parameter.ty
-            if self.arena.typeContainsAssociatedProjection(ref: term) {
-                if !checked {
-                    try self.requireCallableLayoutSignature(function: function)
-                    checked = true
+            try self.collectCallableLayoutType(function: function, slot: <SourceSignatureSlot.Parameter index=index />, ref: parameter.ty, environment: environment, known: known)
+        }
+        return <Result.Ok value=() />
+    }
+
+    inout fn collectCallableLayoutType(function: U64, slot: SourceSignatureSlot, ref: U64, environment: InstanceEnvironment, known: InstanceEnvironment) -> Result[(), CompileDiagnostic] {
+        if self.arena.typeContainsAssociatedProjection(ref: ref) {
+            match self.sourceTypeUses.signatureFor(function: function) {
+                Optional.Some(v: val signature) => {
+                    val term = try self.readCallableLayoutSlot(signature: signature, slot: slot, ref: ref, environment: environment)
+                    return self.scanLayoutType(ref: term, admitted: true)
                 }
-                if signatureReceiver == 0U64 && declaration.recvLen != 0U64 {
-                    signatureReceiver = self.parametricSelfRef(f: declaration)
-                }
-                val retained = try self.lexicalBodyParameterType(function: function, index: index, ref: term, receiver: signatureReceiver)
-                term = retained.unwrapOr(fallback: term)
+                Optional.None => {}
             }
-            try self.scanType(ref: term)
+            val declaration = self.arena.functionAt(index: function)
+            if declaration.isProvided {
+                // A placement carries no independent authored signature.
+                // Read the original declaration without instantiating the
+                // provided body's as-yet unselected proof.
+                val retained = try self.lexicalBodySignatureType(function: function, slot: slot, ref: ref, receiver: environment.receiverRef)
+                if retained.isNone() { return <Result.Err error=self.diagnosticAt(offset: declaration.defOffset, msg: "provided callable layout lost its authored slot", failureDomain: <FailureDomain.Internal />) /> }
+                return self.scanLayoutType(ref: retained.unwrap(), admitted: true)
+            }
         }
-        return <Result.Ok value=() />
+        if known.params.count() == 0U64 { return self.scanType(ref: ref) }
+        return self.scanType(ref: self.groundTermInEnvironment(ref: ref, params: known.params, values: known.args, selfRef: known.receiverRef))
     }
 
-    inout fn requireCallableLayoutSignature(function: U64) -> Result[(), CompileDiagnostic] {
+    inout fn readCallableLayoutSlot(signature: AuthoredFunctionSignature, slot: SourceSignatureSlot, ref: U64, environment: InstanceEnvironment) -> Result[U64, CompileDiagnostic] {
+        val function = signature.function
         val declaration = self.arena.functionAt(index: function)
-        val owner = if declaration.isProvided { give try self.semanticBodyOwner(fnIdx: function) } else { give function }
-        if self.sourceTypeUses.signatureFor(function: owner).isSome() && !self.authoredSignatureViews.contains(key: owner) {
-            return <Result.Err error=self.diagnosticAt(offset: declaration.defOffset, msg: "callable layout requires an admitted authored signature", failureDomain: <FailureDomain.Internal />) />
+        val receiver = if environment.receiverRef == 0U64 && declaration.recvLen != 0U64 {
+            give self.parametricSelfRef(f: declaration)
+        } else { give environment.receiverRef }
+        val selected = <InstanceEnvironment params=environment.params args=environment.args receiverRef=receiver />
+        val context = if declaration.typeParams.count() == 0U64 { give <SignatureRecipeContext.Concrete /> } else { give <SignatureRecipeContext.Declaration /> }
+        match slot {
+            SourceSignatureSlot.Result => {
+                if declaration.isFactory {
+                    if signature.factoryError == 0U64 {
+                        return <Result.Err error=self.diagnosticAt(offset: declaration.defOffset, msg: "projected factory layout lost its authored error slot", failureDomain: <FailureDomain.Internal />) />
+                    }
+                    val result = self.arena.typeTermAt(index: ref)
+                    if result.args.len != 2U64 { return <Result.Err error=self.diagnosticAt(offset: declaration.defOffset, msg: "factory layout result lost its error type", failureDomain: <FailureDomain.Internal />) /> }
+                    val error = try self.readExactCallableLayoutSlot(signature: signature, slot: <SourceSignatureSlot.FactoryError />, occurrence: signature.factoryError, ref: self.typeTermRefChildRef(ref: ref, index: 1U64), environment: selected, context: context)
+                    val subject = self.groundTermInEnvironment(ref: self.typeTermRefChildRef(ref: ref, index: 0U64), params: selected.params, values: selected.args, selfRef: receiver)
+                    return <Result.Ok value=self.rebuildTypeTermChildren(ref: ref, children: [subject, error]) />
+                }
+                return self.readExactCallableLayoutSlot(signature: signature, slot: slot, occurrence: signature.result, ref: ref, environment: selected, context: context)
+            }
+            SourceSignatureSlot.Parameter(index: val index) => {
+                val occurrence = if index < signature.parameters.count() { give signature.parameters[index] } else { give 0U64 }
+                return self.readExactCallableLayoutSlot(signature: signature, slot: slot, occurrence: occurrence, ref: ref, environment: selected, context: context)
+            }
+            _ => { return <Result.Err error=self.diagnosticAt(offset: declaration.defOffset, msg: "invalid callable layout signature slot", failureDomain: <FailureDomain.Internal />) /> }
         }
-        return <Result.Ok value=() />
     }
 
+    inout fn readExactCallableLayoutSlot(signature: AuthoredFunctionSignature, slot: SourceSignatureSlot, occurrence: U64, ref: U64, environment: InstanceEnvironment, context: SignatureRecipeContext) -> Result[U64, CompileDiagnostic] {
+        if occurrence == 0U64 { return <Result.Err error=self.diagnosticAt(offset: self.arena.functionAt(index: signature.function).defOffset, msg: "callable layout signature slot has no authored occurrence", failureDomain: <FailureDomain.Internal />) /> }
+        val source = try self.authoredSignatureOccurrence(signature: signature, id: occurrence)
+        if !self.typeRefEq(a: source.term, b: ref) { return <Result.Err error=self.diagnosticAt(offset: source.site, msg: "callable layout signature has a foreign slot type", failureDomain: <FailureDomain.Internal />) /> }
+        val roots = try self.readAdmittedSignatureRoots(source: signature, slots: [slot], environment: environment, context: context)
+        return <Result.Ok value=roots.terms[0U64] />
+    }
+
+}
+
+pub impl Comp {
     // Generation is an independent pipeline and retains its whole-input scan.
     // Ordinary compilation registers these types during lexical body recording.
     inout fn collectGenerationBodyTypes() -> Result[(), CompileDiagnostic] {

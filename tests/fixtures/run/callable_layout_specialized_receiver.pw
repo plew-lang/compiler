@@ -1,0 +1,17 @@
+use @Std/Core only { assert }
+
+trait Carrier { type Output }
+struct Leaf {}
+impl Leaf as Carrier { type Output = I64 }
+
+struct Holder[T] { val value: T }
+
+impl Holder[Bool] {
+    // Collecting Holder[I64] must not read this receiver's signature.
+    fn read() -> Leaf#Carrier.Output { return 42I64 }
+}
+
+fn main() {
+    val holder: Holder[I64] = <Holder[I64] value=0I64 />
+    assert(holder.value == 0I64)
+}
