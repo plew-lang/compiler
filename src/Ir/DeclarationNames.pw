@@ -147,6 +147,16 @@ pub impl Arena {
             self.functionNameNext[tail - 1U64] = entry
         }
         self.functionNameTails[declaration.nameId] = entry
+        self.receiverLayoutMethodNext.append(0U64)
+        if declaration.hasRecv && !declaration.isProvided {
+            val bounds = self.receiverLayoutMethodBounds.getOr(key: declaration.recvId, fallback: (first: 0U64, last: 0U64))
+            if bounds.last == 0U64 {
+                self.receiverLayoutMethodBounds[declaration.recvId] = (first: entry, last: entry)
+            } else {
+                self.receiverLayoutMethodNext[bounds.last - 1U64] = entry
+                self.receiverLayoutMethodBounds[declaration.recvId] = (first: bounds.first, last: entry)
+            }
+        }
         if registerSurface && declaration.isAnonymousFactory {
             mut val factories = self.anonymousFactoriesByReceiver.getOr(key: declaration.recvId, fallback: [])
             factories.append(self.funcs.count())
@@ -168,6 +178,18 @@ pub impl Arena {
 
     fn anonymousFactoriesForReceiver(nameId: U64) -> Array[U64] {
         return self.anonymousFactoriesByReceiver.getOr(key: nameId, fallback: [])
+    }
+
+    fn firstReceiverLayoutMethod(nameId: U64) -> U64 {
+        val entry = self.receiverLayoutMethodBounds.getOr(key: nameId, fallback: (first: 0U64, last: 0U64)).first
+        if entry != 0U64 { return entry - 1U64 }
+        return self.funcs.count()
+    }
+
+    fn nextReceiverLayoutMethod(index: U64) -> U64 {
+        val entry = self.receiverLayoutMethodNext[index]
+        if entry != 0U64 { return entry - 1U64 }
+        return self.funcs.count()
     }
 
     // Includes generated functions that are not source-visible callables.

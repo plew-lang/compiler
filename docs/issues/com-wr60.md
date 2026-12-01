@@ -130,3 +130,14 @@ check, AOT and JIT; 18 projection controls pass with unchanged inputs.
 Independent source re-review confirmed both changes. The closed-slot stress
 shift is below 1 ms in the collector, so it does not explain or recover the
 larger regression. Keep the issue open while isolating per-receiver work.
+
+Layout discovery now reads the append-only callable catalog by receiver name
+in registration order. The bucket only filters candidates; nominal identity,
+receiver pattern matching, substitutions, and retained roots remain checked
+as before. The diagnostic O0 check of the same compiler source takes
+65.98 → 65.33 s overall and 5.42 → 4.69 s in layout collection. The AOT
+comparison emits byte-identical LLVM. With 1,200 unrelated functions the
+synthetic collector takes 0.132 → 0.117 s; the low-collection control is
+flat overall. Five run fixtures pass AOT and JIT and all 18 projection
+controls pass after the indexing change. Confirm the optimized fixed point
+and timing on the committed source before closing.

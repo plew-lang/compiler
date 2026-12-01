@@ -3366,6 +3366,9 @@ pub struct Arena {
     mut val functionNameHeads: Dictionary[U64, U64] = [:]
     mut val functionNameTails: Dictionary[U64, U64] = [:]
     mut val functionNameNext: Array[U64] = []
+    // Layout discovery uses ordered name buckets, then checks receiver identity.
+    mut val receiverLayoutMethodBounds: Dictionary[U64, (first: U64, last: U64)] = [:]
+    mut val receiverLayoutMethodNext: Array[U64] = []
     // Concrete provided bodies are indexed by their authored declaration.
     mut val providedCopyHeads: Dictionary[U64, U64] = [:]
     mut val providedCopyNext: Array[U64] = []

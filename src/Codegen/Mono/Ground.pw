@@ -1507,16 +1507,16 @@ pub impl Comp {
         // Methods can introduce further field layouts through their signatures.
         // Provided bodies are collected at their call sites to avoid recursive
         // template expansion. Other declarations with this spelling are unrelated.
-        index = 0U64
+        index = self.arena.firstReceiverLayoutMethod(nameId: declaration.nameId)
         mut val methodEnvironmentReady = false
         while index < self.arena.functionCount() {
             val method = self.arena.functionAt(index: index)
-            if method.hasRecv && method.recvId == declaration.nameId && !method.isProvided && !self.methodRecvIsTrait(f: method) && self.receiverDeclarationMatches(f: method, receiverRef: instRef) {
+            if !self.methodRecvIsTrait(f: method) && self.receiverDeclarationMatches(f: method, receiverRef: instRef) {
                 val selected = try self.methodReceiverEnvironment(f: method, instRef: instRef)
                 if selected.conformIdx == 0U64 {
                     // A dependent receiver without a structural match needs
                     // the selected execution proof, not a layout-time lookup.
-                    index += 1U64
+                    index = self.arena.nextReceiverLayoutMethod(index: index)
                     continue
                 }
                 if !methodEnvironmentReady {
@@ -1529,7 +1529,7 @@ pub impl Comp {
                 }
                 try self.collectCallableLayoutTypes(function: index, environment: <InstanceEnvironment params=parameters args=arguments receiverRef=instRef />)
             }
-            index += 1U64
+            index = self.arena.nextReceiverLayoutMethod(index: index)
         }
         return <Result.Ok value=() />
     }
