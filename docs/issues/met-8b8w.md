@@ -22,6 +22,28 @@ The [root-owned use contract](../design/sources-and-modules.md#root-owned-use-bi
 
 ## Existing Producer to Final Consumer
 
+One finite generation-before-conformance regression control:
+
+```plew
+use @Std/Core only { Eq }
+
+@[Eq]
+struct Leaf { pub val number: I64 }
+pub impl Leaf { factory }
+
+trait Child: Eq {}
+impl Leaf as Child {}
+
+fn main() {}
+```
+
+`--gen` refuses the unrelated application impl with `supertrait not satisfied`
+on both `ac935348` and `5fd83f68`. If Eq is generated from the same annotated
+declaration without the application impl, checking the unchanged original
+file with that generated part succeeds. This is an instance of step 1's
+generation-before-conformance guarantee. The generation loader enters
+ordinary nominal admission before constructing the macro host program.
+
 Use three end-to-end increments under the current admitted provider forms:
 
 1. Preserve bare versus parenthesized directive form, including empty parentheses, from parsing/recording to configuration construction and selected existing provider call. Move source-slice/range decoding to the provider's selected library-owned String-to-String handoff, then check the returned generated source normally. Internal adapters may realize this existing boundary; no new public authoring syntax or fake macro-role proof is required. Preserve annotated-item AST availability without requiring the not-yet-generated target conformance.

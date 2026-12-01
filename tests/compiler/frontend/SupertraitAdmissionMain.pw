@@ -1,0 +1,50 @@
+fn checkSupertraitFailure(result: Result[(), CompileDiagnostic], message: String, source: Bool) {
+    match result {
+        Result.Ok(value: _) => { panic("expected supertrait admission failure") }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != message { panic("wrong admission diagnostic: " + diagnostic.message()) }
+            val domainMatches = match diagnostic.failureDomain() {
+                FailureDomain.Source => source
+                FailureDomain.Unclassified => !source
+                _ => false
+            }
+            if !domainMatches { panic("supertrait preparation has wrong diagnostic authority") }
+        }
+    }
+}
+
+fn exerciseSupertraitPreparation(text: String, source: Bool) {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.Text text=text path="MissingSupertrait.pw" />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    val origin = if source { give <FrontendDeclarationOrigin.SourceAdmission /> } else { give <FrontendDeclarationOrigin.Raw /> }
+    val missing = "supertrait not satisfied: this type must also conform to the trait's supertrait"
+    checkSupertraitFailure(result: loadFrontendDeclarations(c: inout compiler, input: input, sources: sources, options: <FrontendOptions />, origin: origin), message: missing, source: source)
+    match compiler.conformanceSupertraitAdmissionOrigin {
+        FrontendDeclarationOrigin.Raw => {}
+        _ => { panic("private source authority survived a failed phase") }
+    }
+    val traitName = compiler.internBytes(s: "GateChild")
+    val traitIndex = compiler.decls.firstTraitNamed(nameId: traitName.nameId)
+    val traitOwner = compiler.decls.traitAt(index: traitIndex).nameStart
+    mut val conformIndex = 0U64
+    while conformIndex < compiler.decls.conformCount() && compiler.decls.conformAt(index: conformIndex).traitStart != traitOwner { conformIndex += 1U64 }
+    if conformIndex >= compiler.decls.conformCount() { panic("missing test conformance") }
+    if compiler.activeConformanceSupertraitAdmissions.contains(conformIndex) { panic("failed preparation left its re-entry marker") }
+    if compiler.arena.hasConformanceSupertraits(conformance: conformIndex) { panic("failure published supertrait evidence") }
+    compiler.activeConformanceSupertraitAdmissions.insert(conformIndex)
+    checkSupertraitFailure(result: compiler.prepareConformanceSupertraitsForAdmission(conformIndex: conformIndex, traitIndex: traitIndex, origin: origin), message: "cyclic supertrait evidence dependency", source: source)
+    if !compiler.activeConformanceSupertraitAdmissions.contains(conformIndex) { panic("nested preparation removed its parent's marker") }
+    compiler.activeConformanceSupertraitAdmissions.remove(conformIndex)
+    checkSupertraitFailure(result: compiler.prepareConformanceSupertraitsForAdmission(conformIndex: conformIndex, traitIndex: traitIndex, origin: origin), message: missing, source: source)
+    if compiler.arena.hasConformanceSupertraits(conformance: conformIndex) || compiler.activeConformanceSupertraitAdmissions.contains(conformIndex) { panic("retry left evidence or an active marker") }
+}
+
+fn main() {
+    val ordinary = "trait GateParent {{}} trait GateChild: GateParent {{}} struct GateValue {{}} impl GateValue as GateChild {{}} fn main() {{}}"
+    val callableForm = "trait GateParent {{ type Output }} trait GateChild: GateParent {{}} struct GateValue {{}} impl GateValue as GateChild {{}} trait Process {{ fn project(value: I64) -> I64 }} struct Processor {{}} impl Processor as Process {{ fn project(value: GateValue#GateChild.Output, unused: Bool = false) -> I64 {{ return value }} }} fn main() {{}}"
+    exerciseSupertraitPreparation(text: ordinary, source: false)
+    exerciseSupertraitPreparation(text: ordinary, source: true)
+    exerciseSupertraitPreparation(text: callableForm, source: false)
+    exerciseSupertraitPreparation(text: callableForm, source: true)
+}

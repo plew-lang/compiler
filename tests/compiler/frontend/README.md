@@ -47,6 +47,13 @@ the requested parameter occurrence. It requires Internal diagnostics and a
 successful retry after restoration. Use the native scratch procedure and
 require exit zero with empty stdout and stderr.
 
+`SupertraitAdmissionMain.pw` uses the same native scratch procedure. A missing
+supertrait through actual declaration loading and early callable-form matching
+distinguishes Source admission from Raw input. It checks phase and active-set
+cleanup, re-entry with the parent marker intact, and repeat failure without
+publishing a receipt.
+Require exit zero and empty stdout and stderr.
+
 `TypeGroundHead.pw` directly checks `Comp.tyRefIsGround` head-only returns,
 nominal canonical closedness and recursive ordinary/record/associated/view
 children, plus deferred and failed projections. Its synthetic declaration

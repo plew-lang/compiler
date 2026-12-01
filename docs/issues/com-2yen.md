@@ -1,6 +1,6 @@
 ---
 id: com-2yen
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-30T12:34:20Z
@@ -77,6 +77,25 @@ includes the exact phase-authority, generated/inter-trait, and cycle controls,
 and a generic receiver with a projected return. The finite checkpoint does not
 close this issue.
 
+On formal carrier `7ae0e94c` from `5fd83f68`, an inter-trait Parent
+conformance, a generic receiver with an inherited projected result, and a
+Child that uses a generated Eq conformance each execute with the expected
+result through AOT and JIT. The generated case uses an actual macro output
+from a separate annotated source. Both the previous `ac935348` and current
+compiler refuse the combined source during `--gen`, before its generated
+part exists. [met-8b8w](met-8b8w.md) owns that generation-before-admission
+gap. The standard gen gate `20261201T071907-gen-9e7ff8` passed with fixed
+inputs. The circular Source premise fixture still rejects at its expected
+trait-view diagnostic. `SupertraitAdmissionMain` runs real declaration loading
+with both origins in the ordinary and early callable-form paths. It confirms
+Source versus Unclassified failure, private phase restoration, the re-entry
+guard and preservation of the parent's marker, and repeat failure without
+publishing a supertrait receipt. Removing the phase-origin assignment in an
+isolated build made the probe fail for the expected authority mismatch.
+Writing Parent directly also passed check, AOT and JIT with and without a
+defaulted parameter. The missing Child and wrong-instance inputs rejected
+in all three modes on the current formal carrier.
+
 ## Completion
 
 Trace the retained Child-to-Parent prerequisite producer against early
@@ -87,3 +106,10 @@ conformances and explicitly check cycles and unready/error outcomes.
 Cover the Child and Parent controls in both declaration phases, wrong/missing
 Child, differing trait instances, and a native/JIT call in the positive
 fixture. Hand the verified preparation contract back to com-vbzz.
+
+Resolved by `91ef53e6`, verified with product `5fd83f68`. Early callable-form
+matching and ordinary authored admission prepare the dependency selected by
+the retained Child edge; the signature reader only replays published evidence.
+The independent review required a discriminating early-path authority probe
+and an ordinary Parent control. Both passed, including the failed-origin
+mutation. The generation phase refusal remains assigned to met-8b8w.
