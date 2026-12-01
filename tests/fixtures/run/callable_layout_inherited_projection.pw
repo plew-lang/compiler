@@ -1,0 +1,34 @@
+use @Std/Io only { print }
+
+trait Parent { type Output }
+trait Child: Parent {}
+struct Leaf {}
+impl Leaf as Parent { type Output = I64 }
+impl Leaf as Child {}
+
+struct Holder[T] { val value: T }
+impl[T] Holder[T] as Parent { type Output = T }
+impl[T] Holder[T] as Child {}
+impl[T] Holder[T] {
+    fn keep(value: I64, item: Holder[T]#Child.Output) -> Holder[T]#Child.Output {
+        return item
+    }
+}
+
+fn unused(value: Leaf#Child.Output) -> Leaf#Parent.Output {
+    return value
+}
+
+fn identity(value: Leaf#Parent.Output) -> Leaf#Child.Output {
+    return value
+}
+
+fn main() {
+    print(identity(value: 42I64))
+    val holder = <Holder[Bool] value=false />
+    if holder.keep(value: 0I64, item: true) {
+        print("true")
+    } else {
+        print("false")
+    }
+}

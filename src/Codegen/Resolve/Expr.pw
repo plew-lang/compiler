@@ -1978,7 +1978,7 @@ impl Comp {
     // Read the declaration's admitted symbolic callable result. Factory error
     // annotations occupy their own source slot inside the Result representation.
     // A call still needs its selected environment before final publication.
-    inout fn lexicalCallableResultType(function: U64) -> Result[U64, CompileDiagnostic] {
+    inout fn lexicalCallableResultType(function: U64, receiver: Optional[U64] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
         val callee = function
         val declaration = self.arena.functionAt(index: callee)
         if declaration.isFactory {
@@ -1986,7 +1986,8 @@ impl Comp {
                 Optional.Some(v: val signature) => {
                     if signature.factoryError != 0U64 {
                         val occurrence = try self.authoredSignatureOccurrence(signature: signature, id: signature.factoryError)
-                        match (try self.lexicalBodySignatureType(function: callee, slot: <SourceSignatureSlot.FactoryError />, ref: occurrence.term, receiver: self.parametricSelfRef(f: declaration))) {
+                        val signatureReceiver = if receiver.isSome() { give receiver.unwrap() } else { give self.parametricSelfRef(f: declaration) }
+                        match (try self.lexicalBodySignatureType(function: callee, slot: <SourceSignatureSlot.FactoryError />, ref: occurrence.term, receiver: signatureReceiver)) {
                             Optional.Some(v: val error) => {
                                 val result = self.arena.typeAt(index: declaration.retTy)
                                 if result.args.count() != 2U64 { return <Result.Err error=self.diagnosticAt(offset: declaration.defOffset, msg: "factory error signature has no Result representation", failureDomain: <FailureDomain.Internal />) /> }
@@ -2000,7 +2001,8 @@ impl Comp {
             }
         }
         if declaration.hasRet {
-            match (try self.lexicalBodySignatureType(function: callee, slot: <SourceSignatureSlot.Result />, ref: declaration.retTy, receiver: self.parametricSelfRef(f: declaration))) {
+            val signatureReceiver = if receiver.isSome() { give receiver.unwrap() } else { give self.parametricSelfRef(f: declaration) }
+            match (try self.lexicalBodySignatureType(function: callee, slot: <SourceSignatureSlot.Result />, ref: declaration.retTy, receiver: signatureReceiver)) {
                 Optional.Some(v: val term) => { return <Result.Ok value=term /> }
                 Optional.None => {}
             }

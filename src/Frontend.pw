@@ -3477,7 +3477,9 @@ fn loadFrontendDeclarations(c: inout Comp, input: FrontendInput, sources: Source
     if c.genMode {
         try c.synthGenMain()
     }
-    // Prepare declaration signatures independently of lexical body checks.
+    // Both declaration layout collection and lexical body checks consume
+    // the same admitted signature frontier.
+    try c.admitAuthoredFunctionViews()
     // Ordinary bodies infer constructions and register Let/Cast/Make types
     // during Record. The independent gen pipeline retains its full-input scan.
     tracePhase(c: inout c, label: "instantiation-collection:start")

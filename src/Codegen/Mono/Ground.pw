@@ -1602,17 +1602,27 @@ pub impl Comp {
     // terms; a source selector is not an owner to resolve again.
     inout fn collectCallableLayoutTypes(function: U64, receiver: U64) -> Result[(), CompileDiagnostic] {
         val declaration = self.arena.functionAt(index: function)
+        mut val signatureReceiver = receiver
+        mut val checked = false
         if declaration.hasRet {
             val result = if self.arena.typeContainsAssociatedProjection(ref: declaration.retTy) {
-                give try self.lexicalCallableResultType(function: function)
+                try self.requireCallableLayoutSignature(function: function)
+                checked = true
+                if signatureReceiver == 0U64 && declaration.recvLen != 0U64 {
+                    signatureReceiver = self.parametricSelfRef(f: declaration)
+                }
+                give try self.lexicalCallableResultType(function: function, receiver: <Optional.Some v=signatureReceiver />)
             } else { give declaration.retTy }
             try self.scanType(ref: result)
         }
-        mut val signatureReceiver = receiver
         for index in 0U64..<declaration.params.count() {
             val parameter = self.funcParamAt(params: declaration.params, index: index)
             mut val term = parameter.ty
             if self.arena.typeContainsAssociatedProjection(ref: term) {
+                if !checked {
+                    try self.requireCallableLayoutSignature(function: function)
+                    checked = true
+                }
                 if signatureReceiver == 0U64 && declaration.recvLen != 0U64 {
                     signatureReceiver = self.parametricSelfRef(f: declaration)
                 }
@@ -1620,6 +1630,15 @@ pub impl Comp {
                 term = retained.unwrapOr(fallback: term)
             }
             try self.scanType(ref: term)
+        }
+        return <Result.Ok value=() />
+    }
+
+    inout fn requireCallableLayoutSignature(function: U64) -> Result[(), CompileDiagnostic] {
+        val declaration = self.arena.functionAt(index: function)
+        val owner = if declaration.isProvided { give try self.semanticBodyOwner(fnIdx: function) } else { give function }
+        if self.sourceTypeUses.signatureFor(function: owner).isSome() && !self.authoredSignatureViews.contains(key: owner) {
+            return <Result.Err error=self.diagnosticAt(offset: declaration.defOffset, msg: "callable layout requires an admitted authored signature", failureDomain: <FailureDomain.Internal />) />
         }
         return <Result.Ok value=() />
     }
