@@ -1,6 +1,6 @@
 ---
 id: com-otou
-status: in_progress
+status: closed
 deps: [com-dkto]
 links: []
 created: 2026-12-01T09:34:46Z
@@ -112,3 +112,27 @@ Only the selected result consumes them. Focused independent re-review
 confirmed the identity check and removal of speculative accumulation.
 Formal run `20261201T105107-self-host-0742a4` was interrupted to
 measure the corrected candidate instead.
+
+## Resolution
+
+The independently reviewed implementation is `1c999e37`. Its native
+test preserves the projection-free and projected refusal assertions and
+passes the Raw and authenticated Source contrasts. Both the development
+candidate and the exact formal compiler passed 12 accepted and 3 rejected
+inputs through check, native and JIT entry points. The two recorded
+premises and the still-symbolic receipt reach the final consumer in the
+new fixture. The 25 nearby checks have identical status and diagnostics
+to `471c8df0`.
+
+Formal self-host `20261201T110321-self-host-388aa4` passed with immutable
+inputs, fixed point generation 3 and a median of 8.235400 seconds
+(samples 8.681095, 8.235400 and 8.187479). The measured compiler has SHA256
+`5ef772d865a7abab957bf31367ece5c6726c51d55ccf2f4f31b82d7cfeb75419`.
+Targeted results are recorded in meta
+`tmp/otou-formal-controls.URauJGQ0/fixtures.txt`,
+`tmp/otou-symbolic-review.XOwaID73/native.txt` and
+`tmp/met-y2ec-final/otou-symbolic-comparison.json`. The fixed-point
+compiler and std are retained for com-ssla and parent validation, and the
+last predecessor candidate is retained until the parent has completed
+its benchmark and regression comparisons. The two earlier superseded
+diagnostic builds from this task are no longer required.
