@@ -1,0 +1,49 @@
+use @Std/Io only { print }
+
+trait Output { type Item type Tag }
+struct Carrier[T] {}
+
+fn project[V,U](source: V) -> (value: Carrier[U], item: Carrier[V#Output.Item]) where V: Output[Tag=Bool] {
+    return (value: <Carrier[U] />, item: <Carrier[V#Output.Item] />)
+}
+
+fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val pair: (value: Carrier[Bool], item: Carrier[I64]) = project(source: source)
+    print(42I64)
+}
+
+fn reverse[V](source: V) where V: Output[Item=I64], V: Output[Tag=Bool] {
+    val pair: (value: Carrier[Bool], item: Carrier[I64]) = project(source: source)
+    print(43I64)
+}
+
+trait Projector {}
+struct Provider {}
+impl Provider as Projector {}
+impl Projector {
+    fn project[V,U](source: V) -> (value: Carrier[U], item: Carrier[V#Output.Item]) where V: Output[Tag=Bool] {
+        return (value: <Carrier[U] />, item: <Carrier[V#Output.Item] />)
+    }
+}
+
+fn forwardProvided[R,V](receiver: R, source: V) where R: Projector, V: Output[Tag=Bool], V: Output[Item=I64] {
+    val pair: (value: Carrier[Bool], item: Carrier[I64]) = receiver.project(source: source)
+    print(44I64)
+}
+
+fn reverseProvided[R,V](receiver: R, source: V) where R: Projector, V: Output[Item=I64], V: Output[Tag=Bool] {
+    val pair: (value: Carrier[Bool], item: Carrier[I64]) = receiver.project(source: source)
+    print(45I64)
+}
+
+struct Concrete {}
+impl Concrete as Output { type Item = I64 type Tag = Bool }
+
+fn main() {
+    val x = <Concrete />
+    forward(source: x)
+    reverse(source: x)
+    val receiver = <Provider />
+    forwardProvided(receiver: receiver, source: x)
+    reverseProvided(receiver: receiver, source: x)
+}

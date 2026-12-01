@@ -2022,9 +2022,9 @@ impl Comp {
         return <Optional.None />
     }
 
-    inout fn prepareCallableResultWithProofs(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64, deferred: Bool, directReceiver: U64 = 0U64) -> Result[ContextualCallResultPreparation, CompileDiagnostic] {
+    inout fn prepareCallableResultWithProofs(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64, checkResult: Bool, directReceiver: U64 = 0U64) -> Result[ContextualCallResultPreparation, CompileDiagnostic] {
         val provided = self.arena.functionAt(index: callee).isProvided && self.isAuthoredProvidedDeclaration(function: callee)
-        if !deferred && provided {
+        if !checkResult && provided {
             val admitted = try self.admittedSourceSignature(function: callee)
             if admitted.clauses.count() == 0U64 {
                 val result = try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />)
@@ -2057,7 +2057,7 @@ impl Comp {
                     RequirementPatternProjectionStatus.Refused(refusal: val refusal) => { return <Result.Ok value=<ContextualCallResultPreparation.Refused refusal=refusal /> /> }
                     _ => { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
                 }
-                if !deferred || (result.resultOccurrence != 0U64 && self.typeRefEq(a: result.resultType, b: expected)) {
+                if !checkResult || (result.resultOccurrence != 0U64 && self.typeRefEq(a: result.resultType, b: expected)) {
                     match (try self.completeCallableProposalConstraints(callee: callee, environment: environment, assumptions: assumptions, collected: evidence)) {
                         Optional.Some(v: val refusal) => { return <Result.Ok value=<ContextualCallResultPreparation.Refused refusal=refusal /> /> }
                         Optional.None => {}
@@ -2117,7 +2117,7 @@ impl Comp {
     // A known replacement belongs to the caller. Match it as a whole,
     // never re-enter its children as inference variables of this declaration.
     // The map is private to one proposal and keyed by the original pattern node.
-    inout fn prepareCallPatternBoundaries(ref: U64, environment: InstanceEnvironment, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: inout Dictionary[U64, U64]) -> Result[(), CompileDiagnostic] {
+    inout fn prepareCallPatternBoundaries(ref: U64, environment: InstanceEnvironment, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: inout Dictionary[U64, U64], deferProjections: Bool = false) -> Result[(), CompileDiagnostic] {
         if ref == 0U64 || rigidPatternTerms.contains(key: ref) { return <Result.Ok value=() /> }
         val node = self.arena.typeTermAt(index: ref)
         if node.assocNameId == 0U64 {
@@ -2134,14 +2134,14 @@ impl Comp {
         if node.assocNameId != 0U64 {
             // A projection still depending on an unknown callee slot is an
             // obligation for later operands, not a fixed receiver replacement.
-            if self.callArgumentHasInferenceHole(expected: ref, parameters: parameters, values: values) { return <Result.Ok value=() /> }
+            if deferProjections || self.callArgumentHasInferenceHole(expected: ref, parameters: parameters, values: values) { return <Result.Ok value=() /> }
             val substituted = self.groundTermInEnvironment(ref: ref, params: environment.params, values: environment.args, selfRef: environment.receiverRef)
             val closed = try self.closeBodyProjectionTerms(ref: substituted, environment: environment, selfRef: environment.receiverRef, itemRef: 0U64, assumptions: self.functionBoundAssumptions(fnIdx: self.cur.checkFn))
             rigidPatternTerms[ref] = closed
             return <Result.Ok value=() />
         }
         for index in 0U64..<self.typeTermRefChildCount(ref: ref) {
-            try self.prepareCallPatternBoundaries(ref: self.typeTermRefChildRef(ref: ref, index: index), environment: environment, parameters: parameters, values: values, rigidPatternTerms: inout rigidPatternTerms)
+            try self.prepareCallPatternBoundaries(ref: self.typeTermRefChildRef(ref: ref, index: index), environment: environment, parameters: parameters, values: values, rigidPatternTerms: inout rigidPatternTerms, deferProjections: deferProjections)
         }
         return <Result.Ok value=() />
     }
@@ -2220,7 +2220,7 @@ impl Comp {
                 val selectedPatternReceiver = self.selectedCallableReceiver(function: function, receiver: receiver, receiverTerm: receiverTerm, params: self.copyFuncBinds(binds: function.typeParams), typeArgs: current)
                 val partialPatternEnvironment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: selectedPatternReceiver, typeArgs: current, proof: proof)
                 val patternEnvironment = try self.knownMethodSignatureEnvironment(f: function, environment: partialPatternEnvironment)
-                try self.prepareCallPatternBoundaries(ref: resultPattern, environment: patternEnvironment, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms)
+                try self.prepareCallPatternBoundaries(ref: resultPattern, environment: patternEnvironment, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms, deferProjections: true)
                 val boundaries: Optional[CallPatternBoundaries] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=<CallPatternBoundaries fixed=rigidPatternTerms /> /> }
                 val trial = self.tryCallResultArguments(parameters: function.typeParams, current: current, pattern: resultPattern, expected: expectedTerm, boundaries: boundaries)
                 if trial.isNone() { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
@@ -2231,8 +2231,9 @@ impl Comp {
                 val selectedReceiver = self.selectedCallableReceiver(function: function, receiver: receiver, receiverTerm: receiverTerm, params: self.copyFuncBinds(binds: function.typeParams), typeArgs: completed)
                 val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: selectedReceiver, typeArgs: completed, proof: proof)
                 val canPrepare = !provided || environment.receiverRef != 0U64
-                if trial.unwrap().deferred || (canPrepare && (provided || self.sourceDeclarationHasCallBounds(functionIndex: callee))) {
-                    return self.prepareCallableResultWithProofs(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, deferred: trial.unwrap().deferred, directReceiver: receiverTerm)
+                val checkResult = trial.unwrap().deferred || self.arena.typeContainsAssociatedProjection(ref: resultPattern)
+                if checkResult || (canPrepare && (provided || self.sourceDeclarationHasCallBounds(functionIndex: callee))) {
+                    return self.prepareCallableResultWithProofs(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, checkResult: checkResult, directReceiver: receiverTerm)
                 }
                 val result = if provided {
                     give <RetainedCallableTypes parameterTypes=[] />
@@ -2273,7 +2274,7 @@ impl Comp {
                         }
                         val partial = try self.recordedDirectCallEnvironment(function: function, receiverTerm: receiverTerm, typeArgs: current, proof: selectedProof)
                         val known = try self.knownMethodSignatureEnvironment(f: function, environment: partial)
-                        try self.prepareCallPatternBoundaries(ref: pattern, environment: known, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms)
+                        try self.prepareCallPatternBoundaries(ref: pattern, environment: known, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms, deferProjections: true)
                         proof = selectedProof
                     }
                     StaticMemberResolution.Missing => { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
@@ -2292,7 +2293,7 @@ impl Comp {
                         if trial.unwrap().deferred || provided {
                             val lexical = try self.withLexicalSelfBinding(f: function, environment: environment)
                             if trial.unwrap().deferred || lexical.receiverRef != 0U64 {
-                                return self.prepareCallableResultWithProofs(callee: callee, environment: lexical, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, deferred: trial.unwrap().deferred)
+                                return self.prepareCallableResultWithProofs(callee: callee, environment: lexical, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, checkResult: trial.unwrap().deferred || self.arena.typeContainsAssociatedProjection(ref: pattern))
                             }
                             return <Result.Ok value=<ContextualCallResultPreparation.Ready result=<ContextualCallResult publishResultSelector=provided arguments=completed result=<RetainedCallableTypes parameterTypes=[] /> /> /> />
                         }

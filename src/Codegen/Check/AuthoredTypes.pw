@@ -2387,7 +2387,18 @@ impl Comp {
                             }
                             val normalized = try self.replayBoundNormalizations(bound: root, normalizations: normalizations)
                             val witness = try self.callableSignatureClauseProof(evidence: evidence.unwrap(), clause: assumption, position: index, bound: normalized)
-                            if witness.isSome() { selected = try self.readSignatureSupertraitWitness(proof: witness.unwrap(), steps: premise.steps, receiver: receiver, offset: offset) }
+                            if witness.isSome() {
+                                selected = try self.readSignatureSupertraitWitness(proof: witness.unwrap(), steps: premise.steps, receiver: receiver, offset: offset)
+                                match evidence.unwrap() {
+                                    CallableSignatureEvidence.Collect(assumptions: val assumptions, collected: _) => {
+                                        if selected.isSome() {
+                                            val equation = try self.selectSignatureProjectionEquation(proof: selected.unwrap(), subject: receiver, owner: selector.traitInstance.owner, arguments: arguments, member: member, assumptions: assumptions, offset: offset, normalizations: normalizations)
+                                            selected = <Optional.Some v=equation />
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
                         }
                         projectionWitness = selected
                         val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)

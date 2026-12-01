@@ -1409,13 +1409,14 @@ impl Comp {
         mut val projection: Optional[StaticConformanceProof] = <Optional.None />
         for receipt in receipts {
             if receipt.clause != clause { continue }
+            if self.typeRefEq(a: receipt.bound.subject, b: bound.subject) && self.sameTraitConstraint(a: receipt.bound.constraint, b: bound.constraint) {
+                val alternate = if projection.isSome() { give projection } else { give receipt.projectionProof }
+                return <Result.Ok value=(full: <Optional.Some v=receipt.proof />, projection: alternate) />
+            }
             if !self.sameCallProjectionRootBound(a: receipt.bound, b: bound) {
                 return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "requirement clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
             }
             if projection.isNone() { projection = <Optional.Some v=receipt.projectionProof.unwrapOr(fallback: receipt.proof) /> }
-            if self.sameTraitConstraint(a: receipt.bound.constraint, b: bound.constraint) {
-                return <Result.Ok value=(full: <Optional.Some v=receipt.proof />, projection: projection) />
-            }
         }
         return <Result.Ok value=(full: <Optional.None />, projection: projection) />
     }

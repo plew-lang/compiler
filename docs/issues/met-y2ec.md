@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto, com-otou]
+deps: [com-dkto, com-otou, com-crlm]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug
@@ -501,3 +501,27 @@ The diagnostic trial that retained the inferred arguments still left the
 associated output symbolic. The callable where-clause evidence and its
 handoff to the constraint planner are assigned to [com-dkto](com-dkto.md)
 before the final result-completion check.
+
+## Known-input result projection and remaining operand boundary
+
+Independent review of `e131c933` found a competing early read for a
+result projection whose input has already been inferred from an operand.
+It used a general existence lookup for the fixed projection and the
+selected declaration could subsequently supply a different result.
+Both free and authored provided calls reject the forward-order
+split-premise reproduction on the fixed compiler. The candidate
+defers projected result portions to the selected declaration, retains
+the exact compatible lexical output proof, and validates the final
+result against the expected term. The new executable fixture succeeds
+for both forms and premise orders, while the wrong output still fails.
+A complete exact partial requirement receipt also skips its redundant
+positional comparison and avoids comparing its proof with itself.
+
+The diagnostic candidate passed 14 accepted and 4 rejected fixtures
+in check, AOT and JIT, recorded in meta
+`tmp/y2ec-known-projection.86AlSx2o/fixtures.txt`. It has yet to
+pass formal self-host or final independent review. Subtasks com-dkto,
+com-otou and the sibling static requirement defect com-ssla are
+independently closed. A separate ordinary projected operand still
+fails even with a fixed return type. [com-crlm](com-crlm.md) is a required child
+so the parent cannot close with that evidence path unaddressed.
