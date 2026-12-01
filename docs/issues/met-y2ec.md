@@ -534,3 +534,37 @@ the selected evidence and is skipped by contextual completion. Both a
 projected and a plain operand reproduce the error. The new required child
 [com-a3xs](com-a3xs.md) owns that boundary. Keep this parent open until it
 is resolved and the final controls and same-source comparison are complete.
+
+## Self-host performance investigation
+
+A crossed comparison of the optimized `9a16f057` and `97068b0b`
+compilers separated compiler execution cost from a heavier source input.
+On the same source, the newer compiler's paired median was 10.6 ms
+higher on the old source and 32.1 ms higher on the current source.
+With the compiler held fixed, the current source added 46.9–56.9 ms
+in paired medians. Outputs matched within each source revision.
+The official median changed from 8.075396 to 8.201289 s; the crossed
+diagnostic samples cannot attribute that entire historic difference.
+
+Phase tracing placed the largest measured difference on fixed input
+in the frontend (+30.1–39.2 ms). A diagnostic build on the current
+source recorded one pending projection read, 63 entries to the
+projection equation selector, zero speculative result preparations and
+zero completed proposal clauses. It recorded 127,383 calls to the
+common parameter-pattern reader. Its LLVM output matched the optimized
+compilers. The zero counts apply to this source only.
+
+The parameter reader now reuses the projection classification, skips
+the lexical reader for nonprojected parameters, and retains admission
+and substitution for projected parameters. Independent source review
+found no behavioral difference. Matched ThinLTO builds
+(`20261201T142704-build-62e5f7` and
+`20261201T141824-build-800be3`) on frozen `97068b0b` lowered the
+median from 8.008251 to 7.974632 s. The median of eight paired differences
+was -27.970 ms, with the same LLVM in all runs. The candidate passed
+15 accepted and six rejected fixtures across check, AOT and JIT and
+the native contextual completion test including the Raw controls.
+These are development-build timings. Formal fixed point and the
+remaining comparison against the original compiler baseline follow.
+
+[Measurement evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/performance-recovery/y2ec-baseline-comparison.json).

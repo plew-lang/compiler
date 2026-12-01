@@ -905,7 +905,11 @@ impl Comp {
         mut val projected = false
         for index in 0U64..<declaration.params.count() {
             val parameter = self.funcParamAt(params: declaration.params, index: index)
-            if !associatedReady && self.arena.typeContainsAssociatedProjection(ref: parameter.ty) {
+            if !self.arena.typeContainsAssociatedProjection(ref: parameter.ty) {
+                terms.append(parameter.ty)
+                continue
+            }
+            if !associatedReady {
                 if self.sourceTypeUses.signatureFor(function: owner).isSome() && !self.authoredSignatureViews.contains(key: owner) { try self.admittedSourceSignature(function: owner) }
                 associatedReady = true
             }
@@ -913,8 +917,8 @@ impl Comp {
                 Optional.Some(v: val retained) => retained
                 Optional.None => parameter.ty
             }
-            if !projected && (associatedReady || term != parameter.ty) {
-                projected = self.arena.typeContainsAssociatedProjection(ref: term)
+            if !projected {
+                projected = term == parameter.ty || self.arena.typeContainsAssociatedProjection(ref: term)
             }
             terms.append(term)
         }
