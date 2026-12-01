@@ -42,6 +42,7 @@ pub impl Comp {
             Optional.Some(v: val state) => {
                 match state {
                     CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) => {}
+                    CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _) => {}
                     CallConstraintPlanState.Building(plan: val plan) => { return <Optional.Some v=plan /> }
                     CallConstraintPlanState.Prepared(snapshot: val snapshot) => { return <Optional.Some v=snapshot.constraints() /> }
                 }
@@ -56,7 +57,7 @@ pub impl Comp {
             Optional.Some(v: val state) => {
                 match state {
                     CallConstraintPlanState.Prepared(snapshot: val snapshot) => { return <Optional.Some v=snapshot /> }
-                    CallConstraintPlanState.Building(plan: _) | CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) => {}
+                    CallConstraintPlanState.Building(plan: _) | CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) | CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _) => {}
                 }
             }
             Optional.None => {}
@@ -67,7 +68,31 @@ pub impl Comp {
 
 // Only the source query constructor writes an unprepared constraint plan.
 impl Comp {
-    inout fn selectedRequirementCallProofs(site: CallSiteKey, scope: U64) -> Result[Array[RequirementPatternClauseProof], CompileDiagnostic] {
+    fn selectedCallableDeclaration(kind: CallTemplateKind) -> Optional[U64] {
+        match kind {
+            CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: _, proofId: _) => { return <Optional.Some v=callee /> }
+            CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: _, resultTerm: _) => {
+                match resolution {
+                    StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val callee) => { return <Optional.Some v=callee /> }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+        return <Optional.None />
+    }
+
+    inout fn mergeCallClauseProofs(retained: inout Array[CallClauseProof], proofs: Array[CallClauseProof]) -> Bool {
+        for receipt in proofs {
+            val prior = self.savedCallClauseProof(clause: receipt.clause, bound: receipt.bound, proofs: retained)
+            if prior.isSome() {
+                if !self.sameStaticConformanceProof(a: prior.unwrap(), b: receipt.proof) { return false }
+            } else { retained.append(receipt) }
+        }
+        return true
+    }
+
+    inout fn selectedRequirementCallProofs(site: CallSiteKey, scope: U64) -> Result[Array[CallClauseProof], CompileDiagnostic] {
         val index = self.callTemplateIndex(siteKey: site)
         val state = self.sourceOperationConstraints(index: index)
         if state.isNone() { return <Result.Ok value=[] /> }
@@ -75,6 +100,9 @@ impl Comp {
             CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val proofs) => {
                 if savedScope == scope { return <Result.Ok value=proofs /> }
                 return <Result.Ok value=[] />
+            }
+            CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _) => {
+                return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "requirement selected a callable clause receipt", failureDomain: <FailureDomain.Internal />) />
             }
             CallConstraintPlanState.Building(plan: val plan) => plan,
             CallConstraintPlanState.Prepared(snapshot: val snapshot) => snapshot.constraints(),
@@ -84,15 +112,15 @@ impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "requirement constraint plan does not match its declaration", failureDomain: <FailureDomain.Internal />) />
         }
         val first = self.rawRequirementRanges[scope].first
-        mut val proofs: Array[RequirementPatternClauseProof] = []
+        mut val proofs: Array[CallClauseProof] = []
         for position in 0U64..<count {
             val clause = self.rawRequirementPremises[first + position].sourceClause
-            proofs.append(<RequirementPatternClauseProof clause=clause bound=plan.bounds[position] proof=self.thawStaticConformanceProof(id: plan.proofs[position]) />)
+            proofs.append(<CallClauseProof clause=clause bound=plan.bounds[position] proof=self.thawStaticConformanceProof(id: plan.proofs[position]) />)
         }
         return <Result.Ok value=proofs />
     }
 
-    inout fn recordSelectedRequirementPatternProofs(index: U64, scope: U64, proofs: Array[RequirementPatternClauseProof]) -> Bool {
+    inout fn recordSelectedRequirementPatternProofs(index: U64, scope: U64, proofs: Array[CallClauseProof]) -> Bool {
         if proofs.count() == 0U64 { return true }
         if self.selectedCallConstraintPlan(index: index).isSome() { return true }
         mut val retained = proofs
@@ -102,12 +130,7 @@ impl Comp {
                     CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val earlier) => {
                         if savedScope != scope { return false }
                         retained = earlier
-                        for receipt in proofs {
-                            val prior = self.savedRequirementPatternClauseProof(clause: receipt.clause, bound: receipt.bound, proofs: retained)
-                            if prior.isSome() {
-                                if !self.sameStaticConformanceProof(a: prior.unwrap(), b: receipt.proof) { return false }
-                            } else { retained.append(receipt) }
-                        }
+                        if !self.mergeCallClauseProofs(retained: inout retained, proofs: proofs) { return false }
                     }
                     _ => {}
                 }
@@ -119,6 +142,27 @@ impl Comp {
 
     inout fn recordBuildingCallConstraints(index: U64, plan: SelectedCallConstraints) -> Bool {
         return self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.Building plan=plan />)
+    }
+
+    inout fn recordSelectedCallableProofs(index: U64, function: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep]) -> Result[Bool, CompileDiagnostic] {
+        mut val retained = proofs
+        mut val equations = normalizations
+        match self.sourceOperationConstraints(index: index) {
+            Optional.Some(v: val state) => {
+                match state {
+                    CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val previous, normalizations: val previousEquations) => {
+                        if owner != function { return <Result.Ok value=false /> }
+                        retained = previous
+                        if !self.mergeCallClauseProofs(retained: inout retained, proofs: proofs) { return <Result.Ok value=false /> }
+                        equations = previousEquations
+                        for equation in normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations) }
+                    }
+                    _ => { return <Result.Ok value=false /> }
+                }
+            }
+            Optional.None => {}
+        }
+        return <Result.Ok value=self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.SelectedCallable function=function proofs=retained normalizations=equations />) />
     }
 
 }

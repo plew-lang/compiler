@@ -1,7 +1,7 @@
 ---
 id: com-dkto
-status: open
-deps: []
+status: in_progress
+deps: [com-7690]
 links: []
 created: 2026-12-01T07:54:53Z
 type: bug
@@ -55,4 +55,21 @@ requirement path already transports its trial proofs to that planner.
   without deferred projections retain their cheap path. Apply the existing
   performance gate. Excludes new inference syntax and arbitrary reverse
   inference from associated outputs.
+
+## WIP checkpoint
+
+The diagnostic build `e0e6df57` passes check, AOT and JIT for the ordinary
+result, the recursive provided result, and the direct result whose where
+clause contains a nested projection. The ordinary missing prerequisite and
+differing expected output reject; an unrelated wrong associated predicate
+produces a where diagnostic. Twenty-five nearby check cases retain the same
+outcomes and errors as the earlier optimized carrier. The candidate keeps the
+selected root proofs and nested normalization equations with the proposal for the constraint
+planner. This evidence does not certify optimized self-host performance.
+
+Changing the nested direct control to a provided method exposed an existing
+failure even with both method arguments known. Its original where clause
+must be instantiated and proved before inference and replay can agree.
+[com-7690](com-7690.md) owns that prerequisite. Keep this task open until
+that case and independent re-review of the shared final path pass.
 

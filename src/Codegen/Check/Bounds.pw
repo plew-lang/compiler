@@ -368,7 +368,7 @@ impl Comp {
         val prepared = try self.requirementParameterPatterns(signature: signature, values: values, assumptions: assumptions)
         val result = try self.matchCallableParameterPatterns(function: requirement, args: args, signatures: prepared.types, receiver: signature.bound.subject, initialValues: values, rigidPatternTerms: prepared.boundaries)
         if result.rank != 2U64 { return <Result.Ok value=<StaticRequirementArgumentMatch rank=result.rank /> /> }
-        mut val proofs: Array[RequirementPatternClauseProof] = []
+        mut val proofs: Array[CallClauseProof] = []
         if prepared.boundaries.isSome() {
             match prepared.boundaries.unwrap().pending {
                 Optional.Some(v: val pending) => { proofs = pending.evidence->clauses }

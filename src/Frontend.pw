@@ -245,7 +245,8 @@ pub impl PreparedCallConstraints {
 }
 
 enum CallConstraintPlanState {
-    SelectedRequirement(scope: U64, proofs: Array[RequirementPatternClauseProof])
+    SelectedRequirement(scope: U64, proofs: Array[CallClauseProof])
+    SelectedCallable(function: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep])
     Building(plan: SelectedCallConstraints)
     Prepared(snapshot: PreparedCallConstraints)
 }
@@ -628,7 +629,9 @@ struct ContextualCallResult {
     val publishResultSelector: Bool = false
     val arguments: Array[U64]
     val result: RetainedCallableTypes
-    val requirementProofs: Array[RequirementPatternClauseProof] = []
+    val requirementProofs: Array[CallClauseProof] = []
+    val callableProofs: Array[CallClauseProof] = []
+    val callableNormalizations: Array[ProjectionNormalizationStep] = []
 }
 impl ContextualCallResult { factory }
 
@@ -671,8 +674,8 @@ enum SignatureRecipeContext {
     Concrete
     Requirement(signature: RequirementSignatureRead)
     RequirementPattern(signature: RequirementSignatureRead, assumptions: Array[DeclarationBoundRef], evidence: MutableRef[RequirementPatternProofs], arguments: Array[U64])
-    RequirementSelected(signature: RequirementSignatureRead, proofs: Array[RequirementPatternClauseProof])
-    SourceSelection(owner: U64)
+    RequirementSelected(signature: RequirementSignatureRead, proofs: Array[CallClauseProof])
+    SourceSelection(owner: U64, trial: Optional[CallableResultTrial])
     AssociatedBinding(requirement: Optional[AssociatedBindingRequirementRead])
 }
 
@@ -709,12 +712,12 @@ struct SelectedProjectionOutput {
 impl SelectedProjectionOutput { factory }
 
 // Each proof belongs to the exact instantiated authored clause.
-struct RequirementPatternClauseProof {
+struct CallClauseProof {
     val clause: U64
     val bound: TraitBound
     val proof: StaticConformanceProof
 }
-impl RequirementPatternClauseProof { factory }
+impl CallClauseProof { factory }
 
 enum RequirementPatternProjectionStatus { Ready Deferred Missing }
 
@@ -725,17 +728,24 @@ enum RequirementPatternProjectionRead {
 }
 
 struct RequirementPatternProofs {
-    mut val clauses: Array[RequirementPatternClauseProof] = []
+    mut val clauses: Array[CallClauseProof] = []
+    mut val normalizations: Array[ProjectionNormalizationStep] = []
     mut val projectionStatus: RequirementPatternProjectionStatus = <RequirementPatternProjectionStatus.Ready />
     mut val rejected: Bool = false
     mut val blocked: Dictionary[U64, Bool] = [:]
 }
 impl RequirementPatternProofs { factory }
 
+struct CallableResultTrial {
+    val assumptions: Array[DeclarationBoundRef]
+    val evidence: MutableRef[RequirementPatternProofs]
+}
+impl CallableResultTrial { factory }
+
 struct StaticRequirementArgumentMatch {
     val rank: U64
     val arguments: Array[U64] = []
-    val proofs: Array[RequirementPatternClauseProof] = []
+    val proofs: Array[CallClauseProof] = []
 }
 impl StaticRequirementArgumentMatch { factory }
 

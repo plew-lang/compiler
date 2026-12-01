@@ -1,0 +1,23 @@
+use @Std/Io only { print }
+
+trait Parent { type Output }
+trait Child: Parent {}
+struct Leaf[T] {}
+struct Maybe[T] {}
+impl[T] Leaf[T] as Parent { type Output = U32 }
+impl[T] Leaf[T] as Child {}
+impl Child {
+    fn project[Value](fixed: Self, deep: Bool) -> (fixed: Self, value: Maybe[Value], projected: Maybe[Value#Parent.Output]) where Value: Child {
+        if deep {
+            val next = <Leaf[Value] />
+            val result: (fixed: Leaf[Value], value: Maybe[Leaf[Bool]], projected: Maybe[U32]) = next.project(fixed: next, deep: false)
+        } else {
+            print(42I64)
+        }
+        return (fixed: fixed, value: <Maybe[Value] />, projected: <Maybe[Value#Parent.Output] />)
+    }
+}
+fn main() {
+    val receiver = <Leaf[U32] />
+    val result: (fixed: Leaf[U32], value: Maybe[Leaf[Bool]], projected: Maybe[U32]) = receiver.project(fixed: receiver, deep: true)
+}

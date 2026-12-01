@@ -1385,7 +1385,7 @@ impl Comp {
         // reading the still-untyped call expression back into its own record.
         mut val methodArguments: Array[U64] = []
         mut val retainedRequirementScope = 0U64
-        mut val retainedPatternProofs: Array[RequirementPatternClauseProof] = []
+        mut val retainedPatternProofs: Array[CallClauseProof] = []
         mut val selectedResult = 0U64
         mut val selectedParameters: Array[U64] = []
         mut val resultSelector: Optional[ResolvedViewSource] = <Optional.None />
@@ -1953,15 +1953,39 @@ impl Comp {
 }
 
 impl Comp {
-    // Expected results may fill only the selected declaration's unresolved
-    // binders. A failed structural match never publishes a partial update.
-    inout fn completeCallTypeArguments(function: Func, current: Array[U64], resultPattern: U64, expectedTerm: U64, rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Array[U64] {
-        if expectedTerm == 0U64 || function.typeParams.count() == 0U64 || current.count() > function.typeParams.count() { return current }
-        if current.count() == function.typeParams.count() && self.fnArgsAllResolved(args: current) { return current }
+    // Keep bindings inferred from siblings local until every deferred
+    // projection in the selected result can be checked.
+    inout fn tryCallResultArguments(parameters: FuncBindRange, current: Array[U64], pattern: U64, expected: U64, boundaries: Optional[CallPatternBoundaries]) -> Optional[(arguments: Array[U64], deferred: Bool)] {
         mut val completed = current
-        while completed.count() < function.typeParams.count() { completed.append(0U64) }
-        if !self.matchPreparedCallResultArguments(pattern: resultPattern, expected: expectedTerm, params: function.typeParams, values: inout completed, rigidPatternTerms: rigidPatternTerms) { return current }
-        return completed
+        while completed.count() < parameters.count() { completed.append(0U64) }
+        val matched = self.matchTypeArgumentConstraints(pattern: pattern, argument: expected, params: <PatternBindInput.Function range=parameters />, values: inout completed, rigidPatternTerms: boundaries)
+        if !self.fnArgsAllResolved(args: completed) { return <Optional.None /> }
+        match matched {
+            TypeArgumentMatch.Matched => { return <Optional.Some v=(arguments: completed, deferred: false) /> }
+            TypeArgumentMatch.Deferred => {
+                if self.arena.typeContainsAssociatedProjection(ref: pattern) { return <Optional.Some v=(arguments: completed, deferred: true) /> }
+            }
+            _ => {}
+        }
+        return <Optional.None />
+    }
+
+    inout fn prepareDeferredCallableResult(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+        val evidence = <MutableRef value=<RequirementPatternProofs /> />
+        val trial = <CallableResultTrial assumptions=(try self.requirementPatternAssumptions(owner: owner)) evidence=evidence />
+        match (try self.readRetainedCallableTypes(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />, trial: <Optional.Some v=trial />)) {
+            Optional.Some(v: val result) => {
+                match evidence->projectionStatus {
+                    RequirementPatternProjectionStatus.Ready => {}
+                    _ => { return <Result.Ok value=<Optional.None /> /> }
+                }
+                if result.resultOccurrence != 0U64 && self.typeRefEq(a: result.resultType, b: expected) {
+                    return <Result.Ok value=<Optional.Some v=<ContextualCallResult publishResultSelector=true arguments=arguments result=result callableProofs=evidence->clauses callableNormalizations=evidence->normalizations /> /> />
+                }
+            }
+            Optional.None => {}
+        }
+        return <Result.Ok value=<Optional.None /> />
     }
 
 }
@@ -2043,7 +2067,7 @@ impl Comp {
     // An admitted requirement can use its contextual result before the
     // selected arguments are recorded. Template completion has the same
     // inputs and shares this proposal.
-    inout fn prepareStaticRequirementResult(signature: RequirementSignatureRead, current: Array[U64], expectedTerm: U64, owner: U64, proofs: Array[RequirementPatternClauseProof] = []) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+    inout fn prepareStaticRequirementResult(signature: RequirementSignatureRead, current: Array[U64], expectedTerm: U64, owner: U64, proofs: Array[CallClauseProof] = []) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
         if expectedTerm == 0U64 { return <Result.Ok value=<Optional.None /> /> }
         val admitted = self.authoredRequirementViews[signature.scope]
         val function = admitted.declaration
@@ -2107,13 +2131,15 @@ impl Comp {
                 val patternEnvironment = try self.knownMethodSignatureEnvironment(f: function, environment: partialPatternEnvironment)
                 try self.prepareCallPatternBoundaries(ref: resultPattern, environment: patternEnvironment, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms)
                 val boundaries: Optional[CallPatternBoundaries] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=<CallPatternBoundaries fixed=rigidPatternTerms /> /> }
-                val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: resultPattern, expectedTerm: expectedTerm, rigidPatternTerms: boundaries)
-                if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<Optional.None /> /> }
+                val trial = self.tryCallResultArguments(parameters: function.typeParams, current: current, pattern: resultPattern, expected: expectedTerm, boundaries: boundaries)
+                if trial.isNone() { return <Result.Ok value=<Optional.None /> /> }
+                val completed = trial.unwrap().arguments
                 // The expected term constrains only this callee's binders.
                 // Publish the substituted declaration result, never the expected
                 // term itself. The same completed substitution is retained for Mono.
                 val selectedReceiver = self.selectedCallableReceiver(function: function, receiver: receiver, receiverTerm: receiverTerm, params: self.copyFuncBinds(binds: function.typeParams), typeArgs: completed)
                 val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: selectedReceiver, typeArgs: completed, proof: proof)
+                if trial.unwrap().deferred { return self.prepareDeferredCallableResult(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx) }
                 val result = if provided {
                     give if environment.receiverRef == 0U64 { give <RetainedCallableTypes parameterTypes=[] /> } else { give try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />) }
                 } else {
@@ -2159,8 +2185,9 @@ impl Comp {
                     StaticMemberResolution.Missing => { return <Result.Ok value=<Optional.None /> /> }
                 }
                 val boundaries: Optional[CallPatternBoundaries] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=<CallPatternBoundaries fixed=rigidPatternTerms /> /> }
-                val completed = self.completeCallTypeArguments(function: function, current: current, resultPattern: pattern, expectedTerm: expectedTerm, rigidPatternTerms: boundaries)
-                if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<Optional.None /> /> }
+                val trial = self.tryCallResultArguments(parameters: function.typeParams, current: current, pattern: pattern, expected: expectedTerm, boundaries: boundaries)
+                if trial.isNone() { return <Result.Ok value=<Optional.None /> /> }
+                val completed = trial.unwrap().arguments
                 val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: function.typeParams) args=completed receiverRef=receiverTerm proof=proof />
                 val provided = match resolution {
                     StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val callee) => self.isAuthoredProvidedDeclaration(function: callee),
@@ -2168,6 +2195,10 @@ impl Comp {
                 }
                 val result = match resolution {
                     StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val callee) => {
+                        if trial.unwrap().deferred {
+                            val lexical = try self.withLexicalSelfBinding(f: function, environment: environment)
+                            return self.prepareDeferredCallableResult(callee: callee, environment: lexical, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx)
+                        }
                         give if self.isAuthoredProvidedDeclaration(function: callee) {
                             val lexical = try self.withLexicalSelfBinding(f: function, environment: environment)
                             give if lexical.receiverRef == 0U64 { give <RetainedCallableTypes parameterTypes=[] /> } else { give try self.providedSourceSignature(function: callee, environment: lexical, read: <CallableSignatureRead.SourceResult />) }
@@ -2193,6 +2224,12 @@ pub impl Comp {
         val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, site: site, offset: self.exprOffset(id: exprId))) {
             Optional.Some(v: val completed) => completed,
             Optional.None => { return <Result.Ok value=kind /> }
+        }
+        if completed.callableProofs.count() != 0U64 {
+            val callee = self.selectedCallableDeclaration(kind: kind)
+            if callee.isNone() || !(try self.recordSelectedCallableProofs(index: self.callTemplateIndex(siteKey: site), function: callee.unwrap(), proofs: completed.callableProofs, normalizations: completed.callableNormalizations)) {
+                return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "contextual result proof lost its selected callable", failureDomain: <FailureDomain.Internal />) />
+            }
         }
         if completed.requirementProofs.count() != 0U64 {
             match kind {

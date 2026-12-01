@@ -1,0 +1,17 @@
+use @Std/Io only { print }
+
+trait Parent { type Output type Tag }
+trait Child: Parent {}
+struct Leaf {}
+struct Maybe[T] {}
+impl Leaf as Parent { type Output = U32 type Tag = Bool }
+impl Leaf as Child {}
+
+fn project[Value]() -> (value: Maybe[Value], projected: Maybe[Value#Parent.Output]) where Value: Child[Tag=U32] {
+    print(42I64)
+    return (value: <Maybe[Value] />, projected: <Maybe[Value#Parent.Output] />)
+}
+
+fn main() {
+    val result: (value: Maybe[Leaf], projected: Maybe[U32]) = project()
+}
