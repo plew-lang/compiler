@@ -2796,7 +2796,7 @@ impl Comp {
     inout fn savedCallProjectionRootProof(clause: U64, bound: TraitBound, proofs: Array[CallClauseProof]) -> Optional[StaticConformanceProof] {
         for receipt in proofs {
             if receipt.clause == clause && self.sameCallProjectionRootBound(a: receipt.bound, b: bound) {
-                return <Optional.Some v=receipt.proof />
+                return <Optional.Some v=receipt.projectionProof.unwrapOr(fallback: receipt.proof) />
             }
         }
         return <Optional.None />

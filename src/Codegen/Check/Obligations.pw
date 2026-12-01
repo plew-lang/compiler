@@ -1368,7 +1368,7 @@ impl Comp {
             if !self.sameCallProjectionRootBound(a: receipt.bound, b: bound) {
                 return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "callable clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
             }
-            return <Result.Ok value=<Optional.Some v=receipt.proof /> />
+            return <Result.Ok value=<Optional.Some v=receipt.projectionProof.unwrapOr(fallback: receipt.proof) /> />
         }
         return <Result.Ok value=<Optional.None /> />
     }
@@ -1389,13 +1389,51 @@ impl Comp {
     inout fn completeCallableProposalConstraints(callee: U64, environment: InstanceEnvironment, assumptions: Array[DeclarationBoundRef], collected: MutableRef[RequirementPatternProofs]) -> Result[Optional[ContextualCallRefusal], CompileDiagnostic] {
         val admitted = try self.admittedSourceSignature(function: callee)
         val bounds = try self.readAdmittedSignatureBounds(admitted: admitted, environment: environment)
+        mut val clauses: Array[U64] = []
+        for clause in admitted.clauses { clauses.append(clause.assumption) }
+        return self.completeProposalClauses(clauses: clauses, bounds: bounds, assumptions: assumptions, collected: collected)
+    }
+
+    inout fn completeRequirementProposalConstraints(signature: RequirementSignatureRead, environment: InstanceEnvironment, assumptions: Array[DeclarationBoundRef], collected: MutableRef[RequirementPatternProofs]) -> Result[Optional[ContextualCallRefusal], CompileDiagnostic] {
+        mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+        val bounds = try self.readRequirementBoundsWithProofs(signature: signature, environment: environment, memo: inout memo, selectedProofs: collected->clauses, normalizations: inout collected->normalizations)
+        val first = self.rawRequirementRanges[signature.scope].first
+        mut val clauses: Array[U64] = []
+        for index in 0U64..<bounds.count() { clauses.append(self.rawRequirementPremises[first + index].sourceClause) }
+        return self.completeProposalClauses(clauses: clauses, bounds: bounds, assumptions: assumptions, collected: collected)
+    }
+
+    inout fn completeProposalClauses(clauses: Array[U64], bounds: Array[TraitBound], assumptions: Array[DeclarationBoundRef], collected: MutableRef[RequirementPatternProofs]) -> Result[Optional[ContextualCallRefusal], CompileDiagnostic] {
+        mut val provisional: Dictionary[U64, CallClauseProof] = [:]
+        for receipt in collected->clauses { provisional[receipt.clause] = receipt }
+        mut val completed: Array[CallClauseProof] = []
         for index in 0U64..<bounds.count() {
             val original = bounds[index]
+            val clause = clauses[index]
             val pending = try self.replayBoundNormalizations(bound: original, normalizations: collected->normalizations)
             try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout collected->normalizations, demand: <ConformanceProofDemand.SourceAdmission />, reuseSelectedEquations: true)
             val expected = try self.replayBoundNormalizations(bound: original, normalizations: collected->normalizations)
-            val clause = admitted.clauses[index].assumption
-            val proof = match (try self.collectCallableClauseProof(clause: clause, bound: expected, assumptions: assumptions, collected: collected)) {
+            mut val projectionProof: Optional[StaticConformanceProof] = <Optional.None />
+            match provisional.get(key: clause) {
+                Optional.Some(v: val receipt) => {
+                    if !self.sameCallProjectionRootBound(a: receipt.bound, b: expected) {
+                        return <Result.Err error=self.diagnosticAt(offset: expected.offset, msg: "callable clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
+                    }
+                    val candidate = receipt.projectionProof.unwrapOr(fallback: receipt.proof)
+                    mut val equations = collected->normalizations
+                    if try self.tryRecordBoundPredicateEquations(bound: expected, proof: candidate, assumptions: assumptions, normalizations: inout equations) {
+                        collected->normalizations = equations
+                        completed.append(<CallClauseProof clause=clause bound=expected proof=candidate />)
+                        continue
+                    }
+                    // A projection may use a lexical premise with fewer output
+                    // predicates than the full clause. Preserve its proof when
+                    // the exact query finds a stronger premise for that instance.
+                    projectionProof = <Optional.Some v=candidate />
+                }
+                Optional.None => {}
+            }
+            val proof = match (try self.queryViewedTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: expected.subject, constraint: expected.constraint, assumptions: assumptions)) {
                 ConformanceProofResult.Found(proof: val proof) => proof,
                 ConformanceProofResult.Missing => {
                     return <Result.Ok value=<Optional.Some v=<ContextualCallRefusal bound=expected diagnostic=self.diagnosticAt(offset: expected.offset, msg: "type argument does not conform to the trait required by `where`") /> /> />
@@ -1404,23 +1442,34 @@ impl Comp {
                     return <Result.Ok value=<Optional.Some v=<ContextualCallRefusal bound=expected diagnostic=self.conformanceAmbiguityDiagnostic(owner: owner, demand: demand, selectedSource: source) /> /> />
                 }
             }
+            if projectionProof.isSome() && !(try self.sameSourceProofPath(a: projectionProof.unwrap(), b: proof, normalizations: collected->normalizations)) {
+                return <Result.Err error=self.diagnosticAt(offset: expected.offset, msg: "complete clause selected a different projection witness", failureDomain: <FailureDomain.Internal />) />
+            }
             try self.recordBoundPredicateEquations(bound: expected, proof: proof, assumptions: assumptions, normalizations: inout collected->normalizations)
-            try self.compareValidatedWitnessClause(expected: (try self.replayBoundNormalizations(bound: expected, normalizations: collected->normalizations)), proof: proof, normalizations: collected->normalizations, offset: expected.offset)
+            completed.append(<CallClauseProof clause=clause bound=expected proof=proof projectionProof=projectionProof />)
         }
+        collected->clauses = completed
         return <Result.Ok value=<Optional.None /> />
+    }
+
+    inout fn completedProposalClauseProof(clauses: Array[CallClauseProof], position: U64, clause: U64, bound: TraitBound) -> Result[Optional[StaticConformanceProof], CompileDiagnostic] {
+        if position >= clauses.count() || clauses[position].clause != clause || !self.sameCallProjectionRootBound(a: clauses[position].bound, b: bound) {
+            return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "completed call has different evidence for its selected clause", failureDomain: <FailureDomain.Internal />) />
+        }
+        return <Result.Ok value=<Optional.Some v=clauses[position].proof /> />
     }
 
     // This is the construction frontier. A repeated request consumes the
     // existing plan; it cannot repair a missing or inconsistent selected proof.
-    inout fn selectedRequirementPatternContext(state: Optional[CallConstraintPlanState], template: CallTemplate) -> Result[Optional[(first: U64, proofs: Array[CallClauseProof])], CompileDiagnostic] {
+    inout fn selectedRequirementPatternContext(state: Optional[CallConstraintPlanState], template: CallTemplate) -> Result[Optional[(first: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep], complete: Bool)], CompileDiagnostic] {
         if state.isNone() { return <Result.Ok value=<Optional.None /> /> }
         match state.unwrap() {
-            CallConstraintPlanState.SelectedRequirement(scope: val scope, proofs: val proofs) => {
+            CallConstraintPlanState.SelectedRequirement(scope: val scope, proofs: val proofs, normalizations: val equations, complete: val complete) => {
                 match template.kind {
                     CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: _, resultTerm: _) => {
                         val context = try self.staticRequirementSignatureContext(resolution: resolution)
                         if context.isSome() && context.unwrap().scope == scope {
-                            return <Result.Ok value=<Optional.Some v=(first: self.rawRequirementRanges[scope].first, proofs: proofs) /> />
+                            return <Result.Ok value=<Optional.Some v=(first: self.rawRequirementRanges[scope].first, proofs: proofs, normalizations: equations, complete: complete) /> />
                         }
                     }
                     _ => {}
@@ -1431,10 +1480,10 @@ impl Comp {
         return <Result.Ok value=<Optional.None /> />
     }
 
-    inout fn selectedCallablePatternContext(state: Optional[CallConstraintPlanState], template: CallTemplate) -> Result[Optional[(clauses: Array[U64], proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep])], CompileDiagnostic] {
+    inout fn selectedCallablePatternContext(state: Optional[CallConstraintPlanState], template: CallTemplate) -> Result[Optional[(clauses: Array[U64], proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep], complete: Bool)], CompileDiagnostic] {
         if state.isNone() { return <Result.Ok value=<Optional.None /> /> }
         match state.unwrap() {
-            CallConstraintPlanState.SelectedCallable(function: val function, proofs: val proofs, normalizations: val normalizations) => {
+            CallConstraintPlanState.SelectedCallable(function: val function, proofs: val proofs, normalizations: val normalizations, complete: val complete) => {
                 val callee = self.selectedCallableDeclaration(kind: template.kind)
                 if callee.isNone() || callee.unwrap() != function { return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "callable clause evidence has a foreign declaration", failureDomain: <FailureDomain.Internal />) /> }
                 mut val clauses: Array[U64] = []
@@ -1444,7 +1493,7 @@ impl Comp {
                 } else {
                     clauses = self.sourceDeclarationCallBoundIndices(functionIndex: function)
                 }
-                return <Result.Ok value=<Optional.Some v=(clauses: clauses, proofs: proofs, normalizations: normalizations) /> />
+                return <Result.Ok value=<Optional.Some v=(clauses: clauses, proofs: proofs, normalizations: normalizations, complete: complete) /> />
             }
             _ => { return <Result.Ok value=<Optional.None /> /> }
         }
@@ -1472,7 +1521,8 @@ pub impl Comp {
         val assumptions = try self.declarationScopeAssumptions(scope: scope)
         mut val proofs: Array[U64] = []
         try self.checkProjectionNormalizations(normalizations: normalizations, offset: template.siteKey.originStart, assumptions: assumptions)
-        val retained = match template.kind {
+        val completedCallable = callablePattern.isSome() && callablePattern.unwrap().complete
+        val retained = if completedCallable { give <Optional[InherentReceiverMatch].None /> } else { give match template.kind {
             CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: _, proofId: _) => {
                 val matchResult = self.findInherentReceiverMatch(function: self.arena.functionAt(index: callee), receiver: template.receiverTypeTerm, assumptions: assumptions)
                 give if matchResult.isSome() && matchResult.unwrap().witness.conformIdx != 0U64 {
@@ -1480,7 +1530,7 @@ pub impl Comp {
                 } else { give <Optional.None /> }
             }
             _ => <Optional.None />,
-        }
+        } }
         mut val declarationIndices: Array[U64] = []
         if retained.isSome() {
             match template.kind {
@@ -1492,6 +1542,7 @@ pub impl Comp {
             }
         }
         val requirementPattern = try self.selectedRequirementPatternContext(state: patternState, template: template)
+        val completedRequirement = requirementPattern.isSome() && requirementPattern.unwrap().complete
         val selectedCallable = self.selectedCallableDeclaration(kind: template.kind)
         val providedBounds = selectedCallable.isSome() && self.arena.functionAt(index: selectedCallable.unwrap()).isProvided && self.isAuthoredProvidedDeclaration(function: selectedCallable.unwrap())
         if callablePattern.isSome() && callablePattern.unwrap().clauses.count() != bounds.count() {
@@ -1499,6 +1550,13 @@ pub impl Comp {
         }
         if callablePattern.isSome() {
             for equation in callablePattern.unwrap().normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout normalizations) }
+        }
+        if requirementPattern.isSome() {
+            for equation in requirementPattern.unwrap().normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout normalizations) }
+        }
+        val completedContextualCall = completedCallable || completedRequirement
+        if completedContextualCall {
+            try self.checkProjectionNormalizations(normalizations: normalizations, offset: template.siteKey.originStart, assumptions: assumptions)
         }
         mut val consumedCallableProofs = 0U64
         for bound in bounds {
@@ -1509,7 +1567,10 @@ pub impl Comp {
             mut val savedCallProof = match requirementPattern {
                 Optional.Some(v: val pattern) => {
                     val clause = self.rawRequirementPremises[pattern.first + proofs.count()].sourceClause
-                    give self.savedCallClauseProof(clause: clause, bound: bound, proofs: pattern.proofs)
+                    val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
+                    give if pattern.complete {
+                        give try self.completedProposalClauseProof(clauses: pattern.proofs, position: proofs.count(), clause: clause, bound: normalized)
+                    } else { give self.savedCallClauseProof(clause: clause, bound: normalized, proofs: pattern.proofs) }
                 }
                 Optional.None => <Optional.None />,
             }
@@ -1518,13 +1579,22 @@ pub impl Comp {
                     // A selected result can have used an earlier equation to
                     // instantiate this clause's trait arguments.
                     val pending = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
-                    try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />, reuseSelectedEquations: true)
-                    val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
+                    if !pattern.complete {
+                        try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />, reuseSelectedEquations: true)
+                    }
                     val clause = pattern.clauses[proofs.count()]
-                    savedCallProof = try self.retainedCallableClauseProof(clause: clause, bound: normalized, proofs: pattern.proofs)
+                    savedCallProof = if pattern.complete {
+                        give try self.completedProposalClauseProof(clauses: pattern.proofs, position: proofs.count(), clause: clause, bound: pending)
+                    } else {
+                        val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
+                        give try self.retainedCallableClauseProof(clause: clause, bound: normalized, proofs: pattern.proofs)
+                    }
                     if savedCallProof.isSome() { consumedCallableProofs += 1U64 }
                 }
                 Optional.None => {}
+            }
+            if completedContextualCall && savedCallProof.isNone() {
+                return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "completed call has no evidence for its selected clause", failureDomain: <FailureDomain.Internal />) />
             }
             if retained.isSome() && savedCallProof.isNone() {
                 val matchResult = retained.unwrap()
@@ -1544,7 +1614,7 @@ pub impl Comp {
                     continue
                 }
             }
-            val expected = if replayCallableBounds || providedBounds { give try self.replayBoundNormalizations(bound: bound, normalizations: normalizations) } else { give bound }
+            val expected = if replayCallableBounds || providedBounds || requirementPattern.isSome() { give try self.replayBoundNormalizations(bound: bound, normalizations: normalizations) } else { give bound }
             val answer = match savedCallProof {
                 Optional.Some(v: val proof) => <ConformanceProofResult.Found proof=proof />,
                 Optional.None => { give try self.queryViewedTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: expected.subject, constraint: expected.constraint, assumptions: assumptions) },
@@ -1575,19 +1645,23 @@ pub impl Comp {
                 return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "type argument does not conform to the trait required by `where`", failureDomain: domain) />
             }
             try self.checkDeclarationCallProof(proof: proof, scope: scope, offset: template.siteKey.originStart)
-            if replayCallableBounds || providedBounds {
+            // A complete requirement carries its validated input and predicate equations.
+            if !completedContextualCall && (replayCallableBounds || providedBounds) {
                 if !(try self.retainedWitnessClauseMatches(expected: expected, proof: proof, normalizations: normalizations, offset: bound.offset)) {
                     val domain = self.retainedCallProofFailureDomain(template: template, bound: bound, authored: self.callTemplateLocations[templateIndex].publishedFromSource)
                     return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "type argument does not conform to the trait required by `where`", failureDomain: domain) />
                 }
                 try self.recordBoundPredicateEquations(bound: expected, proof: proof, assumptions: assumptions, normalizations: inout normalizations)
-            } else {
+            } else if !completedContextualCall {
                 for step in (try self.recordSelectedBoundNormalizations(bound: bound, proof: proof, assumptions: assumptions)) {
                     try self.appendRetainedProjectionEquation(step: step, normalizations: inout normalizations)
                 }
             }
             try self.compareValidatedWitnessClause(expected: (try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: template.siteKey.originStart)
             proofs.append(self.freezeStaticConformanceProof(proof: proof))
+        }
+        if completedRequirement && proofs.count() != requirementPattern.unwrap().proofs.count() {
+            return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "completed requirement evidence has a different bound list", failureDomain: <FailureDomain.Internal />) />
         }
         if callablePattern.isSome() && consumedCallableProofs != callablePattern.unwrap().proofs.count() {
             return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "callable clause evidence did not match the selected bounds", failureDomain: <FailureDomain.Internal />) />
@@ -1603,7 +1677,7 @@ pub impl Comp {
 impl Comp {
     // A proof failure for a valid authored call can reject the source.
     // A synthetic operation or an unbound recipe still fails closed.
-    inout fn reportContextualCallRefusal(site: CallSiteKey, expression: U64, request: SourceRecordOrigin, refusal: ContextualCallRefusal) -> CompileDiagnostic {
+    inout fn reportContextualCallRefusal(site: CallSiteKey, expression: U64, request: SourceRecordOrigin, refusal: ContextualCallRefusal, duringMethodSelection: Bool = false) -> CompileDiagnostic {
         val root = match request {
             SourceRecordOrigin.Raw => { return refusal.diagnostic }
             SourceRecordOrigin.CheckingRequest(session: val session, root: val root) => {
@@ -1612,17 +1686,25 @@ impl Comp {
             }
         }
         val index = self.callTemplateIndex(siteKey: site)
-        if index >= self.callTemplateLocations.count() { return refusal.diagnostic }
-        val retained = self.callTemplateLocations[index]
-        if !self.sourceFacts.isActive(owner: retained.owner) || !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: retained.owner), prepared: root) {
-            return refusal.diagnostic
+        val domain = if index < self.callTemplateLocations.count() {
+            val retained = self.callTemplateLocations[index]
+            if !self.sourceFacts.isActive(owner: retained.owner) || !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: retained.owner), prepared: root) {
+                return refusal.diagnostic
+            }
+            val template = self.callTemplateAt(index: index)
+            val recipe = template.resultTypeRecipe
+            if recipe == 0U64 || recipe > self.arena.semanticTypeRecipes.count() || self.arena.semanticTypeRecipes[recipe - 1U64].sourceExpression.unwrapOr(fallback: self.arena.exprs.count()) != expression {
+                return refusal.diagnostic
+            }
+            give self.retainedCallProofFailureDomain(template: template, bound: refusal.bound, authored: retained.publishedFromSource)
+        } else {
+            // An authored method can be rejected during its first walk, before a row exists.
+            val owner = self.currentSourceOwner()
+            if !duringMethodSelection || owner.isNone() || !self.sourceFacts.isActive(owner: owner.unwrap()) || !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: owner.unwrap()), prepared: root) || !self.hasAuthoredMethodExpression(exprId: expression) || !self.validCallProofBound(bound: refusal.bound) {
+                return refusal.diagnostic
+            }
+            give self.authoredCallProofFailureDomain(site: site, expression: expression)
         }
-        val template = self.callTemplateAt(index: index)
-        val recipe = template.resultTypeRecipe
-        if recipe == 0U64 || recipe > self.arena.semanticTypeRecipes.count() || self.arena.semanticTypeRecipes[recipe - 1U64].sourceExpression.unwrapOr(fallback: self.arena.exprs.count()) != expression {
-            return refusal.diagnostic
-        }
-        val domain = self.retainedCallProofFailureDomain(template: template, bound: refusal.bound, authored: retained.publishedFromSource)
         val diagnostic = refusal.diagnostic
         return <CompileDiagnostic severity=diagnostic.severity() failureDomain=domain location=diagnostic.location() message=diagnostic.message() notes=diagnostic.notes() />
     }
@@ -1633,7 +1715,7 @@ impl Comp {
         if !authored || recipeId == 0U64 || recipeId > self.arena.semanticTypeRecipes.count() {
             return <FailureDomain.Unclassified />
         }
-        if bound.subject == 0U64 || bound.subject >= self.arena.typeCount() || self.decls.traitOwnerIndex(offset: bound.constraint.key.owner) >= self.decls.traitOwnerCount() {
+        if !self.validCallProofBound(bound: bound) {
             return <FailureDomain.Unclassified />
         }
         val recipe = self.arena.semanticTypeRecipes[recipeId - 1U64]
@@ -1649,6 +1731,14 @@ impl Comp {
                 Result.Err(error: _) => {}
             }
         }
+        return self.authoredCallProofFailureDomain(site: site, expression: expression)
+    }
+
+    fn validCallProofBound(bound: TraitBound) -> Bool {
+        return bound.subject != 0U64 && bound.subject < self.arena.typeCount() && self.decls.traitOwnerIndex(offset: bound.constraint.key.owner) < self.decls.traitOwnerCount()
+    }
+
+    inout fn authoredCallProofFailureDomain(site: CallSiteKey, expression: U64) -> FailureDomain {
         if site.originKind != 1U64 || site.originEnd <= site.originStart { return <FailureDomain.Unclassified /> }
         match self.sourceCallSiteKey(fnIdx: site.ownerFnIdx, exprId: expression, slot: site.slot) {
             Result.Ok(value: val authored) => { if authored.sameKey(other: site) { return <FailureDomain.Source /> } }
@@ -1982,7 +2072,14 @@ impl Comp {
     }
 
     inout fn recordBoundPredicateEquations(bound: TraitBound, proof: StaticConformanceProof, assumptions: Array[DeclarationBoundRef], normalizations: inout Array[ProjectionNormalizationStep]) -> Result[(), CompileDiagnostic] {
-        if bound.constraint.assocPredicates.count() == 0U64 { return <Result.Ok value=() /> }
+        if !(try self.tryRecordBoundPredicateEquations(bound: bound, proof: proof, assumptions: assumptions, normalizations: inout normalizations)) {
+            return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "selected bound has incomplete retained output evidence", failureDomain: <FailureDomain.Internal />) />
+        }
+        return <Result.Ok value=() />
+    }
+
+    inout fn tryRecordBoundPredicateEquations(bound: TraitBound, proof: StaticConformanceProof, assumptions: Array[DeclarationBoundRef], normalizations: inout Array[ProjectionNormalizationStep]) -> Result[Bool, CompileDiagnostic] {
+        if bound.constraint.assocPredicates.count() == 0U64 { return <Result.Ok value=true /> }
         val subject = try self.replayProjectionNormalizations(ref: bound.subject, normalizations: normalizations, offset: bound.offset)
         mut val names: Array[U64] = []
         mut val values: Array[U64] = []
@@ -1991,8 +2088,7 @@ impl Comp {
             values.append(predicate.value)
         }
         val sourceOwners = self.selectedPredicateSourceOwners(proof: proof, owner: bound.constraint.key.owner, receiver: subject)
-        if !(try self.recordSelectedProofPredicateNormalizations(proof: proof, traitOwner: bound.constraint.key.owner, names: names, values: values, assumptions: assumptions, normalizations: inout normalizations, offset: bound.offset, sourceOwners: sourceOwners)) { return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "selected bound has incomplete retained output evidence", failureDomain: <FailureDomain.Internal />) /> }
-        return <Result.Ok value=() />
+        return self.recordSelectedProofPredicateNormalizations(proof: proof, traitOwner: bound.constraint.key.owner, names: names, values: values, assumptions: assumptions, normalizations: inout normalizations, offset: bound.offset, sourceOwners: sourceOwners)
     }
 
     // Source admission records the exact query's equations once. Saved-plan

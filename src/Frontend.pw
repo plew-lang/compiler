@@ -245,8 +245,8 @@ pub impl PreparedCallConstraints {
 }
 
 enum CallConstraintPlanState {
-    SelectedRequirement(scope: U64, proofs: Array[CallClauseProof])
-    SelectedCallable(function: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep])
+    SelectedRequirement(scope: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep], complete: Bool)
+    SelectedCallable(function: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep], complete: Bool)
     Building(plan: SelectedCallConstraints)
     Prepared(snapshot: PreparedCallConstraints)
 }
@@ -630,6 +630,7 @@ struct ContextualCallResult {
     val arguments: Array[U64]
     val result: RetainedCallableTypes
     val requirementProofs: Array[CallClauseProof] = []
+    val requirementNormalizations: Array[ProjectionNormalizationStep] = []
     val callableProofs: Array[CallClauseProof] = []
     val callableNormalizations: Array[ProjectionNormalizationStep] = []
 }
@@ -728,6 +729,7 @@ struct CallClauseProof {
     val clause: U64
     val bound: TraitBound
     val proof: StaticConformanceProof
+    val projectionProof: Optional[StaticConformanceProof] = <Optional.None />
 }
 impl CallClauseProof { factory }
 

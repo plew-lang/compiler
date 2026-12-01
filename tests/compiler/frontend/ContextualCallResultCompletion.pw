@@ -1,6 +1,6 @@
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, openFrontendForRequests, completeFrontendDeclarations, intern }
 use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { Expr, CallSiteKey, CallTemplateKind, CallTemplateReceiver, CallTemplateArgumentRange, CallTemplateTypeArgumentRange }
+use ../../../src/Ir only { Expr, Stmt, StaticMemberResolution, CallSiteKey, CallTemplateKind, CallTemplateReceiver, CallTemplateArgumentRange, CallTemplateTypeArgumentRange }
 use @Std/Io only { print }
 
 fn main() {
@@ -62,13 +62,18 @@ fn main() {
         _ => { panic("completed slot changed operation") }
     }
     if compiler.publishCallTemplateTypeArgs(args: []).start != poolSize { panic("completed slot published a replacement substitution") }
-    checkRefusedWhereDoesNotPublish()
+    checkRefusedWhereDoesNotPublish(projected: true)
+    checkRefusedWhereDoesNotPublish(projected: false)
+    checkRefusedMethodWhere(isRequirement: true)
+    checkRefusedMethodWhere(isRequirement: false)
+    checkProjectionProofAndWholeClause()
     print("malformed call result substitutions are not context-completed")
 }
 
-fn checkRefusedWhereDoesNotPublish() {
+fn checkRefusedWhereDoesNotPublish(projected: Bool) {
     mut val compiler = <Comp />
-    val declarations = "trait Output {{ type Item }}\ntrait Needed {{}}\nstruct Source {{}}\nstruct Maybe[T] {{}}\nimpl Source as Output {{ type Item = U32 }}\nfn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output, T: Needed {{\n    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)\n}}\nfn expect(value: (value: Maybe[Source], item: Maybe[U32])) {{}}\n"
+    val item = if projected { give "T#Output.Item" } else { give "U32" }
+    val declarations = "trait Output {{ type Item }}\ntrait Needed {{}}\nstruct Source {{}}\nstruct Maybe[T] {{}}\nimpl Source as Output {{ type Item = U32 }}\nfn project[T]() -> (value: Maybe[T], item: Maybe[{item}]) where T: Output, T: Needed {{\n    return (value: <Maybe[T] />, item: <Maybe[{item}] />)\n}}\nfn expect(value: (value: Maybe[Source], item: Maybe[U32])) {{}}\n"
     val program = declarations + "fn anchor() {{ val value = project() }}\nfn marker() {{}}\nfn recorded() {{ marker() }}\n"
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=program path="pending.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val project = compiler.internBytes(s: "project")
@@ -144,5 +149,80 @@ fn checkRawRefusal(c: inout Comp, expression: U64, site: CallSiteKey, pending: C
     }
     if c.semanticExprTerm(exprId: expression) != typeBefore || c.publishCallTemplateTypeArgs(args: []).start != poolBefore || c.callTemplateCount() != callsBefore {
         panic("a refused where clause published completion")
+    }
+}
+
+fn checkRefusedMethodWhere(isRequirement: Bool) {
+    mut val compiler = <Comp />
+    val declarations = "trait Ready {{}} struct Missing {{}} struct Carrier[T] {{}} fn expect(value: Carrier[Missing]) {{}}\n"
+    val method = if isRequirement {
+        give "trait Runner {{ fn project[T]() -> Carrier[T] where T: Ready }}\n"
+    } else {
+        give "trait Runner {{}} impl Runner {{ fn project[T]() -> Carrier[T] where T: Ready {{ return <Carrier[T] /> }} }}\n"
+    }
+    val program = declarations + method + "fn anchor[R](receiver: R) where R: Runner {{ val value = receiver.project() }}\n"
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=program path="method-context.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "anchor").nameId)
+    val target = compiler.arena.functionAt(index: owner)
+    val statement = compiler.blockStmtAt(blkId: target.body, index: 0U64)
+    val expression = match compiler.arena.stmts[statement] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: val initial, annotationOccurrence: _) => initial,
+        _ => { panic("missing unbound method result") }
+    }
+    compiler.recordParametricFunction(fnIdx: owner, recordCallTemplates: true).unwrap()
+    val site = compiler.templateCallSiteKey(fnIdx: owner, exprId: expression).unwrap()
+    val index = compiler.callTemplateIndex(siteKey: site)
+    if index >= compiler.callTemplateCount() { panic("expected a recorded method") }
+    val selected = compiler.callTemplateAt(index: index)
+    match selected.kind {
+        CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: _, resultTerm: _) => {
+            match resolution {
+                StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => { if !isRequirement { panic("expected a provided method") } }
+                StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: _) => { if isRequirement { panic("expected a requirement method") } }
+                _ => { panic("missing selected method") }
+            }
+        }
+        _ => { panic("expected a static method call") }
+    }
+    val expectedDeclaration = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "expect").nameId)
+    val params = compiler.arena.functionAt(index: expectedDeclaration).params
+    val expected = compiler.funcParamAt(params: params, index: 0U64).ty
+    val poolBefore = compiler.publishCallTemplateTypeArgs(args: []).start
+    val termBefore = compiler.semanticExprTerm(exprId: expression)
+    match compiler.completeCallTemplateResult(exprId: expression, site: site, kind: selected.kind, expectedTerm: expected, receiverTerm: selected.receiverTypeTerm) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.isSourceRejection() || diagnostic.message() != "type argument does not conform to the trait required by `where`" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("method proposal with an unsatisfied where clause completed") }
+    }
+    if compiler.publishCallTemplateTypeArgs(args: []).start != poolBefore || compiler.semanticExprTerm(exprId: expression) != termBefore {
+        panic("a refused method proposal published completion")
+    }
+
+    val source = declarations + method + "fn anchor[R](receiver: R) where R: Runner {{ val value: Carrier[Missing] = receiver.project() }}\n"
+    mut val checked = openFrontendForRequests(input: <FrontendInput.Text text=source path="source-method-where.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    match completeFrontendDeclarations(c: inout checked) {
+        Result.Err(error: val diagnostic) => {
+            if !diagnostic.isSourceRejection() || diagnostic.message() != "type argument does not conform to the trait required by `where`" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("source checking admitted the refused method proposal") }
+    }
+}
+
+// The argument projection can use a lexical premise that provides Item
+// without providing the Tag predicate needed by the whole selected clause.
+fn checkProjectionProofAndWholeClause() {
+    val declarations = "trait Output {{ type Item type Tag }}\ntrait Ready {{}}\nstruct Allowed {{}}\nimpl Allowed as Ready {{}}\nstruct Carrier[T] {{}}\ntrait Runner {{ fn project[T,U](source: T, item: T#Output.Item) -> Carrier[U] where T: Output[Tag=Bool], U: Ready }}\n"
+    val accepted = declarations + "fn caller[R,T](receiver: R, source: T) where R: Runner, T: Output[Tag=Bool, Item=I64], T: Output[Item=I64] {{ val value: Carrier[Allowed] = receiver.project(source: source, item: 1I64) }}\n"
+    mut val checked = openFrontendForRequests(input: <FrontendInput.Text text=accepted path="equivalent-where.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    completeFrontendDeclarations(c: inout checked).unwrap()
+
+    val rejected = declarations + "struct Input {{}} impl Input as Output {{ type Item = I64 type Tag = U32 }}\nfn caller[R](receiver: R) where R: Runner {{ val value: Carrier[Allowed] = receiver.project(source: <Input />, item: 1I64) }}\n"
+    mut val invalid = openFrontendForRequests(input: <FrontendInput.Text text=rejected path="wrong-associated-where.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    match completeFrontendDeclarations(c: inout invalid) {
+        Result.Err(error: val diagnostic) => {
+            if !diagnostic.isSourceRejection() || diagnostic.message() != "type argument does not conform to the trait required by `where`" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("argument projection was mistaken for the whole selected where clause") }
     }
 }

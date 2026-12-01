@@ -1,0 +1,58 @@
+use @Std/Io only { print }
+
+trait Ready {}
+struct Allowed {}
+impl Allowed as Ready {}
+struct Carrier[T] {}
+
+trait Source { type Item }
+impl Allowed as Source { type Item = Allowed }
+
+fn make[T]() -> Carrier[T] where T: Ready {
+    print(1I64)
+    return <Carrier[T] />
+}
+
+struct Local {}
+impl Local {
+    fn build[T]() -> Carrier[T] where T: Ready {
+        print(2I64)
+        return <Carrier[T] />
+    }
+}
+
+trait Provided {}
+struct Provider {}
+impl Provider as Provided {}
+impl Provided {
+    fn provide[T]() -> Carrier[T] where T: Ready {
+        print(3I64)
+        return <Carrier[T] />
+    }
+}
+
+trait Required {
+    fn demand[T]() -> Carrier[T] where T: Ready
+    fn project[T]() -> Carrier[T] where T: Source, T#Source.Item: Ready
+}
+struct Demander {}
+impl Demander as Required {
+    fn demand[T]() -> Carrier[T] where T: Ready {
+        print(4I64)
+        return <Carrier[T] />
+    }
+    fn project[T]() -> Carrier[T] where T: Source, T#Source.Item: Ready {
+        print(5I64)
+        return <Carrier[T] />
+    }
+}
+fn run[R](target: R) where R: Required {
+    val required: Carrier[Allowed] = target.demand()
+    val projectedBound: Carrier[Allowed] = target.project()
+}
+fn main() {
+    val free: Carrier[Allowed] = make()
+    val local: Carrier[Allowed] = <Local />.build()
+    val provided: Carrier[Allowed] = <Provider />.provide()
+    run(target: <Demander />)
+}

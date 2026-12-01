@@ -1,6 +1,6 @@
 ---
 id: com-otou
-status: open
+status: in_progress
 deps: [com-dkto]
 links: []
 created: 2026-12-01T09:34:46Z
@@ -55,3 +55,31 @@ whole-program refusal.
 - Out of scope: changing overload rules, adding reverse projection
   inference, or revisiting calls that do not use contextual completion.
 
+
+## Implementation checkpoint
+
+The candidate completes the declared clauses before publishing the call
+substitution. Direct, authored provided and requirement calls share the
+clause proof completion. Completed receipts are in declaration order so
+the plan consumes the exact proof per slot without repeated linear lookup.
+A saved projection proof can support an argument and a compatible lexical
+premise can prove the whole clause. Keep their identities separate.
+An authored requirement refused before the call row exists is authenticated
+using the active checking request, lexical owner and exact written call;
+the Raw API never grants Source failure.
+
+The fixed pre-change native test exits on the projection-free refusal
+assertion. The expanded native test succeeds with the candidate, covering
+raw nonpublication, Source refusals of free and static calls, wrong
+associated predicate, and an alternate compatible lexical proof.
+Candidate check, JIT and AOT passed 11 accepted fixtures including the
+four ordinary callable forms and a requirement with a projected where
+clause. The three existing bad-clause controls fail with the expected
+diagnostics in all three entry points. Scratch traces are in meta
+`tmp/otou-native.CL8nkRsi` and `tmp/provided-nested-where.MKhsduHF`.
+
+The distinct operand-checking defect [com-ssla](com-ssla.md) also reproduces
+without contextual result completion and belongs to the enclosing
+projection-members task. Its split-premise input fails on the prior
+adopted compiler and on this candidate. The contextual repair stays open
+until final independent review and formal self-host complete.

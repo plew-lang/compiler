@@ -41,8 +41,8 @@ pub impl Comp {
         match self.sourceOperationConstraints(index: index) {
             Optional.Some(v: val state) => {
                 match state {
-                    CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) => {}
-                    CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _) => {}
+                    CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _, normalizations: _, complete: _) => {}
+                    CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _, complete: _) => {}
                     CallConstraintPlanState.Building(plan: val plan) => { return <Optional.Some v=plan /> }
                     CallConstraintPlanState.Prepared(snapshot: val snapshot) => { return <Optional.Some v=snapshot.constraints() /> }
                 }
@@ -57,7 +57,7 @@ pub impl Comp {
             Optional.Some(v: val state) => {
                 match state {
                     CallConstraintPlanState.Prepared(snapshot: val snapshot) => { return <Optional.Some v=snapshot /> }
-                    CallConstraintPlanState.Building(plan: _) | CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) | CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _) => {}
+                    CallConstraintPlanState.Building(plan: _) | CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _, normalizations: _, complete: _) | CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _, complete: _) => {}
                 }
             }
             Optional.None => {}
@@ -97,11 +97,11 @@ impl Comp {
         val state = self.sourceOperationConstraints(index: index)
         if state.isNone() { return <Result.Ok value=[] /> }
         val plan = match state.unwrap() {
-            CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val proofs) => {
+            CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val proofs, normalizations: _, complete: _) => {
                 if savedScope == scope { return <Result.Ok value=proofs /> }
                 return <Result.Ok value=[] />
             }
-            CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _) => {
+            CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _, complete: _) => {
                 return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "requirement selected a callable clause receipt", failureDomain: <FailureDomain.Internal />) />
             }
             CallConstraintPlanState.Building(plan: val plan) => plan,
@@ -125,13 +125,13 @@ impl Comp {
         val state = self.sourceOperationConstraints(index: index)
         if state.isNone() { return <Result.Ok value=<Optional.None /> /> }
         val plan = match state.unwrap() {
-            CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val proofs, normalizations: val normalizations) => {
+            CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val proofs, normalizations: val normalizations, complete: _) => {
                 if owner != function {
                     return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "provided signature has foreign call evidence", failureDomain: <FailureDomain.Internal />) />
                 }
                 return <Result.Ok value=<Optional.Some v=<CallableSignatureEvidence.Selected proofs=proofs normalizations=normalizations /> /> />
             }
-            CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) => {
+            CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _, normalizations: _, complete: _) => {
                 return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "provided signature has requirement call evidence", failureDomain: <FailureDomain.Internal />) />
             }
             CallConstraintPlanState.Building(plan: val plan) => plan,
@@ -141,49 +141,58 @@ impl Comp {
         return <Result.Ok value=<Optional.Some v=<CallableSignatureEvidence.Planned plan=plan /> /> />
     }
 
-    inout fn recordSelectedRequirementPatternProofs(index: U64, scope: U64, proofs: Array[CallClauseProof]) -> Bool {
-        if proofs.count() == 0U64 { return true }
-        if self.selectedCallConstraintPlan(index: index).isSome() { return true }
+    inout fn recordSelectedRequirementPatternProofs(index: U64, scope: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep] = [], complete: Bool = false) -> Result[Bool, CompileDiagnostic] {
+        if proofs.count() == 0U64 { return <Result.Ok value=true /> }
+        if self.selectedCallConstraintPlan(index: index).isSome() { return <Result.Ok value=true /> }
         mut val retained = proofs
+        mut val equations = normalizations
         match self.sourceOperationConstraints(index: index) {
             Optional.Some(v: val state) => {
                 match state {
-                    CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val earlier) => {
-                        if savedScope != scope { return false }
-                        retained = earlier
-                        if !self.mergeCallClauseProofs(retained: inout retained, proofs: proofs) { return false }
+                    CallConstraintPlanState.SelectedRequirement(scope: val savedScope, proofs: val earlier, normalizations: val previous, complete: val wasComplete) => {
+                        if savedScope != scope { return <Result.Ok value=false /> }
+                        if wasComplete && !complete { return <Result.Ok value=true /> }
+                        if !complete {
+                            retained = earlier
+                            equations = previous
+                            for step in normalizations { try self.appendRetainedProjectionEquation(step: step, normalizations: inout equations) }
+                            if !self.mergeCallClauseProofs(retained: inout retained, proofs: proofs) { return <Result.Ok value=false /> }
+                        }
                     }
                     _ => {}
                 }
             }
             Optional.None => {}
         }
-        return self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.SelectedRequirement scope=scope proofs=retained />)
+        return <Result.Ok value=self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.SelectedRequirement scope=scope proofs=retained normalizations=equations complete=complete />) />
     }
 
     inout fn recordBuildingCallConstraints(index: U64, plan: SelectedCallConstraints) -> Bool {
         return self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.Building plan=plan />)
     }
 
-    inout fn recordSelectedCallableProofs(index: U64, function: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep]) -> Result[Bool, CompileDiagnostic] {
+    inout fn recordSelectedCallableProofs(index: U64, function: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep], complete: Bool = false) -> Result[Bool, CompileDiagnostic] {
         mut val retained = proofs
         mut val equations = normalizations
         match self.sourceOperationConstraints(index: index) {
             Optional.Some(v: val state) => {
                 match state {
-                    CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val previous, normalizations: val previousEquations) => {
+                    CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val previous, normalizations: val previousEquations, complete: val wasComplete) => {
                         if owner != function { return <Result.Ok value=false /> }
-                        retained = previous
-                        if !self.mergeCallClauseProofs(retained: inout retained, proofs: proofs) { return <Result.Ok value=false /> }
-                        equations = previousEquations
-                        for equation in normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations) }
+                        if wasComplete && !complete { return <Result.Ok value=true /> }
+                        if !complete {
+                            retained = previous
+                            if !self.mergeCallClauseProofs(retained: inout retained, proofs: proofs) { return <Result.Ok value=false /> }
+                            equations = previousEquations
+                            for equation in normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations) }
+                        }
                     }
                     _ => { return <Result.Ok value=false /> }
                 }
             }
             Optional.None => {}
         }
-        return <Result.Ok value=self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.SelectedCallable function=function proofs=retained normalizations=equations />) />
+        return <Result.Ok value=self.storeBuildingOperationConstraints(index: index, state: <CallConstraintPlanState.SelectedCallable function=function proofs=retained normalizations=equations complete=complete />) />
     }
 
 }
