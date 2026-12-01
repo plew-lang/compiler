@@ -1,6 +1,6 @@
 ---
 id: com-ssla
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-01T10:38:49Z
@@ -92,3 +92,26 @@ additional 25 nearby checks match the previous compiler's status and
 messages. Meta scratch evidence:
 `tmp/com-ssla-checked.cH1ppKSD` and
 `tmp/met-y2ec-final/ssla-comparison.json`.
+
+## Resolution
+
+Independent review of `e131c933` followed the retained split proofs
+through call preparation, frozen plan, final operand checks and concrete
+requirement execution. It confirmed that a projected operand can match
+while an incompatible associated-output predicate still rejects the call.
+The selected projection proof only supplements signature reading; it
+does not replace the authority for the complete where clause.
+
+Formal run `20261201T113809-self-host-383022` passed at fixed point
+generation 3 with immutable inputs and median 8.273125 seconds.
+The measured compiler SHA256 is
+`64e015dfbcc6cae8829e067a86433ccfab80958d7965bd5a084803110cc28bf5`.
+Same-source alternating samples gave old/new medians 8.036591/8.095119
+seconds, a paired median change of +0.034441 seconds and all ten LLVM
+outputs identical. Independent review did not establish a regression
+from these spread and order effects. It noted an avoidable exact-receipt
+comparison, to remove in the continuing callable evidence work before
+the next formal run. The retained comparison is in meta
+`tmp/met-y2ec-final/ssla-optimized-same-source.json`. Keep the formal
+compiler and adjacent std for the parent gate and the exact prior
+formal compiler for comparisons.
