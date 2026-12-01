@@ -446,3 +446,53 @@ the fixed carrier on the 25-case compatibility set. The raw Direct and
 provided-result probes pass with their explicit synthetic caller keys.
 [Formal evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/requirement-projection-final-formal.json).
 The same source/carrier's normal suite is `20261130T122107-test-25af70`.
+The current formal candidate `5fd83f68` has unchanged outcomes and error
+diagnostics on the same 25 nearby check inputs versus `ac935348`. The native
+fixed-receiver, rollback, exact-root, and missing-equation probes pass.
+`SelectedRequirementPlanMain` directly keeps bounds and proofs while removing
+the normalization equations and requires the exact Internal refusal.
+
+## Remaining contextual-result case
+
+Independent review reproduced this refusal on both `ac935348` and formal
+candidate `5fd83f68`:
+
+```plew
+trait Parent { type Output }
+trait Child: Parent {}
+struct Leaf[T] {}
+struct Maybe[T] {}
+impl[T] Leaf[T] as Parent { type Output = U32 }
+impl[T] Leaf[T] as Child {}
+impl Child {
+    fn project[Value](fixed: Self, deep: Bool) -> (fixed: Self, value: Maybe[Value], projected: Maybe[Value#Parent.Output]) where Value: Child {
+        if deep {
+            val next = <Leaf[Value] />
+            val result: (fixed: Leaf[Value], value: Maybe[Leaf[Bool]], projected: Maybe[U32]) = next.project(fixed: next, deep: false)
+        }
+        return (fixed: fixed, value: <Maybe[Value] />, projected: <Maybe[Value#Parent.Output] />)
+    }
+}
+fn main() {}
+```
+
+The fixed receiver holds the caller's `Value`. The expected `value` field
+binds the callee's `Value` to `Leaf[Bool]`, which makes its sibling projection
+readable as `U32`. The call fails with an opaque-type mismatch. Writing
+`U32` directly, or supplying a `seed: Value` argument with `Leaf[Bool]`,
+passes on both versions. The analogous nonrecursive direct/associated and
+provided calls also defer and then refuse contextual inference.
+
+`completeCallTypeArguments` requires the first structural match to return
+`Matched`. If a projection initially defers, the trial's independent
+binding is discarded even when it is sufficient to interpret that projection.
+The selected static requirement path already replays the pending projection.
+Before closing, cover deferred result completion for the selected direct and
+provided declarations, including the recursive same-ParamId case above.
+Keep the first-pass bindings tentative, retain the fixed receiver, read the
+exact projection from admitted evidence using the tentative substitutions,
+and publish only after the original result and all obligations agree.
+Include the plain, explicit seed, and mismatched projection controls. This is
+separate from the nested argument-context case in met-fp1z. Normal validation
+`20261201T073218-test-e76356` was interrupted when this missing case was
+confirmed; its partial results do not certify the whole suite.

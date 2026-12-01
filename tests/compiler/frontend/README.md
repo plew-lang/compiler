@@ -54,6 +54,12 @@ cleanup, re-entry with the parent marker intact, and repeat failure without
 publishing a receipt.
 Require exit zero and empty stdout and stderr.
 
+`SelectedRequirementPlanMain.pw` uses the same procedure. It reads the
+original selected requirement from a real analyzed call, checks the intact
+plan, and removes only its normalization equations. The checker must
+reject the altered plan as Internal for the missing required equation.
+Require exit zero and empty stdout and stderr.
+
 `TypeGroundHead.pw` directly checks `Comp.tyRefIsGround` head-only returns,
 nominal canonical closedness and recursive ordinary/record/associated/view
 children, plus deferred and failed projections. Its synthetic declaration

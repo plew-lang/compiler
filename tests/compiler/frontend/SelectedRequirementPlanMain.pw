@@ -1,0 +1,38 @@
+// Append to a frozen copy of src/Frontend.pw, in the owning module.
+fn main() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/fixtures/run/requirement_nested_projection_bound.pw" />
+    analyzeFrontend(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val process = compiler.internBytes(s: "Process").nameId
+    for index in 0U64..<compiler.callTemplateCount() {
+        val template = compiler.callTemplateAt(index: index)
+        val traitIndex = match template.kind {
+            CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: _, resultTerm: _) => {
+                give match resolution {
+                    StaticMemberResolution.Requirement(proof: _, traitIdx: val traitIndex, reqIdx: _) => traitIndex
+                    _ => { continue }
+                }
+            }
+            _ => { continue }
+        }
+        if compiler.decls.traitAt(index: traitIndex).nameId != process { continue }
+        val plan = compiler.preparedCallConstraints(index: index).unwrap().constraints()
+        mut val required: Array[ProjectionNormalizationStep] = []
+        val bounds = compiler.readSourceSelectedCallBounds(template: template, normalizations: inout required).unwrap()
+        if required.count() == 0U64 || plan.normalizations.count() == 0U64 { panic("nested projection plan did not carry its input equation") }
+        compiler.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: plan, requiredNormalizations: required).unwrap()
+        val missing = <SelectedCallConstraints owner=plan.owner bounds=plan.bounds proofs=plan.proofs normalizations=[] />
+        match compiler.checkSelectedCallConstraintPlan(template: template, expected: bounds, plan: missing, requiredNormalizations: required) {
+            Result.Ok(value: _) => { panic("source verifier accepted a missing nested projection equation") }
+            Result.Err(error: val diagnostic) => {
+                match diagnostic.failureDomain() {
+                    FailureDomain.Internal => {}
+                    _ => { panic("the missing retained equation had the wrong failure domain") }
+                }
+                if diagnostic.message() != "selected call is missing a required projection equation" { panic(diagnostic.message()) }
+            }
+        }
+        return
+    }
+    panic("nested requirement source plan was not checked")
+}
