@@ -2405,11 +2405,26 @@ impl Comp {
         match evidence {
             CallableSignatureEvidence.Collect(assumptions: val assumptions, collected: val collected) => {
                 val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: collected->normalizations)
-                val proof = try self.callPatternClauseProof(clause: clause, bound: normalized, assumptions: assumptions, evidence: collected)
-                if proof.isNone() && normalized.constraint.assocPredicates.count() != 0U64 {
-                    collected->projectionStatus = <RequirementPatternProjectionStatus.Refused refusal=<ContextualCallRefusal bound=normalized diagnostic=self.diagnosticAt(offset: bound.offset, msg: "type argument does not conform to the trait required by `where`") /> />
+                match collected->projectionStatus {
+                    RequirementPatternProjectionStatus.Refused(refusal: _) => { return <Result.Ok value=<Optional.None /> /> }
+                    _ => {}
                 }
-                return <Result.Ok value=proof />
+                match (try self.collectCallableClauseProof(clause: clause, bound: normalized, assumptions: assumptions, collected: collected)) {
+                    ConformanceProofResult.Found(proof: val proof) => { return <Result.Ok value=<Optional.Some v=proof /> /> }
+                    ConformanceProofResult.Missing => {
+                        if normalized.constraint.assocPredicates.count() != 0U64 {
+                            val refusal = <ContextualCallRefusal bound=normalized diagnostic=self.diagnosticAt(offset: bound.offset, msg: "type argument does not conform to the trait required by `where`") />
+                            collected->projectionStatus = <RequirementPatternProjectionStatus.Refused refusal=refusal />
+                        } else {
+                            collected->projectionStatus = <RequirementPatternProjectionStatus.Missing />
+                        }
+                    }
+                    ConformanceProofResult.Ambiguous(owner: val owner, demand: val demand, selectedSource: val source) => {
+                        val refusal = <ContextualCallRefusal bound=normalized diagnostic=self.conformanceAmbiguityDiagnostic(owner: owner, demand: demand, selectedSource: source) />
+                        collected->projectionStatus = <RequirementPatternProjectionStatus.Refused refusal=refusal />
+                    }
+                }
+                return <Result.Ok value=<Optional.None /> />
             }
             CallableSignatureEvidence.Selected(proofs: val proofs, normalizations: val normalizations) => {
                 val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)

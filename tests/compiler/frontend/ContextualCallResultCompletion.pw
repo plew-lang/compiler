@@ -68,7 +68,7 @@ fn main() {
 
 fn checkRefusedWhereDoesNotPublish() {
     mut val compiler = <Comp />
-    val program = "trait Output {{ type Item }}\ntrait Needed {{}}\nstruct Source {{}}\nstruct Maybe[T] {{}}\nimpl Source as Output {{ type Item = U32 }}\nfn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output, T: Needed {{\n    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)\n}}\nfn expect(value: (value: Maybe[Source], item: Maybe[U32])) {{}}\nfn anchor() {{ val value = project() }}\n"
+    val program = "trait Output {{ type Item }}\ntrait Needed {{}}\nstruct Source {{}}\nstruct Maybe[T] {{}}\nimpl Source as Output {{ type Item = U32 }}\nfn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output, T: Needed {{\n    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)\n}}\nfn expect(value: (value: Maybe[Source], item: Maybe[U32])) {{}}\nfn anchor() {{ val value = project() }}\nfn marker() {{}}\nfn recorded() {{ marker() }}\n"
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=program path="pending.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val project = compiler.internBytes(s: "project")
     val callee = compiler.arena.firstFunctionNamed(nameId: project.nameId)
@@ -88,16 +88,38 @@ fn checkRefusedWhereDoesNotPublish() {
     val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "anchor").nameId)
     val site = <CallSiteKey ownerFnIdx=owner originKind=2U64 originSerial=999U64 />
     val pending = <CallTemplateKind.Direct callee=callee receiver=<CallTemplateReceiver.None /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=compiler.publishCallTemplateTypeArgs(args: [0U64]) proofId=0U64 />
-    val typeBefore = compiler.semanticExprTerm(exprId: expression)
-    val poolBefore = compiler.publishCallTemplateTypeArgs(args: []).start
-    val callsBefore = compiler.callTemplateCount()
-    match compiler.completeCallTemplateResult(exprId: expression, site: site, kind: pending, expectedTerm: expected) {
+    checkRawRefusal(c: inout compiler, expression: expression, site: site, pending: pending, expected: expected)
+
+    val recorded = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "recorded").nameId)
+    compiler.recordParametricFunction(fnIdx: recorded, recordCallTemplates: true).unwrap()
+    val marker = compiler.internBytes(s: "marker")
+    mut val recordedExpression = compiler.arena.exprs.count()
+    for index in 0U64..<compiler.arena.exprs.count() {
+        match compiler.arena.exprs[index] {
+            Expr.Call(nameStart: val start, nameLen: val length, args: _) => {
+                if intern(c: inout compiler, start: start, len: length) == marker.nameId { recordedExpression = index }
+            }
+            _ => {}
+        }
+    }
+    if recordedExpression == compiler.arena.exprs.count() { panic("missing recorded call expression") }
+    val recordedSite = compiler.templateCallSiteKey(fnIdx: recorded, exprId: recordedExpression).unwrap()
+    if compiler.callTemplateIndex(siteKey: recordedSite) >= compiler.callTemplateCount() { panic("missing recorded call row") }
+    checkRawRefusal(c: inout compiler, expression: expression, site: recordedSite, pending: pending, expected: expected)
+    checkRawRefusal(c: inout compiler, expression: recordedExpression, site: recordedSite, pending: pending, expected: expected)
+}
+
+fn checkRawRefusal(c: inout Comp, expression: U64, site: CallSiteKey, pending: CallTemplateKind, expected: U64) {
+    val typeBefore = c.semanticExprTerm(exprId: expression)
+    val poolBefore = c.publishCallTemplateTypeArgs(args: []).start
+    val callsBefore = c.callTemplateCount()
+    match c.completeCallTemplateResult(exprId: expression, site: site, kind: pending, expectedTerm: expected) {
         Result.Err(error: val diagnostic) => {
             if diagnostic.isSourceRejection() || diagnostic.message() != "type argument does not conform to the trait required by `where`" { panic(diagnostic.message()) }
         }
         Result.Ok(value: _) => { panic("a proposal with an unsatisfied where clause completed") }
     }
-    if compiler.semanticExprTerm(exprId: expression) != typeBefore || compiler.publishCallTemplateTypeArgs(args: []).start != poolBefore || compiler.callTemplateCount() != callsBefore {
+    if c.semanticExprTerm(exprId: expression) != typeBefore || c.publishCallTemplateTypeArgs(args: []).start != poolBefore || c.callTemplateCount() != callsBefore {
         panic("a refused where clause published completion")
     }
 }

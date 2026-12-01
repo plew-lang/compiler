@@ -122,3 +122,20 @@ pending. The projection-free completion path is a separate confirmed
 prerequisite of the parent, tracked in [com-otou](com-otou.md); it can reuse
 this task's completed callable proof preparation.
 
+Completion review of `10dedace` found that a demanded clause confused
+ambiguity with absence and the raw completion API could borrow a recorded
+Source row's authority. The standard run `20261201T093641-self-host-f50c70`
+was interrupted after reproducing the first defect. A shared callable
+proof collector now preserves found, missing and ambiguous outcomes.
+Only the private source recorder can classify a contextual refusal as
+Source, and it checks the exact expression in the retained row. The public
+raw completion API cannot grant that classification.
+
+The ambiguous projection fixture now reports the same ambiguity as the
+existing ordinary bound fixture. The native absence/nonpublication probe
+also exercises a genuine recorded site paired with the wrong expression
+or callable. Against `10dedace` it fails on the unexpected Source
+classification; after the change the full native probe passes. Ten
+positive and three rejecting fixtures passed check, AOT and JIT with the
+diagnostic candidate. Formal self-host remains a separate gate.
+

@@ -1214,7 +1214,7 @@ impl Comp {
         val index: U64 = self.callTemplateIndex(siteKey: siteKey)
         if index < self.callTemplateLocations.count() {
             val prior: CallTemplate = self.callTemplateAt(index: index)
-            val kind = (try self.completeCallTemplateResult(exprId: exprId, site: prior.siteKey, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm))
+            val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, authored: authored, kind: <CallTemplateKind.Direct callee=callee receiver=receiver args=templateArgs calleeTypeArgs=templateTypeArgs proofId=proofId />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm))
             receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: receiverTerm)
             self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=siteKey kind=kind expectedResultTerm=prior.expectedResultTerm receiverTypeTerm=receiverTerm />, authored: authored)
             self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -1514,7 +1514,7 @@ impl Comp {
                 Optional.None => {}
             }
             val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
-            val kind = try self.completeCallTemplateResult(exprId: exprId, site: prior.siteKey, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
+            val kind = try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, authored: true, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
             self.replaceSourceCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind receiverTypeTerm=receiverTerm expectedResultTerm=prior.expectedResultTerm />)
             self.recordGlobalCallTemplateOwner(templateIndex: index)
             match kind {
@@ -1988,7 +1988,7 @@ impl Comp {
             return <Result.Ok value=() />
         }
         val prior: CallTemplate = self.callTemplateAt(index: index)
-        val kind = (try self.completeCallTemplateResult(exprId: exprId, site: prior.siteKey, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm))
+        val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, authored: authored, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm))
         val receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: prior.receiverTypeTerm)
         self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind expectedResultTerm=expectedTerm receiverTypeTerm=receiverTerm />, authored: authored)
         self.recordGlobalCallTemplateOwner(templateIndex: index)
@@ -2283,12 +2283,21 @@ impl Comp {
 }
 
 pub impl Comp {
-    // Publish exactly the local proposal used by candidate observation. No
-    // selection or substitution is re-inferred at this boundary.
     inout fn completeCallTemplateResult(exprId: U64, site: CallSiteKey, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64 = 0U64) -> Result[CallTemplateKind, CompileDiagnostic] {
+        return self.completeRecordedCallResult(exprId: exprId, site: site, authored: false, kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm)
+    }
+}
+
+impl Comp {
+    // Complete the selected declaration in its retained operand context.
+    // Only the source recorder can authorize classification of a refusal.
+    inout fn completeRecordedCallResult(exprId: U64, site: CallSiteKey, authored: Bool, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64) -> Result[CallTemplateKind, CompileDiagnostic] {
         val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, site: site, offset: self.exprOffset(id: exprId))) {
             ContextualCallResultPreparation.Ready(result: val completed) => completed,
-            ContextualCallResultPreparation.Refused(refusal: val refusal) => { return <Result.Err error=self.reportContextualCallRefusal(site: site, refusal: refusal) /> }
+            ContextualCallResultPreparation.Refused(refusal: val refusal) => {
+                if !authored { return <Result.Err error=refusal.diagnostic /> }
+                return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, refusal: refusal) />
+            }
             ContextualCallResultPreparation.Incompatible => { return <Result.Ok value=kind /> }
         }
         if completed.callableProofs.count() != 0U64 {
