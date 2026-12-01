@@ -146,3 +146,32 @@ classification; after the change the full native probe passes. Ten
 positive and three rejecting fixtures passed check, AOT and JIT with the
 diagnostic candidate. Formal self-host remains a separate gate.
 
+## Formal checkpoint
+
+Standard self-host run `20261201T094725-self-host-f6be1b` at `471c8df0`
+passed with unchanged inputs and reached the fixed point in generation 3.
+The optimized carrier `7616a053` had an official median of 8.247155 s
+(8.701451, 8.211585, 8.247155 s). The previous official median, on a
+different source revision, was 8.075396 s.
+
+On the same `471c8df0` source, five pairs after one warm-up pair gave
+medians of 7.978538 s and 8.017894 s. Paired differences were -0.0136,
++0.0771, +0.0772, +0.1142 and -0.1916 s. All ten LLVM outputs matched.
+The comparison did not establish a consistent slowdown. The formal
+carrier passed the ten positive and three rejection fixtures in check,
+AOT and JIT. Twenty-five neighboring check cases preserved outcomes and
+diagnostics.
+
+Independent completion review accepted `471c8df0`. It verified the checked
+request path, the native Raw/Source A/B controls, and the retained evidence
+consumed by the final plan without another proof lookup. The missing
+prerequisite and mismatched output reject under the optimized carrier in
+all three entry points, and the plain and explicitly seeded provided
+controls pass check and JIT. Speculative observation still constructs a
+local proposal and the clause receipt scan is quadratic in the number of
+clauses. No reproducible regression was found in the same-source timing.
+
+Retain the fixed-point carrier, formal logs, and compact target comparison
+through the parent integration gate. The projection-free native probe
+remains active in [com-otou](com-otou.md).
+
