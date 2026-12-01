@@ -1500,12 +1500,7 @@ pub impl Comp {
                     try self.setSelfItemEnv(recvInstRef: instRef)
                     methodEnvironmentReady = true
                 }
-                if method.hasRet { try self.scanType(ref: method.retTy) }
-                mut val parameter: U64 = 0U64
-                while parameter < method.params.count() {
-                    try self.scanType(ref: self.funcParamAt(params: method.params, index: parameter).ty)
-                    parameter += 1U64
-                }
+                try self.collectCallableLayoutTypes(function: index, receiver: instRef)
             }
             index += 1U64
         }
@@ -1553,20 +1548,14 @@ pub impl Comp {
                 // Counter) may mention `Self`/`Item` in its signature; resolve them to
                 // the receiver so its adapter instantiation (`FilterIter[Counter,…,I64]`)
                 // grounds instead of leaking literal `Self`.
+                mut val receiver = 0U64
                 if f.hasRecv {
-                    try self.setSelfItemEnv(recvInstRef: self.parametricSelfRef(f: f))
+                    receiver = self.parametricSelfRef(f: f)
+                    try self.setSelfItemEnv(recvInstRef: receiver)
                 } else {
                     self.clearSelfItemEnv()
                 }
-                if f.hasRet {
-                    try self.scanType(ref: f.retTy)
-                }
-                val ps: Array[Param] = self.copyFuncParams(params: f.params)
-                mut val pi: U64 = 0
-                while pi < ps.count() {
-                    try self.scanType(ref: ps[pi].ty)
-                    pi += 1
-                }
+                try self.collectCallableLayoutTypes(function: fi, receiver: receiver)
                 self.clearSelfItemEnv()
             }
             }
@@ -1604,6 +1593,33 @@ pub impl Comp {
                 }
             }
             ei += 1
+        }
+        return <Result.Ok value=() />
+    }
+
+    // Layout discovery follows the same admitted callable roots as source
+    // checking. Raw and synthetic rows without authored slots keep their own
+    // terms; a source selector is not an owner to resolve again.
+    inout fn collectCallableLayoutTypes(function: U64, receiver: U64) -> Result[(), CompileDiagnostic] {
+        val declaration = self.arena.functionAt(index: function)
+        if declaration.hasRet {
+            val result = if self.arena.typeContainsAssociatedProjection(ref: declaration.retTy) {
+                give try self.lexicalCallableResultType(function: function)
+            } else { give declaration.retTy }
+            try self.scanType(ref: result)
+        }
+        mut val signatureReceiver = receiver
+        for index in 0U64..<declaration.params.count() {
+            val parameter = self.funcParamAt(params: declaration.params, index: index)
+            mut val term = parameter.ty
+            if self.arena.typeContainsAssociatedProjection(ref: term) {
+                if signatureReceiver == 0U64 && declaration.recvLen != 0U64 {
+                    signatureReceiver = self.parametricSelfRef(f: declaration)
+                }
+                val retained = try self.lexicalBodyParameterType(function: function, index: index, ref: term, receiver: signatureReceiver)
+                term = retained.unwrapOr(fallback: term)
+            }
+            try self.scanType(ref: term)
         }
         return <Result.Ok value=() />
     }

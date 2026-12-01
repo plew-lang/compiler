@@ -1,0 +1,23 @@
+use @Std/Io only { print }
+
+trait Parent { type Output }
+trait Child: Parent {}
+struct Leaf {}
+impl Leaf as Parent { type Output = I64 }
+impl Leaf as Child {}
+
+trait Process { fn project(value: I64) -> I64 }
+struct Processor {}
+impl Processor as Process {
+    fn project(value: Leaf#Child.Output, unused: Bool = false) -> I64 {
+        return value
+    }
+}
+
+fn check[T](processor: T) -> I64 where T: Process {
+    return processor.project(value: 42I64)
+}
+
+fn main() {
+    print(check(processor: <Processor />))
+}

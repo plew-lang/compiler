@@ -1812,6 +1812,8 @@ pub struct Comp {
     mut val conformanceTargetScopes: Dictionary[U64, U64] = [:]
     mut val authoredConformanceTargets: Dictionary[U64, AuthoredConformanceTarget] = [:]
     mut val activeConformanceTargetAdmissions: Set[U64] = Set.new()
+    mut val activeConformanceSupertraitAdmissions: Set[U64] = Set.new()
+    mut val conformanceSupertraitAdmissionOrigin: FrontendDeclarationOrigin = <FrontendDeclarationOrigin.Raw />
     mut val activeConformanceTargetReads: Array[WitnessMatch] = []
     mut val authoredAssociatedBindings: Dictionary[U64, AuthoredAssociatedBinding] = [:]
     mut val associatedBindingAdmissionComplete: Bool = false
@@ -2909,6 +2911,16 @@ enum FrontendDeclarationOrigin {
 }
 
 fn admitFrontendNominalDependencies(c: inout Comp, origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
+    // Recursive authored type admission can request a prerequisite for a
+    // different conformance. Retain this phase's diagnostic authority only
+    // until the private continuation returns, including error returns.
+    c.conformanceSupertraitAdmissionOrigin = origin
+    val result = admitFrontendNominalDependenciesInPhase(c: inout c, origin: origin)
+    c.conformanceSupertraitAdmissionOrigin = <FrontendDeclarationOrigin.Raw />
+    return result
+}
+
+fn admitFrontendNominalDependenciesInPhase(c: inout Comp, origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
     c.indexConformanceArgumentScopes()
     try c.admitConformanceSubjects()
     try c.admitAssociatedBindingRecipes()

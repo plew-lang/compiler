@@ -1,6 +1,6 @@
 ---
 id: com-2yen
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-11-30T12:34:20Z
@@ -48,6 +48,34 @@ accepts the form with just its implementation selector changed to
 With the default parameter removed the candidate reaches a later
 `associated type ... not bound` diagnostic on the same written type. Keep
 that as a second differential and trace its producer independently.
+
+## Implementation checkpoint
+
+Both REDs reproduce on the retained-slot carrier `65f1fa395798`. Admission
+now prepares the exact conformance at each retained graph edge before asking the
+strict reader to replay it. The producer publishes the completed table once,
+detects re-entry and restores its preparation state on error. The private
+nominal dependency phase retains its actual Raw/Source authority only for the
+duration of the phase. Trait identity is checked with the saved index and owner
+offset.
+
+The ordinary witness reached declaration layout collection after admission;
+the generic-receiver control also reached generic member layout collection
+and abstract body checking. Both layout paths use one callable root collector,
+and the abstract checker reads the lexical parameter slot. The candidate
+`ef5fec439d0f` passes check, AOT and JIT for ordinary, defaulted and generic
+receiver witnesses, and preserves the existing nested default witness. The
+wrong Child instance is rejected with a Source diagnostic in all three modes.
+The 69-row inherited projection matrix has the same 63 passes and six
+`met-2yhf` diagnostic failures as the input carrier, with unchanged inputs.
+This is a development candidate. Formal self-host timing of this revision is
+pending.
+
+Independent review reproduced the separate ordinary non-witness admission
+ordering defect, now owned by [com-wr60](com-wr60.md). Required follow-up here
+includes the exact phase-authority, generated/inter-trait, and cycle controls,
+and a generic receiver with a projected return. The finite checkpoint does not
+close this issue.
 
 ## Completion
 

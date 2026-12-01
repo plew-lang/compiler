@@ -1,0 +1,15 @@
+trait Parent { type Output }
+trait Child[Element]: Parent {}
+struct Leaf {}
+impl Leaf as Parent { type Output = I64 }
+impl Leaf as Child[I64] {}
+
+trait Process { fn project(value: I64) -> I64 }
+struct Processor {}
+impl Processor as Process {
+    fn project(value: Leaf#Child[Bool].Output, unused: Bool = false) -> I64 {
+        return value
+    }
+}
+
+fn main() {}

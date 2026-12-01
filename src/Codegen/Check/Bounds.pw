@@ -1410,11 +1410,27 @@ impl Comp {
         if self.arena.hasConformanceSupertraits(conformance: conformIndex) { return <Result.Ok value=() /> }
         val conformance = self.decls.conformAt(index: conformIndex)
         val traitDef = self.decls.traitAt(index: traitIndex)
-        mut val evidence: Array[ConformanceSupertraitEvidence] = []
         if traitDef.supertraits.count() == 0U64 {
             if !self.arena.publishConformanceSupertraits(conformance: conformIndex, evidence: []) { return <Result.Err error=self.diagnosticAt(offset: conformance.typeStart, msg: "conformance supertrait evidence could not be published") /> }
             return <Result.Ok value=() />
         }
+        val domain = match origin { FrontendDeclarationOrigin.SourceAdmission => <FailureDomain.Source />, FrontendDeclarationOrigin.Raw => <FailureDomain.Unclassified /> }
+        if self.activeConformanceSupertraitAdmissions.contains(conformIndex) {
+            return <Result.Err error=self.diagnosticAt(offset: conformance.typeStart, msg: "cyclic supertrait evidence dependency", failureDomain: domain) />
+        }
+        if self.activeConformanceSupertraitAdmissions.count() >= 64U64 {
+            return <Result.Err error=self.diagnosticAt(offset: conformance.typeStart, msg: "supertrait evidence dependency exceeds the analysis limit", failureDomain: <FailureDomain.Limit />) />
+        }
+        self.activeConformanceSupertraitAdmissions.insert(conformIndex)
+        val result = self.publishConformanceSupertraitClauses(conformIndex: conformIndex, traitIndex: traitIndex, domain: domain)
+        self.activeConformanceSupertraitAdmissions.remove(conformIndex)
+        return result
+    }
+
+    inout fn publishConformanceSupertraitClauses(conformIndex: U64, traitIndex: U64, domain: FailureDomain) -> Result[(), CompileDiagnostic] {
+        val conformance = self.decls.conformAt(index: conformIndex)
+        val traitDef = self.decls.traitAt(index: traitIndex)
+        mut val evidence: Array[ConformanceSupertraitEvidence] = []
         val root = self.conformanceTraitBound(conformance: conformance, index: conformIndex)
         val assumptions = self.conformanceDeclarationAssumptions(conformIndex: conformIndex)
         val demand = <ConformanceProofDemand.SourceAdmission />
@@ -1427,7 +1443,6 @@ impl Comp {
             try self.recordBoundInputProjectionEquations(bound: original, assumptions: assumptions, normalizations: inout normalizations, demand: demand)
             val expected = try self.replayBoundNormalizations(bound: original, normalizations: normalizations)
             val answer = try self.queryViewedTraitConstraint(demand: demand, ref: expected.subject, constraint: expected.constraint, assumptions: assumptions)
-            val domain = match origin { FrontendDeclarationOrigin.SourceAdmission => <FailureDomain.Source />, FrontendDeclarationOrigin.Raw => <FailureDomain.Unclassified /> }
             val proof = try self.requireConformanceProofInDomain(answer: answer, domain: domain)
             if self.proofIsMissing(proof: proof) { return <Result.Err error=self.diagnosticAt(offset: conformance.typeStart, msg: "supertrait not satisfied: this type must also conform to the trait's supertrait", failureDomain: domain) /> }
             try self.recordBoundPredicateEquations(bound: original, proof: proof, assumptions: assumptions, normalizations: inout normalizations)

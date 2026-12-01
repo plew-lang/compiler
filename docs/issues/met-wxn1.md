@@ -1,7 +1,7 @@
 ---
 id: met-wxn1
 status: in_progress
-deps: [met-4dxy, met-y2ec, met-k93s, met-6qyz, com-vbzz]
+deps: [met-4dxy, met-y2ec, met-k93s, met-6qyz, com-vbzz, com-wr60]
 links: []
 created: 2026-11-27T15:58:48Z
 type: task

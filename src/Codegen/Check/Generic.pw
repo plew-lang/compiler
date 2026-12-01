@@ -900,7 +900,10 @@ impl Comp {
                 // Parameter annotations belong to this declaration's
                 // abstract environment, including associated types nested
                 // in a function value's parameter and result types.
-                val parameterTerm: U64 = (try self.groundTypeRef(ref: p.ty))
+                val parameterTerm = match (try self.lexicalBodyParameterType(function: fnIdx, index: pi, ref: p.ty, receiver: self.cur.selfRef)) {
+                    Optional.Some(v: val retained) => retained,
+                    Optional.None => { give try self.groundTypeRef(ref: p.ty) },
+                }
                 self.addLocal(nameStart: p.nameStart, nameLen: p.nameLen, tyStart: p.tyStart, tyLen: p.tyLen, isArray: p.tyIsArray, ty: parameterTerm, isInout: p.isInout, isMut: false, owned: false)
                 pi += 1
             }

@@ -2604,7 +2604,11 @@ impl Comp {
                 val edge = graph.edges[index]
                 val step = try self.associatedMemberSupertraitRef(nodes: graph.nodes, edge: edge)
                 val source = match saved.get(key: edge.source) { Optional.Some(v: val source) => source Optional.None => { continue } }
-                val selected = try self.readSignatureSupertraitWitness(proof: self.thawStaticConformanceProof(id: source), steps: [step], receiver: graph.nodes[edge.source].subject, offset: offset, normalizations: normalizations)
+                val rootProof = self.thawStaticConformanceProof(id: source)
+                // Admission can demand this exact dependency before the
+                // ordinary declaration pass has reached its owner.
+                try self.prepareAssociatedSelectionEdge(proof: rootProof, step: step, offset: offset)
+                val selected = try self.readSignatureSupertraitWitness(proof: rootProof, steps: [step], receiver: graph.nodes[edge.source].subject, offset: offset, normalizations: normalizations)
                 if selected.isNone() { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member derivation has no retained parent evidence") /> }
                 val proof = selected.unwrap()
                 try self.checkRetainedWitnessClause(expected: (try self.replayBoundNormalizations(bound: graph.nodes[edge.target], normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: offset, assumptions: assumptions)
@@ -2621,6 +2625,23 @@ impl Comp {
             try self.mergeAssociatedMemberProof(node: 0U64, proof: proof, saved: inout selected, normalizations: normalizations, offset: offset)
         }
         return <Result.Ok value=self.thawStaticConformanceProof(id: selected[0U64]) />
+    }
+
+    inout fn prepareAssociatedSelectionEdge(proof: StaticConformanceProof, step: SupertraitRef, offset: U64) -> Result[(), CompileDiagnostic] {
+        val witness = match self.retainedConstraintPathTerminal(proof: proof) {
+            Optional.Some(v: val witness) => witness,
+            Optional.None => { return <Result.Ok value=() /> },
+        }
+        if witness.conformIdx == 0U64 || witness.conformIdx > self.decls.conformCount() {
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "associated selection edge has an invalid conformance", failureDomain: <FailureDomain.Internal />) />
+        }
+        val conformance = witness.conformIdx - 1U64
+        if self.arena.hasConformanceSupertraits(conformance: conformance) { return <Result.Ok value=() /> }
+        val declaration = self.decls.conformAt(index: conformance)
+        if step.traitIndex >= self.decls.traitCount() || declaration.traitStart != self.decls.traitAt(index: step.traitIndex).nameStart {
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "associated selection edge has a foreign conformance", failureDomain: <FailureDomain.Internal />) />
+        }
+        return self.prepareConformanceSupertraitsForAdmission(conformIndex: conformance, traitIndex: step.traitIndex, origin: self.conformanceSupertraitAdmissionOrigin)
     }
 
     inout fn readSignatureSupertraitWitness(proof: StaticConformanceProof, steps: Array[SupertraitRef], receiver: U64, offset: U64, normalizations: Array[ProjectionNormalizationStep] = []) -> Result[Optional[StaticConformanceProof], CompileDiagnostic] {
