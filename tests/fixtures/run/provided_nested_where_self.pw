@@ -1,0 +1,22 @@
+use @Std/Io only { print }
+
+trait Output { type Item }
+trait Parent[T] { type Item }
+trait Child[T]: Parent[T] {}
+trait Runner {}
+struct Executor {}
+struct Maybe[T] {}
+impl Executor as Runner {}
+impl Executor as Output { type Item = Bool }
+impl Executor as Parent[Bool] { type Item = U32 }
+impl Executor as Child[Bool] {}
+impl Runner {
+    fn project() -> Maybe[Self#Parent[Self#Output.Item].Item] where Self: Output + Child[Self#Output.Item] {
+        print(42I64)
+        return <Maybe[Self#Parent[Self#Output.Item].Item] />
+    }
+}
+
+fn main() {
+    val result: Maybe[U32] = <Executor />.project()
+}

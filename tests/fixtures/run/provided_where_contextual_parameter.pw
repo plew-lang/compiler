@@ -1,0 +1,20 @@
+use @Std/Io only { print }
+trait Output { type Item }
+struct Source {}
+struct Item {}
+struct Maybe[T] {}
+impl Source as Output { type Item = Bool }
+
+trait Runner {}
+struct Executor {}
+impl Executor as Runner {}
+impl Runner {
+    fn project[Input, Value](input: Input, detail: Maybe[Input#Output.Item]) -> Maybe[Value] where Input: Output {
+        print(42I64)
+        return <Maybe[Value] />
+    }
+}
+
+fn main() {
+    val result: Maybe[Item] = <Executor />.project(input: <Source />, detail: <Maybe[Bool] />)
+}

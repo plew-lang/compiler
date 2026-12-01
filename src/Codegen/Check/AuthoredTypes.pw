@@ -854,7 +854,7 @@ impl Comp {
         // Inference holes are not substitutions. Admitted selector terms and
         // authored children must keep the same unresolved declaration binder.
         val bindings = match context {
-            SignatureRecipeContext.SourceSelection(owner: _, trial: _) => self.knownSignatureBindings(environment: environment),
+            SignatureRecipeContext.SourceSelection(owner: _, evidence: _) => self.knownSignatureBindings(environment: environment),
             _ => environment,
         }
         mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
@@ -1135,10 +1135,10 @@ impl Comp {
                                         val callRead = match context {
                                             SignatureRecipeContext.RequirementPattern(signature: _, assumptions: _, evidence: _, arguments: _) |
                                             SignatureRecipeContext.RequirementSelected(signature: _, proofs: _) => true,
-                                            SignatureRecipeContext.SourceSelection(owner: _, trial: val trial) => trial.isSome(),
+                                            SignatureRecipeContext.SourceSelection(owner: _, evidence: val evidence) => evidence.isSome(),
                                             _ => false,
                                         }
-                                        if callRead && self.hasConcreteSignatureEquation(source: equation.source, equations: normalizations) { continue }
+                                        if callRead && self.hasSignatureEquation(source: equation.source, equations: normalizations) { continue }
                                     }
                                     try self.appendRetainedProjectionEquation(step: equation, normalizations: inout combined)
                                 }
@@ -1194,9 +1194,9 @@ impl Comp {
                             val output = try self.readRequirementProjectionOutput(proof: proof, interface: interface, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, projectionWitness: inout projectionWitness, selectedProofs: receipts)
                             if output != 0U64 { term = output }
                         }
-                        SignatureRecipeContext.SourceSelection(owner: val function, trial: val trial) => {
+                        SignatureRecipeContext.SourceSelection(owner: val function, evidence: val evidence) => {
                             memo[recipe] = <AuthoredRecipeRead term=0U64 reading=true views=[] normalizations=[] />
-                            val output = try self.readSourceSelectionProjectionOutput(proof: proof, function: function, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, normalizations: proofEquations, trial: trial, projectionWitness: inout projectionWitness)
+                            val output = try self.readSourceSelectionProjectionOutput(proof: proof, function: function, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, normalizations: proofEquations, evidence: evidence, projectionWitness: inout projectionWitness)
                             if output != 0U64 { term = output }
                         }
                         SignatureRecipeContext.Concrete | SignatureRecipeContext.AssociatedBinding(requirement: _) => {
@@ -1236,16 +1236,22 @@ impl Comp {
                     val callRead = match context {
                         SignatureRecipeContext.RequirementPattern(signature: _, assumptions: _, evidence: _, arguments: _) |
                         SignatureRecipeContext.RequirementSelected(signature: _, proofs: _) => true,
-                        SignatureRecipeContext.SourceSelection(owner: _, trial: val trial) => trial.isSome(),
+                        SignatureRecipeContext.SourceSelection(owner: _, evidence: val evidence) => evidence.isSome(),
                         _ => false,
                     }
-                    if callRead && projectionWitness.isSome() && term != projected && !self.typeRefEq(a: term, b: projected) {
+                    if callRead && projectionWitness.isSome() {
                         val witness = self.freezeStaticConformanceProof(proof: projectionWitness.unwrap())
-                        val equation = <ProjectionNormalizationStep source=projected proof=witness output=term />
+                        val output = if term == projected || self.typeRefEq(a: term, b: projected) { give 0U64 } else { give term }
+                        val equation = <ProjectionNormalizationStep source=projected proof=witness output=output />
                         try self.appendRetainedProjectionEquation(step: equation, normalizations: inout normalizations)
                         match context {
-                            SignatureRecipeContext.SourceSelection(owner: _, trial: val trial) => {
-                                if trial.isSome() { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout trial.unwrap().evidence->normalizations) }
+                            SignatureRecipeContext.SourceSelection(owner: _, evidence: val evidence) => {
+                                if evidence.isSome() {
+                                    match evidence.unwrap() {
+                                        CallableSignatureEvidence.Collect(assumptions: _, collected: val collected) => { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout collected->normalizations) }
+                                        _ => {}
+                                    }
+                                }
                             }
                             _ => {}
                         }
@@ -1292,9 +1298,9 @@ impl Comp {
         return <Result.Ok value=read />
     }
 
-    inout fn hasConcreteSignatureEquation(source: U64, equations: Array[ProjectionNormalizationStep]) -> Bool {
+    inout fn hasSignatureEquation(source: U64, equations: Array[ProjectionNormalizationStep]) -> Bool {
         for equation in equations {
-            if equation.output != 0U64 && self.typeRefEq(a: equation.source, b: source) { return true }
+            if self.typeRefEq(a: equation.source, b: source) { return true }
         }
         return false
     }
@@ -2324,7 +2330,7 @@ impl Comp {
 
     // Replace only the provided declaration's own Self premise with the
     // selected receiver proof. Other admitted premises stay in lexical scope.
-    inout fn readSourceSelectionProjectionOutput(proof: StaticConformanceProof, function: U64, receiver: U64, selector: ResolvedViewSource, arguments: Array[U64], member: U64, environment: InstanceEnvironment, offset: U64, memo: inout Dictionary[U64, AuthoredRecipeRead], normalizations: Array[ProjectionNormalizationStep], trial: Optional[CallableResultTrial], projectionWitness: inout Optional[StaticConformanceProof]) -> Result[U64, CompileDiagnostic] {
+    inout fn readSourceSelectionProjectionOutput(proof: StaticConformanceProof, function: U64, receiver: U64, selector: ResolvedViewSource, arguments: Array[U64], member: U64, environment: InstanceEnvironment, offset: U64, memo: inout Dictionary[U64, AuthoredRecipeRead], normalizations: Array[ProjectionNormalizationStep], evidence: Optional[CallableSignatureEvidence], projectionWitness: inout Optional[StaticConformanceProof]) -> Result[U64, CompileDiagnostic] {
         val premise = self.signatureProjectionPremise(proof: proof)
         if premise.source.isSome() {
             match premise.source.unwrap() {
@@ -2356,25 +2362,22 @@ impl Comp {
                 }
                 DeclarationBoundRef.Function(index: val assumption) => {
                     val admitted = try self.admittedSourceSignature(function: function)
-                    for clause in admitted.clauses {
-                        if clause.assumption == assumption {
-                            val prepared = try self.retainedSignatureClause(scope: clause.scope, id: clause.source, offset: offset)
-                            val context = <SignatureRecipeContext.SourceSelection owner=function trial=trial />
-                            val bound = try self.readSignatureProjectionClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, steps: premise.steps, member: member, offset: offset, includePredicates: trial.isNone())
-                            mut val selected: Optional[StaticConformanceProof] = <Optional.None />
-                            match trial {
-                                Optional.Some(v: val attempt) => {
-                                    val root = try self.readAuthoredSignatureClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, includePredicates: false)
-                                    val normalizedRoot = try self.replayBoundNormalizations(bound: root, normalizations: normalizations)
-                                    val witness = try self.callPatternClauseProof(clause: assumption, bound: normalizedRoot, assumptions: attempt.assumptions, evidence: attempt.evidence)
-                                    if witness.isSome() { selected = try self.readSignatureSupertraitWitness(proof: witness.unwrap(), steps: premise.steps, receiver: receiver, offset: offset) }
-                                }
-                                Optional.None => {}
-                            }
-                            projectionWitness = selected
-                            val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
-                            return self.readSelectedSignatureProjection(bound: normalized, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
+                    for index in 0U64..<admitted.clauses.count() {
+                        val clause = admitted.clauses[index]
+                        if clause.assumption != assumption { continue }
+                        val prepared = try self.retainedSignatureClause(scope: clause.scope, id: clause.source, offset: offset)
+                        val context = <SignatureRecipeContext.SourceSelection owner=function evidence=evidence />
+                        val bound = try self.readSignatureProjectionClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, steps: premise.steps, member: member, offset: offset, includePredicates: evidence.isNone())
+                        mut val selected: Optional[StaticConformanceProof] = <Optional.None />
+                        if evidence.isSome() {
+                            val root = try self.readAuthoredSignatureClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, includePredicates: false)
+                            val normalized = try self.replayBoundNormalizations(bound: root, normalizations: normalizations)
+                            val witness = try self.callableSignatureClauseProof(evidence: evidence.unwrap(), clause: assumption, position: index, bound: normalized)
+                            if witness.isSome() { selected = try self.readSignatureSupertraitWitness(proof: witness.unwrap(), steps: premise.steps, receiver: receiver, offset: offset) }
                         }
+                        projectionWitness = selected
+                        val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
+                        return self.readSelectedSignatureProjection(bound: normalized, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
                     }
                     return <Result.Err error=self.diagnosticAt(offset: offset, msg: "provided signature has a foreign where premise", failureDomain: <FailureDomain.Internal />) />
                 }
@@ -2382,6 +2385,30 @@ impl Comp {
             }
         }
         return self.readLexicalSignatureProjection(proof: proof, owner: selector.traitInstance.owner, member: member, environment: environment)
+    }
+
+    inout fn callableSignatureClauseProof(evidence: CallableSignatureEvidence, clause: U64, position: U64, bound: TraitBound) -> Result[Optional[StaticConformanceProof], CompileDiagnostic] {
+        match evidence {
+            CallableSignatureEvidence.Collect(assumptions: val assumptions, collected: val collected) => {
+                val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: collected->normalizations)
+                return self.callPatternClauseProof(clause: clause, bound: normalized, assumptions: assumptions, evidence: collected)
+            }
+            CallableSignatureEvidence.Selected(proofs: val proofs, normalizations: val normalizations) => {
+                val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
+                val saved = self.savedCallProjectionRootProof(clause: clause, bound: normalized, proofs: proofs)
+                if saved.isSome() { return <Result.Ok value=saved /> }
+            }
+            CallableSignatureEvidence.Planned(plan: val plan) => {
+                if position < plan.bounds.count() && position < plan.proofs.count() {
+                    val expected = try self.replayBoundNormalizations(bound: bound, normalizations: plan.normalizations)
+                    val actual = try self.replayBoundNormalizations(bound: plan.bounds[position], normalizations: plan.normalizations)
+                    if self.sameCallProjectionRootBound(a: expected, b: actual) && self.arena.hasStaticConformanceProof(id: plan.proofs[position]) {
+                        return <Result.Ok value=<Optional.Some v=self.thawStaticConformanceProof(id: plan.proofs[position]) /> />
+                    }
+                }
+            }
+        }
+        return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "provided signature has no matching call clause evidence", failureDomain: <FailureDomain.Internal />) />
     }
 
     fn signatureProjectionPremise(proof: StaticConformanceProof) -> SignatureProjectionPremise {
@@ -2735,14 +2762,17 @@ impl Comp {
 
     inout fn savedCallProjectionRootProof(clause: U64, bound: TraitBound, proofs: Array[CallClauseProof]) -> Optional[StaticConformanceProof] {
         for receipt in proofs {
-            if receipt.clause == clause &&
-                receipt.bound.constraint.key.owner == bound.constraint.key.owner &&
-                self.typeRefEq(a: receipt.bound.subject, b: bound.subject) &&
-                self.sameResolvedTypeRefs(a: receipt.bound.constraint.key.positionalArgs, b: bound.constraint.key.positionalArgs) {
+            if receipt.clause == clause && self.sameCallProjectionRootBound(a: receipt.bound, b: bound) {
                 return <Optional.Some v=receipt.proof />
             }
         }
         return <Optional.None />
+    }
+
+    inout fn sameCallProjectionRootBound(a: TraitBound, b: TraitBound) -> Bool {
+        return a.constraint.key.owner == b.constraint.key.owner &&
+            self.typeRefEq(a: a.subject, b: b.subject) &&
+            self.sameResolvedTypeRefs(a: a.constraint.key.positionalArgs, b: b.constraint.key.positionalArgs)
     }
 
     inout fn callPatternClauseProof(clause: U64, bound: TraitBound, assumptions: Array[DeclarationBoundRef], evidence: MutableRef[RequirementPatternProofs]) -> Result[Optional[StaticConformanceProof], CompileDiagnostic] {
@@ -3116,7 +3146,7 @@ impl Comp {
         val source = admitted.signature
         try self.checkSignatureEnvironment(signature: source, environment: environment)
         val offset = self.arena.functionAt(index: source.function).defOffset
-        val context = if concrete { give <SignatureRecipeContext.Concrete /> } else { give <SignatureRecipeContext.SourceSelection owner=source.function trial=<Optional.None /> /> }
+        val context = if concrete { give <SignatureRecipeContext.Concrete /> } else { give <SignatureRecipeContext.SourceSelection owner=source.function evidence=<Optional.None /> /> }
         mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
         mut val bounds: Array[TraitBound] = []
         for clause in admitted.clauses {

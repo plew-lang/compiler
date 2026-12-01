@@ -13,7 +13,7 @@ trait Runner {}
 struct Executor {}
 impl Executor as Runner {}
 impl Runner {
-    fn project[Input, Value](input: Input, value: Value) -> (input: Maybe[Input], value: Maybe[Value], projected: Maybe[Value#Parent[Input#Output.Item].Item]) where Input: Output, Value: Child[Input#Output.Item] {
+    fn project[Input, Value](input: Input, value: Value, detail: Maybe[Value#Parent[Input#Output.Item].Item]) -> (input: Maybe[Input], value: Maybe[Value], projected: Maybe[Value#Parent[Input#Output.Item].Item]) where Input: Output, Value: Child[Input#Output.Item] {
         print(42I64)
         return (input: <Maybe[Input] />, value: <Maybe[Value] />, projected: <Maybe[Value#Parent[Input#Output.Item].Item] />)
     }
@@ -22,6 +22,6 @@ impl Runner {
 fn accepts(value~: Maybe[U32]) { print(7I64) }
 
 fn main() {
-    val result = <Executor />.project(input: <Source />, value: <Item />)
+    val result = <Executor />.project(input: <Source />, value: <Item />, detail: <Maybe[U32] />)
     accepts(result.projected)
 }

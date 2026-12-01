@@ -1097,7 +1097,8 @@ pub impl Comp {
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
                 val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: template.receiverTypeTerm, typeArgs: self.callTemplateTypeArgs(range: typeArgs), proof: proof)
-                val signature = try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceParameters />)
+                val evidence = try self.providedSignatureEvidence(site: template.siteKey, function: callee)
+                val signature = try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceParameters />, evidence: evidence)
                 return <Result.Ok value=<SourceCallSignature.AdmittedParameters types=signature.parameterTypes /> />
             }
             StaticMemberResolution.Missing => { return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "deferred declaration obligation has no selected member") /> }
@@ -1455,7 +1456,7 @@ pub impl Comp {
         for bound in bounds {
             if providedBounds && callablePattern.isNone() {
                 val pending = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
-                try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />)
+                try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />, reuseSelectedEquations: true)
             }
             mut val savedCallProof = match requirementPattern {
                 Optional.Some(v: val pattern) => {
@@ -1469,10 +1470,18 @@ pub impl Comp {
                     // A selected result can have used an earlier equation to
                     // instantiate this clause's trait arguments.
                     val pending = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
-                    try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />)
+                    try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />, reuseSelectedEquations: true)
                     val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
-                    savedCallProof = self.savedCallProjectionRootProof(clause: pattern.clauses[proofs.count()], bound: normalized, proofs: pattern.proofs)
-                    if savedCallProof.isSome() { consumedCallableProofs += 1U64 }
+                    val clause = pattern.clauses[proofs.count()]
+                    for receipt in pattern.proofs {
+                        if receipt.clause != clause { continue }
+                        if !self.sameCallProjectionRootBound(a: receipt.bound, b: normalized) {
+                            return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "callable clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
+                        }
+                        savedCallProof = <Optional.Some v=receipt.proof />
+                        consumedCallableProofs += 1U64
+                        break
+                    }
                 }
                 Optional.None => {}
             }
@@ -1900,10 +1909,10 @@ impl Comp {
         return <Result.Ok value=<TraitBound subject=(try self.replayProjectionNormalizations(ref: bound.subject, normalizations: normalizations, offset: bound.offset)) constraint=(try self.replayConstraintNormalizations(constraint: bound.constraint, normalizations: normalizations, offset: bound.offset)) offset=bound.offset /> />
     }
 
-    inout fn recordBoundInputProjectionEquations(bound: TraitBound, assumptions: Array[DeclarationBoundRef], normalizations: inout Array[ProjectionNormalizationStep], demand: ConformanceProofDemand) -> Result[(), CompileDiagnostic] {
-        try self.recordConditionTypeNormalization(ref: bound.subject, assumptions: assumptions, normalizations: inout normalizations, demand: demand)
-        for argument in bound.constraint.key.positionalArgs { try self.recordConditionTypeNormalization(ref: argument, assumptions: assumptions, normalizations: inout normalizations, demand: demand) }
-        for predicate in bound.constraint.assocPredicates { try self.recordConditionTypeNormalization(ref: predicate.value, assumptions: assumptions, normalizations: inout normalizations, demand: demand) }
+    inout fn recordBoundInputProjectionEquations(bound: TraitBound, assumptions: Array[DeclarationBoundRef], normalizations: inout Array[ProjectionNormalizationStep], demand: ConformanceProofDemand, reuseSelectedEquations: Bool = false) -> Result[(), CompileDiagnostic] {
+        try self.recordConditionTypeNormalization(ref: bound.subject, assumptions: assumptions, normalizations: inout normalizations, demand: demand, reuseSelectedEquations: reuseSelectedEquations)
+        for argument in bound.constraint.key.positionalArgs { try self.recordConditionTypeNormalization(ref: argument, assumptions: assumptions, normalizations: inout normalizations, demand: demand, reuseSelectedEquations: reuseSelectedEquations) }
+        for predicate in bound.constraint.assocPredicates { try self.recordConditionTypeNormalization(ref: predicate.value, assumptions: assumptions, normalizations: inout normalizations, demand: demand, reuseSelectedEquations: reuseSelectedEquations) }
         return <Result.Ok value=() />
     }
 

@@ -120,6 +120,27 @@ impl Comp {
         return <Result.Ok value=proofs />
     }
 
+    inout fn providedSignatureEvidence(site: CallSiteKey, function: U64) -> Result[Optional[CallableSignatureEvidence], CompileDiagnostic] {
+        val index = self.callTemplateIndex(siteKey: site)
+        val state = self.sourceOperationConstraints(index: index)
+        if state.isNone() { return <Result.Ok value=<Optional.None /> /> }
+        val plan = match state.unwrap() {
+            CallConstraintPlanState.SelectedCallable(function: val owner, proofs: val proofs, normalizations: val normalizations) => {
+                if owner != function {
+                    return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "provided signature has foreign call evidence", failureDomain: <FailureDomain.Internal />) />
+                }
+                return <Result.Ok value=<Optional.Some v=<CallableSignatureEvidence.Selected proofs=proofs normalizations=normalizations /> /> />
+            }
+            CallConstraintPlanState.SelectedRequirement(scope: _, proofs: _) => {
+                return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "provided signature has requirement call evidence", failureDomain: <FailureDomain.Internal />) />
+            }
+            CallConstraintPlanState.Building(plan: val plan) => plan,
+            CallConstraintPlanState.Prepared(snapshot: val snapshot) => snapshot.constraints(),
+        }
+        if !plan.replayCallableBounds { return <Result.Ok value=<Optional.None /> /> }
+        return <Result.Ok value=<Optional.Some v=<CallableSignatureEvidence.Planned plan=plan /> /> />
+    }
+
     inout fn recordSelectedRequirementPatternProofs(index: U64, scope: U64, proofs: Array[CallClauseProof]) -> Bool {
         if proofs.count() == 0U64 { return true }
         if self.selectedCallConstraintPlan(index: index).isSome() { return true }

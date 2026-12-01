@@ -1386,6 +1386,7 @@ impl Comp {
         mut val methodArguments: Array[U64] = []
         mut val retainedRequirementScope = 0U64
         mut val retainedPatternProofs: Array[CallClauseProof] = []
+        mut val retainedCallable: Optional[(function: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep])] = <Optional.None />
         mut val selectedResult = 0U64
         mut val selectedParameters: Array[U64] = []
         mut val resultSelector: Optional[ResolvedViewSource] = <Optional.None />
@@ -1436,7 +1437,32 @@ impl Comp {
                 val function = self.arena.functionAt(index: callee)
                 val environment = try self.staticProvidedCallEnvironment(callee: callee, proof: proof, receiverTerm: receiverTerm, args: args, retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=false />)
                 methodArguments = self.signatureTypeArguments(f: function, environment: environment)
-                val signature = try self.providedSourceSignature(function: callee, environment: environment)
+                val collected: Optional[MutableRef[RequirementPatternProofs]] = if (methodArguments.count() == 0U64 || self.fnArgsAllResolved(args: methodArguments)) && self.isAuthoredProvidedDeclaration(function: callee) {
+                    val admitted = try self.admittedSourceSignature(function: callee)
+                    give if admitted.clauses.count() != 0U64 && admitted.proofs.count() != 0U64 {
+                        give <Optional.Some v=<MutableRef value=<RequirementPatternProofs /> /> />
+                    } else { give <Optional[MutableRef[RequirementPatternProofs]].None /> }
+                } else { give <Optional[MutableRef[RequirementPatternProofs]].None /> }
+                val evidence = match collected {
+                    Optional.Some(v: val receipt) => {
+                        give <Optional.Some v=<CallableSignatureEvidence.Collect assumptions=(try self.requirementPatternAssumptions(owner: self.cur.checkFn)) collected=receipt /> />
+                    }
+                    Optional.None => <Optional[CallableSignatureEvidence].None />,
+                }
+                val signature = try self.providedSourceSignature(function: callee, environment: environment, evidence: evidence)
+                match collected {
+                    Optional.Some(v: val evidence) => {
+                        match evidence->projectionStatus {
+                            RequirementPatternProjectionStatus.Ready => {
+                                if evidence->clauses.count() != 0U64 {
+                                    retainedCallable = <Optional.Some v=(function: callee, proofs: evidence->clauses, normalizations: evidence->normalizations) />
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                }
                 selectedResult = signature.resultType
                 resultOccurrence = signature.resultOccurrence
                 resultSelector = signature.resultSelector
@@ -1473,6 +1499,14 @@ impl Comp {
             if !self.recordSelectedRequirementPatternProofs(index: index, scope: retainedRequirementScope, proofs: retainedPatternProofs) {
                 return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement proof lost its source operation", failureDomain: <FailureDomain.Internal />) />
             }
+            match retainedCallable {
+                Optional.Some(v: val evidence) => {
+                    if !(try self.recordSelectedCallableProofs(index: index, function: evidence.function, proofs: evidence.proofs, normalizations: evidence.normalizations)) {
+                        return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected signature proof lost its callable", failureDomain: <FailureDomain.Internal />) />
+                    }
+                }
+                Optional.None => {}
+            }
             val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
             val kind = try self.completeCallTemplateResult(exprId: exprId, site: prior.siteKey, kind: <CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult />, expectedTerm: prior.expectedResultTerm, receiverTerm: receiverTerm)
             self.replaceSourceCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind receiverTypeTerm=receiverTerm expectedResultTerm=prior.expectedResultTerm />)
@@ -1482,10 +1516,15 @@ impl Comp {
                 _ => {}
             }
         } else {
-            val constraints = if retainedPatternProofs.count() == 0U64 {
-                give <Optional[CallConstraintPlanState].None />
-            } else {
-                give <Optional.Some v=<CallConstraintPlanState.SelectedRequirement scope=retainedRequirementScope proofs=retainedPatternProofs /> />
+            val constraints = match retainedCallable {
+                Optional.Some(v: val evidence) => <Optional.Some v=<CallConstraintPlanState.SelectedCallable function=evidence.function proofs=evidence.proofs normalizations=evidence.normalizations /> />,
+                Optional.None => {
+                    give if retainedPatternProofs.count() == 0U64 {
+                        give <Optional[CallConstraintPlanState].None />
+                    } else {
+                        give <Optional.Some v=<CallConstraintPlanState.SelectedRequirement scope=retainedRequirementScope proofs=retainedPatternProofs /> />
+                    }
+                }
             }
             val methodTypeArgs = self.publishCallTemplateTypeArgs(args: methodArguments)
             self.appendSourceCallTemplate(template: <CallTemplate siteKey=siteKey receiverTypeTerm=receiverTerm kind=<CallTemplateKind.StaticMethod receiver=receiver args=templateArgs resolution=resolution methodTypeArgs=methodTypeArgs resultTerm=selectedResult /> />, resultExpression: <Optional.Some v=exprId />, initialConstraints: constraints)
@@ -1970,16 +2009,27 @@ impl Comp {
         return <Optional.None />
     }
 
-    inout fn prepareDeferredCallableResult(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+    inout fn prepareCallableResultWithProofs(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64, deferred: Bool) -> Result[Optional[ContextualCallResult], CompileDiagnostic] {
+        val provided = self.arena.functionAt(index: callee).isProvided && self.isAuthoredProvidedDeclaration(function: callee)
+        if !deferred && provided {
+            val admitted = try self.admittedSourceSignature(function: callee)
+            if admitted.clauses.count() == 0U64 || admitted.proofs.count() == 0U64 {
+                val result = try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />)
+                return <Result.Ok value=<Optional.Some v=<ContextualCallResult publishResultSelector=true arguments=arguments result=result /> /> />
+            }
+        }
         val evidence = <MutableRef value=<RequirementPatternProofs /> />
-        val trial = <CallableResultTrial assumptions=(try self.requirementPatternAssumptions(owner: owner)) evidence=evidence />
-        match (try self.readRetainedCallableTypes(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />, trial: <Optional.Some v=trial />)) {
+        val trial = <CallableSignatureEvidence.Collect assumptions=(try self.requirementPatternAssumptions(owner: owner)) collected=evidence />
+        val read = if provided {
+            give <CallableSignatureRead.SourceCall />
+        } else { give <CallableSignatureRead.SourceResult /> }
+        match (try self.readRetainedCallableTypes(function: callee, environment: environment, read: read, evidence: <Optional.Some v=trial />)) {
             Optional.Some(v: val result) => {
                 match evidence->projectionStatus {
                     RequirementPatternProjectionStatus.Ready => {}
                     _ => { return <Result.Ok value=<Optional.None /> /> }
                 }
-                if result.resultOccurrence != 0U64 && self.typeRefEq(a: result.resultType, b: expected) {
+                if !deferred || (result.resultOccurrence != 0U64 && self.typeRefEq(a: result.resultType, b: expected)) {
                     return <Result.Ok value=<Optional.Some v=<ContextualCallResult publishResultSelector=true arguments=arguments result=result callableProofs=evidence->clauses callableNormalizations=evidence->normalizations /> /> />
                 }
             }
@@ -2139,9 +2189,11 @@ impl Comp {
                 // term itself. The same completed substitution is retained for Mono.
                 val selectedReceiver = self.selectedCallableReceiver(function: function, receiver: receiver, receiverTerm: receiverTerm, params: self.copyFuncBinds(binds: function.typeParams), typeArgs: completed)
                 val environment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: selectedReceiver, typeArgs: completed, proof: proof)
-                if trial.unwrap().deferred { return self.prepareDeferredCallableResult(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx) }
+                if trial.unwrap().deferred || (provided && environment.receiverRef != 0U64) {
+                    return self.prepareCallableResultWithProofs(callee: callee, environment: environment, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, deferred: trial.unwrap().deferred)
+                }
                 val result = if provided {
-                    give if environment.receiverRef == 0U64 { give <RetainedCallableTypes parameterTypes=[] /> } else { give try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />) }
+                    give <RetainedCallableTypes parameterTypes=[] />
                 } else {
                     val selected = try self.selectedCallableSourceResult(callee: callee, environment: environment)
                     give <RetainedCallableTypes parameterTypes=[] resultType=selected.term resultOccurrence=selected.occurrence resultSelector=selected.selector />
@@ -2195,17 +2247,15 @@ impl Comp {
                 }
                 val result = match resolution {
                     StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val callee) => {
-                        if trial.unwrap().deferred {
+                        if trial.unwrap().deferred || provided {
                             val lexical = try self.withLexicalSelfBinding(f: function, environment: environment)
-                            return self.prepareDeferredCallableResult(callee: callee, environment: lexical, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx)
+                            if trial.unwrap().deferred || lexical.receiverRef != 0U64 {
+                                return self.prepareCallableResultWithProofs(callee: callee, environment: lexical, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, deferred: trial.unwrap().deferred)
+                            }
+                            return <Result.Ok value=<Optional.Some v=<ContextualCallResult publishResultSelector=provided arguments=completed result=<RetainedCallableTypes parameterTypes=[] /> /> /> />
                         }
-                        give if self.isAuthoredProvidedDeclaration(function: callee) {
-                            val lexical = try self.withLexicalSelfBinding(f: function, environment: environment)
-                            give if lexical.receiverRef == 0U64 { give <RetainedCallableTypes parameterTypes=[] /> } else { give try self.providedSourceSignature(function: callee, environment: lexical, read: <CallableSignatureRead.SourceResult />) }
-                        } else {
-                            val selected = try self.selectedCallableSourceResult(callee: callee, environment: environment)
-                            give <RetainedCallableTypes parameterTypes=[] resultType=selected.term resultOccurrence=selected.occurrence resultSelector=selected.selector />
-                        }
+                        val selected = try self.selectedCallableSourceResult(callee: callee, environment: environment)
+                        give <RetainedCallableTypes parameterTypes=[] resultType=selected.term resultOccurrence=selected.occurrence resultSelector=selected.selector />
                     }
                     _ => { give <RetainedCallableTypes parameterTypes=[] resultType=(try self.groundTermForBody(ref: pattern, environment: environment, selfRef: receiverTerm, itemRef: 0U64)) /> }
                 }

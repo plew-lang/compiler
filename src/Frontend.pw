@@ -675,7 +675,7 @@ enum SignatureRecipeContext {
     Requirement(signature: RequirementSignatureRead)
     RequirementPattern(signature: RequirementSignatureRead, assumptions: Array[DeclarationBoundRef], evidence: MutableRef[RequirementPatternProofs], arguments: Array[U64])
     RequirementSelected(signature: RequirementSignatureRead, proofs: Array[CallClauseProof])
-    SourceSelection(owner: U64, trial: Optional[CallableResultTrial])
+    SourceSelection(owner: U64, evidence: Optional[CallableSignatureEvidence])
     AssociatedBinding(requirement: Optional[AssociatedBindingRequirementRead])
 }
 
@@ -736,11 +736,11 @@ struct RequirementPatternProofs {
 }
 impl RequirementPatternProofs { factory }
 
-struct CallableResultTrial {
-    val assumptions: Array[DeclarationBoundRef]
-    val evidence: MutableRef[RequirementPatternProofs]
+enum CallableSignatureEvidence {
+    Collect(assumptions: Array[DeclarationBoundRef], collected: MutableRef[RequirementPatternProofs])
+    Selected(proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep])
+    Planned(plan: SelectedCallConstraints)
 }
-impl CallableResultTrial { factory }
 
 struct StaticRequirementArgumentMatch {
     val rank: U64
