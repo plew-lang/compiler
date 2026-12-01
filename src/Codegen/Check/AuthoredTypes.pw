@@ -2192,10 +2192,7 @@ impl Comp {
         evidence->projectionStatus = <RequirementPatternProjectionStatus.Ready />
         val read = try self.readAuthoredTypeRecipe(proofs: admitted.proofs, recipe: recipe, environment: environment, memo: inout memo, context: <SignatureRecipeContext.RequirementPattern signature=signature assumptions=assumptions evidence=evidence arguments=arguments />)
         return match evidence->projectionStatus {
-            RequirementPatternProjectionStatus.Ready => {
-                for equation in read.normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout evidence->normalizations) }
-                give <Result.Ok value=<RequirementPatternProjectionRead.Resolved term=read.term /> />
-            }
+            RequirementPatternProjectionStatus.Ready => <Result.Ok value=<RequirementPatternProjectionRead.Resolved term=read.term normalizations=read.normalizations /> />,
             RequirementPatternProjectionStatus.Deferred => <Result.Ok value=<RequirementPatternProjectionRead.Deferred /> />,
             RequirementPatternProjectionStatus.Missing => <Result.Ok value=<RequirementPatternProjectionRead.Missing /> />,
             RequirementPatternProjectionStatus.Refused(refusal: val refusal) => <Result.Err error=refusal.diagnostic />,
@@ -2288,7 +2285,7 @@ impl Comp {
                 val evidence = <MutableRef value=<RequirementPatternProofs clauses=selectedProofs /> />
                 val assumptions = try self.requirementPatternAssumptions(owner: owner)
                 return match (try self.readPendingRequirementProjection(signature: signature, recipe: occurrence.recipe, arguments: arguments, assumptions: assumptions, evidence: evidence)) {
-                    RequirementPatternProjectionRead.Resolved(term: val term) => <Result.Ok value=(term: term, proofs: evidence->clauses, normalizations: evidence->normalizations) />,
+                    RequirementPatternProjectionRead.Resolved(term: val term, normalizations: val normalizations) => <Result.Ok value=(term: term, proofs: evidence->clauses, normalizations: normalizations) />,
                     RequirementPatternProjectionRead.Deferred | RequirementPatternProjectionRead.Missing => <Result.Ok value=(term: 0U64, proofs: selectedProofs, normalizations: []) />,
                 }
             }

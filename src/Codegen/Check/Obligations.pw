@@ -1345,9 +1345,24 @@ pub impl Comp {
         try self.requireDeclarationProofSupport(dependencies: (try self.scopedProjectionDependencies(equations: plan.normalizations, context: plan.normalizations, scope: scope, offset: template.siteKey.originStart)), offset: template.siteKey.originStart)
         for equation in requiredNormalizations {
             val offset = template.siteKey.originStart
-            val observed = try self.replayProjectionNormalizations(ref: equation.source, normalizations: plan.normalizations, offset: offset)
-            val expectedOutput = try self.replayProjectionNormalizations(ref: equation.output, normalizations: plan.normalizations, offset: offset)
-            if !self.typeRefEq(a: observed, b: expectedOutput) {
+            val matches = if equation.output == 0U64 {
+                // An abstract projection records its provenance, with no
+                // replacement term. Replay alone cannot prove it was saved.
+                val proof = self.thawStaticConformanceProof(id: equation.proof)
+                mut val retained = false
+                for step in plan.normalizations {
+                    if step.output == 0U64 && self.typeRefEq(a: step.source, b: equation.source) && self.sameStaticConformanceProof(a: self.thawStaticConformanceProof(id: step.proof), b: proof) {
+                        retained = true
+                        break
+                    }
+                }
+                give retained
+            } else {
+                val observed = try self.replayProjectionNormalizations(ref: equation.source, normalizations: plan.normalizations, offset: offset)
+                val expectedOutput = try self.replayProjectionNormalizations(ref: equation.output, normalizations: plan.normalizations, offset: offset)
+                give self.typeRefEq(a: observed, b: expectedOutput)
+            }
+            if !matches {
                 return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected call is missing a required projection equation", failureDomain: <FailureDomain.Internal />) />
             }
         }

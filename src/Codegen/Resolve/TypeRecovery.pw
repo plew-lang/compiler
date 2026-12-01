@@ -966,7 +966,7 @@ impl Comp {
                                 return <Result.Ok value=<Optional.None /> />
                             }
                             match (try self.readPendingRequirementProjection(signature: pending.signature, recipe: projectionRecipe, arguments: values, assumptions: pending.assumptions, evidence: pending.evidence)) {
-                                RequirementPatternProjectionRead.Resolved(term: val term) => {
+                                RequirementPatternProjectionRead.Resolved(term: val term, normalizations: _) => {
                                     if pending.evidence->blocked.contains(key: recipe) { pending.evidence->blocked[recipe] = false }
                                     return <Result.Ok value=<Optional.Some v=term /> />
                                 }

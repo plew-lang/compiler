@@ -100,3 +100,15 @@ projection proof's scope and equivalence. The accepted fixture prints
 42 through both native execution and JIT. The formal run for the
 superseded revision (`20261201T104111-self-host-7d473b`) was
 deliberately interrupted with its inputs unchanged.
+
+The updated fixture also leaves the result projection abstract under
+`T: Output, T#Output.Item: Ready`. The previous checkpoint
+`c451cf65` incorrectly compared the replayed abstract term with the
+zero sentinel for "no replacement". The plan now requires the retained
+projection and its exact proof when the output stays symbolic. The
+concrete and symbolic calls print 42 and 43 in AOT and JIT.
+Speculative ranking does not accumulate the recipe's normalizations.
+Only the selected result consumes them. Focused independent re-review
+confirmed the identity check and removal of speculative accumulation.
+Formal run `20261201T105107-self-host-0742a4` was interrupted to
+measure the corrected candidate instead.

@@ -736,7 +736,7 @@ impl CallClauseProof { factory }
 enum RequirementPatternProjectionStatus { Ready Deferred Missing Refused(refusal: ContextualCallRefusal) }
 
 enum RequirementPatternProjectionRead {
-    Resolved(term: U64)
+    Resolved(term: U64, normalizations: Array[ProjectionNormalizationStep])
     Deferred
     Missing
 }
