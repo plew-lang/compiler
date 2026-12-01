@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: []
+deps: [com-dkto]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug
@@ -496,3 +496,8 @@ Include the plain, explicit seed, and mismatched projection controls. This is
 separate from the nested argument-context case in met-fp1z. Normal validation
 `20261201T073218-test-e76356` was interrupted when this missing case was
 confirmed; its partial results do not certify the whole suite.
+
+The diagnostic trial that retained the inferred arguments still left the
+associated output symbolic. The callable where-clause evidence and its
+handoff to the constraint planner are assigned to [com-dkto](com-dkto.md)
+before the final result-completion check.
