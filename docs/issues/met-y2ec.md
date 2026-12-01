@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto, com-otou, com-crlm]
+deps: [com-dkto, com-otou, com-crlm, com-a3xs]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug
@@ -525,3 +525,12 @@ com-otou and the sibling static requirement defect com-ssla are
 independently closed. A separate ordinary projected operand still
 fails even with a fixed return type. [com-crlm](com-crlm.md) is a required child
 so the parent cannot close with that evidence path unaddressed.
+
+## Fully inferred ordinary result
+
+The combined review of `97068b0b` found a distinct first-publication
+path: an ordinary call with a complete substitution reads its result without
+the selected evidence and is skipped by contextual completion. Both a
+projected and a plain operand reproduce the error. The new required child
+[com-a3xs](com-a3xs.md) owns that boundary. Keep this parent open until it
+is resolved and the final controls and same-source comparison are complete.

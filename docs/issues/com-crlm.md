@@ -1,6 +1,6 @@
 ---
 id: com-crlm
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-01T12:11:52Z
@@ -87,6 +87,37 @@ The initial operand candidate also rejected mixed independent clauses and the
 inherited root before the final argument was available. The fixes were checked
 against those original reproducers before adding both to the shared fixture.
 
-The focused check/AOT/JIT matrix passed on the candidate before the final raw
-guard and legacy rank preservation. The final revision still needs independent
-completion review and an immutable-input formal self-host result.
+## Verification
+
+Compiler source `97068b0b` reached the third-generation fixed point with
+the adopted carrier `149aacd25456`; input manifests stayed unchanged.
+Formal self-host `20261201T124242-self-host-b57ae7` measured
+8.993506, 8.126589 and 8.201289 s, median **8.201289 s**. The exact
+optimized candidate (SHA-256 beginning `52a389d13243`) passed 15 accepted
+and six rejected fixtures in all three routes: check, native AOT and JIT.
+The rejection controls use AOT compilation and fail before execution.
+The matrix and exact diagnostics are under meta
+`tmp/crlm-formal-fixtures.5VS4bwrO/`. A separate 25-case check comparison
+with the previous compiler preserved status and diagnostics. Alternating
+five measured pairs on the same frozen source `97068b0b` (one warm-up pair)
+gave 7.948661 s for `e131c933` and 7.891067 s for `97068b0b`. All ten
+measured LLVM outputs had the same hash. See meta
+`tmp/met-y2ec-final/crlm-optimized-same-source.json`.
+
+Native `ContextualCallResultCompletion.pw` reproduces a Raw explicit
+replacement abort on `d5e31383` and passes on `97068b0b`, preserving the
+selected call and substitution pool. Evidence is under meta
+`tmp/crlm-native-before.377dV9bM/` and `tmp/crlm-native-after.fZOp82hQ/`.
+Independent source re-review verified the lexical predicate, inherited
+root readiness, stored proof boundaries, and both Raw entry guards.
+
+The subsequent combined review found a separate failure in first
+publication of a projected result with all binders known. It also occurs
+with a plain parameter, independent of operand selection. It is assigned
+to [com-a3xs](com-a3xs.md), a required sibling before met-y2ec closes.
+
+Independent completion review accepted the complete operand path,
+including the exact optimized matrix and native Raw contrast. It found no
+performance regression in the formal history or same-source comparison.
+Close this issue as resolved at `97068b0b`; the new result issue blocks
+the parent only.
