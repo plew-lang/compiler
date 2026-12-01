@@ -73,3 +73,52 @@ must be instantiated and proved before inference and replay can agree.
 [com-7690](com-7690.md) owns that prerequisite. Keep this task open until
 that case and independent re-review of the shared final path pass.
 
+## Exact predicate and proposal boundary
+
+Independent review of `9a16f057` found a remaining order dependency. For
+`project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item])` with
+`where T: Output[Tag=Bool]`, an abstract caller with
+`X: Output[Tag=Bool], X: Output` is refused. Reversing the two caller
+premises succeeds although the constraints are unchanged. The optimized
+carrier `27ebfa5d` reproduces both outcomes. The equivalent trait
+requirement and the seeded provided method pass in both orders.
+
+The contextual reader queries the root with its associated predicates
+omitted and retains that answer. Resolving the complete clause would choose
+the premise that proves the equality. A wrong predicate can also become a
+temporary successful result visible to candidate observation before the
+constraint planner rejects the call. The final source diagnostic alone
+does not show that the proposal stayed private.
+
+Prove the original clause, including its associated predicates, using the
+same instantiated prerequisites as the signature. Complete the remaining
+selected call obligations within the local proposal before offering its
+result to a context matcher or publishing its facts. Carry a rejected
+proposal's source diagnostic separately. Preserve the selected witness into
+the plan, and verify both premise orders, the wrong-predicate diagnostic
+and nonpublication, plus the existing direct and provided controls.
+
+The declaration's predicate RHS can refer to an output of the same instance,
+for example `Output[Tag=T#Output.Item]`. Keep that RHS symbolic for the
+conformance query while interpreting the clause subject and positional
+arguments. Reading its predicate through the active witness request would
+re-enter the same proof. The corresponding runtime fixture preserves the
+baseline's acceptance.
+
+The raw `ContextualCallResultCompletion` probe covers an independent missing
+clause after the projected result agrees. The pre-fix source attempted
+publication and failed with `contextual result proof lost its selected
+callable`. The new source returns the authored where-clause message without
+claiming Source origin for the raw probe, and preserves the expression type,
+type-argument pool, and call-table count. Context matching sees failure without
+receiving a provisional result. The selected source boundary authenticates a
+refusal separately from preparation.
+
+Diagnostic candidate `6aa218e6` passes check, AOT and JIT for ten positive
+fixtures and preserves both expected refusals in all three modes. The
+standalone native A/B and complete internal fixture pass after the proposal
+guard. Formal self-host and completion review of the final revision remain
+pending. The projection-free completion path is a separate confirmed
+prerequisite of the parent, tracked in [com-otou](com-otou.md); it can reuse
+this task's completed callable proof preparation.
+

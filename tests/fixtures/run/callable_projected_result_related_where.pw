@@ -1,0 +1,21 @@
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+}
+struct Source {}
+struct Maybe[T] {}
+impl Source as Output {
+    type Item = U32
+    type Tag = U32
+}
+
+fn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output[Tag=T#Output.Item] {
+    print(42I64)
+    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)
+}
+
+fn main() {
+    val result: (value: Maybe[Source], item: Maybe[U32]) = project()
+}

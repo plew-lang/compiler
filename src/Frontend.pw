@@ -635,6 +635,18 @@ struct ContextualCallResult {
 }
 impl ContextualCallResult { factory }
 
+enum ContextualCallResultPreparation {
+    Incompatible
+    Refused(refusal: ContextualCallRefusal)
+    Ready(result: ContextualCallResult)
+}
+
+struct ContextualCallRefusal {
+    val bound: TraitBound
+    val diagnostic: CompileDiagnostic
+}
+impl ContextualCallRefusal { factory }
+
 struct InherentReceiverMatch {
     val receiver: U64
     val assumptions: Array[DeclarationBoundRef]
@@ -719,7 +731,7 @@ struct CallClauseProof {
 }
 impl CallClauseProof { factory }
 
-enum RequirementPatternProjectionStatus { Ready Deferred Missing }
+enum RequirementPatternProjectionStatus { Ready Deferred Missing Refused(refusal: ContextualCallRefusal) }
 
 enum RequirementPatternProjectionRead {
     Resolved(term: U64)

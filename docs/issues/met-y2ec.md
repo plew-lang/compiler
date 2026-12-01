@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto]
+deps: [com-dkto, com-otou]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug

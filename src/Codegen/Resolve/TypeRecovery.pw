@@ -1117,11 +1117,11 @@ impl Comp {
             match (try self.incompleteArgumentCall(exprId: expression)) {
                 Optional.Some(v: val template) => {
                     match (try self.prepareCallTemplateResult(kind: template.kind, expectedTerm: expected, receiverTerm: template.receiverTypeTerm, site: template.siteKey, offset: self.exprOffset(id: expression))) {
-                        Optional.Some(v: val completion) => {
+                        ContextualCallResultPreparation.Ready(result: val completion) => {
                             if !(try self.typesCompatible(expected: expected, inferred: completion.result.resultType)) { return <Result.Ok value=(matched: <TypeArgumentMatch.Mismatch />, needsContext: false, hasValue: true) /> }
                             return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Matched /> }, needsContext: true, hasValue: true) />
                         }
-                        Optional.None => { return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Mismatch /> }, needsContext: true, hasValue: true) /> }
+                        ContextualCallResultPreparation.Incompatible | ContextualCallResultPreparation.Refused(refusal: _) => { return <Result.Ok value=(matched: if self.callPatternHasInferenceHole(signature: signature, expected: expected, parameters: parameters, values: values, rigidPatternTerms: rigidPatternTerms, recipe: recipe) { give <TypeArgumentMatch.Deferred /> } else { give <TypeArgumentMatch.Mismatch /> }, needsContext: true, hasValue: true) /> }
                     }
                 }
                 Optional.None => {}

@@ -2195,6 +2195,7 @@ impl Comp {
             RequirementPatternProjectionStatus.Ready => <Result.Ok value=<RequirementPatternProjectionRead.Resolved term=read.term /> />,
             RequirementPatternProjectionStatus.Deferred => <Result.Ok value=<RequirementPatternProjectionRead.Deferred /> />,
             RequirementPatternProjectionStatus.Missing => <Result.Ok value=<RequirementPatternProjectionRead.Missing /> />,
+            RequirementPatternProjectionStatus.Refused(refusal: val refusal) => <Result.Err error=refusal.diagnostic />,
         }
     }
 
@@ -2370,7 +2371,20 @@ impl Comp {
                         val bound = try self.readSignatureProjectionClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, steps: premise.steps, member: member, offset: offset, includePredicates: evidence.isNone())
                         mut val selected: Optional[StaticConformanceProof] = <Optional.None />
                         if evidence.isSome() {
-                            val root = try self.readAuthoredSignatureClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, includePredicates: false)
+                            val includePredicates = match evidence.unwrap() {
+                                CallableSignatureEvidence.Collect(assumptions: _, collected: _) => true,
+                                _ => false,
+                            }
+                            mut val root = try self.readAuthoredSignatureClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, includePredicates: false)
+                            if includePredicates && prepared.predicateRecipes.count() != 0U64 {
+                                // A predicate may name another output of the
+                                // clause being proved. Keep that term symbolic
+                                // for the conformance query to interpret.
+                                val lexical = <SignatureRecipeContext.SourceSelection owner=function evidence=<Optional.None /> />
+                                mut val predicateMemo: Dictionary[U64, AuthoredRecipeRead] = [:]
+                                val predicates = try self.readAuthoredSignaturePredicates(prepared: prepared, proofs: admitted.proofs, context: lexical, environment: environment, memo: inout predicateMemo)
+                                root = <TraitBound subject=root.subject constraint=<TraitConstraint key=root.constraint.key positionalArgsOpen=root.constraint.positionalArgsOpen assocPredicates=predicates /> offset=root.offset />
+                            }
                             val normalized = try self.replayBoundNormalizations(bound: root, normalizations: normalizations)
                             val witness = try self.callableSignatureClauseProof(evidence: evidence.unwrap(), clause: assumption, position: index, bound: normalized)
                             if witness.isSome() { selected = try self.readSignatureSupertraitWitness(proof: witness.unwrap(), steps: premise.steps, receiver: receiver, offset: offset) }
@@ -2391,11 +2405,15 @@ impl Comp {
         match evidence {
             CallableSignatureEvidence.Collect(assumptions: val assumptions, collected: val collected) => {
                 val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: collected->normalizations)
-                return self.callPatternClauseProof(clause: clause, bound: normalized, assumptions: assumptions, evidence: collected)
+                val proof = try self.callPatternClauseProof(clause: clause, bound: normalized, assumptions: assumptions, evidence: collected)
+                if proof.isNone() && normalized.constraint.assocPredicates.count() != 0U64 {
+                    collected->projectionStatus = <RequirementPatternProjectionStatus.Refused refusal=<ContextualCallRefusal bound=normalized diagnostic=self.diagnosticAt(offset: bound.offset, msg: "type argument does not conform to the trait required by `where`") /> />
+                }
+                return <Result.Ok value=proof />
             }
             CallableSignatureEvidence.Selected(proofs: val proofs, normalizations: val normalizations) => {
                 val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
-                val saved = self.savedCallProjectionRootProof(clause: clause, bound: normalized, proofs: proofs)
+                val saved = try self.retainedCallableClauseProof(clause: clause, bound: normalized, proofs: proofs)
                 if saved.isSome() { return <Result.Ok value=saved /> }
             }
             CallableSignatureEvidence.Planned(plan: val plan) => {
@@ -2784,7 +2802,10 @@ impl Comp {
                 return <Result.Ok value=<Optional.Some v=witness /> />
             }
             _ => {
-                evidence->projectionStatus = <RequirementPatternProjectionStatus.Missing />
+                match evidence->projectionStatus {
+                    RequirementPatternProjectionStatus.Refused(refusal: _) => {}
+                    _ => { evidence->projectionStatus = <RequirementPatternProjectionStatus.Missing /> }
+                }
                 return <Result.Ok value=<Optional.None /> />
             }
         }
@@ -3241,16 +3262,21 @@ impl Comp {
         for index in 0U64..<prepared.arguments.count() {
             arguments.append(try self.readAuthoredClauseType(recipe: prepared.arguments[index], ref: constraint.key.positionalArgs[index], proofs: proofs, context: context, environment: environment, memo: inout memo))
         }
-        mut val predicates: Array[TraitAssocPredicate] = []
-        if includePredicates {
-            for index in 0U64..<prepared.predicateRecipes.count() {
-                val predicate = constraint.assocPredicates[index]
-                if onlyMember != 0U64 && predicate.member != onlyMember { continue }
-                val value = try self.readAuthoredClauseType(recipe: prepared.predicateRecipes[index], ref: predicate.value, proofs: proofs, context: context, environment: environment, memo: inout memo)
-                predicates.append(<TraitAssocPredicate member=predicate.member value=value span=predicate.span />)
-            }
-        }
+        val predicates: Array[TraitAssocPredicate] = if includePredicates {
+            give try self.readAuthoredSignaturePredicates(prepared: prepared, proofs: proofs, context: context, environment: environment, memo: inout memo, onlyMember: onlyMember)
+        } else { give [] }
         return <Result.Ok value=<TraitBound subject=subject constraint=<TraitConstraint key=<TraitInstanceKey owner=constraint.key.owner positionalArgs=arguments /> positionalArgsOpen=constraint.positionalArgsOpen assocPredicates=predicates /> offset=prepared.parameter.nameStart /> />
+    }
+
+    inout fn readAuthoredSignaturePredicates(prepared: PreparedProjectionBound, proofs: Array[AuthoredTypeViewProof], context: SignatureRecipeContext, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead], onlyMember: U64 = 0U64) -> Result[Array[TraitAssocPredicate], CompileDiagnostic] {
+        mut val predicates: Array[TraitAssocPredicate] = []
+        for index in 0U64..<prepared.predicateRecipes.count() {
+            val predicate = prepared.constraint.assocPredicates[index]
+            if onlyMember != 0U64 && predicate.member != onlyMember { continue }
+            val value = try self.readAuthoredClauseType(recipe: prepared.predicateRecipes[index], ref: predicate.value, proofs: proofs, context: context, environment: environment, memo: inout memo)
+            predicates.append(<TraitAssocPredicate member=predicate.member value=value span=predicate.span />)
+        }
+        return <Result.Ok value=predicates />
     }
 
     inout fn readAuthoredClauseType(recipe: U64, ref: U64, proofs: Array[AuthoredTypeViewProof], context: SignatureRecipeContext, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead]) -> Result[U64, CompileDiagnostic] {

@@ -1,0 +1,30 @@
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+}
+struct Source {}
+struct Maybe[T] {}
+impl Source as Output {
+    type Item = U32
+    type Tag = Bool
+}
+
+fn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output[Tag=Bool] {
+    print(42I64)
+    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)
+}
+
+fn probe[X](value: X) where X: Output[Tag=Bool], X: Output {
+    val result: (value: Maybe[X], item: Maybe[X#Output.Item]) = project()
+}
+
+fn probeReversed[X](value: X) where X: Output, X: Output[Tag=Bool] {
+    val result: (value: Maybe[X], item: Maybe[X#Output.Item]) = project()
+}
+
+fn main() {
+    probe(value: <Source />)
+    probeReversed(value: <Source />)
+}

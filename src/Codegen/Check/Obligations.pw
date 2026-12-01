@@ -1362,6 +1362,52 @@ pub impl Comp {
 }
 
 impl Comp {
+    inout fn retainedCallableClauseProof(clause: U64, bound: TraitBound, proofs: Array[CallClauseProof]) -> Result[Optional[StaticConformanceProof], CompileDiagnostic] {
+        for receipt in proofs {
+            if receipt.clause != clause { continue }
+            if !self.sameCallProjectionRootBound(a: receipt.bound, b: bound) {
+                return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "callable clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
+            }
+            return <Result.Ok value=<Optional.Some v=receipt.proof /> />
+        }
+        return <Result.Ok value=<Optional.None /> />
+    }
+
+    // The proposal owns these proofs until both the declared result and
+    // every original callable clause agree with the tentative substitution.
+    inout fn completeCallableProposalConstraints(callee: U64, environment: InstanceEnvironment, assumptions: Array[DeclarationBoundRef], collected: MutableRef[RequirementPatternProofs]) -> Result[Optional[ContextualCallRefusal], CompileDiagnostic] {
+        val admitted = try self.admittedSourceSignature(function: callee)
+        val bounds = try self.readAdmittedSignatureBounds(admitted: admitted, environment: environment)
+        for index in 0U64..<bounds.count() {
+            val original = bounds[index]
+            val pending = try self.replayBoundNormalizations(bound: original, normalizations: collected->normalizations)
+            try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout collected->normalizations, demand: <ConformanceProofDemand.SourceAdmission />, reuseSelectedEquations: true)
+            val expected = try self.replayBoundNormalizations(bound: original, normalizations: collected->normalizations)
+            val clause = admitted.clauses[index].assumption
+            val retained = try self.retainedCallableClauseProof(clause: clause, bound: expected, proofs: collected->clauses)
+            val proof = if retained.isSome() {
+                give retained.unwrap()
+            } else {
+                val answer = try self.queryViewedTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: expected.subject, constraint: expected.constraint, assumptions: assumptions)
+                give match answer {
+                    ConformanceProofResult.Found(proof: val proof) => {
+                        collected->clauses.append(<CallClauseProof clause=clause bound=expected proof=proof />)
+                        give proof
+                    }
+                    ConformanceProofResult.Missing => {
+                        return <Result.Ok value=<Optional.Some v=<ContextualCallRefusal bound=expected diagnostic=self.diagnosticAt(offset: expected.offset, msg: "type argument does not conform to the trait required by `where`") /> /> />
+                    }
+                    ConformanceProofResult.Ambiguous(owner: val owner, demand: val demand, selectedSource: val source) => {
+                        return <Result.Ok value=<Optional.Some v=<ContextualCallRefusal bound=expected diagnostic=self.conformanceAmbiguityDiagnostic(owner: owner, demand: demand, selectedSource: source, domain: <FailureDomain.Unclassified />) /> /> />
+                    }
+                }
+            }
+            try self.recordBoundPredicateEquations(bound: expected, proof: proof, assumptions: assumptions, normalizations: inout collected->normalizations)
+            try self.compareValidatedWitnessClause(expected: (try self.replayBoundNormalizations(bound: expected, normalizations: collected->normalizations)), proof: proof, normalizations: collected->normalizations, offset: expected.offset)
+        }
+        return <Result.Ok value=<Optional.None /> />
+    }
+
     // This is the construction frontier. A repeated request consumes the
     // existing plan; it cannot repair a missing or inconsistent selected proof.
     inout fn selectedRequirementPatternContext(state: Optional[CallConstraintPlanState], template: CallTemplate) -> Result[Optional[(first: U64, proofs: Array[CallClauseProof])], CompileDiagnostic] {
@@ -1473,15 +1519,8 @@ pub impl Comp {
                     try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />, reuseSelectedEquations: true)
                     val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
                     val clause = pattern.clauses[proofs.count()]
-                    for receipt in pattern.proofs {
-                        if receipt.clause != clause { continue }
-                        if !self.sameCallProjectionRootBound(a: receipt.bound, b: normalized) {
-                            return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "callable clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
-                        }
-                        savedCallProof = <Optional.Some v=receipt.proof />
-                        consumedCallableProofs += 1U64
-                        break
-                    }
+                    savedCallProof = try self.retainedCallableClauseProof(clause: clause, bound: normalized, proofs: pattern.proofs)
+                    if savedCallProof.isSome() { consumedCallableProofs += 1U64 }
                 }
                 Optional.None => {}
             }
@@ -1562,6 +1601,15 @@ pub impl Comp {
 impl Comp {
     // A proof failure for a valid authored call can reject the source.
     // A synthetic operation or an unbound recipe still fails closed.
+    inout fn reportContextualCallRefusal(site: CallSiteKey, refusal: ContextualCallRefusal) -> CompileDiagnostic {
+        val index = self.callTemplateIndex(siteKey: site)
+        if index >= self.callTemplateLocations.count() { return refusal.diagnostic }
+        val template = self.callTemplateAt(index: index)
+        val domain = self.retainedCallProofFailureDomain(template: template, bound: refusal.bound, authored: self.callTemplateLocations[index].publishedFromSource)
+        val diagnostic = refusal.diagnostic
+        return <CompileDiagnostic severity=diagnostic.severity() failureDomain=domain location=diagnostic.location() message=diagnostic.message() notes=diagnostic.notes() />
+    }
+
     inout fn retainedCallProofFailureDomain(template: CallTemplate, bound: TraitBound, authored: Bool) -> FailureDomain {
         val site = template.siteKey
         val recipeId = template.resultTypeRecipe

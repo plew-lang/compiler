@@ -1,6 +1,6 @@
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, intern }
 use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { Expr, CallTemplateKind, CallTemplateReceiver, CallTemplateArgumentRange, CallTemplateTypeArgumentRange }
+use ../../../src/Ir only { Expr, CallSiteKey, CallTemplateKind, CallTemplateReceiver, CallTemplateArgumentRange, CallTemplateTypeArgumentRange }
 use @Std/Io only { print }
 
 fn main() {
@@ -21,6 +21,7 @@ fn main() {
         }
     }
     if expression == compiler.arena.exprs.count() { panic("missing nested result source") }
+    val site = <CallSiteKey ownerFnIdx=compiler.cur.checkFn originKind=2U64 originSerial=999U64 />
     val invalid = compiler.publishCallTemplateTypeArgs(args: [compiler.arena.typeCount() + 1U64])
     val oversized = compiler.publishCallTemplateTypeArgs(args: [0U64, 0U64])
     val beyond = <CallTemplateTypeArgumentRange start=compiler.publishCallTemplateTypeArgs(args: []).start + 1U64 len=1U64 />
@@ -28,7 +29,7 @@ fn main() {
         val before = compiler.semanticExprTerm(exprId: expression)
         val poolSize = compiler.publishCallTemplateTypeArgs(args: []).start
         val kind = <CallTemplateKind.Direct callee=callee receiver=<CallTemplateReceiver.None /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=range proofId=0U64 />
-        val after = compiler.completeCallTemplateResult(exprId: expression, kind: kind, expectedTerm: expected).unwrap()
+        val after = compiler.completeCallTemplateResult(exprId: expression, site: site, kind: kind, expectedTerm: expected).unwrap()
         match after {
             CallTemplateKind.Direct(callee: val target, receiver: _, args: _, calleeTypeArgs: val retained, proofId: _) => {
                 if target != callee || retained.start != range.start || retained.len != range.len { panic("malformed substitution was repaired from expectation") }
@@ -41,7 +42,7 @@ fn main() {
     // helper publishes only the supplied selected operation's substitution.
     val unresolved = compiler.publishCallTemplateTypeArgs(args: [0U64])
     val pending = <CallTemplateKind.Direct callee=callee receiver=<CallTemplateReceiver.None /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=unresolved proofId=0U64 />
-    val completed = compiler.completeCallTemplateResult(exprId: expression, kind: pending, expectedTerm: expected).unwrap()
+    val completed = compiler.completeCallTemplateResult(exprId: expression, site: site, kind: pending, expectedTerm: expected).unwrap()
     match completed {
         CallTemplateKind.Direct(callee: _, receiver: _, args: _, calleeTypeArgs: val range, proofId: _) => {
             val values = compiler.callTemplateTypeArgs(range: range)
@@ -53,7 +54,7 @@ fn main() {
     val fixed = compiler.publishCallTemplateTypeArgs(args: [expected])
     val fixedKind = <CallTemplateKind.Direct callee=callee receiver=<CallTemplateReceiver.None /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=fixed proofId=0U64 />
     val poolSize = compiler.publishCallTemplateTypeArgs(args: []).start
-    val retained = compiler.completeCallTemplateResult(exprId: expression, kind: fixedKind, expectedTerm: expected).unwrap()
+    val retained = compiler.completeCallTemplateResult(exprId: expression, site: site, kind: fixedKind, expectedTerm: expected).unwrap()
     match retained {
         CallTemplateKind.Direct(callee: _, receiver: _, args: _, calleeTypeArgs: val range, proofId: _) => {
             if range.start != fixed.start || range.len != fixed.len { panic("completed slot was re-inferred from expectation") }
@@ -61,5 +62,42 @@ fn main() {
         _ => { panic("completed slot changed operation") }
     }
     if compiler.publishCallTemplateTypeArgs(args: []).start != poolSize { panic("completed slot published a replacement substitution") }
+    checkRefusedWhereDoesNotPublish()
     print("malformed call result substitutions are not context-completed")
+}
+
+fn checkRefusedWhereDoesNotPublish() {
+    mut val compiler = <Comp />
+    val program = "trait Output {{ type Item }}\ntrait Needed {{}}\nstruct Source {{}}\nstruct Maybe[T] {{}}\nimpl Source as Output {{ type Item = U32 }}\nfn project[T]() -> (value: Maybe[T], item: Maybe[T#Output.Item]) where T: Output, T: Needed {{\n    return (value: <Maybe[T] />, item: <Maybe[T#Output.Item] />)\n}}\nfn expect(value: (value: Maybe[Source], item: Maybe[U32])) {{}}\nfn anchor() {{ val value = project() }}\n"
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=program path="pending.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val project = compiler.internBytes(s: "project")
+    val callee = compiler.arena.firstFunctionNamed(nameId: project.nameId)
+    val expectedDeclaration = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "expect").nameId)
+    val params = compiler.arena.functionAt(index: expectedDeclaration).params
+    val expected = compiler.funcParamAt(params: params, index: 0U64).ty
+    mut val expression = compiler.arena.exprs.count()
+    for index in 0U64..<compiler.arena.exprs.count() {
+        match compiler.arena.exprs[index] {
+            Expr.Call(nameStart: val start, nameLen: val length, args: _) => {
+                if intern(c: inout compiler, start: start, len: length) == project.nameId { expression = index }
+            }
+            _ => {}
+        }
+    }
+    if expression == compiler.arena.exprs.count() { panic("missing contextual projection source") }
+    val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "anchor").nameId)
+    val site = <CallSiteKey ownerFnIdx=owner originKind=2U64 originSerial=999U64 />
+    val pending = <CallTemplateKind.Direct callee=callee receiver=<CallTemplateReceiver.None /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=compiler.publishCallTemplateTypeArgs(args: [0U64]) proofId=0U64 />
+    val typeBefore = compiler.semanticExprTerm(exprId: expression)
+    val poolBefore = compiler.publishCallTemplateTypeArgs(args: []).start
+    val callsBefore = compiler.callTemplateCount()
+    match compiler.completeCallTemplateResult(exprId: expression, site: site, kind: pending, expectedTerm: expected) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.isSourceRejection() || diagnostic.message() != "type argument does not conform to the trait required by `where`" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("a proposal with an unsatisfied where clause completed") }
+    }
+    if compiler.semanticExprTerm(exprId: expression) != typeBefore || compiler.publishCallTemplateTypeArgs(args: []).start != poolBefore || compiler.callTemplateCount() != callsBefore {
+        panic("a refused where clause published completion")
+    }
 }
