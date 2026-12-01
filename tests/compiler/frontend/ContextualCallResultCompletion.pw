@@ -67,6 +67,7 @@ fn main() {
     checkRefusedMethodWhere(isRequirement: true)
     checkRefusedMethodWhere(isRequirement: false)
     checkProjectionProofAndWholeClause()
+    checkRawCannotReplaceSelectedProjection()
     print("malformed call result substitutions are not context-completed")
 }
 
@@ -225,4 +226,44 @@ fn checkProjectionProofAndWholeClause() {
         }
         Result.Ok(value: _) => { panic("argument projection was mistaken for the whole selected where clause") }
     }
+}
+
+fn checkRawCannotReplaceSelectedProjection() {
+    val source = "trait Output {{ type Item type Tag }}\nfn select[V](source: V, item: V#Output.Item) where V: Output[Tag=Bool] {{}}\nfn marker[V](source: V, item: I64) {{}}\nfn caller[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {{ select(source: source, item: 1I64) }}\n"
+    mut val compiler = openFrontendForRequests(input: <FrontendInput.Text text=source path="raw-projected-operation.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    completeFrontendDeclarations(c: inout compiler).unwrap()
+    val selectName = compiler.internBytes(s: "select").nameId
+    val callerName = compiler.internBytes(s: "caller").nameId
+    val markerName = compiler.internBytes(s: "marker").nameId
+    val selection = compiler.arena.firstFunctionNamed(nameId: selectName)
+    val marker = compiler.arena.firstFunctionNamed(nameId: markerName)
+    compiler.cur.checkFn = compiler.arena.firstFunctionNamed(nameId: callerName)
+
+    for expression in 0U64..<compiler.arena.exprs.count() {
+        match compiler.arena.exprs[expression] {
+            Expr.Call(nameStart: val start, nameLen: val length, args: val arguments) => {
+                if intern(c: inout compiler, start: start, len: length) != selectName { continue }
+                val site = compiler.templateCallSiteKey(fnIdx: compiler.cur.checkFn, exprId: expression).unwrap()
+                val index = compiler.callTemplateIndex(siteKey: site)
+                if index >= compiler.callTemplateCount() { panic("selected projection has no call row") }
+                val poolSize = compiler.publishCallTemplateTypeArgs(args: []).start
+                match compiler.recordParametricFreeCall(exprId: expression, callee: marker, args: arguments) {
+                    Result.Err(error: val diagnostic) => {
+                        if diagnostic.isSourceRejection() || diagnostic.message() != "raw call cannot replace an operation with selected evidence" { panic(diagnostic.message()) }
+                    }
+                    Result.Ok(value: _) => { panic("raw replacement borrowed a selected projection") }
+                }
+                match compiler.callTemplateAt(index: index).kind {
+                    CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: _, proofId: _) => {
+                        if callee != selection { panic("raw replacement changed the selected callee") }
+                    }
+                    _ => { panic("raw replacement changed the selected operation") }
+                }
+                if compiler.publishCallTemplateTypeArgs(args: []).start != poolSize { panic("raw replacement published a substitution") }
+                return
+            }
+            _ => {}
+        }
+    }
+    panic("selected projection expression is missing")
 }

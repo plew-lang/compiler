@@ -2505,12 +2505,16 @@ impl Comp {
                         }
                         val lexicalPredicates = if evidence.isNone() { give true } else {
                             give match evidence.unwrap() {
-                                CallableSignatureEvidence.Selected(proofs: _, normalizations: _, complete: val complete) => !complete && selected.isNone(),
+                                CallableSignatureEvidence.Selected(proofs: _, normalizations: _, complete: val complete) => !complete,
                                 _ => false,
                             }
                         }
                         val bound = try self.readSignatureProjectionClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, steps: premise.steps, member: member, offset: offset, includePredicates: lexicalPredicates)
-                        projectionWitness = selected
+                        // In a partial trial this member may be known from its
+                        // declaration while the retained root only supplied
+                        // another member. Do not attribute that lexical equation
+                        // to the caller's root witness.
+                        if bound.constraint.assocPredicates.count() == 0U64 { projectionWitness = selected }
                         val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
                         return self.readSelectedSignatureProjection(bound: normalized, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
                     }

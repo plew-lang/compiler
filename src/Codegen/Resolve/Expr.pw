@@ -1208,11 +1208,21 @@ pub impl Comp {
     }
 
     inout fn recordCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64) -> Result[(), CompileDiagnostic] {
+        try self.requireUnprovenRawCallSite(exprId: exprId)
         return self.recordDirectCallTemplate(exprId: exprId, callee: callee, receiver: receiver, args: args, calleeTypeArgs: calleeTypeArgs, proof: proof, receiverTypeTerm: receiverTypeTerm, authored: false)
     }
 }
 
 impl Comp {
+    inout fn requireUnprovenRawCallSite(exprId: U64) -> Result[(), CompileDiagnostic] {
+        val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId)
+        val index = self.callTemplateIndex(siteKey: site)
+        if self.sourceOperationConstraints(index: index).isSome() {
+            return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "raw call cannot replace an operation with selected evidence", failureDomain: <FailureDomain.Internal />) />
+        }
+        return <Result.Ok value=() />
+    }
+
     inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, operands: Optional[SelectedFreeOperands] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         mut val receiverTerm = receiverTypeTerm
         if receiverTerm == 0U64 {

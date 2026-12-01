@@ -910,6 +910,7 @@ pub impl Comp {
     }
 
     inout fn recordParametricFreeCall(exprId: U64, callee: U64, args: ArgRange) -> Result[(), CompileDiagnostic] {
+        try self.requireUnprovenRawCallSite(exprId: exprId)
         return self.recordParametricFreeCallWithRequest(exprId: exprId, callee: callee, args: args, request: <SourceRecordOrigin.Raw />)
     }
 }

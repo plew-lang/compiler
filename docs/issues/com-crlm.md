@@ -73,12 +73,15 @@ an inherited terminal projection no longer mentions some of them. Completed
 operands retain their exact proof and equation; fresh raw proposals do not
 borrow or publish evidence on a recorded site. Before the whole-call plan is
 complete, an operand without a receipt can still use the equality written in
-its own declaration. The final plan independently checks the whole clauses.
+its own declaration. This equation carries no caller receipt. The final plan
+independently checks the whole clauses. An explicit raw replacement of an
+evidence-bearing row is refused before changing the operation or the
+substitution pool.
 
 The new run fixture covers split premises in both orders, the combined premise,
 a fixed result, a sibling binder in a record, a receiver fixed by the expected
-result, independent clauses with lexical and caller-derived outputs, and an
-inherited root whose argument is inferred from an operand in either position.
+result, separate lexical and caller-derived outputs under the same or independent
+clauses, and an inherited root whose argument is inferred from an operand in either position.
 Wrong operand type and conflicting lexical outputs are rejection controls.
 The initial operand candidate also rejected mixed independent clauses and the
 inherited root before the final argument was available. The fixes were checked

@@ -45,6 +45,14 @@ fn inferredReceiver[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64]
     val value: Carrier[V] = fromResult(item: 1I64)
 }
 
+fn sameRoot[V](source: V, item: V#Output.Item, other: V#Output.Other) where V: Output[Item=I64] {
+    print(item)
+}
+
+fn sameRootCaller[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64], V: Output[Other=Bool] {
+    sameRoot(source: source, item: 52I64, other: true)
+}
+
 trait Secondary { type Item }
 
 fn split[V,W](source: V, target: W, first: V#Output.Item, second: W#Secondary.Item) where V: Output[Item=I64], W: Secondary {
@@ -87,4 +95,5 @@ fn main() {
     inferredReceiver(source: source)
     splitCaller(source: source, target: source)
     inheritedCaller(source: source, item: 1I64)
+    sameRootCaller(source: source)
 }
