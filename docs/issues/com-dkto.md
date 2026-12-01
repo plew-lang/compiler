@@ -1,6 +1,6 @@
 ---
 id: com-dkto
-status: in_progress
+status: closed
 deps: [com-7690]
 links: []
 created: 2026-12-01T07:54:53Z
