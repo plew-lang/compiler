@@ -1,0 +1,47 @@
+use @Std/Io only { print }
+
+struct Carrier[U] {}
+trait Output { type Item type Tag }
+trait Runner {
+    fn project[T](source: T, item: T#Output.Item, tag: T#Output.Tag) -> I64 where T: Output[Tag=Bool]
+    fn context[T,U](source: T, item: T#Output.Item) -> Carrier[U] where T: Output[Tag=Bool]
+}
+struct Concrete {}
+impl Concrete as Output { type Item = I64 type Tag = Bool }
+
+struct Reporter {}
+impl Reporter as Runner {
+    fn context[T,U](source: T, item: T#Output.Item) -> Carrier[U] where T: Output[Tag=Bool] {
+        print(43I64)
+        return <Carrier[U] />
+    }
+    fn project[T](source: T, item: T#Output.Item, tag: T#Output.Tag) -> I64 where T: Output[Tag=Bool] {
+        print(42I64)
+        return 42I64
+    }
+}
+
+fn forward[R,T](receiver: R, source: T) where R: Runner, T: Output[Tag=Bool], T: Output[Item=I64] {
+    val value = receiver.project(source: source, item: 1I64, tag: true)
+}
+
+fn reverse[R,T](receiver: R, source: T) where R: Runner, T: Output[Item=I64], T: Output[Tag=Bool] {
+    val value = receiver.project(source: source, item: 1I64, tag: true)
+}
+
+fn combined[R,T](receiver: R, source: T) where R: Runner, T: Output[Tag=Bool, Item=I64] {
+    val value = receiver.project(source: source, item: 1I64, tag: true)
+}
+
+fn contextual[R,T](receiver: R, source: T) where R: Runner, T: Output[Tag=Bool], T: Output[Item=I64] {
+    val value: Carrier[Bool] = receiver.context(source: source, item: 1I64)
+}
+
+fn main() {
+    val reporter = <Reporter />
+    val source = <Concrete />
+    forward(receiver: reporter, source: source)
+    reverse(receiver: reporter, source: source)
+    combined(receiver: reporter, source: source)
+    contextual(receiver: reporter, source: source)
+}

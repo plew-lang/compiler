@@ -1,6 +1,6 @@
 ---
 id: com-ssla
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-01T10:38:49Z
@@ -57,3 +57,38 @@ The later diagnostic candidate still reproduces the rejection. Reversing
 the two split premises, with the same projected operand and no contextual
 result inference, succeeds on both the pre-repair and revised candidates.
 Keep both orders as controls for the operand repair.
+
+## Active regression controls
+
+The formal `1c999e37` compiler still rejects the forward order and accepts
+the reverse order. The run fixture `requirement_split_predicate_operands.pw`
+exercises both orders with a concrete reporting implementation and checks
+both projected operand positions. It fails on the forward call on that
+fixed compiler. Removing the callee's `Tag=Bool` predicate makes the
+two-order control pass. Keep that distinction when isolating the producer
+and final consumer. The contextual-result counterpart, conflicting-output
+and wrong-operand controls remain required.
+
+### Verified cause and candidate
+
+Argument selection already retains the proof that reads the projection.
+The builder for a partial requirement choice previously matched only
+exact full where clauses. It chose the proof of `Tag=Bool` when making the
+plan and discarded the evidence used to read `Item`. The final parameter
+reader then reconstructed its input from the full clause proof alone.
+The same retained plan now carries the distinct projection proof for
+these earlier argument selections, while validating its scope and
+equivalent derivation before freezing it. Full-clause and projection
+evidence are gathered in one pass over the selected receipts.
+
+The run fixture now includes both split orders, a combined premise and a
+return-context case. The exact previous formal compiler fails the first
+split order. The diagnostic build passes check, AOT and JIT and prints
+42, 42, 42 and 43. Both negative fixtures still reject in all three modes
+with the previous diagnostics. Check and AOT reject conflicting caller
+premises at method applicability. Demand-driven JIT rejects the
+unsatisfied where clause before entering the conflicting body. An
+additional 25 nearby checks match the previous compiler's status and
+messages. Meta scratch evidence:
+`tmp/com-ssla-checked.cH1ppKSD` and
+`tmp/met-y2ec-final/ssla-comparison.json`.

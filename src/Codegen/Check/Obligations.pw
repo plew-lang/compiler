@@ -1405,6 +1405,21 @@ impl Comp {
         return <Result.Ok value=<Optional.None /> />
     }
 
+    inout fn partialRequirementClauseEvidence(clause: U64, bound: TraitBound, receipts: Array[CallClauseProof]) -> Result[(full: Optional[StaticConformanceProof], projection: Optional[StaticConformanceProof]), CompileDiagnostic] {
+        mut val projection: Optional[StaticConformanceProof] = <Optional.None />
+        for receipt in receipts {
+            if receipt.clause != clause { continue }
+            if !self.sameCallProjectionRootBound(a: receipt.bound, b: bound) {
+                return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "requirement clause evidence has a different bound instance", failureDomain: <FailureDomain.Internal />) />
+            }
+            if projection.isNone() { projection = <Optional.Some v=receipt.projectionProof.unwrapOr(fallback: receipt.proof) /> }
+            if self.sameTraitConstraint(a: receipt.bound.constraint, b: bound.constraint) {
+                return <Result.Ok value=(full: <Optional.Some v=receipt.proof />, projection: projection) />
+            }
+        }
+        return <Result.Ok value=(full: <Optional.None />, projection: projection) />
+    }
+
     inout fn collectCallableClauseProof(clause: U64, bound: TraitBound, assumptions: Array[DeclarationBoundRef], collected: MutableRef[RequirementPatternProofs]) -> Result[ConformanceProofResult, CompileDiagnostic] {
         val saved = try self.retainedCallableClauseProof(clause: clause, bound: bound, proofs: collected->clauses)
         if saved.isSome() { return <Result.Ok value=<ConformanceProofResult.Found proof=saved.unwrap() /> /> }
@@ -1606,7 +1621,11 @@ pub impl Comp {
                         val receipt = try self.completedProposalClauseProof(clauses: pattern.proofs, position: proofs.count(), clause: clause, bound: normalized)
                         projectionProof = receipt.projectionProof
                         give <Optional.Some v=receipt.proof />
-                    } else { give self.savedCallClauseProof(clause: clause, bound: normalized, proofs: pattern.proofs) }
+                    } else {
+                        val partial = try self.partialRequirementClauseEvidence(clause: clause, bound: normalized, receipts: pattern.proofs)
+                        projectionProof = partial.projection
+                        give partial.full
+                    }
                 }
                 Optional.None => <Optional.None />,
             }
@@ -1696,9 +1715,12 @@ pub impl Comp {
                 }
             }
             try self.compareValidatedWitnessClause(expected: (try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: template.siteKey.originStart)
-            if projectionProof.isSome() {
+            if projectionProof.isSome() && !self.sameStaticConformanceProof(a: projectionProof.unwrap(), b: proof) {
                 val alternative = projectionProof.unwrap()
                 try self.checkDeclarationCallProof(proof: alternative, scope: scope, offset: template.siteKey.originStart)
+                if !(try self.sameSourceProofPath(a: proof, b: alternative, normalizations: normalizations)) {
+                    return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "selected call has foreign projection evidence", failureDomain: <FailureDomain.Internal />) />
+                }
                 while projectionProofs.count() < bounds.count() { projectionProofs.append(0U64) }
                 projectionProofs[proofs.count()] = self.freezeStaticConformanceProof(proof: alternative)
             }

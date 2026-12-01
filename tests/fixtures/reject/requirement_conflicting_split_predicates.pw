@@ -1,0 +1,18 @@
+trait Output { type Item type Tag }
+trait Ready {}
+struct Allowed {}
+impl Allowed as Ready {}
+struct Carrier[T] {}
+trait Runner {
+    fn project[T](source: T, item: T#Output.Item) -> I64 where T: Output[Tag=Bool]
+}
+fn caller[R,T](receiver: R, source: T) where R: Runner, T: Output[Tag=Bool], T: Output[Item=I64], T: Output[Item=U32] {
+    val value: I64 = receiver.project(source: source, item: 1I64)
+}
+struct Known {}
+impl Known as Output { type Item = I64 type Tag = Bool }
+struct Reporter {}
+impl Reporter as Runner {
+    fn project[T](source: T, item: T#Output.Item) -> I64 where T: Output[Tag=Bool] { return 42I64 }
+}
+fn main() { caller(receiver: <Reporter />, source: <Known />) }
