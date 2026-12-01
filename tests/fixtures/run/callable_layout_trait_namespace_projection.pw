@@ -1,0 +1,17 @@
+use @Std/Io only { print }
+
+trait Parent { type Output }
+struct Leaf {}
+impl Leaf as Parent { type Output = I64 }
+
+trait Host {}
+impl Host {
+    // Layout collection needs the lexical trait namespace for these slots.
+    assoc fn keep(value: Leaf#Parent.Output) -> Leaf#Parent.Output {
+        return value
+    }
+}
+
+fn main() {
+    print("{Host.keep(value: 42I64)}")
+}

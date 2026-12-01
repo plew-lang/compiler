@@ -50,6 +50,8 @@ written Child term.
   [com-8by9](com-8by9.md) and [com-nfj8](com-nfj8.md).
 - Cover an unused declaration, a call in AOT and JIT, Parent and Child
   selectors, projected parameter and result, and generic receiver substitution.
+  Cover an associated function owned by a trait namespace, including its
+  lexical Self binding during declaration collection without an ABI receiver.
   Check missing and foreign receipts and wrong instances. Establish that a
   projected slot and a plain slot use their own declaration's environment.
 - Directly exercise the downstream Raw resolver with an unrelated receiver and
@@ -109,5 +111,22 @@ After applying the cheap receiver-name filter before the trait check, the
 24-method/28-receiver stress still spends about 0.116 s in layout collection
 versus 0.057 s before matching and reading the slots. Keep this task open.
 Attribute the increase between receiver matching and signature interpretation,
-then measure again with a same-profile optimized candidate. No formal self-host
-median has been obtained for this revision.
+then measure again with a same-profile optimized candidate.
+
+Revision `12cb01aa` reached generation-3 fixed point at 8.330692 s. On the
+same source, the optimized `ac935348` and `12cb01aa` compilers measured
+8.007 and 8.064 s; layout collection increased from 0.225 to 0.329 s.
+The O0 variant with the same receiver patterns but plain return types accounts
+for 0.054 of the projected variant's 0.061 s collector increase. This places
+most of the extra work in the path shared by plain and projected slots.
+
+Independent review identified a trait namespace associated function whose
+projected signature was rejected during declaration layout collection. The
+fixed `12cb01aa` compiler reproduces the missing lexical Self binding. The
+collector now supplies the existing lexical binding and uses declaration
+recipe interpretation for an open receiver. Closed plain slots skip explicit
+substitution and keep the existing layout walk. The new fixture passes in
+check, AOT and JIT; 18 projection controls pass with unchanged inputs.
+Independent source re-review confirmed both changes. The closed-slot stress
+shift is below 1 ms in the collector, so it does not explain or recover the
+larger regression. Keep the issue open while isolating per-receiver work.

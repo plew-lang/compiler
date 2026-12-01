@@ -1667,7 +1667,7 @@ impl Comp {
                 return self.scanLayoutType(ref: retained.unwrap(), admitted: true)
             }
         }
-        if known.params.count() == 0U64 { return self.scanType(ref: ref) }
+        if known.params.count() == 0U64 || self.arena.typeIsClosed(ref: ref) { return self.scanType(ref: ref) }
         return self.scanType(ref: self.groundTermInEnvironment(ref: ref, params: known.params, values: known.args, selfRef: known.receiverRef))
     }
 
@@ -1677,8 +1677,12 @@ impl Comp {
         val receiver = if environment.receiverRef == 0U64 && declaration.recvLen != 0U64 {
             give self.parametricSelfRef(f: declaration)
         } else { give environment.receiverRef }
-        val selected = <InstanceEnvironment params=environment.params args=environment.args receiverRef=receiver />
-        val context = if declaration.typeParams.count() == 0U64 { give <SignatureRecipeContext.Concrete /> } else { give <SignatureRecipeContext.Declaration /> }
+        val selected = try self.withLexicalSelfBinding(f: declaration, environment: <InstanceEnvironment params=environment.params args=environment.args receiverRef=receiver />)
+        val context = if declaration.typeParams.count() == 0U64 && self.arena.typeIsClosed(ref: receiver) {
+            give <SignatureRecipeContext.Concrete />
+        } else {
+            give <SignatureRecipeContext.Declaration />
+        }
         match slot {
             SourceSignatureSlot.Result => {
                 if declaration.isFactory {
