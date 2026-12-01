@@ -1,0 +1,24 @@
+use @Std/Io only { print }
+trait Output { type Item }
+trait Parent[T] { type Item }
+trait Child[T]: Parent[T] {}
+struct Source {}
+struct Item {}
+struct Maybe[T] {}
+impl Source as Output { type Item = Bool }
+impl Item as Parent[Bool] { type Item = U32 }
+impl Item as Child[Bool] {}
+
+trait Runner {}
+struct Executor {}
+impl Executor as Runner {}
+impl Runner {
+    fn project[Input, Value]() -> (input: Maybe[Input], value: Maybe[Value], projected: Maybe[Value#Parent[Input#Output.Item].Item]) where Input: Output, Value: Child[Input#Output.Item] {
+        print(42I64)
+        return (input: <Maybe[Input] />, value: <Maybe[Value] />, projected: <Maybe[Value#Parent[Input#Output.Item].Item] />)
+    }
+}
+
+fn main() {
+    val result: (input: Maybe[Source], value: Maybe[Item], projected: Maybe[U32]) = <Executor />.project()
+}

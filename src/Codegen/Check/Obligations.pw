@@ -1443,6 +1443,8 @@ pub impl Comp {
             }
         }
         val requirementPattern = try self.selectedRequirementPatternContext(state: patternState, template: template)
+        val selectedCallable = self.selectedCallableDeclaration(kind: template.kind)
+        val providedBounds = selectedCallable.isSome() && self.arena.functionAt(index: selectedCallable.unwrap()).isProvided && self.isAuthoredProvidedDeclaration(function: selectedCallable.unwrap())
         if callablePattern.isSome() && callablePattern.unwrap().clauses.count() != bounds.count() {
             return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "callable clause evidence has a different bound list", failureDomain: <FailureDomain.Internal />) />
         }
@@ -1451,6 +1453,10 @@ pub impl Comp {
         }
         mut val consumedCallableProofs = 0U64
         for bound in bounds {
+            if providedBounds && callablePattern.isNone() {
+                val pending = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
+                try self.recordBoundInputProjectionEquations(bound: pending, assumptions: assumptions, normalizations: inout normalizations, demand: <ConformanceProofDemand.SourceAdmission />)
+            }
             mut val savedCallProof = match requirementPattern {
                 Optional.Some(v: val pattern) => {
                     val clause = self.rawRequirementPremises[pattern.first + proofs.count()].sourceClause
@@ -1488,7 +1494,7 @@ pub impl Comp {
                     continue
                 }
             }
-            val expected = if replayCallableBounds { give try self.replayBoundNormalizations(bound: bound, normalizations: normalizations) } else { give bound }
+            val expected = if replayCallableBounds || providedBounds { give try self.replayBoundNormalizations(bound: bound, normalizations: normalizations) } else { give bound }
             val answer = match savedCallProof {
                 Optional.Some(v: val proof) => <ConformanceProofResult.Found proof=proof />,
                 Optional.None => { give try self.queryViewedTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: expected.subject, constraint: expected.constraint, assumptions: assumptions) },
@@ -1519,7 +1525,7 @@ pub impl Comp {
                 return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "type argument does not conform to the trait required by `where`", failureDomain: domain) />
             }
             try self.checkDeclarationCallProof(proof: proof, scope: scope, offset: template.siteKey.originStart)
-            if replayCallableBounds {
+            if replayCallableBounds || providedBounds {
                 if !(try self.retainedWitnessClauseMatches(expected: expected, proof: proof, normalizations: normalizations, offset: bound.offset)) {
                     val domain = self.retainedCallProofFailureDomain(template: template, bound: bound, authored: self.callTemplateLocations[templateIndex].publishedFromSource)
                     return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "type argument does not conform to the trait required by `where`", failureDomain: domain) />

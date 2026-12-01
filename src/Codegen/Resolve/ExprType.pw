@@ -1374,15 +1374,27 @@ impl Comp {
 
     inout fn knownMethodSignatureEnvironment(f: Func, environment: InstanceEnvironment) -> Result[InstanceEnvironment, CompileDiagnostic] {
         val partial = try self.withLexicalSelfBinding(f: f, environment: environment)
-        mut val parameters: Array[Bind] = []
-        mut val values: Array[U64] = []
-        for index in 0U64..<partial.params.count() {
-            if index < partial.args.count() && partial.args[index] != 0U64 {
-                parameters.append(partial.params[index])
-                values.append(partial.args[index])
+        return <Result.Ok value=self.knownSignatureBindings(environment: partial) />
+    }
+
+    fn knownSignatureBindings(environment: InstanceEnvironment) -> InstanceEnvironment {
+        mut val incomplete = environment.params.count() != environment.args.count()
+        for value in environment.args {
+            if value == 0U64 {
+                incomplete = true
+                break
             }
         }
-        return <Result.Ok value=<InstanceEnvironment params=parameters args=values receiverRef=partial.receiverRef proof=partial.proof constraints=partial.constraints /> />
+        if !incomplete { return environment }
+        mut val parameters: Array[Bind] = []
+        mut val values: Array[U64] = []
+        for index in 0U64..<environment.params.count() {
+            if index < environment.args.count() && environment.args[index] != 0U64 {
+                parameters.append(environment.params[index])
+                values.append(environment.args[index])
+            }
+        }
+        return <InstanceEnvironment params=parameters args=values receiverRef=environment.receiverRef proof=environment.proof constraints=environment.constraints />
     }
 }
 

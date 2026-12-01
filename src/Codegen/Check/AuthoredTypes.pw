@@ -851,10 +851,16 @@ impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: self.arena.functionAt(index: function).defOffset, msg: "authored signature has a foreign source scope or slot shape", failureDomain: <FailureDomain.Internal />) />
         }
         try self.checkSignatureEnvironment(signature: source, environment: environment)
+        // Inference holes are not substitutions. Admitted selector terms and
+        // authored children must keep the same unresolved declaration binder.
+        val bindings = match context {
+            SignatureRecipeContext.SourceSelection(owner: _, trial: _) => self.knownSignatureBindings(environment: environment),
+            _ => environment,
+        }
         mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
         mut val receiverEquations: Array[ProjectionNormalizationStep] = []
         for recipe in admitted.receiverRecipes {
-            val read = try self.readAuthoredTypeRecipe(proofs: admitted.proofs, recipe: recipe, environment: environment, memo: inout memo, context: context)
+            val read = try self.readAuthoredTypeRecipe(proofs: admitted.proofs, recipe: recipe, environment: bindings, memo: inout memo, context: context)
             for equation in read.normalizations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout receiverEquations) }
         }
         mut val terms: Array[U64] = []
@@ -872,7 +878,7 @@ impl Comp {
             if id != occurrenceIds.saved { return <Result.Err error=self.diagnosticAt(offset: self.arena.functionAt(index: function).defOffset, msg: "authored signature has a foreign slot occurrence", failureDomain: <FailureDomain.Internal />) /> }
             if id == 0U64 { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "signature slot has no authored annotation", failureDomain: <FailureDomain.Input />) /> }
             val occurrence = try self.signatureOccurrence(id: id)
-            val read = try self.readAuthoredTypeRecipe(proofs: admitted.proofs, recipe: occurrence.recipe, environment: environment, memo: inout memo, receiverEquations: receiverEquations, context: context)
+            val read = try self.readAuthoredTypeRecipe(proofs: admitted.proofs, recipe: occurrence.recipe, environment: bindings, memo: inout memo, receiverEquations: receiverEquations, context: context)
             terms.append(read.term)
             match slot {
                 SourceSignatureSlot.Result => { resultSelector = read.outputSelector }
@@ -1190,7 +1196,7 @@ impl Comp {
                         }
                         SignatureRecipeContext.SourceSelection(owner: val function, trial: val trial) => {
                             memo[recipe] = <AuthoredRecipeRead term=0U64 reading=true views=[] normalizations=[] />
-                            val output = try self.readSourceSelectionProjectionOutput(proof: proof, function: function, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, trial: trial, projectionWitness: inout projectionWitness)
+                            val output = try self.readSourceSelectionProjectionOutput(proof: proof, function: function, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, normalizations: proofEquations, trial: trial, projectionWitness: inout projectionWitness)
                             if output != 0U64 { term = output }
                         }
                         SignatureRecipeContext.Concrete | SignatureRecipeContext.AssociatedBinding(requirement: _) => {
@@ -2318,7 +2324,7 @@ impl Comp {
 
     // Replace only the provided declaration's own Self premise with the
     // selected receiver proof. Other admitted premises stay in lexical scope.
-    inout fn readSourceSelectionProjectionOutput(proof: StaticConformanceProof, function: U64, receiver: U64, selector: ResolvedViewSource, arguments: Array[U64], member: U64, environment: InstanceEnvironment, offset: U64, memo: inout Dictionary[U64, AuthoredRecipeRead], trial: Optional[CallableResultTrial], projectionWitness: inout Optional[StaticConformanceProof]) -> Result[U64, CompileDiagnostic] {
+    inout fn readSourceSelectionProjectionOutput(proof: StaticConformanceProof, function: U64, receiver: U64, selector: ResolvedViewSource, arguments: Array[U64], member: U64, environment: InstanceEnvironment, offset: U64, memo: inout Dictionary[U64, AuthoredRecipeRead], normalizations: Array[ProjectionNormalizationStep], trial: Optional[CallableResultTrial], projectionWitness: inout Optional[StaticConformanceProof]) -> Result[U64, CompileDiagnostic] {
         val premise = self.signatureProjectionPremise(proof: proof)
         if premise.source.isSome() {
             match premise.source.unwrap() {
@@ -2359,13 +2365,15 @@ impl Comp {
                             match trial {
                                 Optional.Some(v: val attempt) => {
                                     val root = try self.readAuthoredSignatureClause(prepared: prepared, proofs: admitted.proofs, context: context, environment: environment, memo: inout memo, includePredicates: false)
-                                    val witness = try self.callPatternClauseProof(clause: assumption, bound: root, assumptions: attempt.assumptions, evidence: attempt.evidence)
+                                    val normalizedRoot = try self.replayBoundNormalizations(bound: root, normalizations: normalizations)
+                                    val witness = try self.callPatternClauseProof(clause: assumption, bound: normalizedRoot, assumptions: attempt.assumptions, evidence: attempt.evidence)
                                     if witness.isSome() { selected = try self.readSignatureSupertraitWitness(proof: witness.unwrap(), steps: premise.steps, receiver: receiver, offset: offset) }
                                 }
                                 Optional.None => {}
                             }
                             projectionWitness = selected
-                            return self.readSelectedSignatureProjection(bound: bound, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
+                            val normalized = try self.replayBoundNormalizations(bound: bound, normalizations: normalizations)
+                            return self.readSelectedSignatureProjection(bound: normalized, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
                         }
                     }
                     return <Result.Err error=self.diagnosticAt(offset: offset, msg: "provided signature has a foreign where premise", failureDomain: <FailureDomain.Internal />) />
