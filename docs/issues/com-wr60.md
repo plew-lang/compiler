@@ -52,6 +52,9 @@ written Child term.
   selectors, projected parameter and result, and generic receiver substitution.
   Check missing and foreign receipts and wrong instances. Establish that a
   projected slot and a plain slot use their own declaration's environment.
+- Directly exercise the downstream Raw resolver with an unrelated receiver and
+  a wrong trait instance. Require the existing missing-associated-binding
+  diagnostic and its Unclassified domain in both cases.
 - Record the first valid publication, both collection consumers, and the
   retired source fallback. Compare the affected performance and obtain an
   independent review before closing.
@@ -72,9 +75,12 @@ unchanged inputs. The two authored `extern(c)` fixtures
 `extern_signature_wrong_trait_instance` are still rejected in all three
 modes. Earlier admission reports a Source refusal for the missing exact
 conformance instead of the Unclassified legacy missing-associated-binding
-diagnostic. [met-o5z0](met-o5z0.md) and [met-2yhf](met-2yhf.md) explicitly
-require preserving the old outcomes for these controls. Their expectations
-and the scope decision are unchanged pending reconciliation of the task.
+diagnostic. The same Source refusal also applies to an ordinary function with
+the same projected parameter. With the approved expectations, the authored CLI
+matrix including that ordinary function passes 18/18 with unchanged inputs.
+[met-o5z0](met-o5z0.md) and [met-2yhf](met-2yhf.md)
+retain the downstream non-Source refusal for Raw input; verify that refusal
+directly through its owning boundary as part of this task.
 
 Independent source review also found that presence of a saved signature
 alone does not validate the requested parameter/result slot. The collector

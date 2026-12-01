@@ -48,9 +48,10 @@ Raw input handling, forged/foreign/query-changed refusals, failure retry/cache/
 drain, owned eager/whole/session consumers and no success-cache insertion on failure.
 Do not merge independent conformance evidence paths while deduplicating names.
 
-Downstream missing conformance/binding refusals in Codegen/Mono/Resolve
-(extern_signature_unrelated_conformance and extern_signature_wrong_trait_instance)
-are distinct producers despite matching text; preserve their current domain.
+Owned source signatures, including extern declarations, reject an absent exact
+receiver/trait conformance during signature admission. Keep the downstream
+Codegen/Mono/Resolve refusal non-Source for Raw input and verify it at that
+boundary independently of the authored callable fixtures. See [com-wr60](com-wr60.md).
 No blanket Raw Comp validation, main/seed/bin promotion or all associated-type
 failure migration is included.
 
