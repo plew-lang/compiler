@@ -1,6 +1,6 @@
 ---
 id: com-vbzz
-status: in_progress
+status: closed
 deps: [com-2yen]
 links: []
 created: 2026-11-30T10:56:50Z
@@ -92,3 +92,20 @@ supertrait receipt of a different concrete conformance before its producer
 has run. This gates declaration-witness completion separately as
 [com-2yen](com-2yen.md). The licensed lexical read must not compensate by
 performing an ambient conformance search or weakening its evidence checks.
+
+Final carrier `7ae0e94c` (product `5fd83f68`) admits Child-written and
+Parent-written witnesses, the defaulted callable form and result-only
+projection. Native AOT and JIT produce 42 for the alpha-renamed defaulted
+witness, its Parent-written counterpart, and the result-only witness.
+Check, AOT and JIT continue to reject different exact trait instances
+with an unwitnessed requirement, and a missing Child premise with the
+trait-view conformance diagnostic. The original Child acceptance test
+reproduces the unwitnessed-requirement refusal on `ac935348`.
+
+Resolved by `8d9b53b1` and its prerequisite preparation, verified on
+`5fd83f68`. Independent review traced both matching entry points to the
+same slot interpretation and confirmed that generated default adapters
+retain the original slot index and forwarding target. The added result-only
+runtime fixture checks the projected return without a projected parameter.
+Formal generation-3 median is 8.187278 s with unchanged inputs; the local
+closure leaves the separate call-pattern handoff under met-y2ec.

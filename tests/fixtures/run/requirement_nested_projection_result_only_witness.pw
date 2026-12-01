@@ -1,0 +1,30 @@
+use @Std/Io only { print }
+
+trait Source { type Item }
+trait Parent[A] { type Output fn read() -> Output }
+trait Child[A]: Parent[A] {}
+
+struct Argument {}
+impl Argument as Source { type Item = Bool }
+struct Leaf {}
+impl Leaf as Parent[Bool] { type Output = U32 fn read() -> U32 { return 42U32 } }
+impl Leaf as Child[Bool] {}
+
+trait Process {
+    fn project[Value, Argument](value: Value, other: Argument) -> Value#Child[Argument#Source.Item].Output where Argument: Source, Value: Child[Argument#Source.Item]
+}
+
+fn check[Receiver](receiver: Receiver) -> U32 where Receiver: Process {
+    return receiver.project(value: <Leaf />, other: <Argument />)
+}
+
+struct Processor {}
+impl Processor as Process {
+    fn project[Value, Subject](value: Value, other: Subject) -> Value#Child[Subject#Source.Item].Output where Subject: Source, Value: Child[Subject#Source.Item] {
+        return value.read()
+    }
+}
+
+fn main() {
+    print(check(receiver: <Processor />))
+}
