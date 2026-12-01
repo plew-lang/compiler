@@ -568,3 +568,29 @@ These are development-build timings. Formal fixed point and the
 remaining comparison against the original compiler baseline follow.
 
 [Measurement evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/performance-recovery/y2ec-baseline-comparison.json).
+
+Formal `b7be8323` reached the generation-three fixed point with immutable
+inputs in `20261201T143918-self-host-1d5b93` (median 8.341261 s).
+Compared on both frozen sources, the formal fixed-point binary removed
+18.0–27.1 ms in paired medians vs `97068b0b`, with identical LLVM per
+source. The independent performance review supports keeping it as a
+bounded fast-path improvement. The higher formal median does not
+measure the effect of that change on a fixed workload.
+
+On the first post-fix crossing, residual differences from `9a16f057`
+were +49.5/+54.2 ms. A fresh three-way comparison on `b7be8323` source
+gave +18.9 ms for the current candidate and -0.6 ms for the first higher
+formal candidate, `471c8df0`, both against `9a16f057`. The current
+results therefore warrant confirmation on fixed input before assigning
+a specific remaining cost. The narrow CPU sampling exercise did not
+isolate a cost from the wider returned value in free candidate ranking:
+the named matching stack was sparse, and optimized call boundaries
+can inline visible stages. No layout change was adopted from that
+sample alone.
+
+A third fixed-input check (12 paired runs) measured paired median +22.7 ms
+against `9a16f057`. Individual medians were 7.890692 and 7.882268 s, eight
+pairs were slower, four faster, and generated LLVM matched throughout.
+The remaining difference is small and variable across runs. A single
+matched-build diagnostic trial now bounds the wider return-layout
+hypothesis without modifying the published compiler.
