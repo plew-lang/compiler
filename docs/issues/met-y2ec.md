@@ -606,3 +606,33 @@ had median paired difference -0.94 ms, within run-to-run spread, with
 identical LLVM. Independent source review also verified the rare-path
 allocation and evidence lifetime. The unchanged accepted/rejected
 matrix and the Raw/provenance controls cover that path.
+
+Formal `d72fa6b4` reached the third-generation fixed point with immutable
+inputs in `20261201T153634-self-host-4cb42e`. The three samples were
+8.718875, 8.282006 and 8.331600 s, median 8.331600 s. Its optimized binary
+passed the 15 accepted and six refused fixtures across check, AOT and JIT.
+The separate native Raw test passed on the development build of the exact
+source change.
+
+A second crossed comparison used the same standard timing wrapper as
+formal self-host. On six paired runs per frozen source, the compiler
+difference was -16.6 ms on old input and +53.6 ms on current input.
+Switching only the input added 29.1 ms with the old compiler and
+91.8 ms with the current one. Trace event counts and LLVM were identical
+per input. Check-only on the current input measured a +31.9 ms paired
+median in eight pairs (seven slower). The current-source difference is
+therefore not attributable solely to source growth. The historical
+formal +256.2 ms is still not fully attributable.
+
+Trace medians placed +19.6 ms between declaration-shape checking and
+unique-argument validation, distributed across the declaration frontier,
+and +8.5 ms in callable finalization with unchanged recorded work counts.
+The original competing contextual-result operations were absent or rare
+in the probe, and optimized CPU samples did not isolate a remaining hot
+operation. Independent review found no further evidence-backed local
+change. A further performance recovery attempt would need to instrument
+the shared source-recording, call-evidence and finalization path and
+separate ARC and representation work under equivalent checked semantics.
+The present investigation ends here under the goal's performance
+stop rule. Keep met-y2ec open with com-a3xs pending and the remaining
+parent test gates unclaimed.
