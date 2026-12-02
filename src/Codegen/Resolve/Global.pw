@@ -228,7 +228,7 @@ pub impl Comp {
 
     inout fn enterGlobalInitializer(target: U64) -> Result[(), CompileDiagnostic] {
         self.cur.locals = []
-        self.cur.deferredOperandScopes = [:]
+        self.clearDeferredOperandScopes()
         self.cur.hasRecv = false
         self.cur.extId = 0U64
         self.cur.recvInstRef = 0U64

@@ -2052,7 +2052,7 @@ pub impl Comp {
         // adds each global as a local as it goes, so a later init reading an earlier
         // global resolves.
         self.cur.locals = []
-        self.cur.deferredOperandScopes = [:]
+        self.clearDeferredOperandScopes()
         self.cur.hasRecv = false
         self.cur.extId = 0
         self.cur.recvInstRef = 0
@@ -2066,7 +2066,7 @@ pub impl Comp {
         while !self.genMode && gvi < self.arena.globals.count() {
             self.cur.globalInitializerTarget = <Optional.Some v=self.arena.globals[gvi].nameStart />
             try self.recordStmt(stmtId: self.arena.globals[gvi].letStmt)
-            self.cur.deferredOperandScopes = [:]
+            self.clearDeferredOperandScopes()
             gvi += 1
         }
         self.cur.globalInitializerTarget = <Optional.None />
@@ -2479,16 +2479,13 @@ impl Comp {
         if expectedTerm != 0U64 && self.cur.deferredOperandScopes.count() != 0U64 {
             match self.cur.deferredOperandScopes.get(key: exprId) {
                 Optional.Some(v: val scope) => {
-                    val activeLocals = self.cur.locals
-                    val activeScopeStart = self.cur.bindingScopeStart
+                    val activeScope = self.deferredOperandScope()
                     val activeMoved = self.cur.verifyMovedIdx
                     self.cur.deferredOperandScopes.remove(key: exprId)
-                    self.cur.locals = scope.locals
-                    self.cur.bindingScopeStart = scope.bindingScopeStart
+                    self.enterDeferredOperandScope(scope: scope)
                     self.cur.verifyMovedIdx = []
                     val result = self.recordExprWithOrigin(exprId: exprId, chainHoleRef: chainHoleRef, expectedTerm: expectedTerm, deferContext: deferContext, needsValue: needsValue, purpose: purpose, admittedContext: admittedContext, composedView: composedView, standaloneBlock: standaloneBlock, origin: origin, expectedOrigin: expectedOrigin)
-                    self.cur.locals = activeLocals
-                    self.cur.bindingScopeStart = activeScopeStart
+                    self.enterDeferredOperandScope(scope: activeScope)
                     self.cur.verifyMovedIdx = activeMoved
                     return result
                 }
@@ -2517,9 +2514,7 @@ impl Comp {
                 }
                 _ => {}
             }
-            if !self.cur.deferredOperandScopes.get(key: exprId).isSome() {
-                self.cur.deferredOperandScopes[exprId] = <DeferredOperandScope locals=self.cur.locals bindingScopeStart=self.cur.bindingScopeStart />
-            }
+            self.retainDeferredOperandScope(expression: exprId)
             return <Result.Ok value=() />
         }
         match self.arena.exprs[exprId] {
@@ -3683,7 +3678,7 @@ impl Comp {
         if !(f.isExtern) && f.body != 0U64 && !(f.isProvided && f.srcTraitId != 0U64) {
             tracePhaseProgress(c: inout self, label: "semantic-expression-record:body", count: fnIdx, stride: 64U64)
             self.cur.locals = []
-            self.cur.deferredOperandScopes = [:]
+            self.clearDeferredOperandScopes()
             self.cur.hasRecv = f.hasRecv
             self.cur.recvStart = f.recvStart
             self.cur.recvLen = f.recvLen
@@ -3731,6 +3726,7 @@ impl Comp {
             }
             try self.recordBlockWithOrigin(blkId: f.body, origin: bodyOrigin, expectedOrigin: expectedOrigin)
             try self.checkDefaultGenerator(fnIdx: fnIdx)
+            self.clearDeferredOperandScopes()
         }
         return <Result.Ok value=() />
     }
@@ -4082,6 +4078,7 @@ impl Comp {
         val resultContext = if discarded { give <BlockResultContext.Discarded /> } else { give <BlockResultContext.Value expectedTerm=context /> }
         val completion = try self.recordBlockContentsWithOrigin(blkId: blockId, resultContext: resultContext, origin: origin, expectedOrigin: expectedOrigin)
         mut val resultTerm = 0U64
+        mut val inferredContextDemand: Optional[Bool] = <Optional.None />
         if completion.source.normal() {
             // Analytical noncontinuation does not supply a source value. Only
             // an admitted give can produce this region's published result;
@@ -4105,8 +4102,10 @@ impl Comp {
             // a fallback type while still waiting for its own substitutions.
             val producerTerm = self.parametricExprTerm(exprId: value)
             resultTerm = context
-            if resultTerm == 0U64 && producerTerm != 0U64 && !(try self.argumentRequiresResultContext(exprId: value)) {
-                resultTerm = producerTerm
+            if resultTerm == 0U64 {
+                val demand = try self.argumentRequiresResultContext(exprId: value)
+                inferredContextDemand = <Optional.Some v=demand />
+                if !demand { resultTerm = producerTerm }
             }
             if resultTerm != 0U64 { self.recordSemanticExprTerm(exprId: exprId, term: resultTerm) }
             // The result context can require a conversion. Reuse a producer's
@@ -4133,7 +4132,7 @@ impl Comp {
             self.recordSemanticExprCompletion(exprId: exprId, completion: completion)
             return <Result.Ok value=false />
         }
-        try self.storeBuildingValueBlock(blockId: blockId, expression: exprId, completion: completion, resultTerm: resultTerm)
+        try self.storeBuildingValueBlock(blockId: blockId, expression: exprId, completion: completion, resultTerm: resultTerm, inferredContextDemand: inferredContextDemand)
         self.popLocals(mark: mark)
         return <Result.Ok value=true />
     }

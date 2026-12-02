@@ -515,19 +515,19 @@ impl Comp {
     // Late constraint closure reads the node's registered owner, not the
     // cursor left by another source walk. This is a construction query and
     // does not grant a prepared-body reader.
-    inout fn constructionValueBlock(blockId: U64) -> SemanticValueBlockTyping {
+    inout fn constructionValueBlockFact(blockId: U64) -> Optional[SourceValueBlockFact] {
         match self.currentSourceOwner() {
-            Optional.Some(v: val owner) => {
-                match self.sourceFacts.valueBlock(owner: owner, blockId: blockId) {
-                    Optional.Some(v: val fact) => { return <SemanticValueBlockTyping.Checked completion=fact.completion resultTerm=fact.resultTerm /> }
-                    Optional.None => {}
-                }
-            }
-            Optional.None => {}
+            Optional.Some(v: val owner) => { return self.sourceFacts.valueBlock(owner: owner, blockId: blockId) }
+            Optional.None => { return <Optional.None /> }
         }
-        return <SemanticValueBlockTyping.Pending />
     }
-    inout fn storeBuildingValueBlock(blockId: U64, expression: U64, completion: SourceCompletion, resultTerm: U64) -> Result[(), CompileDiagnostic] {
+    inout fn constructionValueBlock(blockId: U64) -> SemanticValueBlockTyping {
+        match self.constructionValueBlockFact(blockId: blockId) {
+            Optional.Some(v: val fact) => { return <SemanticValueBlockTyping.Checked completion=fact.completion resultTerm=fact.resultTerm /> }
+            Optional.None => { return <SemanticValueBlockTyping.Pending /> }
+        }
+    }
+    inout fn storeBuildingValueBlock(blockId: U64, expression: U64, completion: SourceCompletion, resultTerm: U64, inferredContextDemand: Optional[Bool] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val owner = match self.currentSourceOwner() {
             Optional.Some(v: val owner) => owner
             Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: expression), msg: "internal error: value block has no source owner") /> }
@@ -536,7 +536,7 @@ impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: expression), msg: "internal error: completed source owner cannot refine a value block") /> }
         self.sourceFacts.activate(owner: owner)
         if self.sourceFacts.activeBuilder.data.valueBlocks.get(key: blockId).isNone() { self.sourceFacts.activeBuilder.data.valueBlockIds.append(blockId) }
-        self.sourceFacts.activeBuilder.data.valueBlocks[blockId] = <SourceValueBlockFact expression=expression completion=completion resultTerm=resultTerm />
+        self.sourceFacts.activeBuilder.data.valueBlocks[blockId] = <SourceValueBlockFact expression=expression completion=completion resultTerm=resultTerm inferredContextDemand=inferredContextDemand />
         return <Result.Ok value=() />
     }
     fn recordedSourceExpressionTerm(exprId: U64) -> U64 {

@@ -70,6 +70,15 @@ fn annotated(flag: Bool) -> I32 {
     return value
 }
 
+fn annotatedClosure(flag: Bool) {
+    val result: Carrier[fn() -> I64] = if flag {
+        give delayed(payload: fn() { return 57I64 })
+    } else {
+        give delayed(payload: fn() { return 61I64 })
+    }
+    invoke(value: result)
+}
+
 fn main() {
     conditional(flag: true)
     conditional(flag: false)
@@ -81,4 +90,6 @@ fn main() {
     earlierType(flag: false)
     print(annotated(flag: true))
     print(annotated(flag: false))
+    annotatedClosure(flag: true)
+    annotatedClosure(flag: false)
 }

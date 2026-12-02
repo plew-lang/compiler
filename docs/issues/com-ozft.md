@@ -95,3 +95,13 @@ Check/AOT/JIT agreed. The two rejection fixtures confirm the diagnostic for
 a genuine conversion mismatch and for the first ambiguous call without
 external context. The adjacent deferred capture and call-result fixtures
 passed in all three modes. Formal performance and independent review follow.
+
+The independent source review confirmed the result handoff and reproduced
+RED to GREEN for nested value blocks and an if nested inside a constructed
+argument. It also found repeated recursive yield scans. Record now retains
+inferred contextual readiness alongside the checked block result; outer
+blocks can read it without walking those yields again. Refinement publishes
+a fresh block result. The expanded fixture includes observable execution of
+each array arm and a whole-branch annotation of the same closure carrier.
+An inferred nominal construct that fails even in a single argument has a
+separate existing owner in [com-hu03](com-hu03.md).

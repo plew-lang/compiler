@@ -7,7 +7,8 @@ pub impl Comp {
     }
 
     inout fn addLocalCn(nameStart: U64, nameLen: U64, tyStart: U64, tyLen: U64, isArray: Bool, ty: U64, isInout: Bool, isMut: Bool, owned: Bool, cnum: U64, isGlobal: Bool = false, authoredTypeUse: U64 = 0U64, bindingStatement: U64 = 0U64) {
-        self.cur.locals.append(<Local isGlobal=isGlobal bindingStatement=bindingStatement nameStart=nameStart nameLen=nameLen nameId=intern(c: inout self, start: nameStart, len: nameLen) tyStart=tyStart tyLen=tyLen tyNameId=intern(c: inout self, start: tyStart, len: tyLen) isArray=isArray ty=ty authoredTypeUse=authoredTypeUse isInout=isInout isMut=isMut owned=owned moved=false cnum=cnum />)
+        val local = <Local isGlobal=isGlobal bindingStatement=bindingStatement nameStart=nameStart nameLen=nameLen nameId=intern(c: inout self, start: nameStart, len: nameLen) tyStart=tyStart tyLen=tyLen tyNameId=intern(c: inout self, start: tyStart, len: tyLen) isArray=isArray ty=ty authoredTypeUse=authoredTypeUse isInout=isInout isMut=isMut owned=owned moved=false cnum=cnum />
+        self.appendLexicalLocal(local: local)
     }
 
     // A let binding owns one semantic TypeTerm.  For an annotation that is the
@@ -62,14 +63,94 @@ pub impl Comp {
         return self.cur.locals.count()
     }
 
-    inout fn popLocals(mark: U64) {
-        mut val kept: Array[Local] = []
-        mut val i: U64 = 0
-        while i < mark {
-            kept.append(self.cur.locals[i])
-            i += 1
+    inout fn appendLexicalLocal(local: Local) {
+        self.cur.locals.append(local)
+        match self.cur.deferredBindingHead {
+            Optional.Some(v: val parent) => {
+                self.cur.deferredBindings.append(<DeferredLexicalBinding parent=parent local=local />)
+                self.cur.deferredBindingHead = <Optional.Some v=self.cur.deferredBindings.count() />
+            }
+            Optional.None => {}
         }
-        self.cur.locals = kept
+    }
+
+    inout fn clearDeferredOperandScopes() {
+        self.cur.deferredOperandScopes = [:]
+        self.cur.deferredBindingHead = <Optional.None />
+        self.cur.deferredBindings = []
+    }
+
+    inout fn retainDeferredOperandScope(expression: U64) {
+        if self.cur.deferredOperandScopes.get(key: expression).isSome() { return }
+        if self.cur.deferredBindingHead.isNone() {
+            // The first deferred operand starts retention. Common prefixes
+            // remain shared when further locals are added or a block ends.
+            for local in self.cur.locals {
+                val parent = self.cur.deferredBindings.count()
+                self.cur.deferredBindings.append(<DeferredLexicalBinding parent=parent local=local />)
+            }
+            self.cur.deferredBindingHead = <Optional.Some v=self.cur.deferredBindings.count() />
+        }
+        val scope = self.deferredOperandScope()
+        self.cur.deferredOperandScopes[expression] = scope
+    }
+
+    fn deferredOperandScope() -> DeferredOperandScope {
+        return <DeferredOperandScope bindingHead=self.cur.deferredBindingHead.unwrap() bindingCount=self.cur.locals.count() bindingScopeStart=self.cur.bindingScopeStart />
+    }
+
+    inout fn enterDeferredOperandScope(scope: DeferredOperandScope) {
+        mut val current = self.cur.deferredBindingHead.unwrap()
+        mut val target = scope.bindingHead
+        self.cur.bindingScopeStart = scope.bindingScopeStart
+        if current == target { return }
+        mut val prefixCount = self.cur.locals.count()
+        mut val targetCount = scope.bindingCount
+        mut val added: Array[U64] = []
+        // Find the shared prefix of the original and active lexical paths.
+        while prefixCount > targetCount {
+            current = self.cur.deferredBindings[current - 1U64].parent
+            prefixCount -= 1U64
+        }
+        while targetCount > prefixCount {
+            added.append(target)
+            target = self.cur.deferredBindings[target - 1U64].parent
+            targetCount -= 1U64
+        }
+        while current != target {
+            added.append(target)
+            target = self.cur.deferredBindings[target - 1U64].parent
+            current = self.cur.deferredBindings[current - 1U64].parent
+            prefixCount -= 1U64
+        }
+        self.cur.locals.truncate(count: prefixCount)
+        while !added.isEmpty() {
+            val binding = self.cur.deferredBindings[added.removeLast() - 1U64]
+            self.cur.locals.append(binding.local)
+        }
+        self.cur.deferredBindingHead = <Optional.Some v=scope.bindingHead />
+    }
+
+    inout fn popLocals(mark: U64) {
+        match self.cur.deferredBindingHead {
+            Optional.Some(v: val head) => {
+                mut val bindingHead = head
+                for index in mark..<self.cur.locals.count() {
+                    bindingHead = self.cur.deferredBindings[bindingHead - 1U64].parent
+                }
+                self.cur.deferredBindingHead = <Optional.Some v=bindingHead />
+                self.cur.locals.truncate(count: mark)
+            }
+            Optional.None => {
+                mut val kept: Array[Local] = []
+                mut val i: U64 = 0
+                while i < mark {
+                    kept.append(self.cur.locals[i])
+                    i += 1
+                }
+                self.cur.locals = kept
+            }
+        }
         // Move facts use local slots as keys. Discard facts for departing
         // bindings before a sibling scope can reuse those slots.
         if self.cur.verifyMovedIdx.count() != 0U64 {
@@ -133,7 +214,8 @@ pub impl Comp {
         // still resolves through its own module/use provenance.
         match self.arena.stmts[global.letStmt] {
             Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, init: _, annotationOccurrence: _) => {
-                self.cur.locals.append(<Local isGlobal=true globalTypePending=true nameStart=nameStart nameLen=nameLen nameId=intern(c: inout self, start: nameStart, len: nameLen) tyStart=tyStart tyLen=tyLen isArray=tyIsArray ty=ty isInout=false isMut=mutable owned=false moved=false cnum=0U64 />)
+                val local = <Local isGlobal=true globalTypePending=true nameStart=nameStart nameLen=nameLen nameId=intern(c: inout self, start: nameStart, len: nameLen) tyStart=tyStart tyLen=tyLen isArray=tyIsArray ty=ty isInout=false isMut=mutable owned=false moved=false cnum=0U64 />
+                self.appendLexicalLocal(local: local)
             }
             _ => {}
         }

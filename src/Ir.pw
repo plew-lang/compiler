@@ -4322,10 +4322,17 @@ pub impl ParseScratch { factory }
 // lowering-time return type (generic-constructor inference); `checkFn` is the
 // function index the eager generic checker is on.
 pub struct DeferredOperandScope {
-    pub val locals: Array[Local]
+    pub val bindingHead: U64
+    pub val bindingCount: U64
     pub val bindingScopeStart: U64
 }
 pub impl DeferredOperandScope { factory }
+
+pub struct DeferredLexicalBinding {
+    pub val parent: U64
+    pub val local: Local
+}
+pub impl DeferredLexicalBinding { factory }
 
 pub struct Cursor {
     // Navigation into this session's immutable source-reader registry. Saved
@@ -4336,6 +4343,10 @@ pub struct Cursor {
     // Construction-only lexical environment of operands awaiting a type.
     // This is discarded with the body cursor, never published as source facts.
     pub mut val deferredOperandScopes: Dictionary[U64, DeferredOperandScope] = [:]
+    // One-based links retain each local once. A missing head means that
+    // recording has not had to keep a lexical environment for this body.
+    pub mut val deferredBindingHead: Optional[U64] = <Optional.None />
+    pub mut val deferredBindings: Array[DeferredLexicalBinding] = []
     pub mut val tmp: U64 = 0
     pub mut val loopMark: U64 = 0
     pub mut val isMain: Bool = false

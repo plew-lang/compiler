@@ -894,11 +894,15 @@ impl Comp {
     }
 
     inout fn argumentBlockRequiresResultContext(blockId: U64) -> Result[Bool, CompileDiagnostic] {
-        match self.constructionValueBlock(blockId: blockId) {
-            SemanticValueBlockTyping.Checked(completion: val completion, resultTerm: _) => {
-                if !completion.source.normal() { return <Result.Ok value=false /> }
+        match self.constructionValueBlockFact(blockId: blockId) {
+            Optional.Some(v: val fact) => {
+                if !fact.completion.source.normal() { return <Result.Ok value=false /> }
+                match fact.inferredContextDemand {
+                    Optional.Some(v: val demand) => { return <Result.Ok value=demand /> }
+                    Optional.None => {}
+                }
             }
-            _ => { return <Result.Ok value=false /> }
+            Optional.None => { return <Result.Ok value=false /> }
         }
         return self.argumentRequiresResultContext(exprId: self.blockGiveExpr(blkId: blockId))
     }

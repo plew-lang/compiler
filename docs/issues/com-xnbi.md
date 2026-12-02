@@ -96,3 +96,13 @@ printed 13 in both execution modes. A second normal arm exposes the
 existing type-context failure [com-ozft](com-ozft.md), which also occurs
 without any capture. Performance and independent completion review are
 pending.
+
+The independent review confirmed that the descriptor, Mid and LLVM retain
+the declaration target and capture mode. An escaped mutable capture and
+argument evaluation order also passed. Retaining one full locals array per
+pending operand could hold the same prefix repeatedly across sibling
+blocks. The replacement retains a shared binding history per active body,
+started lazily at first deferral. Each pending operand references its own
+position, and resumption adjusts only the bindings beyond the common
+prefix. A new two-argument fixture checks sibling scopes at the same
+depth and verifies that the enclosing scope survives both resumptions.

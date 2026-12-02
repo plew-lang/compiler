@@ -23,6 +23,7 @@ fn main() {
     branches(choice: true)
     pattern(value: <Optional.Some v=69I64 />)
     annotated()
+    deferredSiblings()
 }
 
 fn localAndNested() {
@@ -70,4 +71,21 @@ fn annotated() {
         val result: Carrier[fn() -> I64] = delayed(payload: fn() { return captured })
         give result
     })
+}
+
+fn invokeBoth(left: Carrier[fn() -> I64], right: Carrier[fn() -> I64]) {
+    invoke(value: left)
+    invoke(value: right)
+}
+
+fn deferredSiblings() {
+    val captured = 73I64
+    invokeBoth(left: {
+        val offset = 2I64
+        give delayed(payload: fn() { return captured + offset })
+    }, right: {
+        val offset = 4I64
+        give delayed(payload: fn() { return captured + offset })
+    })
+    print(captured)
 }
