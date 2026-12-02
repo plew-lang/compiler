@@ -1,0 +1,25 @@
+use @Std/Io only { print }
+
+struct Carrier[Value] {
+    val value: Value
+}
+
+fn delayed[Value](payload: Value) -> Carrier[Value] {
+    return <Carrier[Value] value=payload />
+}
+
+fn invoke(value: Carrier[fn() -> I64]) {
+    val callback = value.value
+    print(callback())
+}
+
+
+fn main() {
+    invoke(value: if true {
+        val sibling = 59I64
+        panic("never reaches the other arm")
+    } else {
+        give delayed(payload: fn() { return sibling })
+    })
+    val sibling = 13I64
+}

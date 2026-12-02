@@ -1,6 +1,6 @@
 ---
 id: com-xnbi
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-02T11:18:05Z
@@ -79,3 +79,20 @@ identities, not a second ambient namespace or a block replay.
 - Run the focused matrix, shared-compiler performance gate and independent
   completion review. The candidate from com-hqnc is a diagnostic checkpoint
   while this prerequisite is open.
+
+## Implementation checkpoint
+
+Record now retains a pending operand's original lexical scope in its
+construction cursor and consumes it when an expectation arrives. It uses
+the existing lookup and capture writer, with restoration on either result
+of the resumed recording. An empty array has no lexical scope to retain.
+
+The checked-in focused fixture passed check, native AOT and JIT for the
+original shadowing error, a nested block with only local bindings, the then
+and else scopes, a match binding, and the annotated control. A separate
+fixture rejects an attempted read of a sibling or later binding at the
+correct reference in all three modes. The standalone reproduction previously
+printed 13 in both execution modes. A second normal arm exposes the
+existing type-context failure [com-ozft](com-ozft.md), which also occurs
+without any capture. Performance and independent completion review are
+pending.

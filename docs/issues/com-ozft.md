@@ -1,0 +1,79 @@
+---
+id: com-ozft
+status: open
+deps: []
+links: []
+created: 2026-12-02T11:28:22Z
+type: bug
+priority: 1
+assignee: Koji Murata
+parent: met-y2ec
+tags: [frontend, generics, verification]
+---
+# Apply available result context before comparing deferred branches
+
+
+## Contract
+
+A parameter of the selected outer call supplies an available expected type
+to every value-producing arm. Apply that context through the saved inner
+call result to its deferred operands. Keep source-order inference:
+a committed earlier arm may inform later arms, but an unbound callee
+parameter or an incomplete result is not such a commitment. Later arms
+cannot retroactively pick the first call's overload.
+See [body checking](../design/body-checking.md#3-contextual-inference-and-commitment).
+
+## Reproduction
+
+```plew
+use @Std/Io only { print }
+
+struct Carrier[Value] { val value: Value }
+
+fn delayed[Value](payload: Value) -> Carrier[Value] {
+    return <Carrier[Value] value=payload />
+}
+
+fn invoke(value: Carrier[fn() -> I64]) {
+    val callback = value.value
+    print(callback())
+}
+
+fn main() {
+    invoke(value: if true {
+        give delayed(payload: fn() { return 31I64 })
+    } else {
+        give delayed(payload: fn() { return 37I64 })
+    })
+}
+```
+
+Both the late-result checkpoint from [com-hqnc](com-hqnc.md) and the
+lexical-scope checkpoint from [com-xnbi](com-xnbi.md) reject this input
+in check, LLVM emission, and JIT with a type mismatch in the second call. There
+are no captures in this example. Trace shows the first call's parameter
+binding completing to `fn[I64]`, while the second call ends up checking
+its argument with the unresolved callee-owned `Value`. A `match` with two
+value-producing arms has the same result. An empty-array operand instead
+of a closure is rejected because its incomplete context is considered
+non-array. Explicit closure return annotations, or an externally annotated
+`Carrier[fn() -> I64]` binding for the whole branch expression, succeed.
+
+Inspect initial per-arm result publication, construction-time propagation
+of the outer expectation, and which arm facts the normal block/arm
+compatibility check treats as committed. Keep one owner for the rule
+that applies expectations. Reuse selected-call recipes; no AST replay,
+overload reselection, or cross-arm backward inference.
+
+## Completion
+
+- Check/AOT/JIT verify two normal arms in both `if` and `match`, including
+  no captures, captured arm-local or pattern-local bindings, and empty
+  arrays. Assert distinct runtime results by running both paths.
+- Preserve cases with an independently typed first arm, a single normal
+  arm, an outer annotation, and a genuine arm type mismatch. Verify that a
+  later arm does not rescue an earlier ambiguous one without an available
+  expectation.
+- Trace the deferred/committed distinction through the shared block
+  result boundary and verify the saved selection as consumed. Run focused
+  regressions, formal performance and independent review.

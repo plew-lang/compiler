@@ -1,0 +1,73 @@
+use @Std/Io only { print }
+
+struct Carrier[Value] {
+    val value: Value
+}
+
+fn delayed[Value](payload: Value) -> Carrier[Value] {
+    return <Carrier[Value] value=payload />
+}
+
+fn invoke(value: Carrier[fn() -> I64]) {
+    val callback = value.value
+    print(callback())
+}
+
+fn main() {
+    val captured = 13I64
+    invoke(value: {
+        val captured = 59I64
+        give delayed(payload: fn() { return captured })
+    })
+    localAndNested()
+    branches(choice: true)
+    pattern(value: <Optional.Some v=69I64 />)
+    annotated()
+}
+
+fn localAndNested() {
+    invoke(value: {
+        val base = 61I64
+        give {
+            val offset = 2I64
+            give delayed(payload: fn() { return base + offset })
+        }
+    })
+}
+
+fn branches(choice: Bool) {
+    val captured = 13I64
+    invoke(value: if choice {
+        val captured = 65I64
+        give delayed(payload: fn() { return captured })
+    } else {
+        panic("expected then branch")
+    })
+    invoke(value: if !choice {
+        panic("expected else branch")
+    } else {
+        val captured = 67I64
+        give delayed(payload: fn() { return captured })
+    })
+}
+
+fn pattern(value: Optional[I64]) {
+    val captured = 13I64
+    invoke(value: match value {
+        Optional.Some(v: val captured) => {
+            give delayed(payload: fn() { return captured })
+        },
+        Optional.None => {
+            panic("expected pattern binding")
+        },
+    })
+}
+
+fn annotated() {
+    val captured = 13I64
+    invoke(value: {
+        val captured = 71I64
+        val result: Carrier[fn() -> I64] = delayed(payload: fn() { return captured })
+        give result
+    })
+}

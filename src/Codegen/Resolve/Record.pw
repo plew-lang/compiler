@@ -2052,6 +2052,7 @@ pub impl Comp {
         // adds each global as a local as it goes, so a later init reading an earlier
         // global resolves.
         self.cur.locals = []
+        self.cur.deferredOperandScopes = [:]
         self.cur.hasRecv = false
         self.cur.extId = 0
         self.cur.recvInstRef = 0
@@ -2065,6 +2066,7 @@ pub impl Comp {
         while !self.genMode && gvi < self.arena.globals.count() {
             self.cur.globalInitializerTarget = <Optional.Some v=self.arena.globals[gvi].nameStart />
             try self.recordStmt(stmtId: self.arena.globals[gvi].letStmt)
+            self.cur.deferredOperandScopes = [:]
             gvi += 1
         }
         self.cur.globalInitializerTarget = <Optional.None />
@@ -2474,6 +2476,25 @@ impl Comp {
     }
 
     inout fn recordExprWithOrigin(exprId: U64, chainHoleRef: U64 = 0U64, expectedTerm: U64 = 0U64, deferContext: Bool = false, needsValue: Bool = true, purpose: ExpressionRecordPurpose = <ExpressionRecordPurpose.Execution />, admittedContext: Bool = false, composedView: Bool = false, standaloneBlock: Bool = false, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
+        if expectedTerm != 0U64 && self.cur.deferredOperandScopes.count() != 0U64 {
+            match self.cur.deferredOperandScopes.get(key: exprId) {
+                Optional.Some(v: val scope) => {
+                    val activeLocals = self.cur.locals
+                    val activeScopeStart = self.cur.bindingScopeStart
+                    val activeMoved = self.cur.verifyMovedIdx
+                    self.cur.deferredOperandScopes.remove(key: exprId)
+                    self.cur.locals = scope.locals
+                    self.cur.bindingScopeStart = scope.bindingScopeStart
+                    self.cur.verifyMovedIdx = []
+                    val result = self.recordExprWithOrigin(exprId: exprId, chainHoleRef: chainHoleRef, expectedTerm: expectedTerm, deferContext: deferContext, needsValue: needsValue, purpose: purpose, admittedContext: admittedContext, composedView: composedView, standaloneBlock: standaloneBlock, origin: origin, expectedOrigin: expectedOrigin)
+                    self.cur.locals = activeLocals
+                    self.cur.bindingScopeStart = activeScopeStart
+                    self.cur.verifyMovedIdx = activeMoved
+                    return result
+                }
+                Optional.None => {}
+            }
+        }
         if self.semanticExprConstructionClosed(exprId: exprId) {
             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: completed source owner cannot record an expression") />
         }
@@ -2481,15 +2502,23 @@ impl Comp {
         val requestedContext = if admittedContext { give expectedTerm } else { give try self.normalizedSourceTypeContext(expectedTerm: expectedTerm) }
         val normalizedContext = try self.effectiveSourceTypeContext(exprId: exprId, requested: requestedContext)
         val contextOrigin = expectedOrigin.normalized(supplied: expectedTerm, requested: requestedContext, effective: normalizedContext)
-        // A deferred value block must be recorded again in its lexical scope
-        // once the selected parameter supplies its result context.
+        // A delayed operand may be entered after its enclosing block exits.
+        // Preserve the lexical environment in which it was first deferred.
         if normalizedContext == 0U64 && deferContext && self.expressionNeedsTypeContext(exprId: exprId) {
             if needsValue { try self.requireExpressionValue(exprId: exprId) }
             // Retain the obligation without publishing an unchecked completion.
             try self.recordSourceTypingObligation(exprId: exprId, needsValue: needsValue, purpose: purpose)
             match self.arena.exprs[exprId] {
-                Expr.Array(elems: val elements) => { if elements.len == 0U64 { try self.recordSourceTypingObligationWithOrigin(exprId: exprId, needsValue: needsValue, purpose: purpose, origin: origin.request, expectedTerm: normalizedContext) } }
+                Expr.Array(elems: val elements) => {
+                    if elements.len == 0U64 {
+                        try self.recordSourceTypingObligationWithOrigin(exprId: exprId, needsValue: needsValue, purpose: purpose, origin: origin.request, expectedTerm: normalizedContext)
+                        return <Result.Ok value=() />
+                    }
+                }
                 _ => {}
+            }
+            if !self.cur.deferredOperandScopes.get(key: exprId).isSome() {
+                self.cur.deferredOperandScopes[exprId] = <DeferredOperandScope locals=self.cur.locals bindingScopeStart=self.cur.bindingScopeStart />
             }
             return <Result.Ok value=() />
         }
@@ -3386,7 +3415,9 @@ impl Comp {
                 val parentOwner = match self.currentSourceOwner() { Optional.Some(v: val owner) => owner Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: closure has no lexical parent") /> } }
                 self.registerClosureFactOwner(expression: exprId, parent: parentOwner)
                 val savedCheckFn: U64 = self.cur.checkFn
+                val parentDeferredOperands = self.cur.deferredOperandScopes
                 self.cur.checkFn = self.closureBodyKey(closureId: exprId)
+                self.cur.deferredOperandScopes = [:]
                 if self.cur.recordCallTemplates {
                     val owner = <SemanticCompletionOwner.Closure expression=exprId />
                     // The enclosing request has multiple construction/check
@@ -3424,6 +3455,7 @@ impl Comp {
                 try self.recordBlockWithOrigin(blkId: body, origin: closureOrigin, expectedOrigin: contextOrigin)
                 if diverging { try self.checkDivergingBody(blkId: body, offset: self.exprOffset(id: exprId)) }
                 self.cur.checkFn = savedCheckFn
+                self.cur.deferredOperandScopes = parentDeferredOperands
                 self.cur.recordClosureIndex = savedClosureIndex
                 self.cur.recordCaptureMark = savedCaptureMark
                 self.popLocals(mark: mark)
@@ -3651,6 +3683,7 @@ impl Comp {
         if !(f.isExtern) && f.body != 0U64 && !(f.isProvided && f.srcTraitId != 0U64) {
             tracePhaseProgress(c: inout self, label: "semantic-expression-record:body", count: fnIdx, stride: 64U64)
             self.cur.locals = []
+            self.cur.deferredOperandScopes = [:]
             self.cur.hasRecv = f.hasRecv
             self.cur.recvStart = f.recvStart
             self.cur.recvLen = f.recvLen

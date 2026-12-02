@@ -1,7 +1,7 @@
 ---
 id: com-hqnc
 status: in_progress
-deps: [com-xnbi]
+deps: [com-xnbi, com-ozft]
 links: []
 created: 2026-12-02T10:21:24Z
 type: bug
