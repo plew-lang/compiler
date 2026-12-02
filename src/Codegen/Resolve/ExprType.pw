@@ -1536,10 +1536,10 @@ impl Comp {
         for value in fullArgs {
             if value != 0U64 && value >= self.arena.typeCount() { return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "selected method binder is outside the type arena") /> }
         }
-        // Complete only missing declaration slots from the shared prepared
-        // argument reader. Already retained/receiver/proof values are fixed;
-        // final consumers do not reopen argument inference for a complete map.
-        if f.typeParams.count() != 0U64 && !self.fnArgsAllResolved(args: fullArgs) {
+        // A selected operand receipt owns argument inference, including an
+        // incomplete substitution. Result completion fills the remaining
+        // binders and supplies context to operands that still need it.
+        if operands.isNone() && f.typeParams.count() != 0U64 && !self.fnArgsAllResolved(args: fullArgs) {
             val known = try self.knownMethodSignatureEnvironment(f: f, environment: <InstanceEnvironment params=self.copyFuncBinds(binds: f.typeParams) args=fullArgs receiverRef=semanticReceiver proof=proof />)
             val item = try self.finalMethodItemRef(f: f, receiverRef: semanticReceiver)
             mut val types: Array[U64] = []

@@ -120,3 +120,22 @@ remaining context from the admitted selected signature, as the free
 call path does. Do not treat rank as proof that all argument expressions
 are complete. Confirm the absence of the duplicate lookup in a focused
 probe and re-run the acceptance matrix.
+
+The six-block fixed-input comparison on `cff6eaef` measured paired
+median -35.493 ms from `db2fb3af` to `cff6eaef`, and +0.205 ms
+from `d9c01b62` to `cff6eaef`. Input hashes were unchanged.
+The generated LLVM changed only by a consistent one-to-one renaming
+of 1,746 internal generic body symbols (the receiver term index
+component). The compiled program and all other IR bytes matched
+after that renaming. See the
+[recorded comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/direct-method-evidence.json).
+
+An instrumented baseline counted two legacy argument reconstructions
+per selected `Reader.delayed` call. Repeating the probe with the guard
+on the inference entry produced none. On both probe builds the
+contextual I64 payload passes and Bool is rejected. The existing
+acceptance fixture now prints the actual value of an unsuffixed operand
+whose type is established by the expected result. Source recording
+carries the selected partial binding without reading the legacy
+parameter patterns and uses the completed admitted signature to
+supply operand context.

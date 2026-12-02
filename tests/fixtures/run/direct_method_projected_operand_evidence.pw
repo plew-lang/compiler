@@ -4,13 +4,14 @@ trait Output { type Item type Tag }
 struct Input {}
 impl Input as Output { type Item = I64 type Tag = Bool }
 
-struct Carrier[R] {}
+struct Carrier[R] {
+    val value: R
+}
 
 struct Reader {}
 impl Reader {
-    fn delayed[V,R](source: V, item: V#Output.Item) -> Carrier[R] where V: Output[Tag=Bool] {
-        print(57I64)
-        return <Carrier[R] />
+    fn delayed[V,R](source: V, item: V#Output.Item, payload: R) -> Carrier[R] where V: Output[Tag=Bool] {
+        return <Carrier[R] value=payload />
     }
 
     fn record[V,R](source: V, item: V#Output.Item, pair: (owner: Self, value: R)) -> R where V: Output[Tag=Bool] {
@@ -42,7 +43,8 @@ impl[V] Holder[V] where V: Output[Tag=Bool] {
 
 fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
     val reader = <Reader />
-    val deferred: Carrier[Bool] = reader.delayed(source: source, item: 55I64)
+    val deferred: Carrier[I64] = reader.delayed(source: source, item: 55I64, payload: 57)
+    print(deferred.value)
     val pair: (owner: Reader, value: I64) = (owner: reader, value: 58I64)
     print(reader.record(source: source, item: 55I64, pair: pair))
     val result = reader.project(source: source, item: 55I64)

@@ -3600,7 +3600,7 @@ impl Comp {
             }
             if args.len == 0U64 { return <Result.Ok value=() /> }
             val contextReceiver = if receiverTerm != 0U64 || !selectedMethod.isAssoc { give receiverTerm } else { give (try self.associatedReceiverFromArgumentsWithOrigin(f: selectedMethod, args: args, inferenceOrigin: inferenceOrigin, operands: operands)) }
-            val patterns = try self.callableParameterPatterns(function: callee)
+            val patterns: Array[U64] = if operands.isSome() { give [] } else { give try self.callableParameterPatterns(function: callee) }
             val environment = try self.finalMethodEnvironmentWithOrigin(f: selectedMethod, receiverRef: contextReceiver, args: args, parameterTypes: patterns, inferenceOrigin: inferenceOrigin, operands: operands)
             if environment.receiverRef == 0U64 { return <Result.Ok value=() /> }
             val evidence = if operands.isSome() {
@@ -3783,7 +3783,8 @@ impl Comp {
         val selectedReceiver = if projectedResult && f.dependentReceiverCallable != 0U64 {
             give <Optional.Some v=<MutableRef value=<SelectedReceiverEvidence /> /> />
         } else { give <Optional[MutableRef[SelectedReceiverEvidence]].None /> }
-        val finalEnvironment: InstanceEnvironment = (try self.inferMethodEnvironmentWithOrigin(f: f, receiverRef: receiverTerm, args: args, parameterTypes: (try self.callableParameterPatterns(function: callee)), retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: inferenceOrigin, selectedReceiver: selectedReceiver, operands: operands))
+        val patterns: Array[U64] = if operands.isSome() { give [] } else { give try self.callableParameterPatterns(function: callee) }
+        val finalEnvironment = try self.inferMethodEnvironmentWithOrigin(f: f, receiverRef: receiverTerm, args: args, parameterTypes: patterns, retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: inferenceOrigin, selectedReceiver: selectedReceiver, operands: operands)
         // The final callable's complete ParamId substitution is provenance,
         // not a Mono inference request.  Persist it beside the selected
         // callee so every downstream consumer sees the same method/impl
