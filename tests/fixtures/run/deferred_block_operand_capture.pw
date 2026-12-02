@@ -73,8 +73,11 @@ fn annotated() {
     })
 }
 
-fn invokeBoth(left: Carrier[fn() -> I64], right: Carrier[fn() -> I64]) {
+val globalBias = 19I64
+
+fn invokeBoth(left: Carrier[fn() -> I64], bias: I64, right: Carrier[fn() -> I64]) {
     invoke(value: left)
+    print(bias)
     invoke(value: right)
 }
 
@@ -83,9 +86,10 @@ fn deferredSiblings() {
     invokeBoth(left: {
         val offset = 2I64
         give delayed(payload: fn() { return captured + offset })
-    }, right: {
+    }, bias: globalBias, right: {
         val offset = 4I64
         give delayed(payload: fn() { return captured + offset })
     })
     print(captured)
+    print(globalBias)
 }

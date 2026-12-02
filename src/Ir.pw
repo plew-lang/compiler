@@ -4347,6 +4347,7 @@ pub struct Cursor {
     // recording has not had to keep a lexical environment for this body.
     pub mut val deferredBindingHead: Optional[U64] = <Optional.None />
     pub mut val deferredBindings: Array[DeferredLexicalBinding] = []
+    pub mut val deferredTypedGlobals: Dictionary[U64, Local] = [:]
     pub mut val tmp: U64 = 0
     pub mut val loopMark: U64 = 0
     pub mut val isMain: Bool = false

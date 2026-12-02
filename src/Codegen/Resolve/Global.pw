@@ -176,6 +176,15 @@ pub impl Comp {
     inout fn typedLocal(index: U64) -> Result[Local, CompileDiagnostic] {
         val local: Local = self.cur.locals[index]
         if !local.globalTypePending { return <Result.Ok value=local />}
+        if self.cur.deferredBindingHead.isSome() {
+            match self.cur.deferredTypedGlobals.get(key: local.nameStart) {
+                Optional.Some(v: val prepared) => {
+                    self.cur.locals.set(i: index, value: prepared)
+                    return <Result.Ok value=prepared />
+                }
+                Optional.None => {}
+            }
+        }
         val globalIndex: U64 = self.globalIndexForDeclarationTarget(target: local.nameStart)
         if globalIndex >= self.arena.globals.count() {
             return <Result.Err error=self.diagnosticAt(offset: local.nameStart, msg: "internal error: pending global type has no declaration") />
@@ -195,6 +204,9 @@ pub impl Comp {
         self.cur = saved
         val result = try inferred
         self.cur.locals.set(i: index, value: result)
+        // Scope switches can reinstall the placeholder for this declaration.
+        // Retain its materialized type independently of the local stack slot.
+        if self.cur.deferredBindingHead.isSome() { self.cur.deferredTypedGlobals[local.nameStart] = result }
         return <Result.Ok value=result />
     }
 

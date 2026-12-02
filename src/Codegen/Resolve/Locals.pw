@@ -78,6 +78,7 @@ pub impl Comp {
         self.cur.deferredOperandScopes = [:]
         self.cur.deferredBindingHead = <Optional.None />
         self.cur.deferredBindings = []
+        self.cur.deferredTypedGlobals = [:]
     }
 
     inout fn retainDeferredOperandScope(expression: U64) {
@@ -126,7 +127,12 @@ pub impl Comp {
         self.cur.locals.truncate(count: prefixCount)
         while !added.isEmpty() {
             val binding = self.cur.deferredBindings[added.removeLast() - 1U64]
-            self.cur.locals.append(binding.local)
+            val local = if binding.local.globalTypePending {
+                give self.cur.deferredTypedGlobals.getOr(key: binding.local.nameStart, fallback: binding.local)
+            } else {
+                give binding.local
+            }
+            self.cur.locals.append(local)
         }
         self.cur.deferredBindingHead = <Optional.Some v=scope.bindingHead />
     }

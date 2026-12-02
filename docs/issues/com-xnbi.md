@@ -106,3 +106,11 @@ started lazily at first deferral. Each pending operand references its own
 position, and resumption adjusts only the bindings beyond the common
 prefix. A new two-argument fixture checks sibling scopes at the same
 depth and verifies that the enclosing scope survives both resumptions.
+
+The shared binding journal also retains lazily resolved globals by
+declaration target. Restoring a pending row cannot discard an already
+computed global type. The sibling fixture passes the global between its
+deferred arguments and reads it afterwards. Development check, AOT and
+JIT agreed. Generated controls with 12 pending operands and 24 common
+locals, and with 64 pending operands and 256 common locals, both
+compiled and produced the expected captured values in JIT.
