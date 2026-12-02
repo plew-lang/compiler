@@ -2059,6 +2059,23 @@ impl Comp {
         return <Optional.None />
     }
 
+    inout fn seedCallableReceiverEvidence(evidence: MutableRef[RequirementPatternProofs], receiver: InherentReceiverMatch) -> Result[(), CompileDiagnostic] {
+        mut val clauses: Array[CallClauseProof] = []
+        for position in 0U64..<receiver.indices.count() {
+            clauses.append(<CallClauseProof clause=receiver.indices[position] bound=receiver.bounds[position] proof=self.thawStaticConformanceProof(id: receiver.proofs[position]) />)
+        }
+        if !self.mergeCallClauseProofs(retained: inout clauses, proofs: evidence->clauses) {
+            return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "selected receiver and call evidence disagree", failureDomain: <FailureDomain.Internal />) />
+        }
+        evidence->clauses = clauses
+        mut val equations = receiver.normalizations
+        for equation in evidence->normalizations {
+            try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations)
+        }
+        evidence->normalizations = equations
+        return <Result.Ok value=() />
+    }
+
     inout fn prepareCallableResultWithProofs(callee: U64, environment: InstanceEnvironment, arguments: Array[U64], expected: U64, owner: U64, checkResult: Bool, directReceiver: U64 = 0U64, recordedIndex: Optional[U64] = <Optional.None />) -> Result[ContextualCallResultPreparation, CompileDiagnostic] {
         val provided = self.arena.functionAt(index: callee).isProvided && self.isAuthoredProvidedDeclaration(function: callee)
         if !checkResult && provided {
@@ -2089,11 +2106,7 @@ impl Comp {
         }
         match receiverEvidence {
             Optional.Some(v: val selected) => {
-                // Receiver applicability already proved these exact impl clauses.
-                for position in 0U64..<selected.indices.count() {
-                    evidence->clauses.append(<CallClauseProof clause=selected.indices[position] bound=selected.bounds[position] proof=self.thawStaticConformanceProof(id: selected.proofs[position]) />)
-                }
-                evidence->normalizations = selected.normalizations
+                try self.seedCallableReceiverEvidence(evidence: evidence, receiver: selected)
             }
             Optional.None => {}
         }

@@ -2035,9 +2035,16 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
+    inout fn methodReceiverEnvironment(f: Func, instRef: U64, sourceMatch: Bool = false) -> Result[WitnessMatch, CompileDiagnostic] {
+        return self.methodReceiverEnvironmentWithSelection(f: f, instRef: instRef, sourceMatch: sourceMatch, selectedReceiver: <Optional.None />)
+    }
+
+}
+
+impl Comp {
     // Shared declaration-receiver matcher. It is also the source of truth for
     // grounding a method result under a structural receiver pattern.
-    inout fn methodReceiverEnvironment(f: Func, instRef: U64, sourceMatch: Bool = false) -> Result[WitnessMatch, CompileDiagnostic] {
+    inout fn methodReceiverEnvironmentWithSelection(f: Func, instRef: U64, sourceMatch: Bool, selectedReceiver: Optional[MutableRef[SelectedReceiverEvidence]]) -> Result[WitnessMatch, CompileDiagnostic] {
         if f.recvTy == 0U64 || instRef == 0U64 { return <Result.Ok value=<WitnessMatch /> />}
         val noArgs: Array[U64] = []
         // A conferred receiver pattern belongs to its conformance, not to the
@@ -2049,19 +2056,23 @@ pub impl Comp {
         if structural.conformIdx != 0U64 || !sourceMatch || f.dependentReceiverCallable == 0U64 {
             return <Result.Ok value=structural />
         }
-        return <Result.Ok value=(try self.matchInherentReceiver(f: f, receiver: instRef, params: params)) />
+        return <Result.Ok value=(try self.matchInherentReceiver(f: f, receiver: instRef, params: params, selectedReceiver: selectedReceiver)) />
     }
 
 }
 
 impl Comp {
-    inout fn matchInherentReceiver(f: Func, receiver: U64, params: PatternBindInput) -> Result[WitnessMatch, CompileDiagnostic] {
+    inout fn matchInherentReceiver(f: Func, receiver: U64, params: PatternBindInput, selectedReceiver: Optional[MutableRef[SelectedReceiverEvidence]]) -> Result[WitnessMatch, CompileDiagnostic] {
         val caller = self.sourceLexicalFunction(fnIdx: self.cur.checkFn)
         val scope = try self.declarationTypeScope(owner: caller)
         val assumptions = try self.declarationScopeAssumptions(scope: scope)
         val entry = try self.queryInherentReceiverMatch(function: f, receiver: receiver, params: params, assumptions: assumptions)
         for proof in entry.proofs {
             try self.checkDeclarationCallProof(proof: self.thawStaticConformanceProof(id: proof), scope: scope, offset: f.defOffset)
+        }
+        if selectedReceiver.isSome() && entry.witness.conformIdx != 0U64 {
+            val destination = selectedReceiver.unwrap()
+            destination->matchResult = <Optional.Some v=entry />
         }
         return <Result.Ok value=entry.witness />
     }

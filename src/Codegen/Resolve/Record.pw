@@ -3772,7 +3772,11 @@ impl Comp {
         // Source result context can still fill method-owned binders. Keep the
         // already admitted receiver/proof while that local join is pending;
         // final publication still requires the completed callable signature.
-        val finalEnvironment: InstanceEnvironment = (try self.inferMethodEnvironmentWithOrigin(f: f, receiverRef: receiverTerm, args: args, parameterTypes: (try self.callableParameterPatterns(function: callee)), retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: inferenceOrigin))
+        val projectedResult = !f.isProvided && !f.isFactory && f.typeParams.count() != 0U64 && self.arena.typeContainsAssociatedProjection(ref: f.retTy)
+        val selectedReceiver = if projectedResult && f.dependentReceiverCallable != 0U64 {
+            give <Optional.Some v=<MutableRef value=<SelectedReceiverEvidence /> /> />
+        } else { give <Optional[MutableRef[SelectedReceiverEvidence]].None /> }
+        val finalEnvironment: InstanceEnvironment = (try self.inferMethodEnvironmentWithOrigin(f: f, receiverRef: receiverTerm, args: args, parameterTypes: (try self.callableParameterPatterns(function: callee)), retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: inferenceOrigin, selectedReceiver: selectedReceiver))
         // The final callable's complete ParamId substitution is provenance,
         // not a Mono inference request.  Persist it beside the selected
         // callee so every downstream consumer sees the same method/impl
@@ -3795,8 +3799,9 @@ impl Comp {
         }
         val signatureEnvironment = <InstanceEnvironment params=finalEnvironment.params args=finalEnvironment.args receiverRef=finalEnvironment.receiverRef proof=proof />
         val typeArgs = self.signatureTypeArguments(f: f, environment: finalEnvironment)
-        val selected = if !f.isProvided && !f.isFactory && f.typeParams.count() != 0U64 && self.arena.typeContainsAssociatedProjection(ref: f.retTy) && self.fnArgsAllResolved(args: typeArgs) {
-            give try self.selectFullyInferredDirectResult(callee: callee, environment: signatureEnvironment, operands: <Optional.None />, exprId: exprId, args: args, request: origin.request)
+        val selected = if projectedResult && self.fnArgsAllResolved(args: typeArgs) {
+            val receiverEvidence = if selectedReceiver.isSome() { give selectedReceiver.unwrap()->matchResult } else { give <Optional[InherentReceiverMatch].None /> }
+            give try self.selectFullyInferredDirectResult(callee: callee, environment: signatureEnvironment, operands: <Optional.None />, exprId: exprId, args: args, request: origin.request, receiverEvidence: receiverEvidence)
         } else {
             give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])].None />
         }

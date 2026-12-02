@@ -668,6 +668,11 @@ struct InherentReceiverMatch {
 }
 impl InherentReceiverMatch { factory }
 
+struct SelectedReceiverEvidence {
+    mut val matchResult: Optional[InherentReceiverMatch] = <Optional.None />
+}
+impl SelectedReceiverEvidence { factory }
+
 enum ExtensionReceiverEvidence {
     UnresolvedHead
     Nominal(binds: Array[UnifyBind])
