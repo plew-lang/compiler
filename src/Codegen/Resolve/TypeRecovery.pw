@@ -314,24 +314,24 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn matchFreeOperands(function: U64, args: ArgRange) -> Result[(rank: U64, operands: Optional[Ref[SelectedDirectCallEvidence]]), CompileDiagnostic] {
+    inout fn matchFreeOperands(function: U64, args: ArgRange) -> Result[(rank: U64, operands: Optional[Ref[SelectedCallOperandEvidence]]), CompileDiagnostic] {
         val declaration = self.arena.functionAt(index: function)
         if !self.paramsLabelsOk(params: declaration.params, args: args) { return <Result.Ok value=(rank: 0U64, operands: <Optional.None />) /> }
         val patterns = try self.readCallableParameterPatterns(function: function)
-        val boundaries = if patterns.projected { give try self.directParameterProjectionBoundaries(function: function, types: patterns.types) }
+        val boundaries = if patterns.projected { give try self.callableParameterProjectionBoundaries(function: function, types: patterns.types) }
         else { give <Optional[CallPatternBoundaries].None /> }
         mut val values: Array[U64] = []
         while values.count() < declaration.typeParams.count() { values.append(0U64) }
-        return self.matchDirectOperandPatterns(declaration: declaration, args: args, types: patterns.types, receiver: 0U64, values: values, boundaries: boundaries)
+        return self.matchAdmittedCallableOperands(declaration: declaration, args: args, types: patterns.types, receiver: 0U64, values: values, boundaries: boundaries)
     }
 
-    inout fn matchDirectOperandPatterns(declaration: Func, args: ArgRange, types: Array[U64], receiver: U64, values: Array[U64], boundaries: Optional[CallPatternBoundaries]) -> Result[(rank: U64, operands: Optional[Ref[SelectedDirectCallEvidence]]), CompileDiagnostic] {
+    inout fn matchAdmittedCallableOperands(declaration: Func, args: ArgRange, types: Array[U64], receiver: U64, values: Array[U64], boundaries: Optional[CallPatternBoundaries]) -> Result[(rank: U64, operands: Optional[Ref[SelectedCallOperandEvidence]]), CompileDiagnostic] {
         val matched = try self.matchCallableParameterPatterns(function: declaration, args: args, signatures: types, receiver: receiver, initialValues: values, rigidPatternTerms: boundaries)
         if matched.rank != 2U64 || boundaries.isNone() || boundaries.unwrap().pending.isNone() {
             return <Result.Ok value=(rank: matched.rank, operands: <Optional.None />) />
         }
         val evidence = boundaries.unwrap().pending.unwrap().evidence
-        return <Result.Ok value=(rank: matched.rank, operands: <Optional.Some v=<Ref value=<SelectedDirectCallEvidence arguments=matched.arguments proofs=evidence->clauses normalizations=evidence->normalizations /> /> />) />
+        return <Result.Ok value=(rank: matched.rank, operands: <Optional.Some v=<Ref value=<SelectedCallOperandEvidence arguments=matched.arguments proofs=evidence->clauses normalizations=evidence->normalizations /> /> />) />
     }
 
 
@@ -351,7 +351,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn matchMethodOperands(callee: U64, args: ArgRange, recvRef: U64, namespaceOmitted: Bool = false) -> Result[(rank: U64, operands: Optional[Ref[SelectedDirectCallEvidence]]), CompileDiagnostic] {
+    inout fn matchMethodOperands(callee: U64, args: ArgRange, recvRef: U64, namespaceOmitted: Bool = false) -> Result[(rank: U64, operands: Optional[Ref[SelectedCallOperandEvidence]]), CompileDiagnostic] {
         val f = self.arena.functionAt(index: callee)
         if !(self.paramsLabelsOk(params: f.params, args: args)) { return <Result.Ok value=(rank: 0U64, operands: <Optional.None />) />}
         // Ranking owns only tentative candidate bindings. Strict receiver
@@ -392,14 +392,10 @@ impl Comp {
         val values = self.signatureTypeArguments(f: f, environment: receiverEnvironment)
         val signatures = try self.readCallableParameterPatterns(function: callee)
         if signatures.projected && !f.isProvided && !f.isFactory {
-            mut val fixed: Dictionary[U64, U64] = [:]
-            for pattern in signatures.types {
-                try self.prepareCallPatternBoundaries(ref: pattern, environment: calleeEnvironment, parameters: f.typeParams, values: values, rigidPatternTerms: inout fixed, deferProjections: true)
-            }
             val evidence = if selectedReceiver.isSome() { give selectedReceiver.unwrap()->matchResult } else { give <Optional[InherentReceiverMatch].None /> }
-            val boundaries = try self.directParameterProjectionBoundaries(function: callee, types: signatures.types, receiver: receiver, fixed: fixed, receiverEvidence: evidence)
+            val boundaries = try self.callableParameterProjectionBoundaries(function: callee, types: signatures.types, environment: calleeEnvironment, values: values, receiverEvidence: evidence)
             if boundaries.isSome() {
-                return self.matchDirectOperandPatterns(declaration: f, args: args, types: signatures.types, receiver: receiver, values: values, boundaries: boundaries)
+                return self.matchAdmittedCallableOperands(declaration: f, args: args, types: signatures.types, receiver: receiver, values: values, boundaries: boundaries)
             }
         }
         val item = if signatures.types.count() == 0U64 { give 0U64 } else { give try self.finalMethodItemRef(f: f, receiverRef: receiver) }

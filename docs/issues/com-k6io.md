@@ -1,7 +1,7 @@
 ---
 id: com-k6io
-status: open
-deps: []
+status: in_progress
+deps: [com-npmq]
 links: []
 created: 2026-12-02T08:29:34Z
 type: bug
@@ -99,3 +99,35 @@ before admission.
   invalid operands, receiver-proof identity, and candidate isolation.
   Confirm the retained evidence at the final consumer and run the
   applicable performance gate and independent completion review.
+
+## Development checkpoint
+
+The exact `6ee55e10` fixed point confirms the original order/unsuffixed
+RED in check, AOT emission and JIT. The first development candidate uses
+the shared admitted operand recipe, carries the method argument match
+and where receipts through Provided selection, and seeds the existing
+selected signature reader. All six source variants pass check and JIT
+with output `55`. The new positive fixture, including independently
+bound Self.Seed, two member candidates, an unresolved result binder
+and runtime operands, passes check, JIT and native AOT, printing the
+checked expected values. Wrong contextual Bool and a mismatched
+where predicate still reject on focused cases.
+
+Independent review identified a separate receiver boundary shared with
+ordinary trait requirements. A minimal no-method-generic control confirms
+both Requirement and Provided reject when the receiver's Tag-only premise
+precedes the Item premise. The original exact compiler also rejects.
+The repair belongs to [com-npmq](com-npmq.md), now a required prerequisite.
+Review additionally requested a nested late-context operand contrast
+and a competing projected candidate that acquires a proof before
+failing a later argument; these remain within this issue's test scope.
+
+The broader fixture run used a generated list that accidentally treated
+the positive filename as a rejection fixture; the printed 87 successful
+rows do not certify this gate. Repeat with the right fixture list. The
+native component runner also uncovered pre-existing internal test
+constructors lacking the new optional SourceSelection evidence field.
+The WIP supplies the intended no-selected-evidence input explicitly in
+InheritedReaderModesMain and StructuralSignatureMemoMain. Re-run those
+probes without changing their assertions. Formal/performance and
+final independent completion review are pending.

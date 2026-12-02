@@ -180,15 +180,15 @@ impl SourceRecordingScope {
 
 // A projected signature carries the evidence for the selected substitution
 // through call construction. The clause receipts may still be partial.
-struct SelectedDirectCallEvidence {
+struct SelectedCallOperandEvidence {
     val arguments: Array[U64]
     val proofs: Array[CallClauseProof]
     val normalizations: Array[ProjectionNormalizationStep]
 }
-impl SelectedDirectCallEvidence { factory }
+impl SelectedCallOperandEvidence { factory }
 
 enum FreeFunctionSelection {
-    Selected(function: U64, operands: Optional[Ref[SelectedDirectCallEvidence]])
+    Selected(function: U64, operands: Optional[Ref[SelectedCallOperandEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     AmbiguousVisibleDeclarations
@@ -779,15 +779,21 @@ struct StaticRequirementArgumentMatch {
 }
 impl StaticRequirementArgumentMatch { factory }
 
+enum StaticMemberOperandMatch {
+    Unretained
+    Requirement(matchResult: StaticRequirementArgumentMatch)
+    Provided(evidence: Ref[SelectedCallOperandEvidence])
+}
+
 struct SelectedStaticMemberMatch {
     val resolution: StaticMemberResolution
-    val requirement: Optional[StaticRequirementArgumentMatch] = <Optional.None />
+    val operands: StaticMemberOperandMatch = <StaticMemberOperandMatch.Unretained />
 }
 impl SelectedStaticMemberMatch { factory }
 
 enum CallPatternProjectionSource {
     Requirement(signature: RequirementSignatureRead)
-    Direct(function: U64, receiver: U64)
+    Callable(function: U64, receiver: U64, proof: StaticConformanceProof)
 }
 
 struct PendingCallProjections {
@@ -1017,7 +1023,7 @@ struct LexicalValueBinding {
 impl LexicalValueBinding { factory }
 
 enum FreeCallLookup {
-    Selected(function: U64, operands: Optional[Ref[SelectedDirectCallEvidence]])
+    Selected(function: U64, operands: Optional[Ref[SelectedCallOperandEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     CachedNonStatic
@@ -1025,7 +1031,7 @@ enum FreeCallLookup {
 
 // Candidate context is not authority to publish a concrete member call.
 enum MemberCallLookup {
-    Selected(function: U64, operands: Optional[Ref[SelectedDirectCallEvidence]])
+    Selected(function: U64, operands: Optional[Ref[SelectedCallOperandEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     CachedNonStatic

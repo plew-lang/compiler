@@ -12,7 +12,7 @@ fn main() {
     val binder = parameters[0U64]
     val rigid = compiler.pushType(t: <TypeRef nameStart=binder.nameStart nameLen=binder.nameLen nameId=binder.nameId paramId=binder.paramId args=[] />)
     val signature = compiler.sourceTypeUses.signatureFor(function: functionIndex).unwrap()
-    val symbolic = match compiler.readAdmittedSignatureRoots(source: signature, slots: [<SourceSignatureSlot.Parameter index=0U64 />], environment: <InstanceEnvironment params=parameters args=[rigid] />, context: <SignatureRecipeContext.SourceSelection owner=functionIndex />) {
+    val symbolic = match compiler.readAdmittedSignatureRoots(source: signature, slots: [<SourceSignatureSlot.Parameter index=0U64 />], environment: <InstanceEnvironment params=parameters args=[rigid] />, context: <SignatureRecipeContext.SourceSelection owner=functionIndex evidence=<Optional.None /> />) {
         Result.Ok(value: val roots) => roots.terms[0U64],
         Result.Err(error: val diagnostic) => { panic("provided reader rejected: "+diagnostic.message()) },
     }

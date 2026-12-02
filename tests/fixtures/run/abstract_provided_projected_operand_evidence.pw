@@ -1,0 +1,75 @@
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+}
+
+struct Input {}
+
+impl Input as Output {
+    type Item = I64
+    type Tag = Bool
+}
+
+struct Carrier[Value] {
+    val value: Value
+}
+
+trait Projector {
+    type Seed
+}
+
+impl Projector {
+    fn project[V](source: V, item: V#Output.Item, seed: Self#Projector.Seed) -> (item: V#Output.Item, seed: Self#Projector.Seed) where V: Output[Tag=Bool] {
+        return (item: item, seed: seed)
+    }
+
+    fn delayed[V,R](source: V, item: V#Output.Item, payload: R) -> Carrier[R] where V: Output[Tag=Bool] {
+        return <Carrier[R] value=payload />
+    }
+}
+
+trait OtherProjector {}
+
+impl OtherProjector {
+    fn project[V](source: V, item: Bool, seed: U32) -> (item: I64, seed: U32) {
+        return (item: 99I64, seed: seed)
+    }
+}
+
+struct Reader {}
+
+impl Reader as Projector {
+    type Seed = U32
+}
+
+impl Reader as OtherProjector {}
+
+fn exerciseForward[ReaderType,V](reader: ReaderType, source: V) where ReaderType: Projector[Seed=U32] + OtherProjector, V: Output[Tag=Bool], V: Output[Item=I64] {
+    val result = reader.project(source: source, item: 51I64, seed: 71)
+    print(result.item)
+    print(result.seed)
+    val deferred: Carrier[I64] = reader.delayed(source: source, item: 53I64, payload: 59)
+    print(deferred.value)
+}
+
+fn exerciseReverse[ReaderType,V](reader: ReaderType, source: V) where ReaderType: Projector[Seed=U32], V: Output[Item=I64], V: Output[Tag=Bool] {
+    val result = reader.project(source: source, item: 52, seed: 72U32)
+    print(result.item)
+    print(result.seed)
+}
+
+fn exerciseCombined[ReaderType,V](reader: ReaderType, source: V) where ReaderType: Projector[Seed=U32], V: Output[Tag=Bool, Item=I64] {
+    val result = reader.project(source: source, item: 53, seed: 73U32)
+    print(result.item)
+    print(result.seed)
+}
+
+fn main() {
+    val reader = <Reader />
+    val source = <Input />
+    exerciseForward(reader: reader, source: source)
+    exerciseReverse(reader: reader, source: source)
+    exerciseCombined(reader: reader, source: source)
+}

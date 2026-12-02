@@ -50,9 +50,9 @@ fn main() {
     val beforeContext = compiler.probeSignatureRecipeReads
     compiler.readAdmittedSignatureRoots(source: source, slots: slots, environment: <InstanceEnvironment />, context: <SignatureRecipeContext.Declaration />).unwrap()
     if compiler.probeSignatureRecipeReads == beforeContext { panic("context mode was omitted from the memo input") }
-    compiler.readAdmittedSignatureRoots(source: source, slots: slots, environment: <InstanceEnvironment />, context: <SignatureRecipeContext.SourceSelection owner=function />).unwrap()
+    compiler.readAdmittedSignatureRoots(source: source, slots: slots, environment: <InstanceEnvironment />, context: <SignatureRecipeContext.SourceSelection owner=function evidence=<Optional.None /> />).unwrap()
     val beforeOwner = compiler.probeSignatureRecipeReads
-    compiler.readAdmittedSignatureRoots(source: source, slots: slots, environment: <InstanceEnvironment />, context: <SignatureRecipeContext.SourceSelection owner=function + 1U64 />).unwrap()
+    compiler.readAdmittedSignatureRoots(source: source, slots: slots, environment: <InstanceEnvironment />, context: <SignatureRecipeContext.SourceSelection owner=function + 1U64 evidence=<Optional.None /> />).unwrap()
     if compiler.probeSignatureRecipeReads == beforeOwner { panic("context owner was omitted from exact bucket comparison") }
     val generic = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "generic").nameId)
     val genericDeclaration = compiler.arena.functionAt(index: generic)

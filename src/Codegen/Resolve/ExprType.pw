@@ -201,7 +201,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn selectFullyInferredDirectResult(callee: U64, environment: InstanceEnvironment, operands: Optional[Ref[SelectedDirectCallEvidence]], exprId: U64, args: ArgRange, request: SourceRecordOrigin, receiverEvidence: Optional[InherentReceiverMatch] = <Optional.None />) -> Result[Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])], CompileDiagnostic] {
+    inout fn selectFullyInferredDirectResult(callee: U64, environment: InstanceEnvironment, operands: Optional[Ref[SelectedCallOperandEvidence]], exprId: U64, args: ArgRange, request: SourceRecordOrigin, receiverEvidence: Optional[InherentReceiverMatch] = <Optional.None />) -> Result[Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedCallOperandEvidence])], CompileDiagnostic] {
         val root = match request {
             SourceRecordOrigin.Raw => { return <Result.Ok value=<Optional.None /> /> }
             SourceRecordOrigin.CheckingRequest(session: val session, root: val root) => {
@@ -238,7 +238,7 @@ impl Comp {
             RequirementPatternProjectionStatus.Ready => {
                 val types = signature.unwrap()
                 val result = <SelectedCallableSourceResult term=types.resultType occurrence=types.resultOccurrence selector=types.resultSelector />
-                val saved = <Ref value=<SelectedDirectCallEvidence arguments=environment.args proofs=collected->clauses normalizations=collected->normalizations /> />
+                val saved = <Ref value=<SelectedCallOperandEvidence arguments=environment.args proofs=collected->clauses normalizations=collected->normalizations /> />
                 return <Result.Ok value=<Optional.Some v=(result: result, evidence: saved) /> />
             }
             RequirementPatternProjectionStatus.Refused(refusal: val refusal) => <Optional.Some v=refusal />,
@@ -304,10 +304,10 @@ pub impl Comp {
 impl Comp {
     // Reuse the exact selected provided environment for source result queries
     // and the signature saved by Record.
-    inout fn staticProvidedCallEnvironment(callee: U64, proof: StaticConformanceProof, receiverTerm: U64, args: ArgRange, retainedArguments: Array[U64] = [], inferenceOrigin: GenericCallInferenceOrigin = <GenericCallInferenceOrigin.Raw />) -> Result[InstanceEnvironment, CompileDiagnostic] {
+    inout fn staticProvidedCallEnvironment(callee: U64, proof: StaticConformanceProof, receiverTerm: U64, args: ArgRange, retainedArguments: Array[U64] = [], inferenceOrigin: GenericCallInferenceOrigin = <GenericCallInferenceOrigin.Raw />, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[InstanceEnvironment, CompileDiagnostic] {
         val function = self.arena.functionAt(index: callee)
-        val patterns: Array[U64] = if function.typeParams.count() == 0U64 { give [] } else { give try self.callableParameterPatterns(function: callee) }
-        val inferred = try self.inferMethodEnvironmentWithOrigin(f: function, receiverRef: receiverTerm, args: args, parameterTypes: patterns, selectedProof: proof, retainedArguments: retainedArguments, inferenceOrigin: inferenceOrigin)
+        val patterns: Array[U64] = if operands.isSome() || function.typeParams.count() == 0U64 { give [] } else { give try self.callableParameterPatterns(function: callee) }
+        val inferred = try self.inferMethodEnvironmentWithOrigin(f: function, receiverRef: receiverTerm, args: args, parameterTypes: patterns, selectedProof: proof, retainedArguments: retainedArguments, inferenceOrigin: inferenceOrigin, operands: operands)
         return self.withLexicalSelfBinding(f: function, environment: <InstanceEnvironment params=inferred.params args=inferred.args receiverRef=receiverTerm proof=proof />)
     }
 
@@ -318,14 +318,14 @@ pub impl Comp {
     // cannot recover a receiver, lexical binder or another member from text.
     inout fn staticMemberCallResultType(resolution: StaticMemberResolution, receiverTerm: U64, args: ArgRange) -> Result[U64, CompileDiagnostic] {
         val owner = self.cur.checkFn
-        val requirement = match resolution {
+        val operands = match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                 val matchResult = try self.matchStaticRequirementArguments(resolution: resolution, args: args, assumptions: self.functionBoundAssumptions(fnIdx: owner))
-                give <Optional.Some v=matchResult />
+                give <StaticMemberOperandMatch.Requirement matchResult=matchResult />
             }
-            _ => <Optional.None />,
+            _ => <StaticMemberOperandMatch.Unretained />,
         }
-        return self.selectedStaticMemberCallResultType(selection: <SelectedStaticMemberMatch resolution=resolution requirement=requirement />, receiverTerm: receiverTerm, args: args, owner: owner)
+        return self.selectedStaticMemberCallResultType(selection: <SelectedStaticMemberMatch resolution=resolution operands=operands />, receiverTerm: receiverTerm, args: args, owner: owner)
     }
 }
 
@@ -333,16 +333,34 @@ impl Comp {
     inout fn selectedStaticMemberCallResultType(selection: SelectedStaticMemberMatch, receiverTerm: U64, args: ArgRange, owner: U64) -> Result[U64, CompileDiagnostic] {
         match selection.resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                if selection.requirement.isNone() {
-                    return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "selected requirement has no argument proposal", failureDomain: <FailureDomain.Internal />) />
+                match selection.operands {
+                    StaticMemberOperandMatch.Requirement(matchResult: val matched) => {
+                        return self.staticRequirementCallResultType(resolution: selection.resolution, matched: matched, owner: owner)
+                    }
+                    _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "selected requirement has no argument proposal", failureDomain: <FailureDomain.Internal />) /> }
                 }
-                return self.staticRequirementCallResultType(resolution: selection.resolution, matched: selection.requirement.unwrap(), owner: owner)
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
-                val environment = try self.staticProvidedCallEnvironment(callee: callee, proof: proof, receiverTerm: receiverTerm, args: args)
-                return <Result.Ok value=(try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />)).resultType />
+                val operands = self.selectedProvidedOperands(selection: selection)
+                val environment = try self.staticProvidedCallEnvironment(callee: callee, proof: proof, receiverTerm: receiverTerm, args: args, operands: operands)
+                val evidence = self.selectedOperandSignatureEvidence(operands: operands)
+                return <Result.Ok value=(try self.providedSourceSignature(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />, evidence: evidence)).resultType />
             }
             StaticMemberResolution.Missing => { return <Result.Ok value=0U64 /> }
+        }
+    }
+
+    fn selectedProvidedOperands(selection: SelectedStaticMemberMatch) -> Optional[Ref[SelectedCallOperandEvidence]] {
+        return match selection.operands {
+            StaticMemberOperandMatch.Provided(evidence: val evidence) => <Optional.Some v=evidence />,
+            _ => <Optional.None />,
+        }
+    }
+
+    fn selectedOperandSignatureEvidence(operands: Optional[Ref[SelectedCallOperandEvidence]]) -> Optional[CallableSignatureEvidence] {
+        return match operands {
+            Optional.Some(v: val selected) => <Optional.Some v=<CallableSignatureEvidence.Selected proofs=selected->proofs normalizations=selected->normalizations complete=false /> />,
+            Optional.None => <Optional.None />,
         }
     }
 }
@@ -1473,7 +1491,7 @@ impl Comp {
 }
 
 impl Comp {
-    inout fn callReceiverTermWithOrigin(f: Func, receiverRef: U64, args: ArgRange, inferenceOrigin: GenericCallInferenceOrigin, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
+    inout fn callReceiverTermWithOrigin(f: Func, receiverRef: U64, args: ArgRange, inferenceOrigin: GenericCallInferenceOrigin, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
         val semanticReceiver = self.lexicalCallReceiverTerm(receiverRef: receiverRef)
         if semanticReceiver == 0U64 || semanticReceiver >= self.arena.typeCount() {
             return <Result.Ok value=semanticReceiver />
@@ -1492,7 +1510,7 @@ impl Comp {
 }
 
 impl Comp {
-    inout fn inferMethodEnvironmentWithOrigin(f: Func, receiverRef: U64, args: ArgRange, parameterTypes: Array[U64] = [], selectedProof: StaticConformanceProof = <StaticConformanceProof.Missing />, retainedArguments: Array[U64] = [], inferenceOrigin: GenericCallInferenceOrigin, selectedReceiver: Optional[MutableRef[SelectedReceiverEvidence]] = <Optional.None />, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[InstanceEnvironment, CompileDiagnostic] {
+    inout fn inferMethodEnvironmentWithOrigin(f: Func, receiverRef: U64, args: ArgRange, parameterTypes: Array[U64] = [], selectedProof: StaticConformanceProof = <StaticConformanceProof.Missing />, retainedArguments: Array[U64] = [], inferenceOrigin: GenericCallInferenceOrigin, selectedReceiver: Optional[MutableRef[SelectedReceiverEvidence]] = <Optional.None />, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[InstanceEnvironment, CompileDiagnostic] {
         if parameterTypes.count() != 0U64 && parameterTypes.count() != f.params.count() { return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "method inference parameter vector has the wrong shape", failureDomain: <FailureDomain.Internal />) /> }
         val semanticReceiver = try self.callReceiverTermWithOrigin(f: f, receiverRef: receiverRef, args: args, inferenceOrigin: inferenceOrigin, operands: operands)
         if semanticReceiver == 0U64 || semanticReceiver >= self.arena.typeCount() { return <Result.Ok value=<InstanceEnvironment /> /> }
@@ -1566,7 +1584,7 @@ impl Comp {
 }
 
 impl Comp {
-    inout fn associatedReceiverFromArgumentsWithOrigin(f: Func, args: ArgRange, inferenceOrigin: GenericCallInferenceOrigin, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
+    inout fn associatedReceiverFromArgumentsWithOrigin(f: Func, args: ArgRange, inferenceOrigin: GenericCallInferenceOrigin, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
         if f.recvTy == 0U64 || f.typeParams.count() == 0U64 { return <Result.Ok value=0U64 />}
         if f.dependentReceiverScope != 0U64 {
             // A bare Self parameter supplies the whole receiver term.
@@ -1600,7 +1618,7 @@ impl Comp {
 }
 
 impl Comp {
-    inout fn finalMethodEnvironmentWithOrigin(f: Func, receiverRef: U64, args: ArgRange, parameterTypes: Array[U64] = [], selectedProof: StaticConformanceProof = <StaticConformanceProof.Missing />, inferenceOrigin: GenericCallInferenceOrigin, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[InstanceEnvironment, CompileDiagnostic] {
+    inout fn finalMethodEnvironmentWithOrigin(f: Func, receiverRef: U64, args: ArgRange, parameterTypes: Array[U64] = [], selectedProof: StaticConformanceProof = <StaticConformanceProof.Missing />, inferenceOrigin: GenericCallInferenceOrigin, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[InstanceEnvironment, CompileDiagnostic] {
         val environment = try self.inferMethodEnvironmentWithOrigin(f: f, receiverRef: receiverRef, args: args, parameterTypes: parameterTypes, selectedProof: selectedProof, inferenceOrigin: inferenceOrigin, operands: operands)
         // The inference environment contains every declaration binder and
         // may also contain lexical Self. All supplied bindings must resolve;

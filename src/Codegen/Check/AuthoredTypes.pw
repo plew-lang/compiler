@@ -2212,7 +2212,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn directParameterProjectionBoundaries(function: U64, types: Array[U64], receiver: U64 = 0U64, fixed: Dictionary[U64, U64] = [:], receiverEvidence: Optional[InherentReceiverMatch] = <Optional.None />) -> Result[Optional[CallPatternBoundaries], CompileDiagnostic] {
+    inout fn callableParameterProjectionBoundaries(function: U64, types: Array[U64], environment: InstanceEnvironment = <InstanceEnvironment />, values: Array[U64] = [], receiverEvidence: Optional[InherentReceiverMatch] = <Optional.None />) -> Result[Optional[CallPatternBoundaries], CompileDiagnostic] {
         if self.sourceTypeUses.signatureFor(function: function).isNone() { return <Result.Ok value=<Optional.None /> /> }
         val admitted = try self.admittedSourceSignature(function: function)
         mut val recipes: Array[U64] = []
@@ -2228,10 +2228,17 @@ impl Comp {
             try self.retainDirectParameterProjections(recipe: occurrence.recipe, term: types[index], pending: inout pending)
         }
         if pending.count() == 0U64 { return <Result.Ok value=<Optional.None /> /> }
+        mut val fixed: Dictionary[U64, U64] = [:]
+        if environment.receiverRef != 0U64 {
+            val declaration = self.arena.functionAt(index: function)
+            for pattern in types {
+                try self.prepareCallPatternBoundaries(ref: pattern, environment: environment, parameters: declaration.typeParams, values: values, rigidPatternTerms: inout fixed, deferProjections: true)
+            }
+        }
         val assumptions = try self.requirementPatternAssumptions(owner: self.cur.checkFn)
         val evidence = <MutableRef value=<RequirementPatternProofs projectionRootsOnly=true /> />
         if receiverEvidence.isSome() { try self.seedCallableReceiverEvidence(evidence: evidence, receiver: receiverEvidence.unwrap()) }
-        val trial = <PendingCallProjections source=<CallPatternProjectionSource.Direct function=function receiver=receiver /> assumptions=assumptions recipes=pending evidence=evidence />
+        val trial = <PendingCallProjections source=<CallPatternProjectionSource.Callable function=function receiver=environment.receiverRef proof=environment.proof /> assumptions=assumptions recipes=pending evidence=evidence />
         return <Result.Ok value=<Optional.Some v=<CallPatternBoundaries fixed=fixed pending=<Optional.Some v=trial /> parameterRecipes=recipes /> /> />
     }
 
@@ -2240,7 +2247,7 @@ impl Comp {
             CallPatternProjectionSource.Requirement(signature: val signature) => {
                 return self.readPendingRequirementProjection(signature: signature, recipe: recipe, arguments: arguments, assumptions: pending.assumptions, evidence: pending.evidence)
             }
-            CallPatternProjectionSource.Direct(function: val function, receiver: val receiver) => {
+            CallPatternProjectionSource.Callable(function: val function, receiver: val receiver, proof: val proof) => {
                 val evidence = pending.evidence
                 // A blocked recipe is retried only after its inputs are
                 // bound. Within this candidate those bindings are rigid.
@@ -2250,7 +2257,7 @@ impl Comp {
                 }
                 val admitted = try self.admittedSourceSignature(function: function)
                 val declaration = self.arena.functionAt(index: function)
-                mut val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: declaration.typeParams) args=arguments receiverRef=receiver />
+                mut val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: declaration.typeParams) args=arguments receiverRef=receiver proof=proof />
                 if receiver != 0U64 { environment = try self.withLexicalSelfBinding(f: declaration, environment: environment) }
                 evidence->projectionStatus = <RequirementPatternProjectionStatus.Ready />
                 val context = <SignatureRecipeContext.SourceSelection owner=function evidence=<Optional.Some v=<CallableSignatureEvidence.Collect assumptions=pending.assumptions collected=evidence /> /> />

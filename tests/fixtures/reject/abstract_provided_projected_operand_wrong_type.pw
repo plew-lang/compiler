@@ -1,0 +1,29 @@
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+}
+struct Input {}
+impl Input as Output {
+    type Item = I64
+    type Tag = Bool
+}
+
+trait Projector {}
+impl Projector {
+    fn project[V](source: V, item: V#Output.Item) -> I64 where V: Output[Tag=Bool] {
+        return 55I64
+    }
+}
+struct Reader {}
+impl Reader as Projector {}
+
+fn forward[R,V](reader: R, source: V) where R: Projector, V: Output[Tag=Bool, Item=I64] {
+    val result = reader.project(source: source, item: true)
+    print(result)
+}
+
+fn main() {
+    forward(reader: <Reader />, source: <Input />)
+}

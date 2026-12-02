@@ -1223,7 +1223,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, signatureEvidence: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordDirectCallTemplate(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], proof: StaticConformanceProof, receiverTypeTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, signatureEvidence: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         mut val receiverTerm = receiverTypeTerm
         if receiverTerm == 0U64 {
             match receiver { CallTemplateReceiver.Term(term: val term) | CallTemplateReceiver.Binding(term: val term, exprId: _) => { receiverTerm = term } _ => {} }
@@ -1429,6 +1429,7 @@ impl Comp {
         mut val selectedResult = 0U64
         mut val selectedParameters: Array[U64] = []
         mut val resultSelector: Optional[ResolvedViewSource] = <Optional.None />
+        mut val applyArgumentContext = true
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                 val context = try self.staticRequirementSignatureContext(resolution: resolution)
@@ -1438,9 +1439,9 @@ impl Comp {
                     selectedResult = try self.readStaticRequirementResult(signature: signature)
                 } else {
                     val admitted = self.authoredRequirementViews[signature.scope]
-                    val matched = match selection.requirement {
-                        Optional.Some(v: val matched) => matched,
-                        Optional.None => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement lost its argument match", failureDomain: <FailureDomain.Internal />) /> }
+                    val matched = match selection.operands {
+                        StaticMemberOperandMatch.Requirement(matchResult: val matched) => matched,
+                        _ => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement lost its argument match", failureDomain: <FailureDomain.Internal />) /> }
                     }
                     methodArguments = matched.arguments
                     retainedPatternProofs = matched.proofs
@@ -1479,21 +1480,36 @@ impl Comp {
             }
             StaticMemberResolution.Provided(proof: val proof, traitIdx: _, callee: val callee) => {
                 val function = self.arena.functionAt(index: callee)
-                val environment = try self.staticProvidedCallEnvironment(callee: callee, proof: proof, receiverTerm: receiverTerm, args: args, retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=false />)
+                val operands = self.selectedProvidedOperands(selection: selection)
+                val environment = try self.staticProvidedCallEnvironment(callee: callee, proof: proof, receiverTerm: receiverTerm, args: args, retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=false />, operands: operands)
                 methodArguments = self.signatureTypeArguments(f: function, environment: environment)
-                val collected: Optional[MutableRef[RequirementPatternProofs]] = if (methodArguments.count() == 0U64 || self.fnArgsAllResolved(args: methodArguments)) && self.isAuthoredProvidedDeclaration(function: callee) {
+                val argumentsResolved = methodArguments.count() == 0U64 || self.fnArgsAllResolved(args: methodArguments)
+                applyArgumentContext = operands.isNone() || argumentsResolved
+                val retained = self.selectedOperandSignatureEvidence(operands: operands)
+                if operands.isSome() {
+                    val selected = operands.unwrap()
+                    if selected->proofs.count() != 0U64 || selected->normalizations.count() != 0U64 {
+                        retainedCallable = <Optional.Some v=(function: callee, proofs: selected->proofs, normalizations: selected->normalizations) />
+                    }
+                }
+                val collected: Optional[MutableRef[RequirementPatternProofs]] = if argumentsResolved && self.isAuthoredProvidedDeclaration(function: callee) {
                     val admitted = try self.admittedSourceSignature(function: callee)
                     give if admitted.clauses.count() != 0U64 && admitted.proofs.count() != 0U64 {
-                        give <Optional.Some v=<MutableRef value=<RequirementPatternProofs /> /> />
+                        val initial = if operands.isSome() {
+                            val selected = operands.unwrap()
+                            give <RequirementPatternProofs clauses=selected->proofs normalizations=selected->normalizations />
+                        } else { give <RequirementPatternProofs /> }
+                        give <Optional.Some v=<MutableRef value=initial /> />
                     } else { give <Optional[MutableRef[RequirementPatternProofs]].None /> }
                 } else { give <Optional[MutableRef[RequirementPatternProofs]].None /> }
                 val evidence = match collected {
                     Optional.Some(v: val receipt) => {
                         give <Optional.Some v=<CallableSignatureEvidence.Collect assumptions=(try self.requirementPatternAssumptions(owner: self.cur.checkFn)) collected=receipt /> />
                     }
-                    Optional.None => <Optional[CallableSignatureEvidence].None />,
+                    Optional.None => retained,
                 }
-                mut val signature = try self.providedSourceSignature(function: callee, environment: environment, evidence: evidence)
+                val read = if applyArgumentContext { give <CallableSignatureRead.SourceCall /> } else { give <CallableSignatureRead.SourceResult /> }
+                mut val signature = try self.providedSourceSignature(function: callee, environment: environment, read: read, evidence: evidence)
                 match collected {
                     Optional.Some(v: val evidence) => {
                         match evidence->projectionStatus {
@@ -1506,7 +1522,7 @@ impl Comp {
                                 // These method arguments were already inferred
                                 // from operands. Keep the declaration's context
                                 // until its authored call row can report refusal.
-                                signature = try self.providedSourceSignature(function: callee, environment: environment)
+                                signature = try self.providedSourceSignature(function: callee, environment: environment, read: read, evidence: retained)
                             }
                             _ => {}
                         }
@@ -1523,7 +1539,7 @@ impl Comp {
         // The selected substitution supplies parameter context before
         // recording contextual operands such as literals and closures.
         mut val argumentIndex = 0U64
-        while argumentIndex < args.len {
+        while applyArgumentContext && argumentIndex < args.len {
             val argument = self.argAt(args: args, index: argumentIndex).expr
             val parameter = self.paramIndexForArg(params: declaration.params, args: args, argIdx: argumentIndex)
             val expected = if parameter < selectedParameters.count() {
@@ -2357,7 +2373,7 @@ impl Comp {
                         if trial.unwrap().deferred || provided {
                             val lexical = try self.withLexicalSelfBinding(f: function, environment: environment)
                             if trial.unwrap().deferred || lexical.receiverRef != 0U64 {
-                                return self.prepareCallableResultWithProofs(callee: callee, environment: lexical, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, checkResult: trial.unwrap().deferred || self.arena.typeContainsAssociatedProjection(ref: pattern))
+                                return self.prepareCallableResultWithProofs(callee: callee, environment: lexical, arguments: completed, expected: expectedTerm, owner: site.ownerFnIdx, checkResult: trial.unwrap().deferred || self.arena.typeContainsAssociatedProjection(ref: pattern), recordedIndex: recordedIndex)
                             }
                             return <Result.Ok value=<ContextualCallResultPreparation.Ready result=<ContextualCallResult publishResultSelector=provided arguments=completed result=<RetainedCallableTypes parameterTypes=[] /> /> /> />
                         }
@@ -3688,7 +3704,7 @@ impl Comp {
         return []
     }
 
-    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, signatureEvidence: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, signatureEvidence: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         match request {
             SourceRecordOrigin.Raw => { try self.requireUnprovenRawCallSite(exprId: exprId) }
             SourceRecordOrigin.CheckingRequest(session: _, root: _) => {}

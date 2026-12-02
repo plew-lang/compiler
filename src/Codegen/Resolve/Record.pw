@@ -916,7 +916,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
         try self.checkCallDeclarationKind(exprId: exprId, declaration: f)
@@ -935,7 +935,7 @@ impl Comp {
             val selected = if f.typeParams.count() != 0U64 && self.arena.typeContainsAssociatedProjection(ref: f.retTy) {
                 give try self.selectFullyInferredDirectResult(callee: callee, environment: environment, operands: operands, exprId: exprId, args: args, request: request)
             } else {
-                give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])].None />
+                give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedCallOperandEvidence])].None />
             }
             if selected.isSome() {
                 result = selected.unwrap().result
@@ -3523,7 +3523,7 @@ impl Comp {
             Optional.None => {}
         }
         val lookup = try self.resolvedFreeFunctionCall(id: exprId, nameStart: callStart, nameLen: callLen, args: args)
-        mut val projected: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        mut val projected: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />
         cfi = match lookup {
             FreeCallLookup.Selected(function: val function, operands: val operands) => {
                 projected = operands
@@ -3590,7 +3590,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordMethodArgumentContextsWithOrigin(callee: U64, receiverTerm: U64, args: ArgRange, chainHoleRef: U64, exprId: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, diagnosticCandidate: Bool = false, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordMethodArgumentContextsWithOrigin(callee: U64, receiverTerm: U64, args: ArgRange, chainHoleRef: U64, exprId: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, diagnosticCandidate: Bool = false, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val inferenceOrigin = <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=diagnosticCandidate />
         if callee < self.arena.functionCount() {
             val selectedMethod: Func = self.arena.functionAt(index: callee)
@@ -3702,7 +3702,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordParametricMethodCallWithOrigin(exprId: U64, callee: U64, receiverSource: CallTemplateReceiver, receiverTerm: U64, args: ArgRange, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordParametricMethodCallWithOrigin(exprId: U64, callee: U64, receiverSource: CallTemplateReceiver, receiverTerm: U64, args: ArgRange, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val inferenceOrigin = <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=false />
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
@@ -3811,7 +3811,7 @@ impl Comp {
             val receiverEvidence = if selectedReceiver.isSome() { give selectedReceiver.unwrap()->matchResult } else { give <Optional[InherentReceiverMatch].None /> }
             give try self.selectFullyInferredDirectResult(callee: callee, environment: signatureEnvironment, operands: operands, exprId: exprId, args: args, request: origin.request, receiverEvidence: receiverEvidence)
         } else {
-            give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])].None />
+            give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedCallOperandEvidence])].None />
         }
         mut val evidence = operands
         val result = match selected {

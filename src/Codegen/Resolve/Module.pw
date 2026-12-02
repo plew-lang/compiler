@@ -340,7 +340,7 @@ impl Comp {
         mut val firstLabel = self.arena.functionCount()
         mut val typeMatch = self.arena.functionCount()
         mut val typeMatch2 = self.arena.functionCount()
-        mut val operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        mut val operands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />
         val candidates = self.visibleFreeFunctions(nameStart: nameStart, nameLen: nameLen)
         mut val i = 0U64
         while i < candidates.count() {
@@ -521,12 +521,12 @@ impl Comp {
 
     inout fn findMethodWithOrigin(recvStart: U64, recvLen: U64, nameStart: U64, nameLen: U64, args: ArgRange, recvRef: U64 = 0U64, useOffset: U64 = 0U64, associated: Bool = false, typeMatchOnly: Bool = false, methodOrigin: MethodLookupOrigin = <MethodLookupOrigin />) -> Result[MemberCallLookup, CompileDiagnostic] {
         mut val firstLabel: U64 = self.arena.functionCount()
-        mut val typeMatchOperands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        mut val typeMatchOperands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />
         mut val typeMatch: U64 = self.arena.functionCount()
         mut val typeMatch2: U64 = self.arena.functionCount()
         mut val typeMatchEntry: U64 = self.decls.callableCount()
         mut val typeMatch2Entry: U64 = self.decls.callableCount()
-        mut val inherentMatchOperands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        mut val inherentMatchOperands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />
         mut val inherentMatch: U64 = self.arena.functionCount()
         mut val inherentMatch2: U64 = self.arena.functionCount()
         // Root-gated members remain unavailable to bare selection. Retain
@@ -914,7 +914,7 @@ impl Comp {
         mut val pass: U64 = 0U64
         while pass < 2U64 {
             mut val firstLabel: U64 = self.arena.functionCount()
-            mut val typeMatchOperands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+            mut val typeMatchOperands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />
             mut val typeMatch: U64 = self.arena.functionCount()
             mut val typeMatch2: U64 = self.arena.functionCount()
             mut val typeMatchEntry: U64 = self.decls.callableCount()
@@ -1166,7 +1166,7 @@ pub impl Comp {
 impl Comp {
     inout fn findAssocWithOrigin(recvStart: U64, recvLen: U64, nameStart: U64, nameLen: U64, args: ArgRange, recvRef: U64 = 0U64, methodOrigin: MethodLookupOrigin = <MethodLookupOrigin />) -> Result[MemberCallLookup, CompileDiagnostic] {
         mut val firstLabel: U64 = self.arena.functionCount()
-        mut val typeMatchOperands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        mut val typeMatchOperands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />
         mut val typeMatch: U64 = self.arena.functionCount()
         mut val typeMatch2: U64 = self.arena.functionCount()
         val qNameId: U64 = intern(c: inout self, start: nameStart, len: nameLen)
@@ -1406,7 +1406,7 @@ impl Comp {
         val qNameId: U64 = intern(c: inout self, start: nameStart, len: nameLen)
         val qRecvId: U64 = intern(c: inout self, start: recvStart, len: recvLen)
         mut val firstLabel: U64 = self.arena.functionCount()
-        mut val typeMatchOperands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        mut val typeMatchOperands: Optional[Ref[SelectedCallOperandEvidence]] = <Optional.None />
         mut val typeMatch: U64 = self.arena.functionCount()
         mut val typeMatch2: U64 = self.arena.functionCount()
         mut val typeMatchEntry: U64 = self.decls.callableCount()
@@ -1463,7 +1463,7 @@ impl Comp {
         }
     }
     // Only compatibility observers and immediate diagnostic checking use this.
-    fn selectedMemberOperands(selection: MemberCallLookup) -> Optional[Ref[SelectedDirectCallEvidence]] {
+    fn selectedMemberOperands(selection: MemberCallLookup) -> Optional[Ref[SelectedCallOperandEvidence]] {
         return match selection {
             MemberCallLookup.Selected(function: _, operands: val operands) => operands,
             _ => <Optional.None />,
