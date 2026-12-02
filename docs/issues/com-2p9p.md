@@ -1,7 +1,7 @@
 ---
 id: com-2p9p
 status: open
-deps: [met-u3lg]
+deps: [met-u3lg, com-ghkb]
 links: []
 created: 2026-10-13T01:29:04Z
 type: task
