@@ -1,6 +1,6 @@
 ---
 id: com-33v7
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-02T03:21:41Z
@@ -93,3 +93,36 @@ the separate StaticMethod/Provided result producer.
   inference, or add a second result authority.
 - Verify check, native AOT and JIT, the parent recursive and provided
   comparisons, formal self-host/performance and independent review.
+
+## Implementation checkpoint
+
+The direct free-call and method result producers now use the same admitted
+signature reader and selected proof payload. Source checking authenticates
+the written call and selected caller scope. The final plan replays stored
+projection evidence. The language contract for split and combined predicates
+is explicit in spec revision `7f79752`.
+
+The pre-fix formal compiler rejected the unannotated result, correct
+annotation, associated method, and conditional impl with a receiver-owned
+binder. The combined premise passed. The development candidate passes both
+premise orders, combined syntax, a `+` bound, the associated method,
+conditional impl, a symbolic result, and a projection-free control. It
+rejects the wrong expected type and missing conformance. The 25-case
+check/AOT/JIT matrix (75 mode results) also preserves nearby free/static/
+provided cases. The dependent receiver replay control passes check.
+The symbolic-argument and argument-binder controls still report “method
+signature has a foreign selected receiver” on both compilers; [com-3jtd](com-3jtd.md)
+tracks those existing failures.
+
+Independent review confirmed saved evidence through the final consumer.
+One structural requirement remains. The first result collector must receive
+and reuse the exact admitted dependent receiver's impl-clause receipts and
+normalizations. The current candidate passes only the selected substitution
+and can query an impl-owned clause again. The contextual reader already
+seeds its collector from `InherentReceiverMatch` and provides a reference
+for the proof handoff. Avoid a new receiver lookup and preserve the original
+selected proof path. Formal fixed point and performance remain pending.
+
+A separate defect was verified before method result publication. A projected
+parameter can reject during Direct method matching even if the return is
+plain I64. [com-3ll9](com-3ll9.md) holds the reproducer and repair boundary.

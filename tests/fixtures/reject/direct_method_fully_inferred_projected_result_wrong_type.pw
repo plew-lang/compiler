@@ -1,0 +1,34 @@
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+    fn item() -> Self#Output.Item
+}
+
+struct Input {}
+impl Input as Output {
+    type Item = I64
+    type Tag = Bool
+    fn item() -> I64 { return 55I64 }
+}
+
+struct Reader {}
+impl Reader {
+    fn project[V](source: V) -> V#Output.Item where V: Output[Tag=Bool] {
+        return source.item()
+    }
+}
+
+fn consume(item: I64) {
+    print(item)
+}
+
+fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val reader = <Reader />
+    val result: Bool = reader.project(source: source)
+}
+
+fn main() {
+    forward(source: <Input />)
+}

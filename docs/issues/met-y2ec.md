@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7]
+deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug
@@ -654,3 +654,10 @@ The same check failure exists on `d72fa6b4`. The bounded repair belongs to
 gap was confirmed. It does not certify normal suite completion. Use the
 final candidate after the method repair for remaining parent gates and
 completion review.
+
+A subsequent control places the projection in a Direct method parameter
+and fixes the return type to I64. The forward premise order rejects in
+candidate selection on the pre-fix compiler and with the com-33v7 result
+repair. [com-3ll9](com-3ll9.md) is required alongside the remaining result
+evidence work in com-33v7. No aggregate completion assessment is claimed
+for the development candidate.

@@ -1,0 +1,89 @@
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+    fn item() -> Self#Output.Item
+}
+
+struct Input {}
+impl Input as Output {
+    type Item = I64
+    type Tag = Bool
+    fn item() -> I64 { return 55I64 }
+}
+
+struct Reader {}
+impl Reader {
+    assoc fn associated[V](source: V) -> V#Output.Item where V: Output[Tag=Bool] {
+        return source.item()
+    }
+
+    fn plain() -> I64 { return 56I64 }
+
+    fn project[V](source: V) -> V#Output.Item where V: Output[Tag=Bool] {
+        return source.item()
+    }
+}
+
+struct Holder[V] {
+    val source: V
+}
+
+impl[V] Holder[V] where V: Output[Tag=Bool] {
+    fn read() -> V#Output.Item {
+        return self.source.item()
+    }
+}
+
+fn consume(item: I64) {
+    print(item)
+}
+
+fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val reader = <Reader />
+    val result = reader.project(source: source)
+    consume(item: result)
+    val holder = <Holder[V] source=source />
+    val stored = holder.read()
+    consume(item: stored)
+}
+
+fn combinedWithPlus[V](source: V) where V: Output[Tag=Bool] + Output[Item=I64] {
+    val reader = <Reader />
+    val result: I64 = reader.project(source: source)
+    consume(item: result)
+}
+
+fn reversed[V](source: V) where V: Output[Item=I64], V: Output[Tag=Bool] {
+    val reader = <Reader />
+    val result: I64 = reader.project(source: source)
+    consume(item: result)
+}
+
+fn combined[V](source: V) where V: Output[Tag=Bool, Item=I64] {
+    val reader = <Reader />
+    val result = reader.project(source: source)
+    consume(item: result)
+    consume(item: reader.plain())
+}
+
+fn associated[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val result = Reader.associated(source: source)
+    consume(item: result)
+}
+
+fn symbolic[V](source: V) -> V#Output.Item where V: Output[Tag=Bool] {
+    val reader = <Reader />
+    return reader.project(source: source)
+}
+
+fn main() {
+    val source = <Input />
+    forward(source: source)
+    combinedWithPlus(source: source)
+    reversed(source: source)
+    combined(source: source)
+    associated(source: source)
+    consume(item: symbolic(source: source))
+}

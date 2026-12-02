@@ -1,0 +1,76 @@
+---
+id: com-3ll9
+status: open
+deps: []
+links: []
+created: 2026-12-02T06:29:58Z
+type: bug
+priority: 1
+assignee: Koji Murata
+parent: met-y2ec
+tags: [frontend, generics, verification]
+---
+# Carry projected operand evidence through direct method selection
+
+
+## Contract and scope
+
+A selected direct method uses its admitted operand patterns and fixed
+receiver/impl/Self bindings. Compatible where predicates for one trait
+instance constrain the same conformance regardless of predicate order.
+Keep the exact selected parameter evidence through source ranking,
+verification, the call constraint plan, and concrete execution.
+See [Where clauses](../../../spec/spec/02-type-system/06-generics.md#where-句),
+[conformance evidence](../design/types-and-evidence.md#5-conformance-evidence)
+and [selected operations](../design/body-checking.md#5-selected-operations-and-evaluation).
+This is a sibling of [com-33v7](com-33v7.md), which owns the first result
+publication of an already selected method. [com-crlm](com-crlm.md) closed
+the free-function path. Exclude new inference rules and nested call context.
+
+## Reproduction
+
+On the formal baseline `39c6ba0b` and the com-33v7 development candidate,
+the following valid program rejects at the call with
+“no matching method for this argument list”. The result is plain I64.
+The compound case with a projected result (as in com-33v7) also rejects
+before result publication. Reversing the two where predicates or combining
+them into `V: Output[Tag=Bool, Item=I64]` passes the check for that compound
+case on both compilers.
+
+```plew
+trait Output { type Item type Tag }
+struct Input {}
+impl Input as Output { type Item = I64 type Tag = Bool }
+
+struct Reader {}
+impl Reader {
+    fn project[V](source: V, item: V#Output.Item) -> I64 where V: Output[Tag=Bool] {
+        return 55I64
+    }
+}
+
+fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val reader = <Reader />
+    val result = reader.project(source: source, item: 55I64)
+}
+
+fn main() { forward(source: <Input />) }
+```
+
+The candidate rejects even if result typing is unused. Locate where
+the Direct-method operand match stops passing the admitted projection
+and its original roots. Compare free-call projection preparation
+(`TypeRecovery.pw::matchFreeOperands`) with method preparation and ranking
+before changing code.
+
+## Completion
+
+- Show check, AOT and JIT RED/GREEN for both orders and the combined clause.
+  Use plain and projected results, correct and wrong operands, a symbolic
+  operand, and receiver-bound and method-bound type arguments.
+- Route Direct-method projected operands through the shared admitted
+  pattern and receipt machinery. Preserve receiver applicability evidence,
+  inference boundaries, Source/Raw classification and nonprojection cost.
+  Keep candidate-local proofs private until the operation is selected.
+- Verify final executable argument and result, with free/StaticMethod
+  controls, self-host/performance and independent review.

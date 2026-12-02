@@ -916,7 +916,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[Ref[SelectedFreeCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
         try self.checkCallDeclarationKind(exprId: exprId, declaration: f)
@@ -933,9 +933,9 @@ impl Comp {
         if f.typeParams.count() == 0U64 || self.fnArgsAllResolved(args: calleeArgs) {
             val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: f.typeParams) args=calleeArgs />
             val selected = if f.typeParams.count() != 0U64 && self.arena.typeContainsAssociatedProjection(ref: f.retTy) {
-                give try self.selectFullyInferredFreeResult(callee: callee, environment: environment, operands: operands, exprId: exprId, args: args, request: request)
+                give try self.selectFullyInferredDirectResult(callee: callee, environment: environment, operands: operands, exprId: exprId, args: args, request: request)
             } else {
-                give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedFreeCallEvidence])].None />
+                give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])].None />
             }
             if selected.isSome() {
                 result = selected.unwrap().result
@@ -944,7 +944,7 @@ impl Comp {
                 result = try self.selectedCallableSourceResult(callee: callee, environment: environment)
             }
         }
-        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector, request: request, operands: evidence)
+        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector, request: request, signatureEvidence: evidence)
         return <Result.Ok value=() />
     }
 }
@@ -3522,7 +3522,7 @@ impl Comp {
             Optional.None => {}
         }
         val lookup = try self.resolvedFreeFunctionCall(id: exprId, nameStart: callStart, nameLen: callLen, args: args)
-        mut val projected: Optional[Ref[SelectedFreeCallEvidence]] = <Optional.None />
+        mut val projected: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
         cfi = match lookup {
             FreeCallLookup.Selected(function: val function, operands: val operands) => {
                 projected = operands
@@ -3794,8 +3794,21 @@ impl Comp {
             }
         }
         val signatureEnvironment = <InstanceEnvironment params=finalEnvironment.params args=finalEnvironment.args receiverRef=finalEnvironment.receiverRef proof=proof />
-        val result = try self.selectedCallableSourceResult(callee: callee, environment: signatureEnvironment)
-        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: finalReceiverSource, args: args, calleeTypeArgs: self.signatureTypeArguments(f: f, environment: finalEnvironment), resultTerm: result.term, proof: proof, receiverTypeTerm: receiverTerm, resultSelector: result.selector, request: origin.request)
+        val typeArgs = self.signatureTypeArguments(f: f, environment: finalEnvironment)
+        val selected = if !f.isProvided && !f.isFactory && f.typeParams.count() != 0U64 && self.arena.typeContainsAssociatedProjection(ref: f.retTy) && self.fnArgsAllResolved(args: typeArgs) {
+            give try self.selectFullyInferredDirectResult(callee: callee, environment: signatureEnvironment, operands: <Optional.None />, exprId: exprId, args: args, request: origin.request)
+        } else {
+            give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])].None />
+        }
+        mut val evidence: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        val result = match selected {
+            Optional.Some(v: val result) => {
+                evidence = <Optional.Some v=result.evidence />
+                give result.result
+            }
+            Optional.None => try self.selectedCallableSourceResult(callee: callee, environment: signatureEnvironment),
+        }
+        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: finalReceiverSource, args: args, calleeTypeArgs: typeArgs, resultTerm: result.term, proof: proof, receiverTypeTerm: receiverTerm, resultSelector: result.selector, request: origin.request, signatureEvidence: evidence)
         return <Result.Ok value=() />
     }
 

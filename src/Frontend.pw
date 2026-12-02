@@ -180,15 +180,15 @@ impl SourceRecordingScope {
 
 // A projected signature carries the evidence for the selected substitution
 // through call construction. The clause receipts may still be partial.
-struct SelectedFreeCallEvidence {
+struct SelectedDirectCallEvidence {
     val arguments: Array[U64]
     val proofs: Array[CallClauseProof]
     val normalizations: Array[ProjectionNormalizationStep]
 }
-impl SelectedFreeCallEvidence { factory }
+impl SelectedDirectCallEvidence { factory }
 
 enum FreeFunctionSelection {
-    Selected(function: U64, operands: Optional[Ref[SelectedFreeCallEvidence]])
+    Selected(function: U64, operands: Optional[Ref[SelectedDirectCallEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     AmbiguousVisibleDeclarations
@@ -1012,7 +1012,7 @@ struct LexicalValueBinding {
 impl LexicalValueBinding { factory }
 
 enum FreeCallLookup {
-    Selected(function: U64, operands: Optional[Ref[SelectedFreeCallEvidence]])
+    Selected(function: U64, operands: Optional[Ref[SelectedDirectCallEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     CachedNonStatic

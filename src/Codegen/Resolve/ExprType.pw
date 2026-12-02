@@ -201,7 +201,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn selectFullyInferredFreeResult(callee: U64, environment: InstanceEnvironment, operands: Optional[Ref[SelectedFreeCallEvidence]], exprId: U64, args: ArgRange, request: SourceRecordOrigin) -> Result[Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedFreeCallEvidence])], CompileDiagnostic] {
+    inout fn selectFullyInferredDirectResult(callee: U64, environment: InstanceEnvironment, operands: Optional[Ref[SelectedDirectCallEvidence]], exprId: U64, args: ArgRange, request: SourceRecordOrigin) -> Result[Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])], CompileDiagnostic] {
         val root = match request {
             SourceRecordOrigin.Raw => { return <Result.Ok value=<Optional.None /> /> }
             SourceRecordOrigin.CheckingRequest(session: val session, root: val root) => {
@@ -215,6 +215,9 @@ impl Comp {
         }
         val authored = match self.arena.exprs[exprId] {
             Expr.Call(nameStart: val start, nameLen: val length, args: _) => self.isAuthoredFreeCall(exprId: exprId, start: start, length: length, args: args),
+            Expr.Method(recv: _, nameStart: val start, nameLen: val length, args: _) |
+            Expr.ExtMethod(recv: _, source: _, nameStart: val start, nameLen: val length, args: _) =>
+                self.isAuthoredMethodLookup(exprId: exprId, nameStart: start, nameLen: length, args: args),
             _ => false,
         }
         if !authored { return <Result.Ok value=<Optional.None /> /> }
@@ -232,7 +235,7 @@ impl Comp {
             RequirementPatternProjectionStatus.Ready => {
                 val types = signature.unwrap()
                 val result = <SelectedCallableSourceResult term=types.resultType occurrence=types.resultOccurrence selector=types.resultSelector />
-                val saved = <Ref value=<SelectedFreeCallEvidence arguments=environment.args proofs=collected->clauses normalizations=collected->normalizations /> />
+                val saved = <Ref value=<SelectedDirectCallEvidence arguments=environment.args proofs=collected->clauses normalizations=collected->normalizations /> />
                 return <Result.Ok value=<Optional.Some v=(result: result, evidence: saved) /> />
             }
             RequirementPatternProjectionStatus.Refused(refusal: val refusal) => <Optional.Some v=refusal />,
