@@ -1,6 +1,6 @@
 ---
 id: com-3ll9
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T06:29:58Z
@@ -139,3 +139,31 @@ whose type is established by the expected result. Source recording
 carries the selected partial binding without reading the legacy
 parameter patterns and uses the completed admitted signature to
 supply operand context.
+
+## Completion
+
+The final compiler source `6ee55e10` reached the third-generation fixed
+point with immutable inputs in `20261202T084139-self-host-a071bb`.
+Official samples were 8.781572, 8.273711 and 8.293872 s (median
+8.293872 s, below the 8.5 s ceiling). The 150 ms increase from the
+preceding formal median did not reproduce when holding inputs fixed:
+six paired measurements gave -2.222 ms with identical LLVM bytes.
+Holding the previous compiler fixed across the two source inputs gave
++0.373 ms. These measurements establish neither a compiler slowdown
+nor a source-growth effect large enough to explain the formal difference.
+
+The optimized compiler passed 19 accepted and nine rejected cases across
+check, native AOT or AOT refusal, and JIT (84 results), including exact
+output from the contextual I64 payload. Its contextual Bool contrast
+rejected in all three entry points. Both original recursive Provided
+controls passed check, JIT and emission. The native internal exercise
+confirmed Raw cannot replace the selected evidence; the executable
+exited zero with the expected marker and empty stderr.
+
+The independent final source review verified that receipt ownership and
+fixed/forwarded-substitution checks precede the new guard, normal
+argument contexts use the completed admitted signature, and the Raw,
+diagnostic candidate, Provided and factory paths retain their existing
+entry behavior. There were no additional fixes required in this scope.
+Parent integration and the separate abstract Provided failure remain
+with [met-y2ec](met-y2ec.md) and [com-k6io](com-k6io.md).
