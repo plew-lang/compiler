@@ -1763,7 +1763,7 @@ pub impl Comp {
 impl Comp {
     // A proof failure for a valid authored call can reject the source.
     // A synthetic operation or an unbound recipe still fails closed.
-    inout fn reportContextualCallRefusal(site: CallSiteKey, expression: U64, request: SourceRecordOrigin, refusal: ContextualCallRefusal, duringMethodSelection: Bool = false) -> CompileDiagnostic {
+    inout fn reportContextualCallRefusal(site: CallSiteKey, expression: U64, request: SourceRecordOrigin, refusal: ContextualCallRefusal, authoredSelection: Bool = false) -> CompileDiagnostic {
         val root = match request {
             SourceRecordOrigin.Raw => { return refusal.diagnostic }
             SourceRecordOrigin.CheckingRequest(session: val session, root: val root) => {
@@ -1784,9 +1784,9 @@ impl Comp {
             }
             give self.retainedCallProofFailureDomain(template: template, bound: refusal.bound, authored: retained.publishedFromSource)
         } else {
-            // An authored method can be rejected during its first walk, before a row exists.
+            // A written call can be rejected during its first walk, before a row exists.
             val owner = self.currentSourceOwner()
-            if !duringMethodSelection || owner.isNone() || !self.sourceFacts.isActive(owner: owner.unwrap()) || !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: owner.unwrap()), prepared: root) || !self.hasAuthoredMethodExpression(exprId: expression) || !self.validCallProofBound(bound: refusal.bound) {
+            if !authoredSelection || owner.isNone() || !self.sourceFacts.isActive(owner: owner.unwrap()) || !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: owner.unwrap()), prepared: root) || !self.validCallProofBound(bound: refusal.bound) {
                 return refusal.diagnostic
             }
             give self.authoredCallProofFailureDomain(site: site, expression: expression)

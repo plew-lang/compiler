@@ -6,7 +6,15 @@ trait Output {
     fn item() -> Self#Output.Item
 }
 
+trait TagSource {
+    type Tag
+}
+
 struct Input {}
+impl Input as TagSource {
+    type Tag = Bool
+}
+
 impl Input as Output {
     type Item = I64
     type Tag = Bool
@@ -28,28 +36,36 @@ fn readWithTag[V](source: V, tag: V#Output.Tag) -> V#Output.Item where V: Output
     return source.item()
 }
 
+fn readWithSeparateTag[V](source: V, tag: V#TagSource.Tag) -> V#Output.Item where V: TagSource[Tag=Bool], V: Output[Tag=Bool] {
+    return source.item()
+}
+
 fn consume(item: I64) {
     print(item)
 }
 
-fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+fn forward[V](source: V) where V: Output[Tag=Bool], V: TagSource[Tag=Bool], V: Output[Item=I64] {
     val same = choose(source: source, item: 54I64)
     consume(item: same)
     val plain = read(source: source)
     consume(item: plain)
     val distinct = readWithTag(source: source, tag: true)
     consume(item: distinct)
+    val separate = readWithSeparateTag(source: source, tag: true)
+    consume(item: separate)
     val annotated: I64 = read(source: source)
     consume(item: annotated)
 }
 
-fn reversed[V](source: V) where V: Output[Item=I64], V: Output[Tag=Bool] {
+fn reversed[V](source: V) where V: Output[Item=I64], V: TagSource[Tag=Bool], V: Output[Tag=Bool] {
     val same = choose(source: source, item: 54I64)
     consume(item: same)
     val plain = read(source: source)
     consume(item: plain)
     val distinct = readWithTag(source: source, tag: true)
     consume(item: distinct)
+    val separate = readWithSeparateTag(source: source, tag: true)
+    consume(item: separate)
 }
 
 fn symbolic[V](source: V) where V: Output[Tag=Bool] {

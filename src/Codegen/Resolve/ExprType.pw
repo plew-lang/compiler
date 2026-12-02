@@ -201,7 +201,23 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn selectFullyInferredFreeResult(callee: U64, environment: InstanceEnvironment, operands: Optional[Ref[SelectedFreeCallEvidence]]) -> Result[Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedFreeCallEvidence])], CompileDiagnostic] {
+    inout fn selectFullyInferredFreeResult(callee: U64, environment: InstanceEnvironment, operands: Optional[Ref[SelectedFreeCallEvidence]], exprId: U64, args: ArgRange, request: SourceRecordOrigin) -> Result[Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedFreeCallEvidence])], CompileDiagnostic] {
+        val root = match request {
+            SourceRecordOrigin.Raw => { return <Result.Ok value=<Optional.None /> /> }
+            SourceRecordOrigin.CheckingRequest(session: val session, root: val root) => {
+                if session != self.sourceFactSession() { return <Result.Ok value=<Optional.None /> /> }
+                give root
+            }
+        }
+        val owner = self.currentSourceOwner()
+        if owner.isNone() || !self.sourceFacts.isActive(owner: owner.unwrap()) || !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: owner.unwrap()), prepared: root) {
+            return <Result.Ok value=<Optional.None /> />
+        }
+        val authored = match self.arena.exprs[exprId] {
+            Expr.Call(nameStart: val start, nameLen: val length, args: _) => self.isAuthoredFreeCall(exprId: exprId, start: start, length: length, args: args),
+            _ => false,
+        }
+        if !authored { return <Result.Ok value=<Optional.None /> /> }
         val collected = if operands.isSome() {
             val saved = operands.unwrap()
             give <MutableRef value=<RequirementPatternProofs clauses=saved->proofs normalizations=saved->normalizations /> />
@@ -211,18 +227,23 @@ impl Comp {
         val assumptions = try self.requirementPatternAssumptions(owner: self.cur.checkFn)
         val evidence = <CallableSignatureEvidence.Collect assumptions=assumptions collected=collected />
         val signature = try self.readRetainedCallableTypes(function: callee, environment: environment, read: <CallableSignatureRead.SourceResult />, evidence: <Optional.Some v=evidence />)
-        if signature.isSome() {
-            match collected->projectionStatus {
-                RequirementPatternProjectionStatus.Ready => {
-                    val types = signature.unwrap()
-                    val result = <SelectedCallableSourceResult term=types.resultType occurrence=types.resultOccurrence selector=types.resultSelector />
-                    val saved = <Ref value=<SelectedFreeCallEvidence arguments=environment.args proofs=collected->clauses normalizations=collected->normalizations /> />
-                    return <Result.Ok value=<Optional.Some v=(result: result, evidence: saved) /> />
-                }
-                _ => {}
+        if signature.isNone() { return <Result.Ok value=<Optional.None /> /> }
+        val refusal = match collected->projectionStatus {
+            RequirementPatternProjectionStatus.Ready => {
+                val types = signature.unwrap()
+                val result = <SelectedCallableSourceResult term=types.resultType occurrence=types.resultOccurrence selector=types.resultSelector />
+                val saved = <Ref value=<SelectedFreeCallEvidence arguments=environment.args proofs=collected->clauses normalizations=collected->normalizations /> />
+                return <Result.Ok value=<Optional.Some v=(result: result, evidence: saved) /> />
             }
+            RequirementPatternProjectionStatus.Refused(refusal: val refusal) => <Optional.Some v=refusal />,
+            RequirementPatternProjectionStatus.Missing => try self.completeCallableProposalConstraints(callee: callee, environment: environment, assumptions: assumptions, collected: collected),
+            RequirementPatternProjectionStatus.Deferred => <Optional.None />,
         }
-        return <Result.Ok value=<Optional.None /> />
+        if refusal.isSome() {
+            val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId)
+            return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, request: request, refusal: refusal.unwrap(), authoredSelection: true) />
+        }
+        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "selected result projection has no callable proof", failureDomain: <FailureDomain.Internal />) />
     }
 
     inout fn selectedCallableSourceResult(callee: U64, environment: InstanceEnvironment) -> Result[SelectedCallableSourceResult, CompileDiagnostic] {

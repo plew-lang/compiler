@@ -1,0 +1,14 @@
+trait Produced {
+    type Item
+    type Tag
+    fn get() -> Self#Produced.Item
+}
+
+struct Unrelated {}
+fn project[V](source: V) -> V#Produced.Item where V: Produced {
+    return source.get()
+}
+
+fn main() {
+    val value = project(source: <Unrelated />)
+}

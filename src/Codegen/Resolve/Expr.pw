@@ -1457,7 +1457,7 @@ impl Comp {
                                     }
                                     ContextualCallResultPreparation.Refused(refusal: val refusal) => {
                                         val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId)
-                                        return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, request: origin.request, refusal: refusal, duringMethodSelection: true) />
+                                        return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, request: origin.request, refusal: refusal, authoredSelection: self.hasAuthoredMethodExpression(exprId: exprId)) />
                                     }
                                     ContextualCallResultPreparation.Incompatible => {}
                                 }

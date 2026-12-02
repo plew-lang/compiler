@@ -933,10 +933,7 @@ impl Comp {
         if f.typeParams.count() == 0U64 || self.fnArgsAllResolved(args: calleeArgs) {
             val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: f.typeParams) args=calleeArgs />
             val selected = if f.typeParams.count() != 0U64 && self.arena.typeContainsAssociatedProjection(ref: f.retTy) {
-                give match request {
-                    SourceRecordOrigin.CheckingRequest(session: _, root: _) => try self.selectFullyInferredFreeResult(callee: callee, environment: environment, operands: operands),
-                    SourceRecordOrigin.Raw => <Optional.None />,
-                }
+                give try self.selectFullyInferredFreeResult(callee: callee, environment: environment, operands: operands, exprId: exprId, args: args, request: request)
             } else {
                 give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedFreeCallEvidence])].None />
             }
