@@ -1,7 +1,7 @@
 ---
 id: com-hqnc
-status: open
-deps: []
+status: in_progress
+deps: [com-xnbi]
 links: []
 created: 2026-12-02T10:21:24Z
 type: bug
@@ -75,3 +75,13 @@ fn main() {
   and left-to-right runtime argument evaluation. Carry evidence and types
   into verification, Mid and execution. Run performance and independent
   completion checks.
+
+## Checkpoint
+
+The late completion path reaches operands from the selected signature. The
+development candidate passed 104 focused check/AOT/JIT outcomes, the lazy
+unchecked-body control, and 24 native profiles. Independent review found
+a missing lexical-scope handoff for deferred closures in value blocks.
+Execution confirmed the wrong capture in JIT and native. The evidence,
+controls, and prerequisite are recorded in [com-xnbi](com-xnbi.md). Formal
+performance and completion review are pending.

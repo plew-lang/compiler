@@ -1789,7 +1789,7 @@ pub impl Comp {
     // After result-context completion, supply unresolved children with the
     // exact selected parameter terms while Record still owns their scope.
     inout fn recordSelectedCallArgumentContexts(exprId: U64, args: ArgRange, chainHoleRef: U64) -> Result[(), CompileDiagnostic] {
-        return self.recordSelectedCallArgumentContextsWithOrigin(exprId: exprId, args: args, chainHoleRef: chainHoleRef, origin: <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=<SourceExpectedContext.None /> />, expectedOrigin: <SourceExpectedContext.None />)
+        return self.recordSelectedCallArgumentContextsWithOrigin(exprId: exprId, args: args, origin: <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=<SourceExpectedContext.None /> />, expectedOrigin: <SourceExpectedContext.None />)
     }
 
     // Call selection can finish early without bypassing the common expression
@@ -3457,7 +3457,7 @@ impl Comp {
         }
         match self.arena.exprs[exprId] {
             Expr.Call(nameStart: _, nameLen: _, args: val arguments) | Expr.Method(recv: _, nameStart: _, nameLen: _, args: val arguments) | Expr.ExtMethod(recv: _, source: _, nameStart: _, nameLen: _, args: val arguments) => {
-                try self.recordSelectedCallArgumentContextsWithOrigin(exprId: exprId, args: arguments, chainHoleRef: chainHoleRef, origin: origin, expectedOrigin: contextOrigin)
+                try self.recordSelectedCallArgumentContextsWithOrigin(exprId: exprId, args: arguments, origin: origin, expectedOrigin: contextOrigin)
             }
             _ => {}
         }
@@ -3825,7 +3825,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordSelectedCallArgumentContextsWithOrigin(exprId: U64, args: ArgRange, chainHoleRef: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
+    inout fn recordSelectedCallArgumentContextsWithOrigin(exprId: U64, args: ArgRange, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
         // Most calls already have complete operands. Avoid creating an
         // environment or copying a signature unless context is still needed.
         mut val index = 0U64

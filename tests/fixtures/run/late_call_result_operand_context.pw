@@ -1,0 +1,75 @@
+use @Std/Io only { print }
+
+struct Carrier[Value] {
+    val value: Value
+}
+
+fn delayed[Value](payload: Value) -> Carrier[Value] {
+    return <Carrier[Value] value=payload />
+}
+
+struct Reader {}
+
+impl Reader {
+    fn delayed[Value](payload: Value) -> Carrier[Value] {
+        return <Carrier[Value] value=payload />
+    }
+}
+
+trait Output {
+    type Item
+}
+
+struct Input {}
+
+impl Input as Output {
+    type Item = I64
+}
+
+trait Projector {}
+
+impl Projector {
+    fn delayed[Value,Source](payload: Value, source: Source, item: Source#Output.Item) -> Carrier[Value] where Source: Output {
+        return <Carrier[Value] value=payload />
+    }
+}
+
+impl Reader as Projector {}
+
+fn consume(value: Carrier[Array[I64]]) {
+    print(value.value.count())
+}
+
+fn invoke(value: Carrier[fn() -> I64]) {
+    val callback = value.value
+    print(callback())
+}
+
+fn next() -> I64 {
+    print(1I64)
+    return 11I64
+}
+
+fn other() -> I64 {
+    print(2I64)
+    return 22I64
+}
+
+fn pack[Value](left: I64, payload: Value, right: I64) -> Carrier[Value] {
+    return <Carrier[Value] value=payload />
+}
+
+fn project[Receiver,Source](reader: Receiver, source: Source) where Receiver: Projector, Source: Output[Item=I64] {
+    consume(value: reader.delayed(payload: [], source: source, item: 53I64))
+    invoke(value: reader.delayed(payload: fn() { return 59 }, source: source, item: 53I64))
+}
+
+fn main() {
+    val reference: Carrier[Array[I64]] = delayed(payload: [])
+    consume(value: reference)
+    consume(value: delayed(payload: []))
+    consume(value: delayed(payload: [41I64]))
+    consume(value: <Reader />.delayed(payload: []))
+    project(reader: <Reader />, source: <Input />)
+    consume(value: pack(left: next(), payload: [], right: other()))
+}

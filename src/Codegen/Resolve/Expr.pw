@@ -2019,22 +2019,23 @@ pub impl Comp {
     }
 
     inout fn recordCallTemplateExpectedResult(exprId: U64, expectedTerm: U64) -> Result[(), CompileDiagnostic] {
-        return self.recordExpectedCallResult(exprId: exprId, expectedTerm: expectedTerm, authored: false)
+        try self.recordExpectedCallResult(exprId: exprId, expectedTerm: expectedTerm, authored: false)
+        return <Result.Ok value=() />
     }
 }
 
 impl Comp {
-    inout fn recordExpectedCallResult(exprId: U64, expectedTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[(), CompileDiagnostic] {
+    inout fn recordExpectedCallResult(exprId: U64, expectedTerm: U64, authored: Bool, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[Bool, CompileDiagnostic] {
         // Atomic values cannot select a call. Their contextual typing belongs
         // to SemanticExprType; publishing a Pending call here invents a call
         // obligation for a literal or a local read. Compound and synthetic
         // forms remain conservative until their actual selection is recorded.
         if exprId < self.arena.exprs.count() && self.syntheticCallSiteIndex(exprId: exprId) == self.decls.syntheticCallSites.count() {
             match self.arena.exprs[exprId] {
-                Expr.Int(value: _, offset: _, isBool: _, tyStart: _, tyLen: _, isNeg: _) => { return <Result.Ok value=() /> }
-                Expr.Float(start: _, len: _, tyStart: _, tyLen: _) => { return <Result.Ok value=() /> }
-                Expr.Str(start: _, len: _) => { return <Result.Ok value=() /> }
-                Expr.Ident(start: _, len: _) => { return <Result.Ok value=() /> }
+                Expr.Int(value: _, offset: _, isBool: _, tyStart: _, tyLen: _, isNeg: _) => { return <Result.Ok value=false /> }
+                Expr.Float(start: _, len: _, tyStart: _, tyLen: _) => { return <Result.Ok value=false /> }
+                Expr.Str(start: _, len: _) => { return <Result.Ok value=false /> }
+                Expr.Ident(start: _, len: _) => { return <Result.Ok value=false /> }
                 _ => {}
             }
         }
@@ -2049,14 +2050,15 @@ impl Comp {
                 give <CallTemplateKind.Pending />
             } else { give <CallTemplateKind.ExpectedValue /> }
             self.appendRecordedCallTemplate(template: <CallTemplate siteKey=siteKey kind=kind expectedResultTerm=expectedTerm />, expression: exprId, authored: authored)
-            return <Result.Ok value=() />
+            return <Result.Ok value=false />
         }
         val prior: CallTemplate = self.callTemplateAt(index: index)
-        val kind = (try self.completeRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm, recordedIndex: <Optional.Some v=index />))
+        val completion = try self.tryCompleteRecordedCallResult(exprId: exprId, site: prior.siteKey, request: request, kind: prior.kind, expectedTerm: expectedTerm, receiverTerm: prior.receiverTypeTerm, recordedIndex: <Optional.Some v=index />)
+        val kind = completion.unwrapOr(fallback: prior.kind)
         val receiverTerm = self.completeCallTemplateReceiver(kind: kind, receiverTerm: prior.receiverTypeTerm)
         self.writeRecordedCallTemplate(index: index, template: <CallTemplate resultTypeRecipe=prior.resultTypeRecipe siteKey=prior.siteKey kind=kind expectedResultTerm=expectedTerm receiverTypeTerm=receiverTerm />, authored: authored)
         self.recordGlobalCallTemplateOwner(templateIndex: index)
-        return <Result.Ok value=() />
+        return <Result.Ok value=completion.isSome() />
     }
 
 }
@@ -2404,12 +2406,17 @@ impl Comp {
     // Complete the selected declaration in its retained operand context.
     // Only the source recorder can authorize classification of a refusal.
     inout fn completeRecordedCallResult(exprId: U64, site: CallSiteKey, request: SourceRecordOrigin, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64, recordedIndex: Optional[U64] = <Optional.None />) -> Result[CallTemplateKind, CompileDiagnostic] {
+        val completion = try self.tryCompleteRecordedCallResult(exprId: exprId, site: site, request: request, kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, recordedIndex: recordedIndex)
+        return <Result.Ok value=completion.unwrapOr(fallback: kind) />
+    }
+
+    inout fn tryCompleteRecordedCallResult(exprId: U64, site: CallSiteKey, request: SourceRecordOrigin, kind: CallTemplateKind, expectedTerm: U64, receiverTerm: U64, recordedIndex: Optional[U64] = <Optional.None />) -> Result[Optional[CallTemplateKind], CompileDiagnostic] {
         val completed = match (try self.prepareCallTemplateResult(kind: kind, expectedTerm: expectedTerm, receiverTerm: receiverTerm, site: site, offset: self.exprOffset(id: exprId), recordedIndex: recordedIndex)) {
             ContextualCallResultPreparation.Ready(result: val completed) => completed,
             ContextualCallResultPreparation.Refused(refusal: val refusal) => {
                 return <Result.Err error=self.reportContextualCallRefusal(site: site, expression: exprId, request: request, refusal: refusal) />
             }
-            ContextualCallResultPreparation.Incompatible => { return <Result.Ok value=kind /> }
+            ContextualCallResultPreparation.Incompatible => { return <Result.Ok value=<Optional.None /> /> }
         }
         if recordedIndex.isSome() && completed.callableProofs.count() != 0U64 {
             val callee = self.selectedCallableDeclaration(kind: kind)
@@ -2436,9 +2443,9 @@ impl Comp {
         val arguments = self.publishCallTemplateTypeArgs(args: completed.arguments)
         return match kind {
             CallTemplateKind.Direct(callee: val callee, receiver: val receiver, args: val args, calleeTypeArgs: _, proofId: val proofId) =>
-                <Result.Ok value=<CallTemplateKind.Direct callee=callee receiver=receiver args=args calleeTypeArgs=arguments proofId=proofId /> />,
+                <Result.Ok value=<Optional.Some v=<CallTemplateKind.Direct callee=callee receiver=receiver args=args calleeTypeArgs=arguments proofId=proofId /> /> />,
             CallTemplateKind.StaticMethod(receiver: val receiver, args: val args, resolution: val resolution, methodTypeArgs: _, resultTerm: _) =>
-                <Result.Ok value=<CallTemplateKind.StaticMethod receiver=receiver args=args resolution=resolution methodTypeArgs=arguments resultTerm=result.resultType /> />,
+                <Result.Ok value=<Optional.Some v=<CallTemplateKind.StaticMethod receiver=receiver args=args resolution=resolution methodTypeArgs=arguments resultTerm=result.resultType /> /> />,
             _ => <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: result completion has no selected operation") />,
         }
     }
@@ -3006,7 +3013,17 @@ impl Comp {
         if normalizedContext == 0U64 || normalizedContext >= self.arena.typeCount() { return <Result.Ok value=() /> }
         if recordMissing && self.expressionNeedsTypeContext(exprId: exprId) { try self.recordExprWithOrigin(exprId: exprId, expectedTerm: normalizedContext, origin: origin, expectedOrigin: contextOrigin.projected(term: normalizedContext)) }
         val prior: SemanticExprType = self.constructionExpression(exprId: exprId)
-        try self.recordExpectedCallResult(exprId: exprId, expectedTerm: normalizedContext, authored: true, request: origin.request)
+        val completedCall = try self.recordExpectedCallResult(exprId: exprId, expectedTerm: normalizedContext, authored: true, request: origin.request)
+        if recordMissing && completedCall {
+            match self.arena.exprs[exprId] {
+                Expr.Call(nameStart: _, nameLen: _, args: val arguments) |
+                Expr.Method(recv: _, nameStart: _, nameLen: _, args: val arguments) |
+                Expr.ExtMethod(recv: _, source: _, nameStart: _, nameLen: _, args: val arguments) => {
+                    try self.recordSelectedCallArgumentContextsWithOrigin(exprId: exprId, args: arguments, origin: origin, expectedOrigin: contextOrigin)
+                }
+                _ => {}
+            }
+        }
         // Array construction is a bidirectional value form: at its explicit
         // expected-result boundary the Array[E] term is the semantic result,
         // not merely a hint for an empty literal. Record also refreshes its

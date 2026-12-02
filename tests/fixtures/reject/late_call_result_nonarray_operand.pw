@@ -1,0 +1,15 @@
+use @Std/Io only { print }
+
+struct Carrier[Value] { val value: Value }
+
+fn delayed[Value](payload: Value) -> Carrier[Value] {
+    return <Carrier[Value] value=payload />
+}
+
+fn consume(value: Carrier[Bool]) {
+    print(value.value)
+}
+
+fn main() {
+    consume(value: delayed(payload: []))
+}
