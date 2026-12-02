@@ -1193,17 +1193,17 @@ impl Comp {
                         }
                         SignatureRecipeContext.Requirement(signature: val interface) => {
                             memo[recipe] = <AuthoredRecipeRead term=0U64 reading=true views=[] normalizations=[] />
-                            val output = try self.readRequirementProjectionOutput(proof: proof, interface: interface, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, projectionWitness: inout projectionWitness)
+                            val output = try self.readRequirementProjectionOutput(proof: proof, interface: interface, projected: projected, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, projectionWitness: inout projectionWitness, normalizations: proofEquations)
                             if output != 0U64 { term = output }
                         }
                         SignatureRecipeContext.RequirementPattern(signature: val interface, assumptions: val assumptions, evidence: val evidence, arguments: val methodArguments) => {
                             memo[recipe] = <AuthoredRecipeRead term=0U64 reading=true views=[] normalizations=[] />
-                            val output = try self.readRequirementProjectionOutput(proof: proof, interface: interface, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, projectionWitness: inout projectionWitness, patternProofs: <Optional.Some v=(assumptions: assumptions, evidence: evidence, arguments: methodArguments) />)
+                            val output = try self.readRequirementProjectionOutput(proof: proof, interface: interface, projected: projected, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, projectionWitness: inout projectionWitness, normalizations: proofEquations, patternProofs: <Optional.Some v=(assumptions: assumptions, evidence: evidence, arguments: methodArguments) />)
                             if output != 0U64 { term = output }
                         }
                         SignatureRecipeContext.RequirementSelected(signature: val interface, proofs: val receipts) => {
                             memo[recipe] = <AuthoredRecipeRead term=0U64 reading=true views=[] normalizations=[] />
-                            val output = try self.readRequirementProjectionOutput(proof: proof, interface: interface, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, projectionWitness: inout projectionWitness, selectedProofs: receipts)
+                            val output = try self.readRequirementProjectionOutput(proof: proof, interface: interface, projected: projected, receiver: receiver, selector: selector, arguments: arguments, member: original.assocNameId, environment: environment, offset: occurrence.site, memo: inout memo, projectionWitness: inout projectionWitness, normalizations: proofEquations, selectedProofs: receipts)
                             if output != 0U64 { term = output }
                         }
                         SignatureRecipeContext.SourceSelection(owner: val function, evidence: val evidence) => {
@@ -1257,6 +1257,9 @@ impl Comp {
                         val equation = <ProjectionNormalizationStep source=projected proof=witness output=output />
                         try self.appendRetainedProjectionEquation(step: equation, normalizations: inout normalizations)
                         match context {
+                            SignatureRecipeContext.RequirementPattern(signature: _, assumptions: _, evidence: val evidence, arguments: _) => {
+                                try self.appendRetainedProjectionEquation(step: equation, normalizations: inout evidence->normalizations)
+                            }
                             SignatureRecipeContext.SourceSelection(owner: _, evidence: val evidence) => {
                                 if evidence.isSome() {
                                     match evidence.unwrap() {
@@ -2155,7 +2158,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn staticRequirementSignatureContext(resolution: StaticMemberResolution) -> Result[Optional[RequirementSignatureRead], CompileDiagnostic] {
+    inout fn staticRequirementSignatureContext(resolution: StaticMemberResolution, receiverEquations: Array[ProjectionNormalizationStep] = []) -> Result[Optional[RequirementSignatureRead], CompileDiagnostic] {
         match resolution {
             StaticMemberResolution.Requirement(proof: val proof, traitIdx: val traitIndex, reqIdx: val slot) => {
                 if traitIndex >= self.decls.traitCount() || slot >= self.decls.traitAt(index: traitIndex).reqs.count() { return <Result.Ok value=<Optional.None /> /> }
@@ -2163,10 +2166,19 @@ impl Comp {
                 if bound.subject == 0U64 { return <Result.Ok value=<Optional.None /> /> }
                 try self.requireStaticSignatureProof(proof: proof, offset: bound.offset)
                 val scope = try self.requireAdmittedRawRequirement(traitIndex: traitIndex, slot: slot, offset: bound.offset)
-                return <Result.Ok value=<Optional.Some v=<RequirementSignatureRead scope=scope bound=bound evidence=<RequirementSelfEvidence.Static proof=proof /> /> /> />
+                return <Result.Ok value=<Optional.Some v=<RequirementSignatureRead scope=scope bound=bound evidence=<RequirementSelfEvidence.Static proof=proof /> receiverEquations=receiverEquations /> /> />
             }
             _ => { return <Result.Ok value=<Optional.None /> /> }
         }
+    }
+
+    inout fn recordedRequirementSignatureContext(resolution: StaticMemberResolution, site: CallSiteKey) -> Result[Optional[RequirementSignatureRead], CompileDiagnostic] {
+        val context = try self.staticRequirementSignatureContext(resolution: resolution)
+        if context.isNone() { return <Result.Ok value=context /> }
+        val signature = context.unwrap()
+        val equations = try self.selectedRequirementCallEquations(site: site, scope: signature.scope)
+        if equations.count() == 0U64 { return <Result.Ok value=context /> }
+        return <Result.Ok value=<Optional.Some v=<RequirementSignatureRead scope=signature.scope bound=signature.bound evidence=signature.evidence proofRead=signature.proofRead receiverEquations=equations /> /> />
     }
 
     // Traverse the original admitted recipe for inference. Only a source
@@ -2296,7 +2308,7 @@ impl Comp {
 
     fn requirementCallPatternBoundaries(signature: RequirementSignatureRead, assumptions: Array[DeclarationBoundRef], fixed: Dictionary[U64, U64], pending: Dictionary[U64, U64], parameterRecipes: Array[U64] = [], resultRecipe: U64 = 0U64, proofs: Array[CallClauseProof] = []) -> CallPatternBoundaries {
         if pending.count() == 0U64 { return <CallPatternBoundaries fixed=fixed fixedByRecipe=true parameterRecipes=parameterRecipes resultRecipe=resultRecipe /> }
-        val recipes = <PendingCallProjections source=<CallPatternProjectionSource.Requirement signature=signature /> assumptions=assumptions recipes=pending evidence=<MutableRef value=<RequirementPatternProofs clauses=proofs /> /> />
+        val recipes = <PendingCallProjections source=<CallPatternProjectionSource.Requirement signature=signature /> assumptions=assumptions recipes=pending evidence=<MutableRef value=<RequirementPatternProofs clauses=proofs normalizations=signature.receiverEquations /> /> />
         return <CallPatternBoundaries fixed=fixed pending=<Optional.Some v=recipes /> fixedByRecipe=true parameterRecipes=parameterRecipes resultRecipe=resultRecipe />
     }
 
@@ -2314,34 +2326,33 @@ impl Comp {
 
     inout fn requirementParameterPatterns(signature: RequirementSignatureRead, values: Array[U64], assumptions: Array[DeclarationBoundRef] = []) -> Result[(types: Array[U64], boundaries: Optional[CallPatternBoundaries]), CompileDiagnostic] {
         val admitted = self.authoredRequirementViews[signature.scope]
-        if admitted.declaration.typeParams.count() != 0U64 {
-            try self.checkRequirementMethodArgumentCount(signature: signature, count: values.count())
-            mut val needsRecipes = self.requirementPatternHasOpenInput(bound: signature.bound, methodArguments: values)
-            if !needsRecipes && admitted.proofs.count() != 0U64 {
-                for index in 0U64..<admitted.declaration.params.count() {
-                    val parameter = self.funcParamAt(params: admitted.declaration.params, index: index)
-                    if self.arena.typeContainsAssociatedProjection(ref: parameter.ty) {
-                        needsRecipes = true
-                        break
-                    }
+        val generic = admitted.declaration.typeParams.count() != 0U64
+        if generic { try self.checkRequirementMethodArgumentCount(signature: signature, count: values.count()) }
+        mut val needsRecipes = generic && self.requirementPatternHasOpenInput(bound: signature.bound, methodArguments: values)
+        if !needsRecipes && admitted.proofs.count() != 0U64 && (generic || assumptions.count() != 0U64) {
+            for index in 0U64..<admitted.declaration.params.count() {
+                val parameter = self.funcParamAt(params: admitted.declaration.params, index: index)
+                if self.arena.typeContainsAssociatedProjection(ref: parameter.ty) {
+                    needsRecipes = true
+                    break
                 }
             }
-            if needsRecipes {
-                val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: values)
-                mut val patterns: Array[U64] = []
-                mut val recipes: Array[U64] = []
-                mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
-                mut val boundaries: Dictionary[U64, U64] = [:]
-                mut val pending: Dictionary[U64, U64] = [:]
-                for index in 0U64..<admitted.declaration.params.count() {
-                    val parameter = self.funcParamAt(params: admitted.declaration.params, index: index)
-                    val occurrence = try self.signatureOccurrence(id: parameter.authoredTypeUse)
-                    try self.retainRequirementPatternBoundaries(recipe: occurrence.recipe, signature: signature, environment: environment, arguments: values, memo: inout memo, boundaries: inout boundaries, pending: inout pending)
-                    patterns.append(occurrence.term)
-                    recipes.append(occurrence.recipe)
-                }
-                if boundaries.count() != 0U64 || pending.count() != 0U64 { return <Result.Ok value=(types: patterns, boundaries: <Optional.Some v=self.requirementCallPatternBoundaries(signature: signature, assumptions: assumptions, fixed: boundaries, pending: pending, parameterRecipes: recipes) />) /> }
+        }
+        if needsRecipes {
+            val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: values)
+            mut val patterns: Array[U64] = []
+            mut val recipes: Array[U64] = []
+            mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
+            mut val boundaries: Dictionary[U64, U64] = [:]
+            mut val pending: Dictionary[U64, U64] = [:]
+            for index in 0U64..<admitted.declaration.params.count() {
+                val parameter = self.funcParamAt(params: admitted.declaration.params, index: index)
+                val occurrence = try self.signatureOccurrence(id: parameter.authoredTypeUse)
+                try self.retainRequirementPatternBoundaries(recipe: occurrence.recipe, signature: signature, environment: environment, arguments: values, memo: inout memo, boundaries: inout boundaries, pending: inout pending)
+                patterns.append(occurrence.term)
+                recipes.append(occurrence.recipe)
             }
+            if boundaries.count() != 0U64 || pending.count() != 0U64 { return <Result.Ok value=(types: patterns, boundaries: <Optional.Some v=self.requirementCallPatternBoundaries(signature: signature, assumptions: assumptions, fixed: boundaries, pending: pending, parameterRecipes: recipes) />) /> }
         }
         return <Result.Ok value=(types: (try self.requirementParameterTypes(signature: signature)), boundaries: <Optional.None />) />
     }
@@ -2377,17 +2388,17 @@ impl Comp {
         if admitted.source.result != 0U64 {
             val occurrence = try self.signatureOccurrence(id: admitted.source.result)
             if self.arena.typeContainsAssociatedProjection(ref: occurrence.term) {
-                val evidence = <MutableRef value=<RequirementPatternProofs clauses=selectedProofs /> />
+                val evidence = <MutableRef value=<RequirementPatternProofs clauses=selectedProofs normalizations=signature.receiverEquations /> />
                 val assumptions = try self.requirementPatternAssumptions(owner: owner)
                 return match (try self.readPendingRequirementProjection(signature: signature, recipe: occurrence.recipe, arguments: arguments, assumptions: assumptions, evidence: evidence)) {
-                    RequirementPatternProjectionRead.Resolved(term: val term, normalizations: val normalizations) => <Result.Ok value=(term: term, proofs: evidence->clauses, normalizations: normalizations) />,
-                    RequirementPatternProjectionRead.Deferred | RequirementPatternProjectionRead.Missing => <Result.Ok value=(term: 0U64, proofs: selectedProofs, normalizations: []) />,
+                    RequirementPatternProjectionRead.Resolved(term: val term, normalizations: _) => <Result.Ok value=(term: term, proofs: evidence->clauses, normalizations: evidence->normalizations) />,
+                    RequirementPatternProjectionRead.Deferred | RequirementPatternProjectionRead.Missing => <Result.Ok value=(term: 0U64, proofs: selectedProofs, normalizations: signature.receiverEquations) />,
                 }
             }
         }
         mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
         val term = try self.readStaticRequirementResultInEnvironment(signature: signature, environment: environment, memo: inout memo, selectedProofs: selectedProofs)
-        return <Result.Ok value=(term: term, proofs: selectedProofs, normalizations: []) />
+        return <Result.Ok value=(term: term, proofs: selectedProofs, normalizations: signature.receiverEquations) />
     }
 
     inout fn readStaticRequirementResultInEnvironment(signature: RequirementSignatureRead, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead], selectedProofs: Array[CallClauseProof] = []) -> Result[U64, CompileDiagnostic] {
@@ -2435,7 +2446,7 @@ impl Comp {
                     val declaration = self.arena.functionAt(index: owner)
                     val traitIndex = self.decls.traitIndexByOffset(offset: declaration.recvStart)
                     val root = try self.staticProofBound(proof: environment.proof, traitIdx: traitIndex)
-                    return self.readSignatureSelfProjection(root: root, evidence: <RequirementSelfEvidence.Static proof=environment.proof />, steps: premise.steps, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
+                    return self.readCallReceiverProjection(root: root, authority: <RequirementSelfEvidence.Static proof=environment.proof />, steps: premise.steps, projected: projected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset, evidence: evidence, normalizations: normalizations, projectionWitness: inout projectionWitness)
                 }
                 DeclarationBoundRef.AssociatedType(index: val index) => {
                     val associated = try self.signatureAssociatedEvidence(index: index, offset: offset)
@@ -2638,6 +2649,35 @@ impl Comp {
             return self.readSelectedSignatureProjection(bound: actual, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
         }
         return self.readSelectedSignatureProjection(bound: bound, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
+    }
+
+    // Receiver admission and a particular associated output can be supported
+    // by different compatible premises for the same exact source path.
+    inout fn readCallReceiverProjection(root: TraitBound, authority: RequirementSelfEvidence, steps: Array[SupertraitRef], projected: U64, receiver: U64, selector: ResolvedViewSource, arguments: Array[U64], member: U64, offset: U64, evidence: Optional[CallableSignatureEvidence], normalizations: Array[ProjectionNormalizationStep], projectionWitness: inout Optional[StaticConformanceProof]) -> Result[U64, CompileDiagnostic] {
+        val output = try self.readSignatureSelfProjection(root: root, evidence: authority, steps: steps, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
+        if output != 0U64 || evidence.isNone() { return <Result.Ok value=output /> }
+        match authority {
+            RequirementSelfEvidence.Static(proof: _) => {}
+            _ => { return <Result.Ok value=0U64 /> }
+        }
+        val witness = try self.readSignatureSelfWitness(root: root, evidence: authority, steps: steps, receiver: receiver, offset: offset)
+        if witness.isNone() { return <Result.Ok value=0U64 /> }
+        val primary = witness.unwrap()
+        val alreadySelected = try self.retainedCallableProjectionProof(evidence: evidence.unwrap(), source: projected, selected: primary, normalizations: normalizations)
+        val equation = if alreadySelected.isSome() { give alreadySelected.unwrap() } else {
+            give match evidence.unwrap() {
+                CallableSignatureEvidence.Collect(assumptions: val assumptions, collected: _) => {
+                    give try self.selectSignatureProjectionEquation(proof: primary, subject: receiver, owner: selector.traitInstance.owner, arguments: arguments, member: member, assumptions: assumptions, offset: offset, normalizations: normalizations)
+                }
+                _ => { return <Result.Ok value=0U64 /> }
+            }
+        }
+        if self.sameStaticConformanceProof(a: primary, b: equation) || !(try self.sameSourceProofPath(a: primary, b: equation, normalizations: normalizations)) { return <Result.Ok value=0U64 /> }
+        val bound = try self.staticProofBound(proof: equation, traitIdx: self.decls.traitIndexByOffset(offset: selector.traitInstance.owner))
+        val selected = <Optional.Some v=equation />
+        val associated = try self.readSelectedSignatureProjection(bound: bound, selected: selected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
+        if associated != 0U64 { projectionWitness = selected }
+        return <Result.Ok value=associated />
     }
 
     inout fn conformanceDeclarationWitness(conformance: U64, receiver: U64) -> Result[StaticConformanceProof, CompileDiagnostic] {
@@ -2992,7 +3032,7 @@ impl Comp {
         }
     }
 
-    inout fn readRequirementProjectionOutput(proof: StaticConformanceProof, interface: RequirementSignatureRead, receiver: U64, selector: ResolvedViewSource, arguments: Array[U64], member: U64, environment: InstanceEnvironment, offset: U64, memo: inout Dictionary[U64, AuthoredRecipeRead], projectionWitness: inout Optional[StaticConformanceProof], patternProofs: Optional[(assumptions: Array[DeclarationBoundRef], evidence: MutableRef[RequirementPatternProofs], arguments: Array[U64])] = <Optional.None />, selectedProofs: Array[CallClauseProof] = []) -> Result[U64, CompileDiagnostic] {
+    inout fn readRequirementProjectionOutput(proof: StaticConformanceProof, interface: RequirementSignatureRead, projected: U64, receiver: U64, selector: ResolvedViewSource, arguments: Array[U64], member: U64, environment: InstanceEnvironment, offset: U64, memo: inout Dictionary[U64, AuthoredRecipeRead], projectionWitness: inout Optional[StaticConformanceProof], normalizations: Array[ProjectionNormalizationStep], patternProofs: Optional[(assumptions: Array[DeclarationBoundRef], evidence: MutableRef[RequirementPatternProofs], arguments: Array[U64])] = <Optional.None />, selectedProofs: Array[CallClauseProof] = []) -> Result[U64, CompileDiagnostic] {
         val premise = self.signatureProjectionPremise(proof: proof)
         mut val raw: Optional[U64] = <Optional.None />
         if premise.source.isSome() {
@@ -3008,7 +3048,15 @@ impl Comp {
                 return <Result.Err error=self.diagnosticAt(offset: offset, msg: "signature projection belongs to another trait requirement", failureDomain: <FailureDomain.Internal />) />
             }
             if index == first {
-                return self.readSignatureSelfProjection(root: interface.bound, evidence: interface.evidence, steps: premise.steps, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset)
+                val evidence = match patternProofs {
+                    Optional.Some(v: val trial) => <Optional.Some v=<CallableSignatureEvidence.Collect assumptions=trial.assumptions collected=trial.evidence /> />,
+                    Optional.None => {
+                        give if interface.receiverEquations.count() == 0U64 { give <Optional[CallableSignatureEvidence].None /> } else {
+                            give <Optional.Some v=<CallableSignatureEvidence.Selected proofs=[] normalizations=interface.receiverEquations complete=false /> />
+                        }
+                    }
+                }
+                return self.readCallReceiverProjection(root: interface.bound, authority: interface.evidence, steps: premise.steps, projected: projected, receiver: receiver, selector: selector, arguments: arguments, member: member, offset: offset, evidence: evidence, normalizations: normalizations, projectionWitness: inout projectionWitness)
             }
             val clause = self.rawRequirementPremises[index]
             val prepared = try self.retainedSignatureClause(scope: interface.scope, id: clause.sourceClause, offset: offset)

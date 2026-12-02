@@ -1,6 +1,6 @@
 ---
 id: com-npmq
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-02T09:24:18Z
@@ -93,3 +93,32 @@ insufficient.
   projection-free route does not acquire per-receiver proof work.
 - Check performance and obtain independent completion review. Do not close
   com-k6io until its candidate uses this verified receiver handoff.
+
+## Implementation checkpoint
+
+The candidate admits a projected static member's exact receiver path before
+using it to interpret operand recipes. An admission refusal retains the
+discovery shape for applicability only and is returned if the candidate
+wins. This preserves ambiguity with another applicable member. An
+intermediate version incorrectly accepted the new ambiguous overload
+fixture; the prior and corrected candidates both reject it at the call.
+
+Requirement and Provided readers share supplemental receiver projection
+lookup. It is usable only within the selected source path. Selection saves
+the equation and its proof separately from receiver admission, with
+Requirement dispatch retaining the exact requirement scope. An
+equation-only call also receives a validated plan. Prepared readers
+consume the saved evidence; an incompatible or foreign requirement
+receipt is refused. Nonprojected candidates make no new proof query.
+
+Development check and JIT confirm split, reverse and combined forms in
+both dispatch paths, including cases using one associated type in the
+operand and another in the result. A derived-only source succeeds;
+direct opaque plus unrelated derived evidence rejects on both paths.
+A 96-result check/AOT/JIT matrix and the 24-entry native component
+passed before expanding the in-repo fixture with these contrasts. For
+the native component, two existing internal probes were adapted from
+the obsolete Optional result to ContextualCallResultPreparation.
+Their success/incompatible assertions still apply; a Refused result
+fails the probe. Final optimized verification and performance are
+pending.

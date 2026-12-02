@@ -1,0 +1,86 @@
+use @Std/Io only { print }
+
+trait Projector {
+    type Item
+    type Tag
+    fn read(value: Item) -> Item
+    fn tagged(value: Tag) -> Item
+}
+
+impl Projector {
+    fn echo(value: Item) -> Item {
+        return value
+    }
+
+    fn echoTag(value: Tag) -> Item {
+        return self.tagged(value: value)
+    }
+}
+
+trait WithItem: Projector[Item=I64] {}
+
+trait BooleanReader {
+    fn read(value: Bool) -> Bool
+}
+
+struct Reader {}
+
+impl Reader as Projector {
+    type Item = I64
+    type Tag = Bool
+
+    fn read(value: I64) -> I64 {
+        return value
+    }
+
+    fn tagged(value: Bool) -> I64 {
+        if value { return 59I64 }
+        return 60I64
+    }
+}
+
+impl Reader as WithItem {}
+
+impl Reader as BooleanReader {
+    fn read(value: Bool) -> Bool {
+        return value
+    }
+}
+
+fn tagFirst[R](reader: R) where R: Projector[Tag=Bool], R: Projector[Item=I64] {
+    print(reader.read(value: 51))
+    print(reader.echo(value: 52))
+    val result: I64 = reader.tagged(value: true)
+    print(result)
+}
+
+fn itemFirst[R](reader: R) where R: Projector[Item=I64], R: Projector[Tag=Bool] {
+    print(reader.read(value: 53))
+    print(reader.echo(value: 54))
+    val result: I64 = reader.echoTag(value: false)
+    print(result)
+}
+
+fn combined[R](reader: R) where R: Projector[Tag=Bool, Item=I64] {
+    print(reader.read(value: 55))
+    print(reader.echo(value: 56))
+}
+
+fn inherited[R](reader: R) where R: WithItem {
+    print(reader.read(value: 57))
+    print(reader.echo(value: 58))
+}
+
+fn isolated[R](reader: R) where R: Projector[Tag=Bool], R: Projector[Item=I64] + BooleanReader {
+    val flag: Bool = reader.read(value: true)
+    if flag { print(reader.read(value: 61)) }
+}
+
+fn main() {
+    val reader = <Reader />
+    tagFirst(reader: reader)
+    itemFirst(reader: reader)
+    combined(reader: reader)
+    inherited(reader: reader)
+    isolated(reader: reader)
+}

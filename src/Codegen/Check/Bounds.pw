@@ -369,13 +369,17 @@ impl Comp {
         val result = try self.matchCallableParameterPatterns(function: requirement, args: args, signatures: prepared.types, receiver: signature.bound.subject, initialValues: values, rigidPatternTerms: prepared.boundaries)
         if result.rank != 2U64 { return <Result.Ok value=<StaticRequirementArgumentMatch rank=result.rank /> /> }
         mut val proofs: Array[CallClauseProof] = []
+        mut val normalizations: Array[ProjectionNormalizationStep] = []
         if prepared.boundaries.isSome() {
             match prepared.boundaries.unwrap().pending {
-                Optional.Some(v: val pending) => { proofs = pending.evidence->clauses }
+                Optional.Some(v: val pending) => {
+                    proofs = pending.evidence->clauses
+                    normalizations = pending.evidence->normalizations
+                }
                 Optional.None => {}
             }
         }
-        return <Result.Ok value=<StaticRequirementArgumentMatch rank=result.rank arguments=result.arguments proofs=proofs /> />
+        return <Result.Ok value=<StaticRequirementArgumentMatch rank=result.rank arguments=result.arguments proofs=proofs normalizations=normalizations /> />
     }
 }
 
@@ -620,12 +624,38 @@ impl Comp {
         // Views choose the source of this selector, while unrelated members
         // remain available when the selected source does not provide it.
         if preferredCandidates.count() != 0U64 { candidates = preferredCandidates }
+        if candidates.count() == 0U64 { return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> /> }
         mut val selected: StaticMemberResolution = <StaticMemberResolution.Missing />
         mut val mismatch = false
         mut val failure: Optional[CompileDiagnostic] = <Optional.None />
         mut val operandMatch = <StaticMemberOperandMatch.Unretained />
         mut val found = false
-        for candidate in candidates {
+        mut val selectedAdmission: Optional[Result[StaticMemberResolution, CompileDiagnostic]] = <Optional.None />
+        val domain = match methodOrigin.expression {
+            Optional.Some(v: val expression) => if self.isAuthoredMethodLookup(exprId: expression, nameStart: nameStart, nameLen: nameLen, args: args) { give <FailureDomain.Source /> } else { give <FailureDomain.Unclassified /> },
+            Optional.None => <FailureDomain.Unclassified />,
+        }
+        for discovered in candidates {
+            // A projection requires the same exact source path during the
+            // argument match and in the operation published to Mono.
+            val projected = args.len != 0U64 && self.staticMemberHasProjectedParameters(resolution: discovered)
+            val admission: Optional[Result[StaticMemberResolution, CompileDiagnostic]] = if projected {
+                give <Optional.Some v=self.admitStaticMemberInstanceWithOrigin(resolution: discovered, receiverRef: receiverRef, assumptions: assumptions, domain: domain) />
+            } else { give <Optional.None /> }
+            val candidate = if admission.isSome() {
+                // Admission errors belong to the selected applicability
+                // candidate. Use the discovery shape to rank a refused
+                // instance, without giving it publication authority.
+                give match admission.unwrap() {
+                    Result.Ok(value: val accepted) => {
+                        give match accepted {
+                            StaticMemberResolution.Missing => discovered,
+                            _ => accepted,
+                        }
+                    }
+                    Result.Err(error: _) => discovered,
+                }
+            } else { give discovered }
             val ranking: Result[(rank: U64, operands: StaticMemberOperandMatch), CompileDiagnostic] = match candidate {
                 StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                     give match self.matchStaticRequirementArguments(resolution: candidate, args: args, assumptions: assumptions) {
@@ -654,6 +684,7 @@ impl Comp {
             if result.rank == 2U64 {
                 if found { return <Result.Err error=self.memberCallAmbiguityDiagnostic(kind: <MemberCallAmbiguityKind.StaticInstances />, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, methodOrigin: methodOrigin) /> }
                 selected = candidate
+                selectedAdmission = admission
                 operandMatch = result.operands
                 found = true
             } else if result.rank == 1U64 {
@@ -665,11 +696,15 @@ impl Comp {
             if mismatch { return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "type mismatch: no trait member matches these arguments") /> }
             return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> />
         }
-        val domain = match methodOrigin.expression {
-            Optional.Some(v: val expression) => if self.isAuthoredMethodLookup(exprId: expression, nameStart: nameStart, nameLen: nameLen, args: args) { give <FailureDomain.Source /> } else { give <FailureDomain.Unclassified /> },
-            Optional.None => <FailureDomain.Unclassified />,
+        val resolution = if selectedAdmission.isSome() {
+            give try selectedAdmission.unwrap()
+        } else {
+            give try self.admitStaticMemberInstanceWithOrigin(resolution: selected, receiverRef: receiverRef, assumptions: assumptions, domain: domain)
         }
-        val resolution = try self.admitStaticMemberInstanceWithOrigin(resolution: selected, receiverRef: receiverRef, assumptions: assumptions, domain: domain)
+        match resolution {
+            StaticMemberResolution.Missing => { return <Result.Ok value=<SelectedStaticMemberMatch resolution=resolution /> /> }
+            _ => {}
+        }
         return <Result.Ok value=<SelectedStaticMemberMatch resolution=resolution operands=operandMatch /> />
     }
 
@@ -682,6 +717,18 @@ pub impl Comp {
 }
 
 impl Comp {
+    fn staticMemberHasProjectedParameters(resolution: StaticMemberResolution) -> Bool {
+        val parameters = match resolution {
+            StaticMemberResolution.Requirement(proof: _, traitIdx: val owner, reqIdx: val slot) => self.traitReqAt(reqs: self.decls.traitAt(index: owner).reqs, index: slot).params,
+            StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val function) => self.arena.functionAt(index: function).params,
+            StaticMemberResolution.Missing => { return false }
+        }
+        for index in 0U64..<parameters.count() {
+            if self.arena.typeContainsAssociatedProjection(ref: self.funcParamAt(params: parameters, index: index).ty) { return true }
+        }
+        return false
+    }
+
     inout fn admitStaticMemberInstanceWithOrigin(resolution: StaticMemberResolution, receiverRef: U64, assumptions: Array[DeclarationBoundRef], domain: FailureDomain) -> Result[StaticMemberResolution, CompileDiagnostic] {
         val traitIndex = match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: val owner, reqIdx: _) => owner,
@@ -1033,7 +1080,7 @@ pub impl Comp {
 
 impl Comp {
     inout fn staticRequirementCallResultType(resolution: StaticMemberResolution, matched: StaticRequirementArgumentMatch, owner: U64 = 0U64) -> Result[U64, CompileDiagnostic] {
-        val context = try self.staticRequirementSignatureContext(resolution: resolution)
+        val context = try self.staticRequirementSignatureContext(resolution: resolution, receiverEquations: matched.normalizations)
         if context.isNone() { return <Result.Ok value=0U64 /> }
         val signature = context.unwrap()
         val declaration = self.authoredRequirementViews[signature.scope].declaration

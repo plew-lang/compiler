@@ -13,12 +13,13 @@ impl Comp {
         val site = <CallSiteKey ownerFnIdx=self.cur.checkFn originKind=2U64 originStart=declaration.nameStart />
         val result = self.prepareCallTemplateResult(kind: kind, expectedTerm: expected, receiverTerm: 0U64, site: site, offset: declaration.nameStart).unwrap()
         match result {
-            Optional.None => { if accepted { panic("rigid known result prevented unknown binder completion") } }
-            Optional.Some(v: val proposal) => {
+            ContextualCallResultPreparation.Incompatible => { if accepted { panic("rigid known result prevented unknown binder completion") } }
+            ContextualCallResultPreparation.Ready(result: val proposal) => {
                 if !accepted { panic("rigid mismatch was accepted") }
                 if proposal.arguments.count() != 2U64 || !self.typeRefEq(a: proposal.arguments[0U64], b: known) || !self.typeRefEq(a: proposal.arguments[1U64], b: scalar) { panic("result completion changed a known slot or lost the unknown slot") }
                 if !self.typeRefEq(a: proposal.result.resultType, b: expected) { panic("result reader disagrees with the completed declaration") }
             }
+            ContextualCallResultPreparation.Refused(refusal: val refusal) => { panic("unexpected refusal: "+refusal.diagnostic.message()) }
         }
     }
 }

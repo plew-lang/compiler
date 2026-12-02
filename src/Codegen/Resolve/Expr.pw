@@ -1432,17 +1432,22 @@ impl Comp {
         mut val applyArgumentContext = true
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                val matched = match selection.operands {
+                    StaticMemberOperandMatch.Requirement(matchResult: val matched) => matched,
+                    _ => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement lost its argument match", failureDomain: <FailureDomain.Internal />) /> }
+                }
+                val context = try self.staticRequirementSignatureContext(resolution: resolution, receiverEquations: matched.normalizations)
                 if context.isNone() { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement lost its signature context", failureDomain: <FailureDomain.Internal />) /> }
                 val signature = context.unwrap()
+                retainedRequirementScope = signature.scope
+                retainedRequirementEquations = matched.normalizations
                 if declaration.typeParams.count() == 0U64 {
                     selectedResult = try self.readStaticRequirementResult(signature: signature)
+                    if retainedRequirementEquations.count() != 0U64 {
+                        selectedParameters = try self.requirementParameterTypes(signature: signature)
+                    }
                 } else {
                     val admitted = self.authoredRequirementViews[signature.scope]
-                    val matched = match selection.operands {
-                        StaticMemberOperandMatch.Requirement(matchResult: val matched) => matched,
-                        _ => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected requirement lost its argument match", failureDomain: <FailureDomain.Internal />) /> }
-                    }
                     methodArguments = matched.arguments
                     retainedPatternProofs = matched.proofs
                     if !self.fnArgsAllResolved(args: methodArguments) {
@@ -1466,7 +1471,6 @@ impl Comp {
                             SourceExpectedContext.None => {}
                         }
                     }
-                    retainedRequirementScope = signature.scope
                     val environment = try self.requirementCallSignatureEnvironment(signature: signature, methodArguments: methodArguments)
                     mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
                     selectedParameters = try self.readRequirementParameters(admitted: admitted, interface: signature, environment: environment, memo: inout memo, selectedProofs: retainedPatternProofs)
@@ -1585,7 +1589,7 @@ impl Comp {
             val constraints = match retainedCallable {
                 Optional.Some(v: val evidence) => <Optional.Some v=<CallConstraintPlanState.SelectedCallable function=evidence.function proofs=evidence.proofs normalizations=evidence.normalizations complete=false /> />,
                 Optional.None => {
-                    give if retainedPatternProofs.count() == 0U64 {
+                    give if retainedPatternProofs.count() == 0U64 && retainedRequirementEquations.count() == 0U64 {
                         give <Optional[CallConstraintPlanState].None />
                     } else {
                         give <Optional.Some v=<CallConstraintPlanState.SelectedRequirement scope=retainedRequirementScope proofs=retainedPatternProofs normalizations=retainedRequirementEquations complete=completedRequirement /> />
@@ -2259,7 +2263,7 @@ impl Comp {
         val result = try self.selectedRequirementResultProposal(signature: signature, arguments: completed, environment: environment, owner: owner, selectedProofs: receipts)
         if result.term == 0U64 { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
         if function.signatureBounds.len == 0U64 {
-            return <Result.Ok value=<ContextualCallResultPreparation.Ready result=<ContextualCallResult arguments=completed result=<RetainedCallableTypes parameterTypes=[] resultType=result.term /> /> /> />
+            return <Result.Ok value=<ContextualCallResultPreparation.Ready result=<ContextualCallResult arguments=completed result=<RetainedCallableTypes parameterTypes=[] resultType=result.term /> requirementNormalizations=result.normalizations /> /> />
         }
         val evidence = <MutableRef value=<RequirementPatternProofs clauses=result.proofs normalizations=result.normalizations /> />
         val assumptions = try self.requirementPatternAssumptions(owner: owner)
@@ -2338,7 +2342,7 @@ impl Comp {
                 mut val rigidPatternTerms: Dictionary[U64, U64] = [:]
                 match resolution {
                     StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                        val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                        val context = try self.recordedRequirementSignatureContext(resolution: resolution, site: site)
                         if context.isNone() { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
                         val signature = context.unwrap()
                         val proofs = try self.selectedRequirementCallProofs(site: site, scope: signature.scope)

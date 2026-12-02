@@ -1,0 +1,19 @@
+use @Std/Io only { print }
+
+trait Projector {
+    type Item
+    type Tag
+    fn read(value: Item) -> I64
+}
+
+trait Left: Projector[Item=I64] {}
+trait Right: Projector[Item=I64] {}
+trait Alternative {
+    fn read(value: I64) -> I64
+}
+
+fn exercise[R](reader: R) where R: Left + Right + Alternative {
+    print(reader.read(value: 55))
+}
+
+fn main() {}

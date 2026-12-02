@@ -24,12 +24,13 @@ impl Comp {
         val kind = <CallTemplateKind.Direct callee=callee receiver=<CallTemplateReceiver.Term term=receiver /> args=<CallTemplateArgumentRange start=0U64 len=0U64 /> calleeTypeArgs=arguments proofId=self.freezeStaticConformanceProof(proof: environment.proof) />
         val site = <CallSiteKey ownerFnIdx=owner originKind=2U64 originStart=source.nameStart />
         val proposal = self.prepareCallTemplateResult(kind: kind, expectedTerm: expected, receiverTerm: receiver, site: site, offset: source.nameStart).unwrap()
-        if proposal.isNone() {
-            if accepted { panic("provided receiver replacement was re-inferred as a method binder") }
-        } else {
-            if !accepted { panic("mismatched fixed receiver was accepted") }
-            val completed = proposal.unwrap()
-            if !self.typeRefEq(a: completed.arguments[completed.arguments.count() - 1U64], b: scalar) || !self.typeRefEq(a: completed.result.resultType, b: expected) { panic("provided completion lost its rigid receiver or inferred method result") }
+        match proposal {
+            ContextualCallResultPreparation.Incompatible => { if accepted { panic("provided receiver replacement was re-inferred as a method binder") } }
+            ContextualCallResultPreparation.Ready(result: val completed) => {
+                if !accepted { panic("mismatched fixed receiver was accepted") }
+                if !self.typeRefEq(a: completed.arguments[completed.arguments.count() - 1U64], b: scalar) || !self.typeRefEq(a: completed.result.resultType, b: expected) { panic("provided completion lost its rigid receiver or inferred method result") }
+            }
+            ContextualCallResultPreparation.Refused(refusal: val refusal) => { panic("unexpected refusal: "+refusal.diagnostic.message()) }
         }
         val unchanged = self.callTemplateTypeArgs(range: arguments)
         for index in 0U64..<initial.count() {

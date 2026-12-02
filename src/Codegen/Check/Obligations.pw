@@ -1102,7 +1102,7 @@ pub impl Comp {
     inout fn selectedStaticCallSignature(template: CallTemplate, function: Func, typeArgs: CallTemplateTypeArgumentRange, resolution: StaticMemberResolution) -> Result[SourceCallSignature, CompileDiagnostic] {
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                val context = try self.recordedRequirementSignatureContext(resolution: resolution, site: template.siteKey)
                 if context.isNone() { return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "selected requirement has no signature environment", failureDomain: <FailureDomain.Internal />) /> }
                 val signature = context.unwrap()
                 val admitted = self.authoredRequirementViews[signature.scope]
@@ -1296,7 +1296,7 @@ pub impl Comp {
     inout fn sourceSelectedStaticSignatureBounds(resolution: StaticMemberResolution, receiverTerm: U64, arguments: Array[U64], site: CallSiteKey, normalizations: inout Array[ProjectionNormalizationStep]) -> Result[Array[TraitBound], CompileDiagnostic] {
         match resolution {
             StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
-                val context = try self.staticRequirementSignatureContext(resolution: resolution)
+                val context = try self.recordedRequirementSignatureContext(resolution: resolution, site: site)
                 if context.isNone() { return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "selected requirement has no clause environment", failureDomain: <FailureDomain.Internal />) /> }
                 val signature = context.unwrap()
                 if self.authoredRequirementViews[signature.scope].declaration.signatureBounds.len == 0U64 { return <Result.Ok value=[] /> }
@@ -1536,6 +1536,7 @@ impl Comp {
                         if context.isSome() && context.unwrap().scope == scope {
                             return <Result.Ok value=<Optional.Some v=(first: self.rawRequirementRanges[scope].first, proofs: proofs, normalizations: equations, complete: complete) /> />
                         }
+                        return <Result.Err error=self.diagnosticAt(offset: template.siteKey.originStart, msg: "requirement signature has foreign call evidence", failureDomain: <FailureDomain.Internal />) />
                     }
                     _ => {}
                 }
@@ -1571,6 +1572,7 @@ pub impl Comp {
         try self.checkCallTemplateSelectionWithOrigin(template: template, origin: <Optional.Some v=templateIndex />)
         val patternState = self.sourceOperationConstraints(index: templateIndex)
         val callablePattern = try self.selectedCallablePatternContext(state: patternState, template: template)
+        val requirementPattern = try self.selectedRequirementPatternContext(state: patternState, template: template)
         val existingPlan = self.selectedCallConstraintPlan(index: templateIndex)
         mut val normalizations: Array[ProjectionNormalizationStep] = []
         val replayCallableBounds = callablePattern.isSome() || (existingPlan.isSome() && existingPlan.unwrap().replayCallableBounds)
@@ -1581,7 +1583,7 @@ pub impl Comp {
         }
         // An empty signature needs no new evidence, but any retained plan
         // must still have matched that exact empty signature above.
-        if bounds.count() == 0U64 && callablePattern.isNone() { return <Result.Ok value=() /> }
+        if bounds.count() == 0U64 && callablePattern.isNone() && requirementPattern.isNone() { return <Result.Ok value=() /> }
         val scope = try self.callConstraintScope(template: template)
         val assumptions = try self.declarationScopeAssumptions(scope: scope)
         mut val proofs: Array[U64] = []
@@ -1607,7 +1609,6 @@ pub impl Comp {
                 _ => {}
             }
         }
-        val requirementPattern = try self.selectedRequirementPatternContext(state: patternState, template: template)
         val completedRequirement = requirementPattern.isSome() && requirementPattern.unwrap().complete
         val selectedCallable = self.selectedCallableDeclaration(kind: template.kind)
         val providedBounds = selectedCallable.isSome() && self.arena.functionAt(index: selectedCallable.unwrap()).isProvided && self.isAuthoredProvidedDeclaration(function: selectedCallable.unwrap())

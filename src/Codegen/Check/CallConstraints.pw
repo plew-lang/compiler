@@ -134,6 +134,20 @@ impl Comp {
         return <Result.Ok value=proofs />
     }
 
+    fn selectedRequirementCallEquations(site: CallSiteKey, scope: U64) -> Result[Array[ProjectionNormalizationStep], CompileDiagnostic] {
+        val state = self.sourceOperationConstraints(index: self.callTemplateIndex(siteKey: site))
+        if state.isNone() { return <Result.Ok value=[] /> }
+        return match state.unwrap() {
+            CallConstraintPlanState.SelectedRequirement(scope: val owner, proofs: _, normalizations: val equations, complete: _) => {
+                if owner != scope { return <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "requirement signature has foreign call evidence", failureDomain: <FailureDomain.Internal />) /> }
+                give <Result.Ok value=equations />
+            }
+            CallConstraintPlanState.Building(plan: val plan) => <Result.Ok value=plan.normalizations />,
+            CallConstraintPlanState.Prepared(snapshot: val snapshot) => <Result.Ok value=snapshot.constraints().normalizations />,
+            CallConstraintPlanState.SelectedCallable(function: _, proofs: _, normalizations: _, complete: _) => <Result.Err error=self.diagnosticAt(offset: site.originStart, msg: "requirement selected a callable clause receipt", failureDomain: <FailureDomain.Internal />) />,
+        }
+    }
+
     fn selectedCallableSignatureEvidence(index: U64, function: U64, offset: U64) -> Result[Optional[CallableSignatureEvidence], CompileDiagnostic] {
         val state = self.sourceOperationConstraints(index: index)
         if state.isNone() { return <Result.Ok value=<Optional.None /> /> }
@@ -155,7 +169,7 @@ impl Comp {
     }
 
     inout fn recordSelectedRequirementPatternProofs(index: U64, scope: U64, proofs: Array[CallClauseProof], normalizations: Array[ProjectionNormalizationStep] = [], complete: Bool = false) -> Result[Bool, CompileDiagnostic] {
-        if proofs.count() == 0U64 { return <Result.Ok value=true /> }
+        if proofs.count() == 0U64 && normalizations.count() == 0U64 { return <Result.Ok value=true /> }
         if self.selectedCallConstraintPlan(index: index).isSome() { return <Result.Ok value=true /> }
         mut val retained = proofs
         mut val equations = normalizations
