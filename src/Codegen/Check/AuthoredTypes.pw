@@ -2081,7 +2081,9 @@ impl Comp {
     }
 
     fn requirementReadContext(signature: RequirementSignatureRead, selectedProofs: Array[CallClauseProof]) -> SignatureRecipeContext {
-        if selectedProofs.count() == 0U64 { return <SignatureRecipeContext.Requirement signature=signature /> }
+        if selectedProofs.count() == 0U64 && signature.receiverEquations.count() == 0U64 {
+            return <SignatureRecipeContext.Requirement signature=signature />
+        }
         return <SignatureRecipeContext.RequirementSelected signature=signature proofs=selectedProofs />
     }
 
