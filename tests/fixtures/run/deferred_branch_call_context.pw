@@ -1,0 +1,84 @@
+use @Std/Io only { print }
+
+struct Carrier[Value] { val value: Value }
+
+fn delayed[Value](payload: Value) -> Carrier[Value] {
+    return <Carrier[Value] value=payload />
+}
+
+fn invoke(value: Carrier[fn() -> I64]) {
+    val callback = value.value
+    print(callback())
+}
+
+fn conditional(flag: Bool) {
+    invoke(value: if flag {
+        give delayed(payload: fn() { return 31I64 })
+    } else {
+        give delayed(payload: fn() { return 37I64 })
+    })
+}
+
+fn matched(value: Optional[I64]) {
+    val number = 99I64
+    invoke(value: match value {
+        Optional.Some(v: val number) => {
+            give delayed(payload: fn() { return number })
+        },
+        Optional.None => {
+            val number = 43I64
+            give delayed(payload: fn() { return number })
+        },
+    })
+}
+
+fn count(value: Carrier[Array[I64]]) {
+    print(value.value.count())
+}
+
+fn arrays(flag: Bool) {
+    count(value: if flag {
+        print(101I64)
+        give delayed(payload: [])
+    } else {
+        print(102I64)
+        give delayed(payload: [])
+    })
+    count(value: match flag {
+        true => {
+            print(103I64)
+            give delayed(payload: [])
+        },
+        false => {
+            print(104I64)
+            give delayed(payload: [])
+        },
+    })
+}
+
+fn earlierType(flag: Bool) {
+    val value = if flag {
+        give delayed(payload: fn() -> I64 { return 47I64 })
+    } else {
+        give delayed(payload: fn() { return 53I64 })
+    }
+    invoke(value: value)
+}
+
+fn annotated(flag: Bool) -> I32 {
+    val value: I32 = if flag { give 1 } else { give 0 }
+    return value
+}
+
+fn main() {
+    conditional(flag: true)
+    conditional(flag: false)
+    matched(value: <Optional.Some v=41I64 />)
+    matched(value: <Optional.None />)
+    arrays(flag: true)
+    arrays(flag: false)
+    earlierType(flag: true)
+    earlierType(flag: false)
+    print(annotated(flag: true))
+    print(annotated(flag: false))
+}

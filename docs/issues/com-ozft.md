@@ -1,6 +1,6 @@
 ---
 id: com-ozft
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-02T11:28:22Z
@@ -77,3 +77,21 @@ overload reselection, or cross-arm backward inference.
 - Trace the deferred/committed distinction through the shared block
   result boundary and verify the saved selection as consumed. Run focused
   regressions, formal performance and independent review.
+
+## Development verification
+
+The unmodified lexical-scope candidate rejected the minimal accepted input
+during check, LLVM emission and JIT. Record was promoting the nonzero
+provisional result of an unresolved call to the shared block expression's
+type. A later arm read that type as its expectation. The shared value-block
+writer now consults the producer's contextual readiness before publishing
+an independently inferred term. An enclosing expectation still reaches all
+normal yields through the existing saved-call completion path.
+
+In the development candidate, the accepted fixture exercised both outcomes
+of if and match with closures and empty arrays, the match-bound capture,
+a previously determined first arm, and an annotated integer result.
+Check/AOT/JIT agreed. The two rejection fixtures confirm the diagnostic for
+a genuine conversion mismatch and for the first ambiguous call without
+external context. The adjacent deferred capture and call-result fixtures
+passed in all three modes. Formal performance and independent review follow.

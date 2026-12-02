@@ -4099,13 +4099,16 @@ impl Comp {
                 }
                 return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "a normally completing value block requires `give` to yield its value (spec/11)", failureDomain: domain) />
             }
-            // recordBlockContents admitted this producer against its result
-            // context. Preserve that destination for boxing/repacking joins;
-            // without one, infer from the admitted producer itself.
+            // A contextual result supplies the destination for conversions.
+            // Without one, only an independently determined yield can become
+            // the expectation for a later arm. An unfinished call can expose
+            // a fallback type while still waiting for its own substitutions.
             val producerTerm = self.parametricExprTerm(exprId: value)
             resultTerm = context
-            if resultTerm == 0U64 { resultTerm = producerTerm }
-            self.recordSemanticExprTerm(exprId: exprId, term: resultTerm)
+            if resultTerm == 0U64 && producerTerm != 0U64 && !(try self.argumentRequiresResultContext(exprId: value)) {
+                resultTerm = producerTerm
+            }
+            if resultTerm != 0U64 { self.recordSemanticExprTerm(exprId: exprId, term: resultTerm) }
             // The result context can require a conversion. Reuse a producer's
             // evidence only when its checked source type supplies this exact result.
             if self.bodyTypeNeedsViewAdmission(ref: resultTerm) && self.typeRefEq(a: producerTerm, b: resultTerm) {
