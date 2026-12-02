@@ -1,6 +1,6 @@
 ---
 id: com-33v7
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T03:21:41Z
@@ -126,3 +126,25 @@ selected proof path. Formal fixed point and performance remain pending.
 A separate defect was verified before method result publication. A projected
 parameter can reject during Direct method matching even if the return is
 plain I64. [com-3ll9](com-3ll9.md) holds the reproducer and repair boundary.
+
+## Verified result boundary
+
+Revision `d9c01b62` transports the exact admitted receiver match from
+method-environment construction into the initial result reader. The
+collector seeds inherited clauses and normalization equations from that
+match. Shared seeding deduplicates exact clause receipts and preserves
+the previously recorded facts. Independent review confirmed both cached
+and fresh match handoff, Source ownership and final plan replay. Ordinary
+structural receiver matching does not issue a dependent match receipt.
+Its wider receiver admission contract remains with [com-3jtd](com-3jtd.md).
+
+Formal run `20261202T064627-self-host-2cd4fc` reached generation 3 with
+unchanged inputs and an 8.195785 s median, within the 8.5 s gate. The
+formal candidate passes 18 acceptance and eight refusal fixtures in all
+three modes (78 results), including the dependent receiver replay. Both
+original recursive provided controls also pass check, native emission and
+JIT. The self-call and selection fixtures have the identical foreign receiver
+rejection on `39c6ba0b` and this revision. The symbolic-argument and
+argument-binder failures are already tracked with the same receiver
+admission work. This closes the result receipt handoff. The separate
+projected parameter work is [com-3ll9](com-3ll9.md).
