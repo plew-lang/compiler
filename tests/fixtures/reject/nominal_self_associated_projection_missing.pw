@@ -1,0 +1,20 @@
+use @Std/Io only { print }
+
+trait Payload {
+    type Item
+}
+
+struct Wrapped[Value] {
+    val value: Value
+}
+
+impl[Value] Wrapped[Value] {
+    fn get() -> Self#Payload.Item {
+        return self.value
+    }
+}
+
+fn main() {
+    val value = <Wrapped[I64] value=59I64 />
+    print(value.get())
+}

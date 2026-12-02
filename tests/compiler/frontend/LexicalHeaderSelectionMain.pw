@@ -18,7 +18,7 @@ fn main() {
         val admitted = compiler.retainedAdmittedAssociatedSelection(occurrence: recipe.occurrence, ref: recipe.term).unwrap().unwrap()
         if admitted.member != binding.member || admitted.declaring.owner != binding.owner || admitted.declaring.positionalArgs.count() != binding.arguments.count() { panic("lexical declaration lost admitted identity") }
         compiler.admittedAssociatedSelections.remove(key: recipe.occurrence)
-        match compiler.admitAssociatedSelectionOccurrence(occurrence: recipe.occurrence, ref: recipe.term, viewProof: compiler.thawStaticConformanceProof(id: admitted.declaringProof), scope: <DeclarationTypeScope owner=owner.nameStart parameters=<FuncBindRange start=0U64 len=0U64 /> selfParameter=0U64 />, assumptions: [], normalizations: admitted.normalizations, offset: lowered.site) {
+        match compiler.admitAssociatedSelectionOccurrence(occurrence: recipe.occurrence, ref: recipe.term, selfRef: 0U64, viewProof: compiler.thawStaticConformanceProof(id: admitted.declaringProof), scope: <DeclarationTypeScope owner=owner.nameStart parameters=<FuncBindRange start=0U64 len=0U64 /> selfParameter=0U64 />, assumptions: [], normalizations: admitted.normalizations, offset: lowered.site) {
             Result.Err(error: val diagnostic) => { if diagnostic.message() != "lexical declaration has a foreign Self scope" { panic("foreign lexical scope lost its refusal cause") } }
             Result.Ok(value: _) => { panic("foreign lexical Self scope gained admission") }
         }

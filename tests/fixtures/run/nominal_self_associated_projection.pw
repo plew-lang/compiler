@@ -1,0 +1,76 @@
+use @Std/Io only { print }
+
+trait Payload {
+    type Item
+}
+
+trait Child: Payload {}
+
+trait Target[Receiver] {
+    type Item
+}
+
+struct Wrapped[Value] {
+    val value: Value
+}
+
+impl[Value] Wrapped[Value] as Payload {
+    type Item = Value
+}
+
+impl[Value] Wrapped[Value] as Child {}
+
+impl[Value] Wrapped[Value] as Target[Wrapped[Value]] {
+    type Item = Value
+}
+
+impl[Value] Wrapped[Value] as Target[Bool] {
+    type Item = Bool
+}
+
+impl[Value] Wrapped[Value] {
+    fn direct() -> Self#Payload.Item {
+        return self.value
+    }
+
+    fn inherited() -> Self#Child.Item {
+        return self.value
+    }
+
+    fn selected() -> Wrapped[Value]#Target[Self].Item {
+        return self.value
+    }
+
+    fn explicit() -> Wrapped[Value]#Payload.Item {
+        return self.value
+    }
+
+    fn constrained() -> Value where Self: Payload {
+        return self.value
+    }
+}
+
+struct Plain {
+    val value: I64
+}
+
+impl Plain as Payload {
+    type Item = I64
+}
+
+impl Plain {
+    fn direct() -> Self#Payload.Item {
+        return self.value
+    }
+}
+
+fn main() {
+    val wrapped = <Wrapped[I64] value=59I64 />
+    print(wrapped.direct())
+    print(wrapped.inherited())
+    print(wrapped.selected())
+    print(wrapped.explicit())
+    print(wrapped.constrained())
+    val plain = <Plain value=67I64 />
+    print(plain.direct())
+}

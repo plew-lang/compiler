@@ -2806,7 +2806,14 @@ impl Comp {
         return <Result.Ok value=<Optional.Some v=admitted /> />
     }
 
-    inout fn admitAssociatedSelectionOccurrence(occurrence: U64, ref: U64, viewProof: StaticConformanceProof, scope: DeclarationTypeScope, assumptions: Array[DeclarationBoundRef], normalizations: Array[ProjectionNormalizationStep], offset: U64) -> Result[(), CompileDiagnostic] {
+    inout fn interpretAssociatedSelectionBound(bound: TraitBound, selfRef: U64, normalizations: Array[ProjectionNormalizationStep]) -> Result[TraitBound, CompileDiagnostic] {
+        val substituted = if selfRef == 0U64 { give bound } else {
+            give self.substituteRetainedBound(bound: bound, environment: <InstanceEnvironment />, selfRef: selfRef, itemRef: 0U64)
+        }
+        return self.replayBoundNormalizations(bound: substituted, normalizations: normalizations)
+    }
+
+    inout fn admitAssociatedSelectionOccurrence(occurrence: U64, ref: U64, selfRef: U64, viewProof: StaticConformanceProof, scope: DeclarationTypeScope, assumptions: Array[DeclarationBoundRef], normalizations: Array[ProjectionNormalizationStep], offset: U64) -> Result[(), CompileDiagnostic] {
         val lowered = try self.retainedLoweredAssociatedSelection(occurrence: occurrence, ref: ref)
         if lowered.isNone() { return <Result.Ok value=() /> }
         val selection = match lowered.unwrap().resolution {
@@ -2816,7 +2823,7 @@ impl Comp {
                 val identity = self.decls.traitOwnerAt(index: self.decls.traitOwnerIndex(offset: declaration.owner))
                 if scope.selfParameter != identity.selfParamId { return <Result.Err error=self.associatedMemberInputFailure(message: "lexical declaration has a foreign Self scope") /> }
                 try self.checkProjectionNormalizations(normalizations: normalizations, offset: offset, assumptions: assumptions)
-                val expected = try self.replayBoundNormalizations(bound: <TraitBound subject=declaration.receiver constraint=<TraitConstraint key=<TraitInstanceKey owner=declaration.owner positionalArgs=declaration.arguments /> assocPredicates=[] /> offset=offset />, normalizations: normalizations)
+                val expected = try self.interpretAssociatedSelectionBound(bound: <TraitBound subject=declaration.receiver constraint=<TraitConstraint key=<TraitInstanceKey owner=declaration.owner positionalArgs=declaration.arguments /> assocPredicates=[] /> offset=offset />, selfRef: selfRef, normalizations: normalizations)
                 try self.checkRetainedWitnessClause(expected: expected, proof: viewProof, normalizations: normalizations, offset: offset, assumptions: assumptions)
                 try self.requireDeclarationProofSupport(dependencies: (try self.scopedProofDependencies(proof: viewProof, scope: scope, offset: offset, normalizations: normalizations)), offset: offset)
                 val binding = self.associatedSelectionOccurrences[occurrence]
@@ -2836,7 +2843,7 @@ impl Comp {
         mut val roots: Array[StaticConformanceProof] = []
         mut val frozen: Array[U64] = []
         for root in selection.graph.roots {
-            val prepared = try self.replayBoundNormalizations(bound: root, normalizations: normalizations)
+            val prepared = try self.interpretAssociatedSelectionBound(bound: root, selfRef: selfRef, normalizations: normalizations)
             val proof = if (try self.retainedWitnessClauseMatches(expected: prepared, proof: viewProof, normalizations: normalizations, offset: offset)) { give viewProof } else {
                 // Lexical associated names may name Parent while their retained
                 // source root is Child/Self; that distinct permission is required.
@@ -2846,7 +2853,7 @@ impl Comp {
             roots.append(proof)
             frozen.append(self.freezeStaticConformanceProof(proof: proof))
         }
-        val declaring = try self.replayAssociatedMemberSelection(selection: selection, roots: roots, normalizations: normalizations, assumptions: assumptions, offset: offset)
+        val declaring = try self.replayAssociatedMemberSelection(selection: selection, roots: roots, selfRef: selfRef, normalizations: normalizations, assumptions: assumptions, offset: offset)
         try self.requireDeclarationProofSupport(dependencies: (try self.scopedProofDependencies(proof: declaring, scope: scope, offset: offset, normalizations: normalizations)), offset: offset)
         val binding = self.associatedSelectionOccurrences[occurrence]
         self.admittedAssociatedSelections[occurrence] = <AdmittedAssociatedSelection selection=binding.selection occurrence=occurrence rootProofs=frozen declaringProof=self.freezeStaticConformanceProof(proof: declaring) declaring=candidate.instance member=candidate.member premises=premises normalizations=normalizations />
@@ -2866,7 +2873,7 @@ impl Comp {
         }
         return <Result.Ok value=() />
     }
-    inout fn replayAssociatedMemberSelection(selection: AssociatedMemberResult, roots: Array[StaticConformanceProof], normalizations: Array[ProjectionNormalizationStep], assumptions: Array[DeclarationBoundRef], offset: U64) -> Result[StaticConformanceProof, CompileDiagnostic] {
+    inout fn replayAssociatedMemberSelection(selection: AssociatedMemberResult, roots: Array[StaticConformanceProof], selfRef: U64, normalizations: Array[ProjectionNormalizationStep], assumptions: Array[DeclarationBoundRef], offset: U64) -> Result[StaticConformanceProof, CompileDiagnostic] {
         val candidate = match selection.outcome {
             AssociatedMemberOutcome.Unique(candidate: val candidate) => candidate,
             _ => { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member proof replay requires a unique saved selection") /> },
@@ -2879,8 +2886,8 @@ impl Comp {
         for root in graph.rootNodes {
             if root.root >= roots.count() || root.node >= graph.nodes.count() { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member proof replay has an invalid root") /> }
             val proof = roots[root.root]
-            try self.checkRetainedWitnessClause(expected: (try self.replayBoundNormalizations(bound: graph.roots[root.root], normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: offset, assumptions: assumptions)
-            try self.checkRetainedWitnessClause(expected: (try self.replayBoundNormalizations(bound: graph.nodes[root.node], normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: offset, assumptions: assumptions)
+            try self.checkRetainedWitnessClause(expected: (try self.interpretAssociatedSelectionBound(bound: graph.roots[root.root], selfRef: selfRef, normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: offset, assumptions: assumptions)
+            try self.checkRetainedWitnessClause(expected: (try self.interpretAssociatedSelectionBound(bound: graph.nodes[root.node], selfRef: selfRef, normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: offset, assumptions: assumptions)
             try self.mergeAssociatedMemberProof(node: root.node, proof: proof, saved: inout saved, normalizations: normalizations, offset: offset)
         }
         mut val checked: Dictionary[U64, Bool] = [:]
@@ -2895,10 +2902,11 @@ impl Comp {
                 // Admission can demand this exact dependency before the
                 // ordinary declaration pass has reached its owner.
                 try self.prepareAssociatedSelectionEdge(proof: rootProof, step: step, offset: offset)
-                val selected = try self.readSignatureSupertraitWitness(proof: rootProof, steps: [step], receiver: graph.nodes[edge.source].subject, offset: offset, normalizations: normalizations)
+                val receiver = self.groundTermInEnvironment(ref: graph.nodes[edge.source].subject, params: [], values: [], selfRef: selfRef)
+                val selected = try self.readSignatureSupertraitWitness(proof: rootProof, steps: [step], receiver: receiver, offset: offset, normalizations: normalizations)
                 if selected.isNone() { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member derivation has no retained parent evidence") /> }
                 val proof = selected.unwrap()
-                try self.checkRetainedWitnessClause(expected: (try self.replayBoundNormalizations(bound: graph.nodes[edge.target], normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: offset, assumptions: assumptions)
+                try self.checkRetainedWitnessClause(expected: (try self.interpretAssociatedSelectionBound(bound: graph.nodes[edge.target], selfRef: selfRef, normalizations: normalizations)), proof: proof, normalizations: normalizations, offset: offset, assumptions: assumptions)
                 try self.mergeAssociatedMemberProof(node: edge.target, proof: proof, saved: inout saved, normalizations: normalizations, offset: offset)
                 checked[index] = true
                 advanced = true
@@ -3762,13 +3770,14 @@ impl Comp {
                 if inheritedProjection && isProjection {
                     try self.checkInheritedSignatureProjection(proof: proof, scope: scope, subject: subject, selector: <TraitInstanceKey owner=selector.traitInstance.owner positionalArgs=arguments />, offset: occurrence.site)
                 }
+                val raw = if isProjection { give self.groundTermInEnvironment(ref: occurrence.term, params: [], values: [], selfRef: receiverRef) } else { give occurrence.term }
                 if isProjection {
-                    try self.admitAssociatedSelectionOccurrence(occurrence: id, ref: occurrence.term, viewProof: proof, scope: scope, assumptions: projectionAssumptions, normalizations: context, offset: occurrence.site)
+                    val selectionSelf = if raw != occurrence.term { give receiverRef } else { give 0U64 }
+                    try self.admitAssociatedSelectionOccurrence(occurrence: id, ref: occurrence.term, selfRef: selectionSelf, viewProof: proof, scope: scope, assumptions: projectionAssumptions, normalizations: context, offset: occurrence.site)
                 }
                 mut val outputEquations: Array[ProjectionNormalizationStep] = []
                 val frozen = self.freezeStaticConformanceProof(proof: proof)
                 if isProjection {
-                    val raw = self.groundTermInEnvironment(ref: occurrence.term, params: [], values: [], selfRef: receiverRef)
                     // Replay matches a projection after its children have
                     // consumed their saved equations, at admission and run.
                     val viewedProjection = try self.replayProjectionChildren(ref: raw, normalizations: equations, offset: occurrence.site)

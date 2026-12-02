@@ -1,7 +1,7 @@
 ---
 id: met-k93s
-status: open
-deps: []
+status: in_progress
+deps: [com-yo50]
 links: []
 created: 2026-11-28T00:58:13Z
 type: task
@@ -45,3 +45,27 @@ and repair from source admission through use, or create a finite mandatory repai
 child before closing this investigation. A necessary specification decision
 requires user judgement. Preserve the evidence and independent review; a note
 that further investigation is needed is not completion.
+
+## Current investigation and implementation checkpoint
+
+The formal `a202e0f5d` carrier rejects both generic and nongeneric
+`Self#Payload.Item`; explicit nominal projections, bare Self return, and
+an isolated `where Self: Payload` pass. Traces show initial admission
+grounds the nominal receiver correctly and matches the concrete
+conformance. The second lookup comes from the saved associated-selection
+graph with its original raw Self root. Current WIP interprets the stored
+root and edges with the same lexical receiver while keeping their
+authored identities. Check/AOT/JIT pass direct, inherited, explicit
+and selector-argument controls; missing conformance still rejects.
+The older combined receiver-record/control with and without
+`where Self: Parent` now checks. Internal 24-profile native validation
+passes after adapting only the callers of the changed private API.
+
+Independent review confirmed the proximal cause and requested that
+resumption avoid the raw/grounded row-ID inequality as a substitution
+test, and interpret graph roots and nodes once per replay. These
+structural refinements and formal performance remain pending. An
+inherited convergent-instance control succeeds with the candidate.
+A further reproduction uses Self only in a method's associated-type
+equation and still fails with the unconditional receiver trial.
+[com-yo50](com-yo50.md) owns that additional mandatory boundary.

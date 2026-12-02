@@ -668,3 +668,12 @@ same-input comparison, exact focused matrix and 24 native profiles are
 recorded in the [shared verification evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/deferred-call-context-evidence.json).
 The parent's current gates are generation and the whole test suite with
 known-failure reconciliation, followed by independent completion review.
+
+Final generation `20261202T143408-gen-88d9cd` passed with 25 successes
+and five intended source refusals, with immutable inputs. Independent
+source review found no additional source blocker. Ordinary suite
+`20261202T143530-test-6608a5` runs against frozen `e93cbb63b` fixtures
+and the final `a202e0f5d` executable. Reconcile its final case receipts
+with the adopted `20261127T121111-test-c32d9f` and the more recent
+`20261130T122107-test-25af70`, including retained diagnostics and non-fixture
+gates. The whole run remains required for closure.
