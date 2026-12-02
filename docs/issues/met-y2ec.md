@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9]
+deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9, com-k6io]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug

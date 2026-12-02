@@ -1,0 +1,101 @@
+---
+id: com-k6io
+status: open
+deps: []
+links: []
+created: 2026-12-02T08:29:34Z
+type: bug
+priority: 1
+assignee: Koji Murata
+parent: met-y2ec
+tags: [frontend, generics, verification]
+---
+# Retain projected operand evidence for abstract provided calls
+
+
+## Contract and scope
+
+For an abstract receiver with a selected provided method, check arguments
+under the exact admitted callable recipes and their original where-clause
+identities. Compatible premises for a single trait instance must give the
+same result when reordered or combined. Preserve the selected receiver proof
+and the method's separate type arguments, clause proofs and equations from
+ranking to the final executable. See
+[where clauses](../../../spec/spec/02-type-system/06-generics.md#where-句),
+[declaration-bound evidence transport](../design/generics.md#declaration-bound-evidence-transport),
+and [selected operations](../design/body-checking.md#5-selected-operations-and-evaluation).
+
+This is the abstract Provided operand path, separate from Direct operands
+in [com-3ll9](com-3ll9.md) and the nominal Provided signature/result handoff
+in [com-7690](com-7690.md). Exclude view formation, lexical Self admission
+and new inference rules.
+
+## Confirmed reproduction
+
+Run `plewc --check case.pw` on formal source `cff6eaef` (run
+`20261202T080215-self-host-f18c7c`, compiler SHA-256
+`239d78b58cbb4201c30d56868973d7a53f0b21f0d6767c60be9fc4749e2d0563`).
+
+```plew
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+}
+struct Input {}
+impl Input as Output {
+    type Item = I64
+    type Tag = Bool
+}
+
+trait Projector {}
+impl Projector {
+    fn project[V](source: V, item: V#Output.Item) -> I64 where V: Output[Tag=Bool] {
+        return 55I64
+    }
+}
+struct Reader {}
+impl Reader as Projector {}
+
+fn forward[R,V](reader: R, source: V) where R: Projector, V: Output[Tag=Bool], V: Output[Item=I64] {
+    val result = reader.project(source: source, item: 55I64)
+    print(result)
+}
+
+fn main() {
+    forward(reader: <Reader />, source: <Input />)
+}
+```
+
+The call rejects with `type mismatch: no trait member matches these
+arguments`. Swapping the two Output premises, or using
+`V: Output[Tag=Bool, Item=I64]`, succeeds. Replacing `55I64` with `55`
+rejects during argument matching in all three forms. The immediately
+preceding formal Direct-method result carrier (`d9c01b62`, run
+`20261202T064627-self-host-2cd4fc`) gives the same six results.
+
+Independent source review identified the ownership gap.
+[`providedMemberMatchRank`](../../src/Codegen/Check/Bounds.pw) prepares
+the parameter terms through the legacy reader and returns an integer
+rank. Its selector retains the receiver proof, but discards the method
+argument match. [The Provided recorder](../../src/Codegen/Resolve/Expr.pw)
+reconstructs method arguments and starts a separate signature evidence
+collection after selection. That cannot repair a candidate rejected
+before admission.
+
+## Completion
+
+- Start with the suffixed forward RED and its reversed/combined GREEN
+  controls. Confirm the unsuffixed results and a wrong Bool operand.
+- Use the admitted operand recipes and the shared matcher. Preserve the
+  receiver proof, method-owned substitutions and independently selected
+  where-clause evidence through parameter context, constraints and
+  instantiation. Remove the competing argument inference for selected
+  evidence. Preserve diagnostic candidates, unrelated overloads and the
+  cheap path for calls without projected operands.
+- Exercise all premise forms and exact output in check, AOT and JIT.
+  Include direct/requirement and existing Provided placement controls,
+  invalid operands, receiver-proof identity, and candidate isolation.
+  Confirm the retained evidence at the final consumer and run the
+  applicable performance gate and independent completion review.

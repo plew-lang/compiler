@@ -98,3 +98,25 @@ and nine refused cases in all three modes. Independent review checked the
 fixed-term keys, lexical Self binding, contextual and Verify readers, and
 Source/Raw replacement boundaries. Formal fixed point and performance are
 still required.
+
+The latest optimized candidate, `cff6eaef`, reached generation-three
+fixed point with immutable inputs in
+`20261202T080215-self-host-f18c7c`. The samples were 8.882324,
+8.143774 and 8.111316 s (median 8.143774 s). The matched compiler
+comparison and final target gates are pending.
+
+The parent review found one remaining Direct-method handoff within this
+issue. When a binder remains open for the expected return type,
+`inferMethodEnvironmentWithOrigin` prepares the entire parameter
+list again even after a selected operand receipt. In its symbolic branch
+this can query already proved projections without the retained clause.
+The checked-in `Reader.delayed` case reaches the partial-substitution
+route. A focused check additionally passed on `cff6eaef` with
+`payload: R`, call argument `payload: 55` and result context
+`Carrier[I64]`; `Carrier[Bool]` rejected. Preserve these outcomes
+when removing the competing reconstruction. A rank-2 match may still
+have contextual operands, so carry the partial substitution and finish
+remaining context from the admitted selected signature, as the free
+call path does. Do not treat rank as proof that all argument expressions
+are complete. Confirm the absence of the duplicate lookup in a focused
+probe and re-run the acceptance matrix.
