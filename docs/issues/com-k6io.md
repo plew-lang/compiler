@@ -1,6 +1,6 @@
 ---
 id: com-k6io
-status: in_progress
+status: closed
 deps: [com-npmq, com-hqnc]
 links: []
 created: 2026-12-02T08:29:34Z
@@ -141,3 +141,19 @@ in an ordinary free function and a nominal method on both optimized
 compilers, and an explicitly annotated local binding works. Shared
 repair [com-hqnc](com-hqnc.md) is a prerequisite for the final Provided
 contrast. Do not close this issue on the current fixture-only success.
+
+## Resolution
+
+Resolved on compiler source `a202e0f5d`. The final optimized candidate
+reached the third-generation fixed point with immutable inputs. Formal
+median was 8.275813 seconds. Six same-input comparisons against
+`0a45c9eb` had a paired median of −10.1 ms and identical emitted LLVM.
+The final 119 focused mode outcomes, one expected lazy unchecked-body
+control, and 24 internal native profiles passed.
+See the [shared verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/deferred-call-context-evidence.json).
+
+All three premise forms, with sufficient type suffix and without it, passed
+check, native AOT and JIT and printed 55 in every execution. The committed
+overload fixture sends the same projected item to both candidates before
+a later seed distinguishes them. Independent review traced transactional
+candidate evidence and the chosen receiver and method facts to Mono.

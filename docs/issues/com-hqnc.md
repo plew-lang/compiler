@@ -1,6 +1,6 @@
 ---
 id: com-hqnc
-status: in_progress
+status: closed
 deps: [com-xnbi, com-ozft]
 links: []
 created: 2026-12-02T10:21:24Z
@@ -85,3 +85,17 @@ a missing lexical-scope handoff for deferred closures in value blocks.
 Execution confirmed the wrong capture in JIT and native. The evidence,
 controls, and prerequisite are recorded in [com-xnbi](com-xnbi.md). Formal
 performance and completion review are pending.
+
+## Resolution
+
+Resolved on compiler source `a202e0f5d`. The final optimized candidate
+reached the third-generation fixed point with immutable inputs. Formal
+median was 8.275813 seconds. Six same-input comparisons against
+`0a45c9eb` had a paired median of −10.1 ms and identical emitted LLVM.
+The final 119 focused mode outcomes, one expected lazy unchecked-body
+control, and 24 internal native profiles passed.
+See the [shared verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/deferred-call-context-evidence.json).
+
+Independent completion review traced saved callee, proof, signature and
+argument order through Source and Raw construction, Mono and Mid. It
+confirmed the lexical restoration and delayed-result dependencies.

@@ -16,6 +16,14 @@ struct Carrier[Value] {
     val value: Value
 }
 
+trait OtherProjector {}
+
+impl OtherProjector {
+    fn project[V](source: V, item: V#Output.Item, seed: Bool) -> (item: I64, seed: U32) where V: Output[Tag=Bool] {
+        return (item: 99I64, seed: 98U32)
+    }
+}
+
 trait Projector {
     type Seed
 }
@@ -27,14 +35,6 @@ impl Projector {
 
     fn delayed[V,R](source: V, item: V#Output.Item, payload: R) -> Carrier[R] where V: Output[Tag=Bool] {
         return <Carrier[R] value=payload />
-    }
-}
-
-trait OtherProjector {}
-
-impl OtherProjector {
-    fn project[V](source: V, item: Bool, seed: U32) -> (item: I64, seed: U32) {
-        return (item: 99I64, seed: seed)
     }
 }
 
@@ -50,6 +50,9 @@ fn exerciseForward[ReaderType,V](reader: ReaderType, source: V) where ReaderType
     val result = reader.project(source: source, item: 51I64, seed: 71)
     print(result.item)
     print(result.seed)
+    val other = reader.project(source: source, item: 51I64, seed: true)
+    print(other.item)
+    print(other.seed)
     val deferred: Carrier[I64] = reader.delayed(source: source, item: 53I64, payload: 59)
     print(deferred.value)
 }

@@ -1,6 +1,6 @@
 ---
 id: com-ozft
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T11:28:22Z
@@ -105,3 +105,18 @@ a fresh block result. The expanded fixture includes observable execution of
 each array arm and a whole-branch annotation of the same closure carrier.
 An inferred nominal construct that fails even in a single argument has a
 separate existing owner in [com-hu03](com-hu03.md).
+
+## Resolution
+
+Resolved on compiler source `a202e0f5d`. The final optimized candidate
+reached the third-generation fixed point with immutable inputs. Formal
+median was 8.275813 seconds. Six same-input comparisons against
+`0a45c9eb` had a paired median of −10.1 ms and identical emitted LLVM.
+The final 119 focused mode outcomes, one expected lazy unchecked-body
+control, and 24 internal native profiles passed.
+See the [shared verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/deferred-call-context-evidence.json).
+
+Independent completion review confirmed cached inferred readiness and fresh
+rows on refinement. The previously flagged repeated inferred-block scans
+are eliminated. The fixture confirms both execution paths, annotation,
+earlier-committed context, real branch mismatch, and no backward inference.

@@ -661,3 +661,10 @@ candidate selection on the pre-fix compiler and with the com-33v7 result
 repair. [com-3ll9](com-3ll9.md) is required alongside the remaining result
 evidence work in com-33v7. No aggregate completion assessment is claimed
 for the development candidate.
+
+The branch-result, lexical capture, late result and projected Provided
+dependencies are complete on source `a202e0f5d`. The final fixed point,
+same-input comparison, exact focused matrix and 24 native profiles are
+recorded in the [shared verification evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/deferred-call-context-evidence.json).
+The parent's current gates are generation and the whole test suite with
+known-failure reconciliation, followed by independent completion review.

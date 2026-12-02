@@ -1,6 +1,6 @@
 ---
 id: com-xnbi
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T11:18:05Z
@@ -114,3 +114,17 @@ deferred arguments and reads it afterwards. Development check, AOT and
 JIT agreed. Generated controls with 12 pending operands and 24 common
 locals, and with 64 pending operands and 256 common locals, both
 compiled and produced the expected captured values in JIT.
+
+## Resolution
+
+Resolved on compiler source `a202e0f5d`. The final optimized candidate
+reached the third-generation fixed point with immutable inputs. Formal
+median was 8.275813 seconds. Six same-input comparisons against
+`0a45c9eb` had a paired median of −10.1 ms and identical emitted LLVM.
+The final 119 focused mode outcomes, one expected lazy unchecked-body
+control, and 24 internal native profiles passed.
+See the [shared verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/deferred-call-context-evidence.json).
+
+Independent completion review confirmed the original binding and capture mode
+through Mid and LLVM, verified the corrected global cache handoff, and
+confirmed shared-prefix retention across multiple pending siblings.
