@@ -1,6 +1,6 @@
 ---
 id: com-npmq
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T09:24:18Z
@@ -122,3 +122,29 @@ the obsolete Optional result to ContextualCallResultPreparation.
 Their success/incompatible assertions still apply; a Refused result
 fails the probe. Final optimized verification and performance are
 pending.
+
+## Completion
+
+The final optimized `0a45c9eb` compiler reached a third-generation fixed
+point with immutable inputs in `20261202T095026-self-host-fbb611`.
+Samples were 8.855189, 8.327790 and 8.323248 s (median 8.327790 s,
+within the 8.5 s limit). The six-pair same-input comparison against
+`6ee55e10` measured a +3.838 ms paired median, with three faster and
+three slower pairs and byte-identical LLVM.
+
+The formal matrix has 98 standard results and one explicit lazy
+unused-body control, all as expected. The unused ambiguous example
+rejects in check and AOT emission and JIT succeeds without entering
+that body, as with the baseline. Both distinct argument/result and
+contextual result controls execute with the expected values. The
+24-entry native component compiles, links and exits zero with empty
+output and unchanged inputs. The independent final review verified
+the receiver/path and scope distinction, refusal ordering, handoff
+to the prepared plan and matching signature mode for equation-only
+reads. See
+[validation evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/static-receiver-evidence.json).
+
+The remaining generic nested-call operand context is independent of
+receiver election and reproduces with a free function. It is assigned
+to [com-hqnc](com-hqnc.md) and blocks the final Provided check
+[com-k6io](com-k6io.md).

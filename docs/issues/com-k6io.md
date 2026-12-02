@@ -1,7 +1,7 @@
 ---
 id: com-k6io
 status: in_progress
-deps: [com-npmq]
+deps: [com-npmq, com-hqnc]
 links: []
 created: 2026-12-02T08:29:34Z
 type: bug
@@ -131,3 +131,13 @@ The WIP supplies the intended no-selected-evidence input explicitly in
 InheritedReaderModesMain and StructuralSignatureMemoMain. Re-run those
 probes without changing their assertions. Formal/performance and
 final independent completion review are pending.
+
+The receiver proof prerequisite [com-npmq](com-npmq.md) is verified
+on the optimized `0a45c9eb` candidate. That candidate passes this
+issue's checked-in positive and negative fixtures across the required
+entry points. The late-context contrast still refuses an inline empty
+array after the parent supplies a known result. The same failure occurs
+in an ordinary free function and a nominal method on both optimized
+compilers, and an explicitly annotated local binding works. Shared
+repair [com-hqnc](com-hqnc.md) is a prerequisite for the final Provided
+contrast. Do not close this issue on the current fixture-only success.
