@@ -224,7 +224,7 @@ impl Comp {
         val synthetic = self.syntheticCallSiteIndex(exprId: exprId)
         if synthetic < self.decls.syntheticCallSites.count() {
             match self.decls.syntheticCallSites[synthetic].selectedDeclaration {
-                Optional.Some(v: val declaration) => { return <Result.Ok value=<MemberCallLookup.Selected function=declaration /> /> }
+                Optional.Some(v: val declaration) => { return <Result.Ok value=<MemberCallLookup.Selected function=declaration operands=<Optional.None /> /> /> }
                 Optional.None => {}
             }
         }
@@ -3689,6 +3689,10 @@ impl Comp {
     }
 
     inout fn recordSemanticExprCall(exprId: U64, callee: U64, receiver: CallTemplateReceiver, args: ArgRange, calleeTypeArgs: Array[U64], resultTerm: U64, proof: StaticConformanceProof = <StaticConformanceProof.Missing />, receiverTypeTerm: U64 = 0U64, resultSelector: Optional[ResolvedViewSource] = <Optional.None />, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />, signatureEvidence: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+        match request {
+            SourceRecordOrigin.Raw => { try self.requireUnprovenRawCallSite(exprId: exprId) }
+            SourceRecordOrigin.CheckingRequest(session: _, root: _) => {}
+        }
         val prior: SemanticExprType = self.constructionExpression(exprId: exprId)
         mut val contract = prior.invocation
         if callee < self.arena.functionCount() {
@@ -3826,7 +3830,7 @@ impl Comp {
             match self.typeCache.callee[id] {
                 CachedCallee.Selected(val callee) => {
                     if callee >= self.arena.functionCount() { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: id), msg: "cached method selection is out of range") /> }
-                    return <Result.Ok value=<Optional.Some v=<MemberCallLookup.Selected function=callee /> /> />
+                    return <Result.Ok value=<Optional.Some v=<MemberCallLookup.Selected function=callee operands=<Optional.None /> /> /> />
                 }
                 CachedCallee.NoStaticCallee => { return <Result.Ok value=<Optional.Some v=<MemberCallLookup.CachedNonStatic /> /> /> }
                 CachedCallee.Uncomputed => {}

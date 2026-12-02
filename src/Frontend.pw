@@ -787,7 +787,7 @@ impl SelectedStaticMemberMatch { factory }
 
 enum CallPatternProjectionSource {
     Requirement(signature: RequirementSignatureRead)
-    Free(function: U64)
+    Direct(function: U64, receiver: U64)
 }
 
 struct PendingCallProjections {
@@ -801,7 +801,7 @@ impl PendingCallProjections { factory }
 struct CallPatternBoundaries {
     val fixed: Dictionary[U64, U64]
     val pending: Optional[PendingCallProjections] = <Optional.None />
-    val authored: Bool = false
+    val fixedByRecipe: Bool = false
     val parameterRecipes: Array[U64] = []
     val resultRecipe: U64 = 0U64
 }
@@ -1025,7 +1025,7 @@ enum FreeCallLookup {
 
 // Candidate context is not authority to publish a concrete member call.
 enum MemberCallLookup {
-    Selected(function: U64)
+    Selected(function: U64, operands: Optional[Ref[SelectedDirectCallEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     CachedNonStatic

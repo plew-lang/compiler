@@ -317,14 +317,20 @@ impl Comp {
     inout fn matchFreeOperands(function: U64, args: ArgRange) -> Result[(rank: U64, operands: Optional[Ref[SelectedDirectCallEvidence]]), CompileDiagnostic] {
         val declaration = self.arena.functionAt(index: function)
         if !self.paramsLabelsOk(params: declaration.params, args: args) { return <Result.Ok value=(rank: 0U64, operands: <Optional.None />) /> }
-        val patterns = try self.freeParameterPatterns(function: function)
+        val patterns = try self.readCallableParameterPatterns(function: function)
+        val boundaries = if patterns.projected { give try self.directParameterProjectionBoundaries(function: function, types: patterns.types) }
+        else { give <Optional[CallPatternBoundaries].None /> }
         mut val values: Array[U64] = []
         while values.count() < declaration.typeParams.count() { values.append(0U64) }
-        val matched = try self.matchCallableParameterPatterns(function: declaration, args: args, signatures: patterns.types, receiver: 0U64, initialValues: values, rigidPatternTerms: patterns.boundaries)
-        if matched.rank != 2U64 || patterns.boundaries.isNone() || patterns.boundaries.unwrap().pending.isNone() {
+        return self.matchDirectOperandPatterns(declaration: declaration, args: args, types: patterns.types, receiver: 0U64, values: values, boundaries: boundaries)
+    }
+
+    inout fn matchDirectOperandPatterns(declaration: Func, args: ArgRange, types: Array[U64], receiver: U64, values: Array[U64], boundaries: Optional[CallPatternBoundaries]) -> Result[(rank: U64, operands: Optional[Ref[SelectedDirectCallEvidence]]), CompileDiagnostic] {
+        val matched = try self.matchCallableParameterPatterns(function: declaration, args: args, signatures: types, receiver: receiver, initialValues: values, rigidPatternTerms: boundaries)
+        if matched.rank != 2U64 || boundaries.isNone() || boundaries.unwrap().pending.isNone() {
             return <Result.Ok value=(rank: matched.rank, operands: <Optional.None />) />
         }
-        val evidence = patterns.boundaries.unwrap().pending.unwrap().evidence
+        val evidence = boundaries.unwrap().pending.unwrap().evidence
         return <Result.Ok value=(rank: matched.rank, operands: <Optional.Some v=<Ref value=<SelectedDirectCallEvidence arguments=matched.arguments proofs=evidence->clauses normalizations=evidence->normalizations /> /> />) />
     }
 
@@ -340,17 +346,23 @@ pub impl Comp {
     // the *caller* body, however: never install the candidate callee cursor
     // before reading its recorded semantic TypeTerm.
     inout fn groundedMethodArgMatchRank(callee: U64, args: ArgRange, recvRef: U64) -> Result[U64, CompileDiagnostic] {
+        return <Result.Ok value=(try self.matchMethodOperands(callee: callee, args: args, recvRef: recvRef)).rank />
+    }
+}
+
+impl Comp {
+    inout fn matchMethodOperands(callee: U64, args: ArgRange, recvRef: U64, namespaceOmitted: Bool = false) -> Result[(rank: U64, operands: Optional[Ref[SelectedDirectCallEvidence]]), CompileDiagnostic] {
         val f = self.arena.functionAt(index: callee)
-        if !(self.paramsLabelsOk(params: f.params, args: args)) { return <Result.Ok value=0U64 />}
+        if !(self.paramsLabelsOk(params: f.params, args: args)) { return <Result.Ok value=(rank: 0U64, operands: <Optional.None />) />}
         // Ranking owns only tentative candidate bindings. Strict receiver
         // inference can fail before another candidate has been considered.
         mut val receiver = self.lexicalCallReceiverTerm(receiverRef: recvRef)
         // Ranking can retain the equation of an omitted nominal qualifier.
         // This is candidate context, not a completed selected substitution.
-        val openNamespace = f.isAssoc && receiver != 0U64 && receiver < self.arena.typeCount() && f.recvTy != 0U64 && f.recvTy < self.arena.typeCount() && self.arena.typeTermAt(index: receiver).args.len == 0U64 && self.arena.typeTermAt(index: f.recvTy).args.len != 0U64 && self.typeTermRefSameHead(a: receiver, b: f.recvTy)
+        val openNamespace = namespaceOmitted || (f.isAssoc && receiver != 0U64 && receiver < self.arena.typeCount() && f.recvTy != 0U64 && f.recvTy < self.arena.typeCount() && self.arena.typeTermAt(index: receiver).args.len == 0U64 && self.arena.typeTermAt(index: f.recvTy).args.len != 0U64 && self.typeTermRefSameHead(a: receiver, b: f.recvTy))
         if openNamespace { receiver = f.recvTy }
         if receiver == 0U64 || receiver >= self.arena.typeCount() {
-            return <Result.Ok value=(try self.callableArgMatchRank(function: callee, args: args)) />
+            return <Result.Ok value=(rank: (try self.callableArgMatchRank(function: callee, args: args)), operands: <Optional.None />) />
         }
         // Capture the caller meaning before selecting a callee. The semantic
         // term of `v` in `out.append(v)` can be
@@ -362,8 +374,11 @@ pub impl Comp {
         // by finalization too. This stage fixes only receiver binders;
         // the shared candidate-local matcher below tentatively infers the
         // method-owned binders before final selected-call publication.
-        mut val receiverEnvironment = try self.methodReceiverSignatureEnvironment(f: f, semanticReceiver: receiver)
-        if receiverEnvironment.receiverRef == 0U64 { return <Result.Ok value=0U64 /> }
+        val selectedReceiver = if f.dependentReceiverCallable != 0U64 && !f.isProvided && !f.isFactory {
+            give <Optional.Some v=<MutableRef value=<SelectedReceiverEvidence /> /> />
+        } else { give <Optional[MutableRef[SelectedReceiverEvidence]].None /> }
+        mut val receiverEnvironment = try self.methodReceiverSignatureEnvironment(f: f, semanticReceiver: receiver, selectedReceiver: selectedReceiver)
+        if receiverEnvironment.receiverRef == 0U64 { return <Result.Ok value=(rank: 0U64, operands: <Optional.None />) /> }
         if openNamespace {
             // These identity terms came from an omitted qualifier's candidate
             // pattern, not an explicit caller type argument.
@@ -374,11 +389,22 @@ pub impl Comp {
             receiverEnvironment = <InstanceEnvironment params=receiverEnvironment.params args=arguments receiverRef=receiverEnvironment.receiverRef proof=receiverEnvironment.proof constraints=receiverEnvironment.constraints />
         }
         val calleeEnvironment = try self.knownMethodSignatureEnvironment(f: f, environment: receiverEnvironment)
-        val signatures = try self.callableParameterPatterns(function: callee)
-        val item = if signatures.count() == 0U64 { give 0U64 } else { give try self.finalMethodItemRef(f: f, receiverRef: receiver) }
         val values = self.signatureTypeArguments(f: f, environment: receiverEnvironment)
-        val prepared = try self.prepareCallParameterPatterns(patterns: signatures, environment: calleeEnvironment, parameters: f.typeParams, values: values, item: item)
-        return self.callableParameterTypeMatchRank(function: f, args: args, signatures: prepared.types, receiver: receiver, initialValues: values, rigidPatternTerms: prepared.boundaries)
+        val signatures = try self.readCallableParameterPatterns(function: callee)
+        if signatures.projected && !f.isProvided && !f.isFactory {
+            mut val fixed: Dictionary[U64, U64] = [:]
+            for pattern in signatures.types {
+                try self.prepareCallPatternBoundaries(ref: pattern, environment: calleeEnvironment, parameters: f.typeParams, values: values, rigidPatternTerms: inout fixed, deferProjections: true)
+            }
+            val evidence = if selectedReceiver.isSome() { give selectedReceiver.unwrap()->matchResult } else { give <Optional[InherentReceiverMatch].None /> }
+            val boundaries = try self.directParameterProjectionBoundaries(function: callee, types: signatures.types, receiver: receiver, fixed: fixed, receiverEvidence: evidence)
+            if boundaries.isSome() {
+                return self.matchDirectOperandPatterns(declaration: f, args: args, types: signatures.types, receiver: receiver, values: values, boundaries: boundaries)
+            }
+        }
+        val item = if signatures.types.count() == 0U64 { give 0U64 } else { give try self.finalMethodItemRef(f: f, receiverRef: receiver) }
+        val prepared = try self.prepareCallParameterPatterns(patterns: signatures.types, environment: calleeEnvironment, parameters: f.typeParams, values: values, item: item)
+        return <Result.Ok value=(rank: (try self.callableParameterTypeMatchRank(function: f, args: args, signatures: prepared.types, receiver: receiver, initialValues: values, rigidPatternTerms: prepared.boundaries)), operands: <Optional.None />) />
     }
 }
 
@@ -756,7 +782,7 @@ impl Comp {
     }
 
     fn callPatternFixedReplacement(term: U64, recipe: U64, boundaries: CallPatternBoundaries) -> Optional[U64] {
-        if boundaries.authored {
+        if boundaries.fixedByRecipe {
             if recipe == 0U64 { return <Optional.None /> }
             return boundaries.fixed.get(key: recipe)
         }

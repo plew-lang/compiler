@@ -1217,6 +1217,7 @@ impl Comp {
 
 pub impl Comp {
     inout fn recordParametricMethodCall(exprId: U64, callee: U64, receiverSource: CallTemplateReceiver, receiverTerm: U64, args: ArgRange) -> Result[(), CompileDiagnostic] {
+        try self.requireUnprovenRawCallSite(exprId: exprId)
         return self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: callee, receiverSource: receiverSource, receiverTerm: receiverTerm, args: args, origin: <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=<SourceExpectedContext.None /> />, expectedOrigin: <SourceExpectedContext.None />)
     }
 
@@ -2160,8 +2161,8 @@ impl Comp {
 impl Comp {
     inout fn recordMemberLookupArguments(selection: MemberCallLookup, receiverTerm: U64, args: ArgRange, chainHoleRef: U64, exprId: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
         match selection {
-            MemberCallLookup.Selected(function: val function) => {
-                try self.recordMethodArgumentContextsWithOrigin(callee: function, receiverTerm: receiverTerm, args: args, chainHoleRef: chainHoleRef, exprId: exprId, origin: origin, expectedOrigin: expectedOrigin)
+            MemberCallLookup.Selected(function: val function, operands: val operands) => {
+                try self.recordMethodArgumentContextsWithOrigin(callee: function, receiverTerm: receiverTerm, args: args, chainHoleRef: chainHoleRef, exprId: exprId, origin: origin, expectedOrigin: expectedOrigin, operands: operands)
             }
             MemberCallLookup.DiagnosticCandidate(function: val function) => {
                 val factoryReceiver = if self.hasAuthoredNamedFactoryCall(exprId: exprId, receiverTerm: receiverTerm, args: args) { give receiverTerm } else { give 0U64 }
@@ -2791,7 +2792,7 @@ impl Comp {
                 try self.recordMemberLookupArguments(selection: methodSelection, receiverTerm: receiverTerm, args: args, chainHoleRef: chainHoleRef, exprId: exprId, origin: origin, expectedOrigin: contextOrigin)
                 val methodCallee = self.selectedMemberFunction(selection: methodSelection)
                 val receiverSource = if admittedFactoryReceiver != 0U64 { give <CallTemplateReceiver.Term term=admittedFactoryReceiver /> } else { give try self.writtenCallReceiverTemplate(exprId: exprId, receiverExpr: recv) }
-                try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: methodCallee, receiverSource: receiverSource, receiverTerm: receiverTerm, args: args, origin: origin, expectedOrigin: contextOrigin)
+                try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: methodCallee, receiverSource: receiverSource, receiverTerm: receiverTerm, args: args, origin: origin, expectedOrigin: contextOrigin, operands: self.selectedMemberOperands(selection: methodSelection))
                 if methodCallee >= self.arena.functionCount() {
                     try self.recordUnresolvedMethodTemplate(exprId: exprId, receiver: receiverSource, receiverExpr: recv, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, selection: boundMember, requiredTraitOwner: requiredTraitOwner, lookupPerformed: lookupPerformed, origin: origin, expectedOrigin: contextOrigin)
                 }
@@ -2886,7 +2887,7 @@ impl Comp {
                 }
                 try self.recordMemberLookupArguments(selection: methodSelection, receiverTerm: receiverTerm, args: args, chainHoleRef: chainHoleRef, exprId: exprId, origin: origin, expectedOrigin: contextOrigin)
                 val methodCallee = self.selectedMemberFunction(selection: methodSelection)
-                try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: methodCallee, receiverSource: receiverSource, receiverTerm: receiverTerm, args: args, origin: origin, expectedOrigin: contextOrigin)
+                try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: methodCallee, receiverSource: receiverSource, receiverTerm: receiverTerm, args: args, origin: origin, expectedOrigin: contextOrigin, operands: self.selectedMemberOperands(selection: methodSelection))
                 if self.traceCodegen {
                     eprint(text: "[trace-codegen] viewed-call expr=")
                     eprintU64(n: exprId)
@@ -3512,7 +3513,7 @@ impl Comp {
                 try self.recordMemberLookupArguments(selection: selection, receiverTerm: baseTerm, args: args, chainHoleRef: chainHoleRef, exprId: exprId, origin: origin, expectedOrigin: expectedOrigin)
                 cfi = self.selectedMemberFunction(selection: selection)
                 if cfi < self.arena.functionCount() {
-                    try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: cfi, receiverSource: baseReceiver, receiverTerm: baseTerm, args: args, origin: origin, expectedOrigin: expectedOrigin)
+                    try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: cfi, receiverSource: baseReceiver, receiverTerm: baseTerm, args: args, origin: origin, expectedOrigin: expectedOrigin, operands: self.selectedMemberOperands(selection: selection))
                     return <Result.Ok value=() />
                 }
             }
@@ -3585,11 +3586,11 @@ impl Comp {
         }
         try self.recordMemberLookupArguments(selection: selection, receiverTerm: receiverTerm, args: args, chainHoleRef: 0U64, exprId: exprId, origin: origin, expectedOrigin: expectedOrigin)
         val callee = self.selectedMemberFunction(selection: selection)
-        try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: callee, receiverSource: (try self.directReceiverTemplateForExpr(exprId: base)), receiverTerm: receiverTerm, args: args, origin: origin, expectedOrigin: expectedOrigin)
+        try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: callee, receiverSource: (try self.directReceiverTemplateForExpr(exprId: base)), receiverTerm: receiverTerm, args: args, origin: origin, expectedOrigin: expectedOrigin, operands: self.selectedMemberOperands(selection: selection))
         return <Result.Ok value=() />
     }
 
-    inout fn recordMethodArgumentContextsWithOrigin(callee: U64, receiverTerm: U64, args: ArgRange, chainHoleRef: U64, exprId: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, diagnosticCandidate: Bool = false) -> Result[(), CompileDiagnostic] {
+    inout fn recordMethodArgumentContextsWithOrigin(callee: U64, receiverTerm: U64, args: ArgRange, chainHoleRef: U64, exprId: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, diagnosticCandidate: Bool = false, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val inferenceOrigin = <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=diagnosticCandidate />
         if callee < self.arena.functionCount() {
             val selectedMethod: Func = self.arena.functionAt(index: callee)
@@ -3598,11 +3599,15 @@ impl Comp {
                 return <Result.Err error=self.methodPrivateDiagnostic(offset: useOffset, domain: self.sourceMethodVisibilityDomain(exprId: exprId, receiverTerm: receiverTerm)) />
             }
             if args.len == 0U64 { return <Result.Ok value=() /> }
-            val contextReceiver = if receiverTerm != 0U64 || !selectedMethod.isAssoc { give receiverTerm } else { give (try self.associatedReceiverFromArgumentsWithOrigin(f: selectedMethod, args: args, inferenceOrigin: inferenceOrigin)) }
+            val contextReceiver = if receiverTerm != 0U64 || !selectedMethod.isAssoc { give receiverTerm } else { give (try self.associatedReceiverFromArgumentsWithOrigin(f: selectedMethod, args: args, inferenceOrigin: inferenceOrigin, operands: operands)) }
             val patterns = try self.callableParameterPatterns(function: callee)
-            val environment = try self.finalMethodEnvironmentWithOrigin(f: selectedMethod, receiverRef: contextReceiver, args: args, parameterTypes: patterns, inferenceOrigin: inferenceOrigin)
+            val environment = try self.finalMethodEnvironmentWithOrigin(f: selectedMethod, receiverRef: contextReceiver, args: args, parameterTypes: patterns, inferenceOrigin: inferenceOrigin, operands: operands)
             if environment.receiverRef == 0U64 { return <Result.Ok value=() /> }
-            val signature = try self.selectedDirectParameterSignature(callee: callee, environment: environment)
+            val evidence = if operands.isSome() {
+                val selected = operands.unwrap()
+                give <Optional.Some v=<CallableSignatureEvidence.Selected proofs=selected->proofs normalizations=selected->normalizations complete=false /> />
+            } else { give <Optional[CallableSignatureEvidence].None /> }
+            val signature = try self.readSelectedDirectParameterSignature(callee: callee, environment: environment, evidence: evidence)
             mut val mk: U64 = 0U64
             while mk < args.len {
                 val parameterIndex: U64 = self.paramIndexForArg(params: selectedMethod.params, args: args, argIdx: mk)
@@ -3697,7 +3702,7 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordParametricMethodCallWithOrigin(exprId: U64, callee: U64, receiverSource: CallTemplateReceiver, receiverTerm: U64, args: ArgRange, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
+    inout fn recordParametricMethodCallWithOrigin(exprId: U64, callee: U64, receiverSource: CallTemplateReceiver, receiverTerm: U64, args: ArgRange, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, operands: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val inferenceOrigin = <GenericCallInferenceOrigin.Call request=origin.request expression=exprId callee=callee arguments=args diagnostic=false />
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
@@ -3709,16 +3714,18 @@ impl Comp {
         // generic associated factory).  Do not discard that source selection.
         if receiverTerm == 0U64 {
             if f.isAssoc {
-                val inferredReceiver = try self.associatedReceiverFromArgumentsWithOrigin(f: f, args: args, inferenceOrigin: inferenceOrigin)
+                val inferredReceiver = try self.associatedReceiverFromArgumentsWithOrigin(f: f, args: args, inferenceOrigin: inferenceOrigin, operands: operands)
                 if inferredReceiver != 0U64 {
-                    try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: callee, receiverSource: <CallTemplateReceiver.Term term=inferredReceiver />, receiverTerm: inferredReceiver, args: args, origin: origin, expectedOrigin: expectedOrigin)
+                    try self.recordParametricMethodCallWithOrigin(exprId: exprId, callee: callee, receiverSource: <CallTemplateReceiver.Term term=inferredReceiver />, receiverTerm: inferredReceiver, args: args, origin: origin, expectedOrigin: expectedOrigin, operands: operands)
                     return <Result.Ok value=() />
                 }
-                val inferred = try self.inferPreparedCallTypeArguments(f: f, args: args, selfRef: f.recvTy, inferenceOrigin: inferenceOrigin)
+                val inferred = if operands.isSome() { give operands.unwrap()->arguments } else {
+                    give try self.inferPreparedCallTypeArguments(f: f, args: args, selfRef: f.recvTy, inferenceOrigin: inferenceOrigin)
+                }
                 // A partial receiver does not erase a method-owned binder
                 // already determined by an explicit argument. Result context
                 // can complete only the remaining declared unknowns.
-                try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: inferred, resultTerm: self.semanticCallableReturnTerm(function: f), request: origin.request)
+                try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: inferred, resultTerm: self.semanticCallableReturnTerm(function: f), request: origin.request, signatureEvidence: operands)
                 return <Result.Ok value=() />
             }
             // A compiler-internal receiver such as `Comp` has no language
@@ -3776,7 +3783,7 @@ impl Comp {
         val selectedReceiver = if projectedResult && f.dependentReceiverCallable != 0U64 {
             give <Optional.Some v=<MutableRef value=<SelectedReceiverEvidence /> /> />
         } else { give <Optional[MutableRef[SelectedReceiverEvidence]].None /> }
-        val finalEnvironment: InstanceEnvironment = (try self.inferMethodEnvironmentWithOrigin(f: f, receiverRef: receiverTerm, args: args, parameterTypes: (try self.callableParameterPatterns(function: callee)), retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: inferenceOrigin, selectedReceiver: selectedReceiver))
+        val finalEnvironment: InstanceEnvironment = (try self.inferMethodEnvironmentWithOrigin(f: f, receiverRef: receiverTerm, args: args, parameterTypes: (try self.callableParameterPatterns(function: callee)), retainedArguments: (try self.syntheticSelectedTypeArguments(exprId: exprId, declaration: callee)), inferenceOrigin: inferenceOrigin, selectedReceiver: selectedReceiver, operands: operands))
         // The final callable's complete ParamId substitution is provenance,
         // not a Mono inference request.  Persist it beside the selected
         // callee so every downstream consumer sees the same method/impl
@@ -3801,11 +3808,11 @@ impl Comp {
         val typeArgs = self.signatureTypeArguments(f: f, environment: finalEnvironment)
         val selected = if projectedResult && self.fnArgsAllResolved(args: typeArgs) {
             val receiverEvidence = if selectedReceiver.isSome() { give selectedReceiver.unwrap()->matchResult } else { give <Optional[InherentReceiverMatch].None /> }
-            give try self.selectFullyInferredDirectResult(callee: callee, environment: signatureEnvironment, operands: <Optional.None />, exprId: exprId, args: args, request: origin.request, receiverEvidence: receiverEvidence)
+            give try self.selectFullyInferredDirectResult(callee: callee, environment: signatureEnvironment, operands: operands, exprId: exprId, args: args, request: origin.request, receiverEvidence: receiverEvidence)
         } else {
             give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedDirectCallEvidence])].None />
         }
-        mut val evidence: Optional[Ref[SelectedDirectCallEvidence]] = <Optional.None />
+        mut val evidence = operands
         val result = match selected {
             Optional.Some(v: val result) => {
                 evidence = <Optional.Some v=result.evidence />

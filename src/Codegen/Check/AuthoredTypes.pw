@@ -2194,11 +2194,11 @@ impl Comp {
 
     // A projected operand may become readable after an ordinary operand
     // fixes its receiver. Keep its authored recipe until that happens.
-    inout fn retainFreeParameterProjections(recipe: U64, term: U64, pending: inout Dictionary[U64, U64]) -> Result[(), CompileDiagnostic] {
+    inout fn retainDirectParameterProjections(recipe: U64, term: U64, pending: inout Dictionary[U64, U64]) -> Result[(), CompileDiagnostic] {
         if !self.arena.typeContainsAssociatedProjection(ref: term) { return <Result.Ok value=() /> }
         val node = match self.sourceTypeUses.recipeAt(id: recipe) {
             Optional.Some(v: val node) => node,
-            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "free callable parameter lost its admitted recipe", failureDomain: <FailureDomain.Internal />) /> }
+            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "direct callable parameter lost its admitted recipe", failureDomain: <FailureDomain.Internal />) /> }
         }
         if self.arena.typeTermAt(index: term).assocNameId != 0U64 {
             pending[recipe] = recipe
@@ -2206,18 +2206,14 @@ impl Comp {
         }
         if self.arena.typeTermAt(index: node.term).assocNameId == 0U64 && node.children.count() == self.typeTermRefChildCount(ref: term) {
             for index in 0U64..<node.children.count() {
-                try self.retainFreeParameterProjections(recipe: node.children[index], term: self.typeTermRefChildRef(ref: term, index: index), pending: inout pending)
+                try self.retainDirectParameterProjections(recipe: node.children[index], term: self.typeTermRefChildRef(ref: term, index: index), pending: inout pending)
             }
         }
         return <Result.Ok value=() />
     }
 
-    inout fn freeParameterPatterns(function: U64) -> Result[(types: Array[U64], boundaries: Optional[CallPatternBoundaries]), CompileDiagnostic] {
-        val original = try self.readCallableParameterPatterns(function: function)
-        val types = original.types
-        if !original.projected || self.sourceTypeUses.signatureFor(function: function).isNone() {
-            return <Result.Ok value=(types: types, boundaries: <Optional.None />) />
-        }
+    inout fn directParameterProjectionBoundaries(function: U64, types: Array[U64], receiver: U64 = 0U64, fixed: Dictionary[U64, U64] = [:], receiverEvidence: Optional[InherentReceiverMatch] = <Optional.None />) -> Result[Optional[CallPatternBoundaries], CompileDiagnostic] {
+        if self.sourceTypeUses.signatureFor(function: function).isNone() { return <Result.Ok value=<Optional.None /> /> }
         val admitted = try self.admittedSourceSignature(function: function)
         mut val recipes: Array[U64] = []
         mut val pending: Dictionary[U64, U64] = [:]
@@ -2229,12 +2225,14 @@ impl Comp {
             }
             val occurrence = try self.signatureOccurrence(id: source)
             recipes.append(occurrence.recipe)
-            try self.retainFreeParameterProjections(recipe: occurrence.recipe, term: types[index], pending: inout pending)
+            try self.retainDirectParameterProjections(recipe: occurrence.recipe, term: types[index], pending: inout pending)
         }
-        if pending.count() == 0U64 { return <Result.Ok value=(types: types, boundaries: <Optional.None />) /> }
+        if pending.count() == 0U64 { return <Result.Ok value=<Optional.None /> /> }
         val assumptions = try self.requirementPatternAssumptions(owner: self.cur.checkFn)
-        val trial = <PendingCallProjections source=<CallPatternProjectionSource.Free function=function /> assumptions=assumptions recipes=pending evidence=<MutableRef value=<RequirementPatternProofs projectionRootsOnly=true /> /> />
-        return <Result.Ok value=(types: types, boundaries: <Optional.Some v=<CallPatternBoundaries fixed=[:] pending=<Optional.Some v=trial /> authored=true parameterRecipes=recipes /> />) />
+        val evidence = <MutableRef value=<RequirementPatternProofs projectionRootsOnly=true /> />
+        if receiverEvidence.isSome() { try self.seedCallableReceiverEvidence(evidence: evidence, receiver: receiverEvidence.unwrap()) }
+        val trial = <PendingCallProjections source=<CallPatternProjectionSource.Direct function=function receiver=receiver /> assumptions=assumptions recipes=pending evidence=evidence />
+        return <Result.Ok value=<Optional.Some v=<CallPatternBoundaries fixed=fixed pending=<Optional.Some v=trial /> parameterRecipes=recipes /> /> />
     }
 
     inout fn readPendingCallProjection(pending: PendingCallProjections, recipe: U64, arguments: Array[U64]) -> Result[RequirementPatternProjectionRead, CompileDiagnostic] {
@@ -2242,7 +2240,7 @@ impl Comp {
             CallPatternProjectionSource.Requirement(signature: val signature) => {
                 return self.readPendingRequirementProjection(signature: signature, recipe: recipe, arguments: arguments, assumptions: pending.assumptions, evidence: pending.evidence)
             }
-            CallPatternProjectionSource.Free(function: val function) => {
+            CallPatternProjectionSource.Direct(function: val function, receiver: val receiver) => {
                 val evidence = pending.evidence
                 // A blocked recipe is retried only after its inputs are
                 // bound. Within this candidate those bindings are rigid.
@@ -2252,7 +2250,8 @@ impl Comp {
                 }
                 val admitted = try self.admittedSourceSignature(function: function)
                 val declaration = self.arena.functionAt(index: function)
-                val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: declaration.typeParams) args=arguments />
+                mut val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: declaration.typeParams) args=arguments receiverRef=receiver />
+                if receiver != 0U64 { environment = try self.withLexicalSelfBinding(f: declaration, environment: environment) }
                 evidence->projectionStatus = <RequirementPatternProjectionStatus.Ready />
                 val context = <SignatureRecipeContext.SourceSelection owner=function evidence=<Optional.Some v=<CallableSignatureEvidence.Collect assumptions=pending.assumptions collected=evidence /> /> />
                 mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
@@ -2289,9 +2288,9 @@ impl Comp {
     }
 
     fn requirementCallPatternBoundaries(signature: RequirementSignatureRead, assumptions: Array[DeclarationBoundRef], fixed: Dictionary[U64, U64], pending: Dictionary[U64, U64], parameterRecipes: Array[U64] = [], resultRecipe: U64 = 0U64, proofs: Array[CallClauseProof] = []) -> CallPatternBoundaries {
-        if pending.count() == 0U64 { return <CallPatternBoundaries fixed=fixed authored=true parameterRecipes=parameterRecipes resultRecipe=resultRecipe /> }
+        if pending.count() == 0U64 { return <CallPatternBoundaries fixed=fixed fixedByRecipe=true parameterRecipes=parameterRecipes resultRecipe=resultRecipe /> }
         val recipes = <PendingCallProjections source=<CallPatternProjectionSource.Requirement signature=signature /> assumptions=assumptions recipes=pending evidence=<MutableRef value=<RequirementPatternProofs clauses=proofs /> /> />
-        return <CallPatternBoundaries fixed=fixed pending=<Optional.Some v=recipes /> authored=true parameterRecipes=parameterRecipes resultRecipe=resultRecipe />
+        return <CallPatternBoundaries fixed=fixed pending=<Optional.Some v=recipes /> fixedByRecipe=true parameterRecipes=parameterRecipes resultRecipe=resultRecipe />
     }
 
     fn requirementPatternHasOpenInput(bound: TraitBound, methodArguments: Array[U64]) -> Bool {
@@ -2460,9 +2459,15 @@ impl Comp {
                         if evidence.isSome() {
                             match evidence.unwrap() {
                                 CallableSignatureEvidence.Collect(assumptions: _, collected: val trial) => {
-                                    if trial->projectionRootsOnly && !self.projectionRootHasKnownInputs(clause: prepared, parameters: self.arena.functionAt(index: function).typeParams, methodArguments: environment.args) {
-                                        self.deferRequirementProjectionRead(evidence: trial)
-                                        return <Result.Ok value=0U64 />
+                                    if trial->projectionRootsOnly {
+                                        val declaration = self.arena.functionAt(index: function)
+                                        val arguments = if environment.args.count() == declaration.typeParams.count() { give environment.args } else {
+                                            give self.signatureTypeArguments(f: declaration, environment: environment)
+                                        }
+                                        if !self.projectionRootHasKnownInputs(clause: prepared, parameters: declaration.typeParams, methodArguments: arguments) {
+                                            self.deferRequirementProjectionRead(evidence: trial)
+                                            return <Result.Ok value=0U64 />
+                                        }
                                     }
                                 }
                                 _ => {}

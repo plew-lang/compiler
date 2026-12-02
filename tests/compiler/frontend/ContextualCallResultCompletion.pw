@@ -68,6 +68,7 @@ fn main() {
     checkRefusedMethodWhere(isRequirement: false)
     checkProjectionProofAndWholeClause()
     checkRawCannotReplaceSelectedProjection()
+    checkRawCannotReplaceSelectedMethodProjection()
     print("malformed call result substitutions are not context-completed")
 }
 
@@ -266,4 +267,40 @@ fn checkRawCannotReplaceSelectedProjection() {
         }
     }
     panic("selected projection expression is missing")
+}
+
+fn checkRawCannotReplaceSelectedMethodProjection() {
+    val source = "trait Output {{ type Item type Tag }}\nstruct Reader {{}}\nimpl Reader {{ fn select[V](source: V, item: V#Output.Item) where V: Output[Tag=Bool] {{}} }}\nfn caller[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {{ val reader = <Reader />\n reader.select(source: source, item: 1I64) }}\n"
+    mut val compiler = openFrontendForRequests(input: <FrontendInput.Text text=source path="raw-projected-method-operation.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    completeFrontendDeclarations(c: inout compiler).unwrap()
+    val methodName = compiler.internBytes(s: "select").nameId
+    val callerName = compiler.internBytes(s: "caller").nameId
+    compiler.cur.checkFn = compiler.arena.firstFunctionNamed(nameId: callerName)
+    for expression in 0U64..<compiler.arena.exprs.count() {
+        match compiler.arena.exprs[expression] {
+            Expr.Method(recv: _, nameStart: val start, nameLen: val length, args: val arguments) => {
+                if intern(c: inout compiler, start: start, len: length) != methodName { continue }
+                val site = compiler.templateCallSiteKey(fnIdx: compiler.cur.checkFn, exprId: expression).unwrap()
+                val index = compiler.callTemplateIndex(siteKey: site)
+                if index >= compiler.callTemplateCount() { panic("selected method projection has no call row") }
+                val template = compiler.callTemplateAt(index: index)
+                val poolSize = compiler.publishCallTemplateTypeArgs(args: []).start
+                match template.kind {
+                    CallTemplateKind.Direct(callee: val callee, receiver: val receiver, args: _, calleeTypeArgs: _, proofId: _) => {
+                        match compiler.recordParametricMethodCall(exprId: expression, callee: callee, receiverSource: receiver, receiverTerm: template.receiverTypeTerm, args: arguments) {
+                            Result.Err(error: val diagnostic) => {
+                                if diagnostic.isSourceRejection() || diagnostic.message() != "raw call cannot replace an operation with selected evidence" { panic(diagnostic.message()) }
+                            }
+                            Result.Ok(value: _) => { panic("raw replacement borrowed a selected method projection") }
+                        }
+                    }
+                    _ => { panic("expected a direct method call") }
+                }
+                if compiler.publishCallTemplateTypeArgs(args: []).start != poolSize { panic("raw method replacement published a substitution") }
+                return
+            }
+            _ => {}
+        }
+    }
+    panic("selected method projection expression is missing")
 }

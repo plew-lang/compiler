@@ -1,0 +1,86 @@
+use @Std/Io only { print }
+
+trait Output { type Item type Tag }
+struct Input {}
+impl Input as Output { type Item = I64 type Tag = Bool }
+
+struct Carrier[R] {}
+
+struct Reader {}
+impl Reader {
+    fn delayed[V,R](source: V, item: V#Output.Item) -> Carrier[R] where V: Output[Tag=Bool] {
+        print(57I64)
+        return <Carrier[R] />
+    }
+
+    fn record[V,R](source: V, item: V#Output.Item, pair: (owner: Self, value: R)) -> R where V: Output[Tag=Bool] {
+        return pair.value
+    }
+
+    assoc fn associated[V](source: V, item: V#Output.Item) -> V#Output.Item where V: Output[Tag=Bool] {
+        return item
+    }
+
+    fn project[V](source: V, item: V#Output.Item) -> I64 where V: Output[Tag=Bool] {
+        return 55I64
+    }
+}
+
+struct Holder[V] {
+    val source: V
+}
+
+impl[V] Holder[V] where V: Output[Tag=Bool] {
+    assoc fn pick(source: V, item: V#Output.Item) -> V#Output.Item {
+        return item
+    }
+
+    fn echo(item: V#Output.Item) -> V#Output.Item {
+        return item
+    }
+}
+
+fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val reader = <Reader />
+    val deferred: Carrier[Bool] = reader.delayed(source: source, item: 55I64)
+    val pair: (owner: Reader, value: I64) = (owner: reader, value: 58I64)
+    print(reader.record(source: source, item: 55I64, pair: pair))
+    val result = reader.project(source: source, item: 55I64)
+    print(result)
+    val holder = <Holder[V] source=source />
+    val selected = Holder.pick(source: source, item: 55I64)
+    print(selected)
+    val item = holder.echo(item: 55)
+    print(item)
+}
+
+fn reversed[V](source: V) where V: Output[Item=I64], V: Output[Tag=Bool] {
+    val reader = <Reader />
+    val result = reader.project(source: source, item: 55I64)
+    print(result)
+}
+
+fn combined[V](source: V) where V: Output[Tag=Bool, Item=I64] {
+    val reader = <Reader />
+    val result = reader.project(source: source, item: 55I64)
+    print(result)
+}
+
+fn useAssociated[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val result = Reader.associated(source: source, item: 55I64)
+    print(result)
+}
+
+fn symbolic[V](source: V, item: V#Output.Item) where V: Output[Tag=Bool] {
+    val reader = <Reader />
+    print(reader.project(source: source, item: item))
+}
+
+fn main() {
+    val source = <Input />
+    forward(source: source)
+    reversed(source: source)
+    combined(source: source)
+    useAssociated(source: source)
+    symbolic(source: source, item: 55I64)
+}

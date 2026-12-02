@@ -1,6 +1,6 @@
 ---
 id: com-3ll9
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-02T06:29:58Z
@@ -74,3 +74,27 @@ before changing code.
   Keep candidate-local proofs private until the operation is selected.
 - Verify final executable argument and result, with free/StaticMethod
   controls, self-host/performance and independent review.
+
+## Implementation checkpoint
+
+Free functions and direct methods now prepare projected parameter recipes
+for the same operand matcher. The method path keeps its fixed receiver
+substitutions separate from unresolved method-owned slots. The winning
+candidate carries its argument substitution, clause receipts and
+normalizations through operand contexts, omitted associated receivers,
+operation recording, Verify and the final constraint plan. Explicit Raw
+adapters and the common direct-call writer reject replacement of a call
+that already holds selected evidence. Factory matching retains its existing
+path.
+
+The frozen pre-fix compiler `d9c01b62` rejects the checked-in acceptance
+fixture at the ordinary method call. The development candidate passes the
+same input across check, native AOT and JIT, with exact output. It exercises
+both premise orders, a combined clause, a symbolic argument, a receiver-owned
+projection with an unsuffixed argument, an omitted generic qualifier,
+a contextual result binder and a record containing the fixed Self. The
+wrong Bool operand is still rejected. The focused matrix passes 19 accepted
+and nine refused cases in all three modes. Independent review checked the
+fixed-term keys, lexical Self binding, contextual and Verify readers, and
+Source/Raw replacement boundaries. Formal fixed point and performance are
+still required.
