@@ -1,0 +1,65 @@
+use @Std/Io only { print }
+
+trait Output {
+    type Item
+    type Tag
+    fn item() -> Self#Output.Item
+}
+
+struct Input {}
+impl Input as Output {
+    type Item = I64
+    type Tag = Bool
+
+    fn item() -> I64 {
+        return 55I64
+    }
+}
+
+fn choose[V](source: V, item: V#Output.Item) -> V#Output.Item where V: Output[Tag=Bool] {
+    return item
+}
+
+fn read[V](source: V) -> V#Output.Item where V: Output[Tag=Bool] {
+    return source.item()
+}
+
+fn readWithTag[V](source: V, tag: V#Output.Tag) -> V#Output.Item where V: Output[Tag=Bool] {
+    return source.item()
+}
+
+fn consume(item: I64) {
+    print(item)
+}
+
+fn forward[V](source: V) where V: Output[Tag=Bool], V: Output[Item=I64] {
+    val same = choose(source: source, item: 54I64)
+    consume(item: same)
+    val plain = read(source: source)
+    consume(item: plain)
+    val distinct = readWithTag(source: source, tag: true)
+    consume(item: distinct)
+    val annotated: I64 = read(source: source)
+    consume(item: annotated)
+}
+
+fn reversed[V](source: V) where V: Output[Item=I64], V: Output[Tag=Bool] {
+    val same = choose(source: source, item: 54I64)
+    consume(item: same)
+    val plain = read(source: source)
+    consume(item: plain)
+    val distinct = readWithTag(source: source, tag: true)
+    consume(item: distinct)
+}
+
+fn symbolic[V](source: V) where V: Output[Tag=Bool] {
+    val item = read(source: source)
+    val same = choose(source: source, item: item)
+}
+
+fn main() {
+    val source = <Input />
+    forward(source: source)
+    reversed(source: source)
+    symbolic(source: source)
+}

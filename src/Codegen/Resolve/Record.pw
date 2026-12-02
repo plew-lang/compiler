@@ -916,7 +916,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[Ref[SelectedFreeOperands]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordParametricFreeCallWithRequest(exprId: U64, callee: U64, args: ArgRange, request: SourceRecordOrigin, operands: Optional[Ref[SelectedFreeCallEvidence]] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         if callee >= self.arena.functionCount() { return <Result.Ok value=() /> }
         val f: Func = self.arena.functionAt(index: callee)
         try self.checkCallDeclarationKind(exprId: exprId, declaration: f)
@@ -927,13 +927,27 @@ impl Comp {
             calleeArgs = try self.inferRecordedFreeCallArgs(callee: callee, args: args)
         }
         mut val result = <SelectedCallableSourceResult term=self.semanticCallableReturnTerm(function: f) />
+        mut val evidence = operands
         // Partial inference remains a construction proposal. Once all slots
         // are known, interpret the retained signature under that exact map.
         if f.typeParams.count() == 0U64 || self.fnArgsAllResolved(args: calleeArgs) {
             val environment = <InstanceEnvironment params=self.copyFuncBinds(binds: f.typeParams) args=calleeArgs />
-            result = try self.selectedCallableSourceResult(callee: callee, environment: environment)
+            val selected = if f.typeParams.count() != 0U64 && self.arena.typeContainsAssociatedProjection(ref: f.retTy) {
+                give match request {
+                    SourceRecordOrigin.CheckingRequest(session: _, root: _) => try self.selectFullyInferredFreeResult(callee: callee, environment: environment, operands: operands),
+                    SourceRecordOrigin.Raw => <Optional.None />,
+                }
+            } else {
+                give <Optional[(result: SelectedCallableSourceResult, evidence: Ref[SelectedFreeCallEvidence])].None />
+            }
+            if selected.isSome() {
+                result = selected.unwrap().result
+                evidence = <Optional.Some v=selected.unwrap().evidence />
+            } else {
+                result = try self.selectedCallableSourceResult(callee: callee, environment: environment)
+            }
         }
-        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector, request: request, operands: operands)
+        try self.recordSemanticExprCall(exprId: exprId, callee: callee, receiver: <CallTemplateReceiver.None />, args: args, calleeTypeArgs: calleeArgs, resultTerm: result.term, resultSelector: result.selector, request: request, operands: evidence)
         return <Result.Ok value=() />
     }
 }
@@ -3511,7 +3525,7 @@ impl Comp {
             Optional.None => {}
         }
         val lookup = try self.resolvedFreeFunctionCall(id: exprId, nameStart: callStart, nameLen: callLen, args: args)
-        mut val projected: Optional[Ref[SelectedFreeOperands]] = <Optional.None />
+        mut val projected: Optional[Ref[SelectedFreeCallEvidence]] = <Optional.None />
         cfi = match lookup {
             FreeCallLookup.Selected(function: val function, operands: val operands) => {
                 projected = operands

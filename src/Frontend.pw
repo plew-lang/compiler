@@ -178,17 +178,17 @@ impl SourceRecordingScope {
     }
 }
 
-// Only a projected parameter needs to carry evidence past free-call
-// ranking. The saved arguments are the successful trial's substitution.
-struct SelectedFreeOperands {
+// A projected signature carries the evidence for the selected substitution
+// through call construction. The clause receipts may still be partial.
+struct SelectedFreeCallEvidence {
     val arguments: Array[U64]
     val proofs: Array[CallClauseProof]
     val normalizations: Array[ProjectionNormalizationStep]
 }
-impl SelectedFreeOperands { factory }
+impl SelectedFreeCallEvidence { factory }
 
 enum FreeFunctionSelection {
-    Selected(function: U64, operands: Optional[Ref[SelectedFreeOperands]])
+    Selected(function: U64, operands: Optional[Ref[SelectedFreeCallEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     AmbiguousVisibleDeclarations
@@ -1012,7 +1012,7 @@ struct LexicalValueBinding {
 impl LexicalValueBinding { factory }
 
 enum FreeCallLookup {
-    Selected(function: U64, operands: Optional[Ref[SelectedFreeOperands]])
+    Selected(function: U64, operands: Optional[Ref[SelectedFreeCallEvidence]])
     DiagnosticCandidate(function: U64)
     NoCandidate
     CachedNonStatic
