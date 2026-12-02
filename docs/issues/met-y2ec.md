@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto, com-otou, com-crlm, com-a3xs]
+deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug
@@ -633,6 +633,24 @@ operation. Independent review found no further evidence-backed local
 change. A further performance recovery attempt would need to instrument
 the shared source-recording, call-evidence and finalization path and
 separate ARC and representation work under equivalent checked semantics.
-The present investigation ends here under the goal's performance
-stop rule. Keep met-y2ec open with com-a3xs pending and the remaining
-parent test gates unclaimed.
+The results above describe the comparison with `9a16f057`. The final
+free-result candidate and its comparison are recorded in
+[com-a3xs](com-a3xs.md).
+
+## Remaining direct method result
+
+The review of formal `39c6ba0b` confirmed the 16 accepted and six refused
+case matrix, the third-generation fixed point (8.216938 s), and gen
+`20261202T031621-gen-e4ee23` (25 pass, five intended refusals, no failures).
+Both original `RecursiveProvidedExpectedResult` controls separately passed
+check and JIT on the same binary.
+
+The reviewer identified an independent result producer for a Direct method
+with all method type arguments resolved. The parent check/AOT/JIT comparison
+confirmed that swapping compatible caller premises changes its behavior.
+The same check failure exists on `d72fa6b4`. The bounded repair belongs to
+[com-33v7](com-33v7.md), a required child. The normal run
+`20261202T031719-test-da1be0` was deliberately interrupted when this
+gap was confirmed. It does not certify normal suite completion. Use the
+final candidate after the method repair for remaining parent gates and
+completion review.
