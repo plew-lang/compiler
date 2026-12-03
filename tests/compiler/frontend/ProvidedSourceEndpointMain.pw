@@ -36,12 +36,12 @@ fn main() {
     val terminal = first[1U64].conformIdx
     val source = compiler.memberSourceProofEndpoint(proof: proofs[0U64], targetConformance: terminal, traitOwner: providerOwner, subject: true).unwrap()
     val other = compiler.memberSourceProofEndpoint(proof: proofs[1U64], targetConformance: terminal, traitOwner: providerOwner, subject: true).unwrap()
-    if !compiler.sameSourceProofPath(a: source, b: <StaticConformanceProof.ConcreteWitness witness=first[0U64] />) { panic("helper source did not retain its exact predecessor") }
-    if compiler.sameSourceProofPath(a: source, b: other) { panic("different source substitutions collapsed") }
+    if !compiler.sameSourceProofPath(a: source, b: <StaticConformanceProof.ConcreteWitness witness=first[0U64] />).unwrap() { panic("helper source did not retain its exact predecessor") }
+    if compiler.sameSourceProofPath(a: source, b: other).unwrap() { panic("different source substitutions collapsed") }
     val body = compiler.memberSourceProofEndpoint(proof: proofs[0U64], targetConformance: terminal, traitOwner: targetOwner, subject: false).unwrap()
-    if !compiler.sameSourceProofPath(a: body, b: <StaticConformanceProof.ConcreteWitness witness=first[1U64] />) { panic("authored implementation lost its own edge") }
+    if !compiler.sameSourceProofPath(a: body, b: <StaticConformanceProof.ConcreteWitness witness=first[1U64] />).unwrap() { panic("authored implementation lost its own edge") }
     val otherBody = compiler.memberSourceProofEndpoint(proof: proofs[1U64], targetConformance: terminal, traitOwner: targetOwner, subject: false).unwrap()
-    if compiler.sameSourceProofPath(a: body, b: otherBody) { panic("authored implementation substitutions collapsed at the same edge") }
+    if compiler.sameSourceProofPath(a: body, b: otherBody).unwrap() { panic("authored implementation substitutions collapsed at the same edge") }
     requireMissingSourceEndpoint(proof: compiler.memberSourceProofEndpoint(proof: proofs[0U64], targetConformance: 0U64, traitOwner: providerOwner, subject: true).unwrap())
     requireMissingSourceEndpoint(proof: compiler.memberSourceProofEndpoint(proof: <StaticConformanceProof.TraitPath edges=first terminalConformIdx=first[0U64].conformIdx />, targetConformance: terminal, traitOwner: providerOwner, subject: true).unwrap())
     requireMissingSourceEndpoint(proof: compiler.memberSourceProofEndpoint(proof: <StaticConformanceProof.TraitPath edges=[] terminalConformIdx=terminal />, targetConformance: terminal, traitOwner: providerOwner, subject: true).unwrap())
@@ -51,14 +51,14 @@ fn main() {
     // owner/edge pair must not override the pinned final pair's substitutions.
     val repeated = <StaticConformanceProof.TraitPath edges=[first[0U64], first[1U64], second[0U64], second[1U64]] terminalConformIdx=terminal />
     val repeatedSource = compiler.memberSourceProofEndpoint(proof: repeated, targetConformance: terminal, traitOwner: providerOwner, subject: true).unwrap()
-    if !compiler.sameSourceProofPath(a: repeatedSource, b: other) || compiler.sameSourceProofPath(a: repeatedSource, b: source) { panic("owner or edge repetition changed the source endpoint") }
+    if !compiler.sameSourceProofPath(a: repeatedSource, b: other).unwrap() || compiler.sameSourceProofPath(a: repeatedSource, b: source).unwrap() { panic("owner or edge repetition changed the source endpoint") }
     val rootName = compiler.internBytes(s: "root")
     val rootFunction = compiler.arena.firstFunctionNamed(nameId: rootName.nameId)
     val rootAssumptions = compiler.functionBoundAssumptions(fnIdx: rootFunction)
     if rootAssumptions.count() != 1U64 { panic("source assumption setup missing") }
     val assumed = <StaticConformanceProof.AssumedTraitPath source=rootAssumptions[0U64] steps=[] edges=[first[1U64]] />
     val assumedSource = compiler.memberSourceProofEndpoint(proof: assumed, targetConformance: terminal, traitOwner: providerOwner, subject: true).unwrap()
-    if !compiler.sameSourceProofPath(a: assumedSource, b: <StaticConformanceProof.AssumedBound source=rootAssumptions[0U64] />) { panic("empty assumption prefix lost its root") }
+    if !compiler.sameSourceProofPath(a: assumedSource, b: <StaticConformanceProof.AssumedBound source=rootAssumptions[0U64] />).unwrap() { panic("empty assumption prefix lost its root") }
     val superName = compiler.internBytes(s: "superRoot")
     val superFunction = compiler.arena.firstFunctionNamed(nameId: superName.nameId)
     val superAssumptions = compiler.functionBoundAssumptions(fnIdx: superFunction)
@@ -69,7 +69,7 @@ fn main() {
         StaticConformanceProof.AssumedTraitPath(source: val root, steps: val steps, edges: val edges) => {
             if steps.count() == 0U64 || edges.count() != 1U64 { panic("supertrait prefix setup missing") }
             val projected = compiler.memberSourceProofEndpoint(proof: superProofs[0U64], targetConformance: edges[0U64].conformIdx, traitOwner: providerOwner, subject: true).unwrap()
-            if !compiler.sameSourceProofPath(a: projected, b: <StaticConformanceProof.AssumedSupertraitPath source=root steps=steps />) { panic("source endpoint lost supertrait steps") }
+            if !compiler.sameSourceProofPath(a: projected, b: <StaticConformanceProof.AssumedSupertraitPath source=root steps=steps />).unwrap() { panic("source endpoint lost supertrait steps") }
         }
         _ => { panic("supertrait proof did not retain its steps") }
     }
