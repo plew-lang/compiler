@@ -1,6 +1,6 @@
 ---
 id: com-yo50
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-02T14:57:47Z
@@ -63,6 +63,22 @@ projection normalization and declaration dependency validation. In
 particular, determine where a raw predicate output escapes the receiver
 interpretation of its enclosing signature. Do not weaken dependency
 validation or make the final consumer redo trait selection.
+
+## Current reduction
+
+The generation-2 fixed-point carrier for `6973b554c` reproduces the refusal.
+The explicit `Wrapper[Value]` contrast passes the same check. Instrumenting a
+separate compiler snapshot shows that the failing assumption is reached before
+the outer projection is interpreted. Its retained where predicate passes the
+bare nominal `Self` term to `scopedTypeDependencies`: the term has no binder,
+children, or projection equation. The current check correctly rejects that
+raw leaf as unbound. The lexical method owns a nominal receiver independently
+of the trait-Self binder slot.
+
+Use the exact lexical owner to distinguish nominal `Self` from trait Self,
+and check the consumer of the interpreted type. A scratch trial isolates
+dependency interpretation to distinguish this first refusal from any remaining
+reuse of a raw predicate output in projection normalization.
 
 ## Completion
 
