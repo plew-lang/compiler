@@ -1,6 +1,6 @@
 ---
 id: com-lyhi
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-03T09:24:03Z
@@ -63,5 +63,12 @@ Frontend production responsibilities.
   separately. The LLVM22 ASan compiler from the same product source
   passed B; the fixed carrier passed C under ASan/LSan. The independent
   review checked migration fidelity, all 45 affected method signatures,
-  production callers, and normal and sanitizer discovery. Final ordinary
-  reconciliation is pending.
+  production callers, and normal and sanitizer discovery.
+- Ordinary suite `20261203T101926-test-b6bc0d` passed the new profile,
+  the retained public fixture, the Raw/owned call-inference profile, and
+  all eight classifier rejection inputs. The 22 old failures are accounted
+  for by this migration. No ordinary regression was added. Independent
+  completion review verified the immutable inputs and exact fixture/golden
+  migration at `55a8fbd0d`. B/C execution evidence covers the private
+  profile. The retained public interface fixture was executed natively.
+  Resolved.

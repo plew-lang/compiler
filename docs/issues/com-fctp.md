@@ -1,6 +1,6 @@
 ---
 id: com-fctp
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-03T09:24:03Z
@@ -36,8 +36,10 @@ propagation for both profiles. Verify the standalone test and the ordinary
 suite, with independent review of test fidelity. No change to compiler or
 closure-capture rules.
 
-The standalone registration probe passed with the actual B worker and a
-controlled sibling profile. Its four cases retain the 24-capture checks and
-independently exercise a sibling failure with otherwise clean capture output.
-The independent review found no scoped issue in the worker selection or exit
-propagation. The post-fix ordinary suite remains the closure gate.
+The standalone registration probe passed with the actual B worker and
+controlled sibling profiles. Its five scenarios retain the 24-capture checks
+and independently exercise a failure of either sibling profile with otherwise
+clean capture output. Ordinary suite `20261203T101926-test-b6bc0d` passed
+both capture registration and capture limits with unchanged inputs.
+Independent review confirmed worker selection, exit propagation, and
+ordinary discovery at `55a8fbd0d`. Resolved.
