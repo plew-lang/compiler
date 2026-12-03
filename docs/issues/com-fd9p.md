@@ -115,8 +115,11 @@ The implementation indexes authored where operands at declaration preparation.
 A receiver, conformance target or binding that borrows an operand recipe
 requests its owner's admission before consuming its proof and equations.
 The declaration sweep completes unrequested operands and methods import the
-sealed parent results by original recipe. A trait subject in progress supplies
-its independent bounds without assuming the unfinished subject. Callable and
+sealed parent results by original recipe. An indexed trait subject supplies
+its independent bounds until its admission is published. A where operand
+stores only its local proof rows and dependency recipe IDs. A reader visits
+each admitted dependency once, including when two branches share an operand.
+Callable and
 witness readers relate imported premises by retained source clause identity.
 The call projection reader carries the selected immediate output and its
 normalization derivation alongside the interpreted type.
@@ -126,8 +129,10 @@ ordinary fixtures (`impl_where_projection_conformance_target`,
 `impl_where_projection_associated_binding`, and
 `impl_where_projection_callable_witness`). The draft passes them, the four
 original repros, and the two existing concrete/nested provided-receiver
-controls in check, ORC, and AOT emission. Confirm the final candidate with
-linked execution, the internal duplicate/publication controls, the ordinary
+controls in check, ORC, and AOT emission. The shared-dependency fixture
+also fails on the fixed carrier and reaches the same authored operand from
+two branches of one trait argument in the draft. Confirm the final candidate
+with linked execution, the internal duplicate/publication controls, the ordinary
 suite, and formal self-host.
 
 ## Completion

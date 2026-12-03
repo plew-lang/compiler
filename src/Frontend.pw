@@ -541,6 +541,14 @@ struct ImplementationRecipeEvidence {
 }
 impl ImplementationRecipeEvidence { factory }
 
+struct ImplementationBoundOperandAdmission {
+    val occurrence: U64
+    val equations: Array[ProjectionNormalizationStep]
+    val proofs: Array[AuthoredTypeViewProof]
+    val dependencies: Array[U64]
+}
+impl ImplementationBoundOperandAdmission { factory }
+
 struct SignatureRecipeValidation {
     val parentScope: U64 = 0U64
     val parentParameters: FuncBindRange = <FuncBindRange start=0U64 len=0U64 />
@@ -555,6 +563,7 @@ struct SignatureRecipeValidation {
     val admittedDeclarations: Dictionary[U64, Bool] = [:]
     val parentEvidence: ImplementationRecipeEvidence = <ImplementationRecipeEvidence />
     val ownedBoundOperand: U64 = 0U64
+    mut val boundOperands: Array[U64] = []
 }
 impl SignatureRecipeValidation { factory }
 
@@ -1908,9 +1917,8 @@ pub struct Comp {
     mut val implementationRecipeEvidence: Dictionary[U64, ImplementationRecipeEvidence] = [:]
     mut val implementationBoundOperandOwners: Dictionary[U64, U64] = [:]
     mut val implementationBoundOperandRecipes: Dictionary[U64, Array[U64]] = [:]
-    mut val implementationBoundOperands: Dictionary[U64, LocalAnnotationProof] = [:]
+    mut val implementationBoundOperands: Dictionary[U64, ImplementationBoundOperandAdmission] = [:]
     mut val activeImplementationBoundOperands: Set[U64] = Set.new()
-    mut val activeConformanceSubjectAdmissions: Set[U64] = Set.new()
     mut val inherentReceiverPremises: Dictionary[U64, Array[U64]] = [:]
     mut val inherentReceiverMatches: Dictionary[U64, Array[InherentReceiverMatch]] = [:]
     mut val nominalConformanceReceiverScopes: Dictionary[U64, U64] = [:]

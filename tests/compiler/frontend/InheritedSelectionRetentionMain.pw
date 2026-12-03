@@ -53,6 +53,22 @@ fn main() {
     compiler.publishAssociatedSelections(selections: staged).unwrap()
     if compiler.retainedAdmittedAssociatedSelection(occurrence: occurrence, ref: parameter.ty).unwrap().isNone() { panic("successful recipe lost its selection") }
     compiler.admittedAssociatedSelections = admissions
+    val originalOperands = compiler.implementationBoundOperands
+    compiler.implementationBoundOperands = [:]
+    val lexicalProofs = compiler.authoredSignatureViews[index].proofs
+    if lexicalProofs.count() == 0U64 { panic("dependency test needs admitted evidence") }
+    compiler.implementationBoundOperands[1U64] = <ImplementationBoundOperandAdmission occurrence=occurrence equations=[] proofs=lexicalProofs dependencies=[] />
+    compiler.implementationBoundOperands[2U64] = <ImplementationBoundOperandAdmission occurrence=occurrence equations=[] proofs=[] dependencies=[1U64] />
+    compiler.implementationBoundOperands[3U64] = <ImplementationBoundOperandAdmission occurrence=occurrence equations=[] proofs=[] dependencies=[1U64] />
+    compiler.implementationBoundOperands[4U64] = <ImplementationBoundOperandAdmission occurrence=occurrence equations=[] proofs=[] dependencies=[2U64, 3U64] />
+    val composed = compiler.authoredTypeRecipeProofs(local: [], boundOperands: [4U64, 1U64]).unwrap()
+    if composed.count() != lexicalProofs.count() { panic("shared operand evidence was expanded twice") }
+    compiler.implementationBoundOperands.remove(key: 1U64)
+    match compiler.authoredTypeRecipeProofs(local: [], boundOperands: [4U64]) {
+        Result.Err(error: val diagnostic) => { match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("lost evidence was a source error") } } }
+        Result.Ok(value: _) => { panic("missing operand dependency gained evidence") }
+    }
+    compiler.implementationBoundOperands = originalOperands
     val binding = compiler.associatedSelectionOccurrences.get(key: occurrence).unwrap()
     match compiler.bindLoweredAssociatedSelection(selection: binding.selection, occurrence: occurrence) {
         Result.Ok(value: _) => { panic("write-once selection was rebound") }

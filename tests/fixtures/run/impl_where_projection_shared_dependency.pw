@@ -1,0 +1,30 @@
+use @Std/Io only { print }
+trait Seed { type Token }
+trait Both[Key] {
+    type Left
+    type Right
+}
+trait LeftSource[Key] { type Item }
+trait RightSource[Key] { type Item }
+trait Out[Value] { fn echo(value: Value) -> Value }
+struct Key {}
+impl Key as Seed { type Token = I64 }
+struct Root {}
+impl Root as Both[I64] {
+    type Left = Bool
+    type Right = I64
+}
+struct Left {}
+impl Left as LeftSource[Bool] { type Item = Bool }
+struct Right {}
+impl Right as RightSource[I64] { type Item = I64 }
+struct Box[A, B, C, D] {}
+impl[A, B, C, D] Box[A, B, C, D] as Out[(left: B.Item, right: C.Item)] where A: Both[D.Token], B: LeftSource[A.Left], C: RightSource[A.Right], D: Seed {
+    fn echo(value: (left: B.Item, right: C.Item)) -> (left: B.Item, right: C.Item) { return value }
+}
+fn main() {
+    val box = <Box[Root, Left, Right, Key] />
+    val value = box.echo(value: (left: true, right: 42I64))
+    print(value.left)
+    print(value.right)
+}

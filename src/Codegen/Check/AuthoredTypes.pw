@@ -266,7 +266,7 @@ impl Comp {
         mut val validation = <SignatureRecipeValidation />
         val normalized = try self.evaluateConstraintOperand(recipe: recipe, term: term, sourceScope: sourceScope, scopes: scopes, validation: inout validation, offset: occurrence.site)
         val equations = validation.equations.getOr(key: recipe, fallback: [])
-        val proof = <LocalAnnotationProof occurrence=self.sourceTypeUses.recipeAt(id: recipe).unwrap().occurrence recipe=recipe sourceTerm=normalized normalizations=equations proofs=validation.proofs />
+        val proof = <LocalAnnotationProof occurrence=self.sourceTypeUses.recipeAt(id: recipe).unwrap().occurrence recipe=recipe sourceTerm=normalized normalizations=equations proofs=(try self.authoredTypeRecipeProofs(local: validation.proofs, boundOperands: validation.boundOperands)) />
         for selection in validation.selections { selections.append(selection) }
         return <Result.Ok value=<Optional.Some v=proof /> />
     }
@@ -386,9 +386,18 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn admittedImplementationBoundOperand(recipe: U64, occurrence: AuthoredTypeUse, token: U64, clause: U64) -> Result[LocalAnnotationProof, CompileDiagnostic] {
+    inout fn admittedImplementationBoundOperand(recipe: U64, token: U64) -> Result[ImplementationBoundOperandAdmission, CompileDiagnostic] {
+        val clause = self.implementationBoundOperandOwners.getOr(key: recipe, fallback: 0U64)
         if clause == 0U64 || clause > self.projectionBoundClauses.count() || self.projectionBoundClauses[clause - 1U64].scope != token || self.sourceTypeBoundRange(scope: token, clause: clause).isNone() {
             return <Result.Err error=self.associatedMemberInputFailure(message: "implementation operand has a foreign source clause") />
+        }
+        val node = match self.sourceTypeUses.recipeAt(id: recipe) {
+            Optional.Some(v: val node) => node,
+            Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "implementation bound operand has no recipe") /> },
+        }
+        val occurrence = try self.signatureOccurrence(id: node.occurrence)
+        if occurrence.recipe != recipe || occurrence.scope != token || occurrence.term != node.term {
+            return <Result.Err error=self.associatedMemberInputFailure(message: "implementation bound operand has a foreign recipe") />
         }
         match self.implementationBoundOperands.get(key: recipe) {
             Optional.Some(v: val saved) => { return <Result.Ok value=saved /> }
@@ -409,7 +418,7 @@ impl Comp {
             SourceImplementationKind.Inherent => <DeclarationTypeScope origin=<DeclarationScopeOrigin.Implementation /> owner=token parameters=parameters selfParameter=selfParameter />,
         }
         val assumptions = match owner.kind {
-            SourceImplementationKind.Conformance(index: val index) => if self.activeConformanceSubjectAdmissions.contains(index) {
+            SourceImplementationKind.Conformance(index: val index) => if self.conformanceSubjectScopes.contains(key: index) && !self.admittedConformanceSubjects.contains(key: index) {
                 give self.conformanceBoundAssumptions(bounds: self.decls.conformAt(index: index).bounds)
             } else {
                 give self.conformanceDeclarationAssumptions(conformIndex: index)
@@ -421,11 +430,32 @@ impl Comp {
         self.activeImplementationBoundOperands.insert(recipe)
         val result = self.evaluateConstraintOperand(recipe: recipe, term: occurrence.term, sourceScope: token, scopes: scopes, validation: inout validation, offset: occurrence.site)
         self.activeImplementationBoundOperands.remove(recipe)
-        val term = try result
+        try result
         try self.publishAssociatedSelections(selections: validation.selections)
-        val saved = <LocalAnnotationProof occurrence=self.sourceTypeUses.recipeAt(id: recipe).unwrap().occurrence recipe=recipe sourceTerm=term normalizations=validation.equations.getOr(key: recipe, fallback: []) proofs=validation.proofs />
+        val saved = <ImplementationBoundOperandAdmission occurrence=node.occurrence equations=validation.equations.getOr(key: recipe, fallback: []) proofs=validation.proofs dependencies=validation.boundOperands />
         self.implementationBoundOperands[recipe] = saved
         return <Result.Ok value=saved />
+    }
+
+    // An operand retains only its own evidence and dependency edges.
+    // Flatten a closure for the reader that needs it, visiting each root once.
+    inout fn authoredTypeRecipeProofs(local: Array[AuthoredTypeViewProof], boundOperands: Array[U64]) -> Result[Array[AuthoredTypeViewProof], CompileDiagnostic] {
+        if boundOperands.count() == 0U64 { return <Result.Ok value=local /> }
+        mut val proofs = local
+        mut val pending = boundOperands
+        mut val visited: Set[U64] = Set.new()
+        while pending.count() != 0U64 {
+            val recipe = pending.removeLast()
+            if visited.contains(recipe) { continue }
+            visited.insert(recipe)
+            val receipt = match self.implementationBoundOperands.get(key: recipe) {
+                Optional.Some(v: val receipt) => receipt,
+                Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "implementation bound dependency has no admission") /> },
+            }
+            for proof in receipt.proofs { proofs.append(proof) }
+            for dependency in receipt.dependencies { pending.append(dependency) }
+        }
+        return <Result.Ok value=proofs />
     }
 
     // Complete all operands even when the implementation has no readers.
@@ -438,16 +468,14 @@ impl Comp {
         val receiver = self.implementationRecipeEvidence.getOr(key: token, fallback: <ImplementationRecipeEvidence />)
         mut val checks = receiver.checks
         mut val equations = receiver.equations
-        mut val proofs = receiver.proofs
         for recipe in recipes {
-            val occurrence = try self.signatureOccurrence(id: self.sourceTypeUses.recipeAt(id: recipe).unwrap().occurrence)
-            val admitted = try self.admittedImplementationBoundOperand(recipe: recipe, occurrence: occurrence, token: token, clause: self.implementationBoundOperandOwners[recipe])
+            val admitted = try self.admittedImplementationBoundOperand(recipe: recipe, token: token)
             if !checks.contains(key: recipe) {
                 checks[recipe] = true
-                if admitted.normalizations.count() != 0U64 { equations[recipe] = admitted.normalizations }
-                for proof in admitted.proofs { proofs.append(proof) }
+                if admitted.equations.count() != 0U64 { equations[recipe] = admitted.equations }
             }
         }
+        val proofs = try self.authoredTypeRecipeProofs(local: receiver.proofs, boundOperands: recipes)
         self.implementationRecipeEvidence[token] = <ImplementationRecipeEvidence checks=checks equations=equations proofs=proofs />
         return <Result.Ok value=() />
     }
@@ -677,10 +705,7 @@ impl Comp {
         for index in 0U64..<self.decls.conformCount() {
             match self.conformanceSubjectScopes.get(key: index) {
                 Optional.Some(v: val token) => {
-                    self.activeConformanceSubjectAdmissions.insert(index)
-                    val result = self.checkConformanceSubject(index: index, token: token)
-                    self.activeConformanceSubjectAdmissions.remove(index)
-                    self.admittedConformanceSubjects[index] = try result
+                    self.admittedConformanceSubjects[index] = try self.checkConformanceSubject(index: index, token: token)
                 }
                 Optional.None => {}
             }
@@ -815,13 +840,14 @@ impl Comp {
             val replay = !self.arena.typeIsClosed(ref: normalized) || self.arena.typeContainsAssociatedProjection(ref: normalized)
             arguments.append(<AuthoredConformanceArgument occurrence=id recipe=occurrence.recipe term=normalized replay=replay />)
         }
+        val proofs = try self.authoredTypeRecipeProofs(local: validation.proofs, boundOperands: validation.boundOperands)
         try self.publishAssociatedSelections(selections: validation.selections)
         mut val terms: Array[U64] = []
         for argument in arguments {
             self.markAdmittedRecipeTypeUses(recipe: argument.recipe)
             terms.append(argument.term)
         }
-        return <Result.Ok value=<AuthoredConformanceTarget scope=token terms=self.pushConformTypes(types: terms) arguments=arguments proofs=validation.proofs /> />
+        return <Result.Ok value=<AuthoredConformanceTarget scope=token terms=self.pushConformTypes(types: terms) arguments=arguments proofs=proofs /> />
     }
 
     inout fn readConformanceTargetArguments(saved: AuthoredConformanceTarget, declaration: Conform, witness: WitnessMatch) -> Result[Array[U64], CompileDiagnostic] {
@@ -911,8 +937,9 @@ impl Comp {
         val scopes = <SignatureProofScopes local=scope assumptions=assumptions receiver=receiver scopedBinders=true />
         mut val validation = <SignatureRecipeValidation />
         try self.checkAuthoredTypeRecipe(sourceScope: occurrence.scope, recipe: occurrence.recipe, edge: <AuthoredRecipeEdge.Source />, scopes: scopes, validation: inout validation, offset: occurrence.site)
+        val proofs = try self.authoredTypeRecipeProofs(local: validation.proofs, boundOperands: validation.boundOperands)
         try self.publishAssociatedSelections(selections: validation.selections)
-        self.authoredAssociatedBindings[bindingIndex] = <AuthoredAssociatedBinding conformance=conformance occurrence=binding.authoredTypeUse recipe=occurrence.recipe proofs=validation.proofs />
+        self.authoredAssociatedBindings[bindingIndex] = <AuthoredAssociatedBinding conformance=conformance occurrence=binding.authoredTypeUse recipe=occurrence.recipe proofs=proofs />
         self.markAdmittedRecipeTypeUses(recipe: occurrence.recipe)
         return <Result.Ok value=() />
     }
@@ -1561,24 +1588,15 @@ impl Comp {
         }
         validation.visited[recipe] = false
         val implementation = match scopes.local.origin { DeclarationScopeOrigin.Implementation | DeclarationScopeOrigin.AssociatedBinding => true, _ => false }
-        if implementation && node.occurrence != 0U64 && validation.ownedBoundOperand != recipe && self.implementationBoundOperandOwners.count() != 0U64 {
-            match self.implementationBoundOperandOwners.get(key: recipe) {
-                Optional.Some(v: val clause) => {
-                    val occurrence = try self.signatureOccurrence(id: node.occurrence)
-                    if occurrence.recipe != recipe || occurrence.scope != sourceScope || occurrence.term != node.term {
-                        return <Result.Err error=self.associatedMemberInputFailure(message: "implementation bound operand has a foreign recipe") />
-                    }
-                    val saved = try self.admittedImplementationBoundOperand(recipe: recipe, occurrence: occurrence, token: sourceScope, clause: clause)
-                    if saved.occurrence != node.occurrence || saved.recipe != recipe {
-                        return <Result.Err error=self.associatedMemberInputFailure(message: "implementation bound operand lost its admission") />
-                    }
-                    for proof in saved.proofs { validation.proofs.append(proof) }
-                    if saved.normalizations.count() != 0U64 { validation.equations[recipe] = saved.normalizations }
-                    validation.visited[recipe] = true
-                    return <Result.Ok value=() />
-                }
-                Optional.None => {}
+        if implementation && node.occurrence != 0U64 && validation.ownedBoundOperand != recipe && self.implementationBoundOperandOwners.contains(key: recipe) {
+            val saved = try self.admittedImplementationBoundOperand(recipe: recipe, token: sourceScope)
+            if saved.occurrence != node.occurrence {
+                return <Result.Err error=self.associatedMemberInputFailure(message: "implementation bound operand lost its admission") />
             }
+            validation.boundOperands.append(recipe)
+            if saved.equations.count() != 0U64 { validation.equations[recipe] = saved.equations }
+            validation.visited[recipe] = true
+            return <Result.Ok value=() />
         }
         match node.origin {
             SourceTypeRecipeOrigin.Authored => {
@@ -1662,7 +1680,7 @@ impl Comp {
             SourceTypeRecipeOrigin.Authored => {
                 val occurrence = try self.signatureOccurrence(id: node.occurrence)
                 if occurrence.scope == sourceScope {
-                    try self.admitSignatureOccurrence(id: node.occurrence, occurrence: occurrence, scope: scopes.local, assumptions: scopes.assumptions, receiverRef: scopes.receiver, receiverEquations: validation.receiverEquations, equations: inout equations, proofs: inout validation.proofs, selections: inout validation.selections, inheritedProjection: inheritedProjection, receiverOccurrence: receiverOccurrence)
+                    try self.admitSignatureOccurrence(id: node.occurrence, occurrence: occurrence, scope: scopes.local, assumptions: scopes.assumptions, receiverRef: scopes.receiver, receiverEquations: validation.receiverEquations, equations: inout equations, proofs: inout validation.proofs, boundOperands: validation.boundOperands, selections: inout validation.selections, inheritedProjection: inheritedProjection, receiverOccurrence: receiverOccurrence)
                 } else {
                     if self.bodyTypeNeedsViewAdmission(ref: occurrence.term) {
                         return <Result.Err error=self.diagnosticAt(offset: occurrence.site, msg: "implementation type occurrence has no admission from its declaration", failureDomain: <FailureDomain.Internal />) />
@@ -3889,7 +3907,7 @@ impl Comp {
         return <Result.Ok value=proofs />
     }
 
-    inout fn admitSignatureOccurrence(id: U64, occurrence: AuthoredTypeUse, scope: DeclarationTypeScope, assumptions: Array[DeclarationBoundRef], receiverRef: U64, receiverEquations: Array[ProjectionNormalizationStep], equations: inout Array[ProjectionNormalizationStep], proofs: inout Array[AuthoredTypeViewProof], selections: inout Array[AdmittedAssociatedSelection], inheritedProjection: Bool, receiverOccurrence: U64) -> Result[(), CompileDiagnostic] {
+    inout fn admitSignatureOccurrence(id: U64, occurrence: AuthoredTypeUse, scope: DeclarationTypeScope, assumptions: Array[DeclarationBoundRef], receiverRef: U64, receiverEquations: Array[ProjectionNormalizationStep], equations: inout Array[ProjectionNormalizationStep], proofs: inout Array[AuthoredTypeViewProof], boundOperands: Array[U64], selections: inout Array[AdmittedAssociatedSelection], inheritedProjection: Bool, receiverOccurrence: U64) -> Result[(), CompileDiagnostic] {
         try self.checkAuthoredTypeBinders(ref: occurrence.term, scope: scope, offset: occurrence.site)
         val type = self.arena.typeAt(index: occurrence.term)
         val receiver = if type.assocNameId == 0U64 { give occurrence.term } else { give self.typeTermProjectionReceiver(t: type) }
@@ -3902,7 +3920,7 @@ impl Comp {
         for equation in receiverEquations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout context) }
         val subject = if context.count() != 0U64 { give (try self.replayProjectionChildren(ref: writtenSubject, normalizations: context, offset: occurrence.site)) } else { give writtenSubject }
         val selectedProjection = if receiverOccurrence != 0U64 {
-            give <Optional.Some v=(try self.retainedSignatureReceiverProjection(occurrence: receiverOccurrence, ref: receiver, proofs: proofs, offset: occurrence.site)) />
+            give <Optional.Some v=(try self.retainedSignatureReceiverProjection(occurrence: receiverOccurrence, ref: receiver, proofs: proofs, boundOperands: boundOperands, offset: occurrence.site)) />
         } else { give <Optional.None /> }
         mut val extensions = try self.admitTypeExtensionSources(subject: subject, sources: self.arena.typeViewSources(ref: subject), assumptions: assumptions, normalizations: context, selectedProjection: selectedProjection, offset: occurrence.site)
         mut val outputOccurrence = 0U64
@@ -4180,16 +4198,27 @@ impl Comp {
         }
     }
 
-    inout fn retainedSignatureReceiverProjection(occurrence: U64, ref: U64, proofs: Array[AuthoredTypeViewProof], offset: U64) -> Result[StaticConformanceProof, CompileDiagnostic] {
+    inout fn retainedSignatureReceiverProjection(occurrence: U64, ref: U64, proofs: Array[AuthoredTypeViewProof], boundOperands: Array[U64], offset: U64) -> Result[StaticConformanceProof, CompileDiagnostic] {
         val projection = self.arena.typeAt(index: ref)
+        val direct = self.signatureReceiverProjectionProof(occurrence: occurrence, projection: projection, proofs: proofs)
+        if direct.isSome() { return <Result.Ok value=direct.unwrap() /> }
+        if boundOperands.count() != 0U64 {
+            val borrowed = try self.authoredTypeRecipeProofs(local: [], boundOperands: boundOperands)
+            val proof = self.signatureReceiverProjectionProof(occurrence: occurrence, projection: projection, proofs: borrowed)
+            if proof.isSome() { return <Result.Ok value=proof.unwrap() /> }
+        }
+        return <Result.Err error=self.diagnosticAt(offset: offset, msg: "signature projection receiver has no retained occurrence proof", failureDomain: <FailureDomain.Internal />) />
+    }
+
+    inout fn signatureReceiverProjectionProof(occurrence: U64, projection: TypeRef, proofs: Array[AuthoredTypeViewProof]) -> Optional[StaticConformanceProof] {
         val receiver = self.typeTermProjectionReceiver(t: projection)
         val owner = self.associatedProjectionTraitOwner(projection: projection)
         for proof in proofs {
             if !proof.projectionOutput && proof.occurrence == occurrence && proof.selector.traitInstance.owner == owner && self.typeRefEq(a: proof.receiver, b: receiver) && self.sameResolvedTypeRefs(a: proof.selector.traitInstance.positionalArgs, b: projection.assocTraitArgs) {
-                return <Result.Ok value=self.thawStaticConformanceProof(id: proof.proof) />
+                return <Optional.Some v=self.thawStaticConformanceProof(id: proof.proof) />
             }
         }
-        return <Result.Err error=self.diagnosticAt(offset: offset, msg: "signature projection receiver has no retained occurrence proof", failureDomain: <FailureDomain.Internal />) />
+        return <Optional.None />
     }
 
     // The derived arguments are structural children of this exact projection.
