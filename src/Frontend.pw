@@ -565,7 +565,15 @@ struct SignatureRecipeValidation {
     val ownedBoundOperand: U64 = 0U64
     mut val boundOperands: Array[U64] = []
 }
-impl SignatureRecipeValidation { factory }
+impl SignatureRecipeValidation {
+    factory
+
+    fn equationsFor(recipe: U64) -> Optional[Array[ProjectionNormalizationStep]] {
+        val local = self.equations.get(key: recipe)
+        if local.isSome() || self.parentEvidence.equations.count() == 0U64 { return local }
+        return self.parentEvidence.equations.get(key: recipe)
+    }
+}
 
 struct RawRequirementPremise {
     val scope: U64

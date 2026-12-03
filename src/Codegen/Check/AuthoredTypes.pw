@@ -1573,7 +1573,7 @@ impl Comp {
         }
         if !permitted { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "authored type recipe has an invalid derived edge", failureDomain: <FailureDomain.Internal />) /> }
         if validation.admittedDeclarations.getOr(key: recipe, fallback: false) { return <Result.Ok value=() /> }
-        if validation.parentEvidence.checks.getOr(key: recipe, fallback: false) {
+        if validation.parentScope != 0U64 && validation.parentEvidence.checks.getOr(key: recipe, fallback: false) {
             if !validation.inherited.contains(key: recipe) {
                 return <Result.Err error=self.diagnosticAt(offset: offset, msg: "method uses an unrelated implementation type recipe", failureDomain: <FailureDomain.Internal />) />
             }
@@ -1661,7 +1661,7 @@ impl Comp {
         }
         mut val equations: Array[ProjectionNormalizationStep] = []
         for child in node.children {
-            match self.recipeValidationEquations(validation: validation, recipe: child) {
+            match validation.equationsFor(recipe: child) {
                 Optional.Some(v: val childEquations) => {
                     for equation in childEquations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations) }
                 }
@@ -1669,7 +1669,7 @@ impl Comp {
             }
         }
         if node.sourceRecipe != 0U64 {
-            match self.recipeValidationEquations(validation: validation, recipe: node.sourceRecipe) {
+            match validation.equationsFor(recipe: node.sourceRecipe) {
                 Optional.Some(v: val sourceEquations) => {
                     for equation in sourceEquations { try self.appendRetainedProjectionEquation(step: equation, normalizations: inout equations) }
                 }
@@ -1692,12 +1692,6 @@ impl Comp {
         if equations.count() != 0U64 { validation.equations[recipe] = equations }
         validation.visited[recipe] = true
         return <Result.Ok value=() />
-    }
-
-    fn recipeValidationEquations(validation: SignatureRecipeValidation, recipe: U64) -> Optional[Array[ProjectionNormalizationStep]] {
-        val local = validation.equations.get(key: recipe)
-        if local.isSome() { return local }
-        return validation.parentEvidence.equations.get(key: recipe)
     }
 
     // Both memberless views and projections must interpret their retained
@@ -2136,7 +2130,7 @@ impl Comp {
         mut val receiverEquations: Array[ProjectionNormalizationStep] = []
         for recipe in validation.receiverRecipes {
             try self.checkAuthoredTypeRecipe(sourceScope: signature.scope, recipe: recipe, edge: <AuthoredRecipeEdge.Source />, scopes: scopes, validation: inout validation, offset: sourceScope.anchor)
-            for equation in self.recipeValidationEquations(validation: validation, recipe: recipe).unwrapOr(fallback: []) {
+            for equation in validation.equationsFor(recipe: recipe).unwrapOr(fallback: []) {
                 try self.appendRetainedProjectionEquation(step: equation, normalizations: inout receiverEquations)
             }
         }
