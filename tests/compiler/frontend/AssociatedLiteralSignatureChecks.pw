@@ -1,10 +1,6 @@
 use @Std/Core only { assert }
-use @Std/Io only { print }
-use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use /SourceAccess only { SourceAccess }
-use /Ir only { Expr, Arg, CallTemplate, CallTemplateKind, CallTemplateReceiver, CallTemplateArgument, CallArgumentSource }
 
-fn check(mode: U64) {
+fn checkAssociatedLiteralSignature(mode: U64) {
     mut val compiler = <Comp />
     val source = "struct Holder[T] {{}} impl[T] Holder[T] {{ assoc fn made(value: T) -> T {{ return value }} }} fn foreign[T](value: T) -> T {{ return value }} fn probe(value: I8) {{}}"
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="signature-authority.pw" />, sources: <SourceAccess />).unwrap()
@@ -48,7 +44,7 @@ fn check(mode: U64) {
         assert(compiler.typeRefEq(a: environment.args[0U64], b: integer))
     }
 }
-fn main() {
-    for mode in [0U64, 1U64, 2U64, 3U64, 4U64] { check(mode: mode) }
+fn checkAssociatedLiteralSignatureAuthority() {
+    for mode in [0U64, 1U64, 2U64, 3U64, 4U64] { checkAssociatedLiteralSignature(mode: mode) }
     print("associated-literal-signature-authority")
 }

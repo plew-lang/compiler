@@ -517,10 +517,16 @@ else
     fail=$((fail + 1)); failed="$failed closure-capture-limits"
 fi
 
-if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-provided-source-endpoints.py; then
+if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-private-frontend.py; then
     :
 else
     fail=$((fail + 1)); failed="$failed provided-source-endpoints-private"
+fi
+
+if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-private-frontend.py --profile call-inference; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed call-inference-private"
 fi
 
 if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-existential-interfaces.py; then

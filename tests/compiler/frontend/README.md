@@ -657,9 +657,9 @@ and candidate-owned deferred projections, including rigid caller mismatches.
 
 `BranchCandidateFrontiers.pw` is a manual native public-ranking test of first-normal branch readiness: late/early typed closures and numeric literals, source-nonnormal branches, a unique contextual candidate, independent generic argument completion and raw nominal values. Repeated probes preserve every expression fact, selected-callee cache, closure descriptor and template count. Compile/link the actual frontend; require exit0, exact `.out` and empty stderr.
 
-`test-provided-source-endpoints.py` is a normal-suite private API gate. It copies
-exact compiler source and appends `ProvidedSourceEndpointMain.pw` to Frontend's
-own module, without rewriting or exposing any production declaration. It checks
+`test-private-frontend.py` is a normal-suite private API runner. Its default
+profile tests provided source endpoints. It copies
+exact compiler source and appends its test files to Frontend's own module, without rewriting or exposing any production declaration. It checks
 source/implementation endpoint positions, pinned-terminal failures, distinct
 generic substitutions and retained assumption/supertrait roots. The repeated
 owner/edge injection is a raw position control, not evidence that a source
@@ -677,6 +677,14 @@ Internal; symbolic terms stay on the existing readiness path. The generic public
 fixture's associated projection is asserted in a real StaticMethod.Provided
 saved argument before full frontend checking. Fixture/std/dependency and support
 input hashes accompany the exact source snapshot.
+
+The `call-inference` profile runs `AssociatedLiteralSignatureChecks.pw` and
+`CallTypeArgumentConstraintChecks.pw`. The former checks selected-signature
+authority for associated literal arguments, including incomplete and wrong-callee
+records. The latter checks canonical binder identity, transactional matching,
+and deferral of non-invertible projections. The shared golden requires both
+completion markers. ASan B compiles the same profile with the instrumented
+compiler; ASan C instruments and runs the resulting harness under ASan/LSan.
 
 `FreeCallAmbiguityFailureDomains.pw` and `StaticMemberAmbiguityFailureDomains.pw` have exact `.out` goldens for manual native checking of retained negative selection. They preserve ordinary free/static/associated ambiguity and add numeric free/member/extension-view controls. Require exit0, exact golden and empty stderr. The assertions cover original operand locations, kind/path/line and owner/session/argument mutations, Raw versus owned adapters, synthetic origins, retries/drains and absence of successful parent result/callee publication. The malformed-cast query Report passthrough is distinct from the equal-text Internal observer control. Public rejection fixtures are discovered separately by the normal/ASan profiles.
 
