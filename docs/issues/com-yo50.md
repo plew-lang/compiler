@@ -85,6 +85,46 @@ validation and projection matching through one scoped interpretation of the
 retained equation. Keep the authored RHS available for proof-integrity checks.
 The dependency-only trial is unadopted.
 
+## Scoped equation experiment
+
+In an isolated build, using the lexical receiver for dependency checking, the
+initial trait selector, and the retained graph root and edge interpretation
+accepts the direct and inherited projections. The explicit receiver and
+plain-predicate controls also pass. All four produce `91` in linked AOT and
+ORC. A different associated equation still rejects at the exact-instance
+conformance check. Applying the receiver only to the initial selector did
+not suffice. The prototype applies substitution in multiple consumers;
+it is experimental evidence for a shared scoped interpretation.
+
+A newtype control uses the plain return type with the same `Member = Self`
+predicate. `Brand = Wrapper[I64]` accepts `Identity[Brand]` in check and
+rejects `Identity[Wrapper[I64]]` in the trial. The accepted form fails JIT
+on both baseline and trial, with the baseline also failing AOT emission.
+`inheritedBodyEnvironment` grounds the original callable bound with the
+physical receiver before validating the proof retained by the inherited
+call. Trace that public-signature/body handoff to verify the exact
+predicate and proof being compared. Preserve the authored substitution
+distinction specified for newtypes.
+
+The trace confirms that the public rule expects `Key[Member = Brand]` and
+its retained proof is valid. The inherited body checks the same proof
+against `Key[Member = Wrapper[I64]]`, which the proof does not establish.
+The plain return type reproduces the failure independently of nested
+projection matching. A further source probe has `get` return `key.read()`
+as `Self`, making the where equality an input to the body rather than an
+unused bound.
+
+[The newtype specification](../../../spec/spec/02-type-system/10-newtype.md)
+substitutes authored signature Self with the newtype. The
+[body handoff contract](../design/frontend-handoffs.md#9-abi-ownership-and-intrinsic-consumers)
+keeps the original body's lexical Self. It does not say how to handle a
+where predicate that is valid only on the public side. Keeping both
+obligations requires an explicit rejection boundary when the body
+obligation cannot be discharged. Allowing the public proof alone requires
+a defined adaptation for evidence used by the body. Selection of either
+policy is pending; simply accepting the mismatched proof is unsupported.
+
+
 ## Completion
 
 - Confirm RED and exact check/AOT/JIT success for the reproduction, the
