@@ -1440,14 +1440,16 @@ impl Comp {
                         }
                         boundIndex += 1U64
                     }
-                    for bound in clauses {
+                    for position in 0U64..<clauses.count() {
+                        val bound = clauses[position]
                         if !(try self.viewedTypeConformsTraitConstraint(demand: <ConformanceProofDemand.SourceAdmission />, ref: bound.subject, constraint: bound.constraint, assumptions: self.functionBoundAssumptions(fnIdx: functionIndex))) {
                             val subject = self.arena.typeAt(index: bound.subject)
                             val proof = try self.viewedTraitConstraintProof(demand: <ConformanceProofDemand.SourceAdmission />, ref: bound.subject, constraint: bound.constraint, assumptions: assumptions)
                             if self.proofIsMissing(proof: proof) { return <Result.Err error=self.diagnosticAt(offset: function.defOffset, msg: "requirement constraint has no retained declaration evidence") /> }
+                            val origin = <RequirementPremiseOrigin clausePosition=position plan=self.arena.conformanceMethodEvidenceCount() slot=implementationIndices.count() />
                             implementationIndices.append(self.decls.funcBounds.count())
                             implementationProofs.append(self.freezeStaticConformanceProof(proof: proof))
-                            self.decls.funcBounds.append(<FuncBound fnIdx=functionIndex paramStart=subject.nameStart paramLen=subject.nameLen paramNameId=subject.nameId paramTy=bound.subject constraint=bound.constraint />)
+                            self.decls.funcBounds.appendRequirement(<FuncBound fnIdx=functionIndex paramStart=subject.nameStart paramLen=subject.nameLen paramNameId=subject.nameId paramTy=bound.subject constraint=bound.constraint />, origin: origin)
                         }
                     }
                     if !self.arena.publishConformanceMethodEvidence(evidence: <ConformanceMethodEvidence conformance=conformIndex traitIndex=traitIndex requirement=requirementIndex implementation=functionIndex methodParameters=parameters methodArguments=arguments requirements=requirementSources indices=implementationIndices proofs=implementationProofs />) {

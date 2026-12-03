@@ -1749,6 +1749,13 @@ pub struct TraitConstraint {
 }
 pub impl TraitConstraint { factory }
 
+pub struct RequirementPremiseOrigin {
+    pub val clausePosition: U64
+    pub val plan: U64
+    pub val slot: U64
+}
+pub impl RequirementPremiseOrigin { factory }
+
 // A trait bound `where T: Trait[Args]` on a function (spec/08). `fnIdx` indexes
 // c.arena.funcs; (paramStart,paramLen) names the bounded type parameter. `constraint`
 // is the complete required trait constraint. `where T: A + B` and
@@ -1759,6 +1766,7 @@ pub impl TraitConstraint { factory }
 pub struct FunctionBoundArena {
     mut val rows: Array[FuncBound] = []
     mut val owners: Dictionary[U64, Array[U64]] = [:]
+    mut val requirementOrigins: Dictionary[U64, RequirementPremiseOrigin] = [:]
 }
 pub impl FunctionBoundArena {
     factory empty() { return <FunctionBoundArena /> }
@@ -1772,8 +1780,18 @@ pub impl FunctionBoundArena {
         indices.append(index)
         self.owners[value.fnIdx] = indices
     }
+    // Only the conformance producer supplies the premise's plan position.
+    inout fn appendRequirement(value~: FuncBound, origin: RequirementPremiseOrigin) {
+        val index = self.rows.count()
+        self.append(value)
+        self.requirementOrigins[index] = origin
+    }
+    fn requirementOrigin(index: U64) -> Optional[RequirementPremiseOrigin] {
+        return self.requirementOrigins.get(key: index)
+    }
     inout fn set(index: U64, value: FuncBound) {
         val previous = self.rows[index].fnIdx
+        self.requirementOrigins.remove(key: index)
         self.rows.set(i: index, value: value)
         if previous == value.fnIdx { return }
         mut val oldIndices: Array[U64] = []

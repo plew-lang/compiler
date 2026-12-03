@@ -3353,22 +3353,42 @@ impl Comp {
     inout fn admitSignatureClauseIdentities(signature: AuthoredFunctionSignature, own: SourceBoundRange, parent: U64, offset: U64) -> Result[Array[AuthoredSignatureClause], CompileDiagnostic] {
         val inherited = if parent == 0U64 { give <SourceBoundRange /> } else { give self.sourceTypeUses.scopeAt(token: parent).unwrap().bounds.unwrapOr(fallback: <SourceBoundRange />) }
         val assumptions = self.decls.funcBounds.indices(owner: signature.function)
-        if assumptions.count() != own.count + inherited.count {
-            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "authored signature changed its where clause count", failureDomain: <FailureDomain.Internal />) />
-        }
+        val authoredCount = own.count + inherited.count
         mut val clauses: Array[AuthoredSignatureClause] = []
-        for position in 0U64..<assumptions.count() {
-            val assumption = assumptions[position]
+        for assumption in assumptions {
+            val row = self.decls.funcBounds.at(index: assumption)
+            if row.sourceClause == 0U64 && self.isRetainedRequirementPremise(function: signature.function, assumption: assumption, row: row) { continue }
+            val position = clauses.count()
+            if position >= authoredCount {
+                return <Result.Err error=self.diagnosticAt(offset: offset, msg: "authored signature changed its where clause count", failureDomain: <FailureDomain.Internal />) />
+            }
             val id = if position < own.count { give own.first + position } else { give inherited.first + (position - own.count) }
             val scope = if position < own.count { give signature.scope } else { give parent }
-            val row = self.decls.funcBounds.at(index: assumption)
             val prepared = try self.retainedSignatureClause(scope: scope, id: id, offset: offset)
             if row.fnIdx != signature.function || row.sourceClause != id || !self.typeRefEq(a: row.paramTy, b: prepared.subject) || !self.sameTraitConstraint(a: row.constraint, b: prepared.constraint) {
                 return <Result.Err error=self.diagnosticAt(offset: offset, msg: "authored where clause differs from its source declaration", failureDomain: <FailureDomain.Internal />) />
             }
             clauses.append(<AuthoredSignatureClause assumption=assumption scope=scope source=id />)
         }
+        if clauses.count() != authoredCount {
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "authored signature changed its where clause count", failureDomain: <FailureDomain.Internal />) />
+        }
         return <Result.Ok value=clauses />
+    }
+
+    // A premise is effective in a witness body only through its completed
+    // conformance plan. It does not supply an authored signature clause.
+    inout fn isRetainedRequirementPremise(function: U64, assumption: U64, row: FuncBound) -> Bool {
+        val origin = match self.decls.funcBounds.requirementOrigin(index: assumption) {
+            Optional.Some(v: val origin) => origin,
+            Optional.None => { return false },
+        }
+        if origin.plan >= self.arena.conformanceMethodEvidenceCount() { return false }
+        val plan = self.arena.conformanceMethodEvidenceAt(index: origin.plan)
+        if row.fnIdx != function || plan.implementation != function || origin.clausePosition >= plan.requirements.count() ||
+            origin.slot >= plan.indices.count() || plan.indices[origin.slot] != assumption { return false }
+        val evidence = self.arena.requirementBoundEvidenceAt(index: plan.requirements[origin.clausePosition])
+        return self.typeRefEq(a: row.paramTy, b: evidence.bound.subject) && self.sameTraitConstraint(a: row.constraint, b: evidence.bound.constraint)
     }
 
     // Materialization can copy conformance implementations too. Only an

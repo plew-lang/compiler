@@ -47,6 +47,50 @@ fn checkInheritedSelfResult() {
     if !compiler.typeRefEq(a: signature.resultType, b: target) { panic("inherited Self result lost root erasure") }
     eprint(text: "inherited Self result re-erased to root interface\n")
 }
+fn checkConditionSignatureClauses(compiler: inout Comp, function: U64) -> Result[Array[AuthoredSignatureClause], CompileDiagnostic] {
+    val signature = compiler.sourceTypeUses.signatureFor(function: function).unwrap()
+    val scope = compiler.sourceTypeUses.scopeAt(token: signature.scope).unwrap()
+    val admitted = compiler.authoredSignatureViews.get(key: function).unwrap()
+    return compiler.admitSignatureClauseIdentities(signature: signature, own: scope.bounds.unwrapOr(fallback: <SourceBoundRange />), parent: admitted.parentScope, offset: scope.anchor)
+}
+
+fn requireUnauthoredBoundRejected(compiler: inout Comp, function: U64) {
+    match checkConditionSignatureClauses(compiler: inout compiler, function: function) {
+        Result.Ok(value: _) => { panic("requirement evidence hid an unauthored bound") }
+        Result.Err(error: val error) => {
+            match error.failureDomain() {
+                FailureDomain.Internal => {}
+                _ => { panic("an unauthored bound was not rejected as an internal signature mismatch") }
+            }
+        }
+    }
+}
+
+fn checkRequirementBoundOrigin(compiler: inout Comp) {
+    for index in 0U64..<compiler.decls.funcBounds.count() {
+        val origin = compiler.decls.funcBounds.requirementOrigin(index: index)
+        if origin.isNone() { continue }
+        val bound = compiler.decls.funcBounds.at(index: index)
+        val saved = compiler.decls.funcBounds
+        checkConditionSignatureClauses(compiler: inout compiler, function: bound.fnIdx).unwrap()
+        // An exact duplicate with the same owner and origin is not in the plan.
+        compiler.decls.funcBounds.appendRequirement(bound, origin: origin.unwrap())
+        requireUnauthoredBoundRejected(compiler: inout compiler, function: bound.fnIdx)
+        compiler.decls.funcBounds = saved
+        // Raw replacement of an existing row cannot preserve its authority.
+        compiler.decls.funcBounds.set(index: index, value: bound)
+        requireUnauthoredBoundRejected(compiler: inout compiler, function: bound.fnIdx)
+        compiler.decls.funcBounds = saved
+        // A different function must not claim that origin either.
+        val main = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "main").nameId)
+        checkConditionSignatureClauses(compiler: inout compiler, function: main).unwrap()
+        compiler.decls.funcBounds.appendRequirement(<FuncBound fnIdx=main paramStart=0U64 paramLen=0U64 paramTy=bound.paramTy constraint=bound.constraint />, origin: origin.unwrap())
+        requireUnauthoredBoundRejected(compiler: inout compiler, function: main)
+        compiler.decls.funcBounds = saved
+        return
+    }
+    panic("condition fixture lost its published requirement premise")
+}
 fn checkInheritedConditions() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ExistentialInterfaces/Conditions.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
@@ -64,6 +108,7 @@ fn checkInheritedConditions() {
         }
     }
     if checked != 2U64 { panic("condition fixture lost its existential annotations") }
+    checkRequirementBoundOrigin(compiler: inout compiler)
     eprint(text: "inherited conditions admitted only the justified target\n")
 }
 fn checkInheritedInvocation() {
