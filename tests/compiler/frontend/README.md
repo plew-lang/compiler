@@ -682,9 +682,12 @@ The `call-inference` profile runs `AssociatedLiteralSignatureChecks.pw` and
 `CallTypeArgumentConstraintChecks.pw`. The former checks selected-signature
 authority for associated literal arguments, including incomplete and wrong-callee
 records. The latter checks canonical binder identity, transactional matching,
-and deferral of non-invertible projections. The shared golden requires both
-completion markers. ASan B compiles the same profile with the instrumented
-compiler; ASan C instruments and runs the resulting harness under ASan/LSan.
+and deferral of non-invertible projections. `OperandRefusalChecks.pw` also
+compares caller-owned and owning frontend entry points for all four operand
+refusal kinds and checks that an unissued event cannot prove a source rejection.
+The shared golden requires all completion markers. ASan B compiles the same
+profile with the instrumented compiler; ASan C instruments and runs the
+resulting harness under ASan/LSan.
 
 `FreeCallAmbiguityFailureDomains.pw` and `StaticMemberAmbiguityFailureDomains.pw` have exact `.out` goldens for manual native checking of retained negative selection. They preserve ordinary free/static/associated ambiguity and add numeric free/member/extension-view controls. Require exit0, exact golden and empty stderr. The assertions cover original operand locations, kind/path/line and owner/session/argument mutations, Raw versus owned adapters, synthetic origins, retries/drains and absence of successful parent result/callee publication. The malformed-cast query Report passthrough is distinct from the equal-text Internal observer control. Public rejection fixtures are discovered separately by the normal/ASan profiles.
 

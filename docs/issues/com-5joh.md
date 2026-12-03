@@ -1,6 +1,6 @@
 ---
 id: com-5joh
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T15:59:22Z
@@ -30,3 +30,12 @@ The private call-inference gate compares four cause kinds under caller-owned
 and owned requests, including an unissued-event control. The independent
 review found and the candidate corrected Raw classification leaks; its
 re-review found no further source-path blocker. Formal self-host is pending.
+
+Candidate `5b8772db2` passed second-generation fixed point with invariant
+inputs in `20261203T065443-self-host-c42ac5`. Median 8.421479s is within
+the 8.5s limit. The committed history append did not apply to the existing
+local Syntax-path manifest. Same-source, six-pair comparison was
+8.244690s → 8.189030s with a paired median of -48.5 ms and identical LLVM.
+The exact fixed-point carrier passed all 24 process checks and the private
+call-inference gate. Whole-suite reconciliation remains with met-y2ec.
+[Verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/operand-refusals.json).
