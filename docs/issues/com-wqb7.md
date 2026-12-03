@@ -64,4 +64,7 @@ for all four previous failures, two other via fixtures and four factory
 fixtures; AOT also passed the existing callable-form source identity control.
 The private call-inference profile matched the expanded golden, including
 individual forged target, role, receiver, serial and owner controls.
-Whole-suite reconciliation and final closure remain pending.
+The later exact fixed-point carrier for `6973b554c` passed check, linked AOT,
+and ORC on the four original failures. Its ordinary suite
+`20261203T234343-test-fe087c` also serves `com-fd9p`. Reconciliation and
+final closure remain pending.

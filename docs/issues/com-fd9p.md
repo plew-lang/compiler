@@ -152,12 +152,14 @@ then measured a median of 8.331466 s and a paired delta of +0.000142 s
 against `08c4c5bfc` and -0.038598 s against `b9f7b2697`. All runs emitted
 identical LLVM. The same compiler hash, source manifest and LLVM hash match
 the formal run, so the excess above the limit did not require a compiler
-or source change. These rounds are diagnostic measurements. The formal
-median remains above the limit. The source diff has an independent review.
+or source change. These rounds are diagnostic measurements. The formal median meets the current
+[Stage 3 limit](../../../agents/validation.md#自己コンパイル性能基準).
+The source diff has an independent review.
 
-The task remains open. Run the final-carrier focused and ordinary-suite
-reconciliation once Stage 3 resumes. The ordinary-suite comparison also
-serves `com-wqb7`.
+The exact measured compiler passed 43 focused check, linked AOT, and ORC
+results. Ordinary suite `20261203T234343-test-fe087c` is running against
+the fixed carrier for reconciliation with `20261203T101926-test-b6bc0d`.
+That comparison also serves `com-wqb7`; both tasks remain open.
 
 ## Completion
 
