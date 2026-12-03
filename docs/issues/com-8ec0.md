@@ -1,7 +1,7 @@
 ---
 id: com-8ec0
 status: open
-deps: []
+deps: [com-9r08]
 links: []
 created: 2026-10-13T01:10:11Z
 type: task
@@ -16,6 +16,15 @@ The specified test declaration is not the current fixture runner. Collect all te
 Design: [verification](../design/verification.md). Source contracts: [modules](https://github.com/plew-lang/spec/blob/main/spec/04-execution/15-modules.md), [concurrency](https://github.com/plew-lang/spec/blob/main/spec/04-execution/14-concurrency.md), [basic types](https://github.com/plew-lang/spec/blob/main/spec/01-basics/02-basic-types.md) and [packages](https://github.com/plew-lang/spec/blob/main/spec/04-execution/17-packages.md), as applicable.
 
 Evidence scope: migrated from meta agents/design-decisions.md at d2c317318126e994c86e4a3c1f71bfef75606fa2. No new compiler execution or full implementation audit was performed. This is retained follow-up work, not blanket evidence of defects.
+
+## Implementation Timing
+
+Start with the [runner and collection design](com-9r08.md) after current
+feature integration reaches main and the scheduled first post-merge
+copy-suppression block has run. This is an early feature on the integrated
+baseline. Phase Three and Four repairs continue through the current
+verification lanes. After design review, implement a complete path and
+migrate one private Frontend group as the first integration control.
 
 ## Acceptance Criteria
 
