@@ -1,6 +1,6 @@
 ---
 id: com-fd9p
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-03T10:27:26Z
@@ -49,13 +49,73 @@ and remove competing paths. The independent review must derive the ownership
 boundary from the contract and production paths before comparing it with the
 implementer's conclusion.
 
+## Confirmed competing requests
+
+An instrumented copy of `08c4c5bfc` reproduced all four diagnostics.
+The writer is the common authored-recipe walker, reached from different
+callers with different proof inputs:
+
+| Fixture | First request | Second request |
+|---|---|---|
+| Receiver projection in extension and at module scope | `checkConformanceSubject`, recipe 9, occurrence 8, implementation scope 42, conformance owner 2, zero assumptions | `admitAuthoredFunctionViewSignature`, same recipe/occurrence, child scope 43, one assumption, function-based owner |
+| Retained method signature | `admitImplementationBoundViews`, recipe 12, occurrence 11, implementation scope 40, two assumptions | `admitAuthoredFunctionViewSignature`, same recipe/occurrence, child scope 41, function-based owner |
+| Mixed supertrait operands | `admitClosedTraitConstraintOperands`, recipe 2, occurrence 1, trait owner 154, no lexical assumptions | `admitLexicalTraitConstraintOperands`, same recipe/occurrence and owner, one lexical assumption |
+
+The mixed header first admits the closed `Number#Source.Item` operand,
+then needs lexical evidence for the separate `Self#Source.Item` operand.
+The closed operand already has the exact source recipe and conformance
+proof. The lexical request should complete the other operand and retain
+the first receipt. The implementation owns the spelling of the receiver
+and where clauses. A method that uses their types imports their proofs
+through the exact parent and recipe identities.
+
+The first product draft, built from the fixed `08c4c5bfc` carrier,
+passes the mixed header in `check`. The three implementation fixtures
+still have their original RED. The ordinary-suite gate remains open.
+
+## Same-implementation dependency paths
+
+Two more cases fail in the unchanged fixed-point carrier for
+`08c4c5bfc`. Both reach the exact same `U.Item` authored occurrence twice,
+from different roots within a single implementation. Neither needs a method
+signature to trigger the second write:
+
+- `impl[T, U] Box[T, U] as Stable[T.Item] where T: Project[U.Item], U: Tag`
+  reaches the operand first through `checkConformanceTarget` and again
+  through `admitImplementationBoundViews` (recipe 13, occurrence 12,
+  impl scope 43, conformance owner 2).
+- `impl[T, U] Box[T, U] as Stable where T: Project[U.Item], U: Tag`, with
+  `type Item = T.Item` in the body, reaches the operand first through
+  `checkAndSaveAssociatedBindingRecipe` and again through
+  `admitImplementationBoundViews` (recipe 11, occurrence 10, impl scope 42,
+  conformance owner 2).
+
+Here `Project[Kind]` and `Tag` declare `Item`, and `Stable` has one
+positional type parameter in the first case and an associated `Item` in
+the second. The selected where clause retains its argument recipe, so
+lowering `T.Item` can carry the original `U.Item` recipe to either root.
+Use variants with nominal and trait receivers, and direct and
+witness-dispatched calls, to check the owning boundary through execution.
+
+The independent review derived declaration ownership and the closed-to-lexical
+trait handoff from the design and baseline before reading the draft. A draft
+passed the original four in check, linked AOT and JIT, but it did not close
+same-implementation dependencies. In particular, changing declaration order or
+accepting a previously occupied selection slot would leave conflicting writers.
+Make these roots demand the existing owner result by exact occurrence and
+recipe identity. Preserve the restriction that an early receiver cannot use
+its own future trait-subject proof, and bind imported clauses to the exact
+callable row or selected conformance witness. Keep partially checked selection
+receipts invisible if their owning request fails. Retain the successful closed
+operand while completing a lexical header and check the full consumer path.
+
 ## Completion
 
 Trace each occurrence's producer, first admitted proof, duplicate request,
 and first and final readers. Repair the responsible admission boundary.
 Preserve the guard against contradictory re-publication and against
 reusing evidence from a different owner, scope or term. Pass the four
-fixtures and targeted controls for distinct occurrences and invalid
-second publication. Finish with independent review and ordinary-suite
+original fixtures, the same-implementation dependency cases above,
+and targeted controls for distinct occurrences and invalid second publication. Finish with independent review and ordinary-suite
 reconciliation under [met-wxn1](met-wxn1.md). Keep authored terms, the
 trait selection rules, and backend behavior outside the repair.
