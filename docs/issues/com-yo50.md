@@ -76,9 +76,14 @@ raw leaf as unbound. The lexical method owns a nominal receiver independently
 of the trait-Self binder slot.
 
 Use the exact lexical owner to distinguish nominal `Self` from trait Self,
-and check the consumer of the interpreted type. A scratch trial isolates
-dependency interpretation to distinguish this first refusal from any remaining
-reuse of a raw predicate output in projection normalization.
+and check the consumer of the interpreted type. In a scratch trial, resolving
+the leaf only for dependency checking removed the first diagnostic. The next
+consumer then rejected the outer projection's exact trait instance. Signature
+admission grounds each written argument before replaying saved projections;
+a predicate can introduce raw `Self` as the result of that replay. Trace both
+validation and projection matching through one scoped interpretation of the
+retained equation. Keep the authored RHS available for proof-integrity checks.
+The dependency-only trial is unadopted.
 
 ## Completion
 
