@@ -55,5 +55,13 @@ Independent review found and verified fixes for in-conformance target
 replacement and a role bit that could skip verification. The private
 call-inference profile checks each invalid input at the real Record entry.
 The extra lookup is bounded per method expression when the source has an
-associated forwarding origin. The exact final fixed point, performance and
-whole-suite gates are pending.
+associated forwarding origin.
+
+Formal `08c4c5bfc` run `20261203T130638-self-host-3a3ece` reached
+generation 2 with unchanged inputs (8.381006 s median, eight-and-a-half-second
+phase threshold met). The fixed compiler passed check, native AOT and JIT
+for all four previous failures, two other via fixtures and four factory
+fixtures; AOT also passed the existing callable-form source identity control.
+The private call-inference profile matched the expanded golden, including
+individual forged target, role, receiver, serial and owner controls.
+Whole-suite reconciliation and final closure remain pending.
