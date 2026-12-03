@@ -27,5 +27,7 @@ the generated code and executes both checks with leak detection.
 Fixed carrier `a202e0f5d` (SHA-256 `f45fae4bd26692450858c40a727cee4a0490f396e72f30e4213a8bee57b41a7d`)
 passed native execution and LLVM22 ASan/LSan C with both golden markers,
 exit 0, and empty runtime stderr. The instrumented-carrier B profile check
-is in progress. The default provided-endpoint profile remains independent
+remains open: the attempt to link its LLVM22 instrumented carrier ended
+with watchdog 124 in AArch64 instruction selection before the profile
+ran. This is a verification gap, not a fixture assertion failure. The default provided-endpoint profile remains independent
 of this profile; it already failed in the compared ordinary suites.
