@@ -1,11 +1,8 @@
 // Source-selected implicit calls must reach callee environments with retained
 // requirement evidence. The common enqueue entry has no Declaration fallback.
-use /Frontend only { Comp, FrontendInput, analyzeFrontend, analyzeFrontendForRequests }
-use /SourceAccess only { SourceAccess, SourceResource }
-use /Ir only { InstanceEnvironment, CallableConstraintEvidence, StaticConformanceProof, CallConstraintInstance, CallTemplateKind }
-use @Std/Io only { print }
+use ./SourceAccess only { SourceResource }
 
-fn main() {
+fn checkImplicitCallConstraintHandoff() {
     mut val compiler = <Comp />
     val sources = <SourceAccess stdRoot="plew:std/".bytes() resources=[
         <SourceResource path="plew:std/Lang.pw".bytes() text="pub use ./Core only {{ I64 }} pub enum Optional[T] {{ Some(v: T) None }}" />,

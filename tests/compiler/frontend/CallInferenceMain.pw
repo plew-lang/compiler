@@ -2,4 +2,5 @@ fn main() {
     checkAssociatedLiteralSignatureAuthority()
     checkCallTypeArgumentConstraints()
     checkOperandRefusals()
+    checkImplicitCallConstraintHandoff()
 }

@@ -31,7 +31,7 @@ shutil.copytree(root / 'src', snapshot / 'src')
 original = (root / 'src/Frontend.pw').read_bytes()
 if profile == 'call-inference':
     names = ('CallInferenceMain', 'AssociatedLiteralSignatureChecks', 'CallTypeArgumentConstraintChecks',
-             'OperandRefusalChecks')
+             'OperandRefusalChecks', 'ImplicitCallConstraintChecks')
     scope = 'selected signatures and call type argument constraints'
 else:
     names = ('ProvidedSourceEndpointMain',)

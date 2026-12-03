@@ -1367,7 +1367,9 @@ pub impl Comp {
     }
 
     inout fn scanType(ref: U64) -> Result[(), CompileDiagnostic] {
-        return self.scanLayoutType(ref: ref, admitted: false)
+        // Substitute the lexical environment once. Its replacement terms
+        // already belong to the caller's interpretation.
+        return self.scanLayoutType(ref: (try self.groundTypeRef(ref: ref)), admitted: false)
     }
 
 }
@@ -1377,13 +1379,7 @@ impl Comp {
         if ref >= self.arena.typeCount() {
             return <Result.Ok value=() />
         }
-        // resolve any active env (a generic struct's field `Array[T]` -> `Array[I64]`)
-        // so the grounded instantiation, not the template, is what gets registered.
-        // (Shadows the parameter; the public label stays `ref` for all callers.)
-        val ref = if admitted { give ref } else { give try self.groundTypeRef(ref: ref) }
-        if ref >= self.arena.typeCount() {
-            return <Result.Ok value=() />
-        }
+        // Walk interpreted children without reopening their binder scope.
         val t: TypeRef = self.arena.typeAt(index: ref)
         // An abstract projection can survive grounding. Its receiver's
         // compatibility fields do not describe the associated output's ABI.

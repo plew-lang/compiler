@@ -685,6 +685,9 @@ records. The latter checks canonical binder identity, transactional matching,
 and deferral of non-invertible projections. `OperandRefusalChecks.pw` also
 compares caller-owned and owning frontend entry points for all four operand
 refusal kinds and checks that an unissued event cannot prove a source rejection.
+`ImplicitCallConstraintChecks.pw` runs the implicit Add/Iterator evidence and
+bodyless-call checks, including the nested receiver layout that previously
+reapplied its lexical substitution during the walk.
 The shared golden requires all completion markers. ASan B compiles the same
 profile with the instrumented compiler; ASan C instruments and runs the
 resulting harness under ASan/LSan.
