@@ -271,6 +271,9 @@ impl Comp {
     }
 
     inout fn matchCallableParameterPatterns(function: Func, args: ArgRange, signatures: Array[U64], receiver: U64, initialValues: Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />) -> Result[(rank: U64, arguments: Array[U64]), CompileDiagnostic] {
+        if signatures.count() != function.params.count() {
+            return <Result.Err error=self.diagnosticAt(offset: function.defOffset, msg: "call applicability has an incomplete signature", failureDomain: <FailureDomain.Internal />) />
+        }
         mut val values = initialValues
         mut val deferred: Array[(expression: U64, signature: U64, recipe: U64)] = []
         for index in 0U64..<args.len {

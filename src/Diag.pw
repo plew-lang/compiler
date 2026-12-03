@@ -609,6 +609,46 @@ pub impl ArrayContextRefusal {
     fn location() -> DiagnosticLocation { return self.location }
 }
 
+pub enum OperandRefusalKind { IncompleteCallArguments InapplicableMethod InapplicableTraitMember IncompatibleConversion }
+pub impl OperandRefusalKind {
+    fn same(other: OperandRefusalKind) -> Bool {
+        return self.code() == other.code()
+    }
+    fn message() -> String {
+        return match self {
+            OperandRefusalKind.IncompleteCallArguments => "cannot infer all type arguments for this call",
+            OperandRefusalKind.InapplicableMethod => "no matching method for this argument list",
+            OperandRefusalKind.InapplicableTraitMember => "type mismatch: no trait member matches these arguments",
+            OperandRefusalKind.IncompatibleConversion => "source value does not satisfy the required conversion",
+        }
+    }
+}
+
+impl OperandRefusalKind {
+    fn code() -> U8 {
+        return match self {
+            OperandRefusalKind.IncompleteCallArguments => 1U8,
+            OperandRefusalKind.InapplicableMethod => 2U8,
+            OperandRefusalKind.InapplicableTraitMember => 3U8,
+            OperandRefusalKind.IncompatibleConversion => 4U8,
+        }
+    }
+}
+
+pub struct OperandRefusal {
+    val session: U64
+    val event: U64
+    val location: DiagnosticLocation
+    val kind: OperandRefusalKind
+}
+pub impl OperandRefusal {
+    factory
+    fn session() -> U64 { return self.session }
+    fn event() -> U64 { return self.event }
+    fn location() -> DiagnosticLocation { return self.location }
+    fn kind() -> OperandRefusalKind { return self.kind }
+}
+
 // One closed cause in opaque value storage. The transport handle has no
 // variant-dependent ARC; classification and rendering inspect its cause.
 enum DiagnosticData {
@@ -633,6 +673,7 @@ enum DiagnosticData {
     NamedDeclaration(refusal: NamedDeclarationRefusal)
     OperatorRequirement(refusal: OperatorRequirementRefusal)
     GenericCallConflict(refusal: GenericCallConflictRefusal)
+    Operand(refusal: OperandRefusal)
     ArrayContext(refusal: ArrayContextRefusal)
 }
 pub struct CompileDiagnostic {
@@ -739,6 +780,16 @@ pub impl CompileDiagnostic {
     fn genericCallConflict() -> Optional[GenericCallConflictRefusal] {
         return match self.storage[0U64] {
             DiagnosticData.GenericCallConflict(refusal: val refusal) => <Optional.Some v=refusal />
+            _ => <Optional.None />
+        }
+    }
+
+    factory operand(refusal: OperandRefusal) {
+        return <CompileDiagnostic storage=[<DiagnosticData.Operand refusal=refusal />] />
+    }
+    fn operand() -> Optional[OperandRefusal] {
+        return match self.storage[0U64] {
+            DiagnosticData.Operand(refusal: val refusal) => <Optional.Some v=refusal />
             _ => <Optional.None />
         }
     }
@@ -859,6 +910,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.NamedDeclaration(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.OperatorRequirement(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.GenericCallConflict(refusal: _) => <DiagnosticSeverity.Error />
+            DiagnosticData.Operand(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ArrayContext(refusal: _) => <DiagnosticSeverity.Error />
         }
     }
@@ -885,6 +937,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.NamedDeclaration(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.OperatorRequirement(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.GenericCallConflict(refusal: _) => <FailureDomain.Unclassified />
+            DiagnosticData.Operand(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ArrayContext(refusal: _) => <FailureDomain.Unclassified />
         }
     }
@@ -911,6 +964,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.NamedDeclaration(refusal: val refusal) => refusal.location()
             DiagnosticData.OperatorRequirement(refusal: val refusal) => refusal.location()
             DiagnosticData.GenericCallConflict(refusal: val refusal) => refusal.location()
+            DiagnosticData.Operand(refusal: val refusal) => refusal.location()
             DiagnosticData.ArrayContext(refusal: val refusal) => refusal.location()
         }
     }
@@ -936,6 +990,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.NamedDeclaration(refusal: val refusal) => refusal.kind().message()
             DiagnosticData.OperatorRequirement(refusal: _) => "arithmetic operator needs Add/Sub/Mul/Div/Rem; not implemented for this type"
             DiagnosticData.GenericCallConflict(refusal: _) => genericCallConflictMessage()
+            DiagnosticData.Operand(refusal: val refusal) => refusal.kind().message()
             DiagnosticData.ArrayContext(refusal: _) => "cannot infer an empty array's element type from a non-array context (spec/02)"
             DiagnosticData.UseAfterMove(refusal: _) => "use of a value after it was moved (`move` transfers ownership away — the variable is dead; bind a fresh value to use it again) (spec/03)"
         }
@@ -963,6 +1018,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.NamedDeclaration(refusal: _) => []
             DiagnosticData.OperatorRequirement(refusal: _) => []
             DiagnosticData.GenericCallConflict(refusal: _) => []
+            DiagnosticData.Operand(refusal: _) => []
             DiagnosticData.ArrayContext(refusal: _) => []
         }
     }

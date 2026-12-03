@@ -1,5 +1,60 @@
 // Passive authored-operation identity shared by distinct checking failures.
 impl Comp {
+    // The checking request owns an active source builder. A raw query may
+    // inspect the same operation without the authority to reject the source.
+    fn sourceRecordOwner(request: SourceRecordOrigin) -> Optional[SemanticCompletionOwner] {
+        val root = match request {
+            SourceRecordOrigin.Raw => { return <Optional.None /> }
+            SourceRecordOrigin.CheckingRequest(session: val session, root: val root) => {
+                if session != self.sourceFactSession() { return <Optional.None /> }
+                give root
+            }
+        }
+        val owner = self.currentSourceOwner()
+        if owner.isNone() || !self.sourceFacts.isActive(owner: owner.unwrap()) { return <Optional.None /> }
+        if !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: owner.unwrap()), prepared: root) { return <Optional.None /> }
+        return owner
+    }
+
+    inout fn writtenCallRefusal(kind: OperandRefusalKind, request: SourceRecordOrigin, expression: U64, args: ArgRange, offset: U64, factoryReceiver: U64 = 0U64) -> CompileDiagnostic {
+        val location = self.diagnosticLocationAt(offset: offset)
+        if self.sourceRecordOwner(request: request).isNone() { return <CompileDiagnostic location=location message=kind.message() /> }
+        val operation = match self.sourceCallOperation(exprId: expression, args: args, factoryReceiver: factoryReceiver) {
+            Optional.Some(v: val operation) => operation,
+            Optional.None => { return <CompileDiagnostic location=location message=kind.message() /> },
+        }
+        mut val written: Array[Arg] = []
+        for index in 0U64..<args.len { written.append(self.argAt(args: args, index: index)) }
+        return self.retainOperandRefusal(kind: kind, location: location, evidence: <OperandRefusalEvidence.Call expression=expression args=args operation=operation written=written factoryReceiver=factoryReceiver />)
+    }
+
+    inout fn retainOperandRefusal(kind: OperandRefusalKind, location: DiagnosticLocation, evidence: OperandRefusalEvidence) -> CompileDiagnostic {
+        val refusal = <OperandRefusal session=self.sourceFactSession() event=self.sourceOperandFailures.count() location=location kind=kind />
+        self.sourceOperandFailures.append(<SourceOperandFailure refusal=refusal evidence=evidence />)
+        return <CompileDiagnostic.operand refusal=refusal />
+    }
+
+    fn sourceOperandFailureHasOwner(refusal: OperandRefusal) -> Bool {
+        if refusal.session() != self.sourceFactSession() || refusal.event() >= self.sourceOperandFailures.count() { return false }
+        val saved = self.sourceOperandFailures[refusal.event()]
+        if saved.refusal.session() != refusal.session() || !saved.refusal.location().same(other: refusal.location()) ||
+            !saved.refusal.kind().same(other: refusal.kind()) { return false }
+        match saved.evidence {
+            OperandRefusalEvidence.Conversion(val index) => { return self.hasSourceConversionReceipt(index: index) }
+            OperandRefusalEvidence.Call(val expression, val args, val operation, val written, val factoryReceiver) => {
+                val current = self.sourceCallOperation(exprId: expression, args: args, factoryReceiver: factoryReceiver)
+                if current.isNone() || !operation.same(other: current.unwrap()) || args.len != written.count() { return false }
+                for index in 0U64..<args.len {
+                    val previous = written[index]
+                    val actual = self.argAt(args: args, index: index)
+                    if previous.expr != actual.expr || previous.isInout != actual.isInout || previous.hasLabel != actual.hasLabel ||
+                        previous.labelStart != actual.labelStart || previous.labelLen != actual.labelLen { return false }
+                }
+                return true
+            }
+        }
+    }
+
     // Exact source access correspondence, not recognition by an "index" name.
     fn sourceCallOperation(exprId: U64, args: ArgRange, factoryReceiver: U64 = 0U64) -> Optional[SourceCallOperation] {
         if exprId >= self.arena.exprs.count() || args.start > self.arena.argPool.count() || args.len > self.arena.argPool.count() - args.start { return <Optional.None /> }

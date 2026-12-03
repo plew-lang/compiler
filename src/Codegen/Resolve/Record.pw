@@ -1904,7 +1904,7 @@ impl Comp {
                     typeArguments = try self.inferPreparedCallTypeArguments(f: cf, args: args, parameterTypes: signatures, selfRef: if cf.isAssoc { give cf.recvTy } else { give 0U64 }, inferenceOrigin: inferenceOrigin)
                 }
                 if typeArguments.count() != cf.typeParams.count() || (cf.typeParams.count() != 0U64 && !self.fnArgsAllResolved(args: typeArguments)) {
-                    return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "cannot infer all type arguments for this call") />
+                    return <Result.Err error=self.writtenCallRefusal(kind: <OperandRefusalKind.IncompleteCallArguments />, request: origin.request, expression: exprId, args: args, offset: self.exprOffset(id: exprId)) />
                 }
                 val signature = <SourceCallSignature.Direct environment=<InstanceEnvironment params=self.copyFuncBinds(binds: cf.typeParams) args=typeArguments /> />
                 try self.checkWrittenCallArguments(exprId: exprId, function: cf, args: args, signature: signature)
@@ -2177,7 +2177,7 @@ impl Comp {
                     val parameter = self.paramIndexForArg(params: declaration.params, args: args, argIdx: index)
                     if parameter < declaration.params.count() { try self.checkArgInoutMode(p: self.funcParamAt(params: declaration.params, index: parameter), arg: self.argAt(args: args, index: index)) }
                 }
-                return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "no matching method for this argument list") />
+                return <Result.Err error=self.writtenCallRefusal(kind: <OperandRefusalKind.InapplicableMethod />, request: origin.request, expression: exprId, args: args, offset: self.exprOffset(id: exprId), factoryReceiver: factoryReceiver) />
             }
             MemberCallLookup.NoCandidate | MemberCallLookup.CachedNonStatic => {}
         }
@@ -2807,7 +2807,7 @@ impl Comp {
                     // chooses the concrete witness only in the body environment.
                 }
                 val lookupPerformed = match methodSelection { MemberCallLookup.CachedNonStatic => false, _ => true }
-                val boundMember = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner))
+                val boundMember = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, request: origin.request))
                 match boundMember.resolution {
                     StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => { methodSelection = <MemberCallLookup.NoCandidate /> }
                     StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: _) => { methodSelection = <MemberCallLookup.NoCandidate /> }
@@ -2925,7 +2925,7 @@ impl Comp {
                 }
                 if methodCallee >= self.arena.functionCount() {
                     val requiredTraitOwner = self.syntheticRequiredTraitOwner(exprId: exprId)
-                    val selection = try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner)
+                    val selection = try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, request: origin.request)
                     try self.recordUnresolvedMethodTemplate(exprId: exprId, receiver: receiverSource, receiverExpr: recv, receiverTerm: receiverTerm, nameStart: nameStart, nameLen: nameLen, args: args, selection: selection, requiredTraitOwner: requiredTraitOwner, lookupPerformed: match methodSelection { MemberCallLookup.CachedNonStatic => false, _ => true }, origin: origin, expectedOrigin: contextOrigin)
                 }
                 if methodCallee < self.arena.functionCount() {
@@ -3524,7 +3524,7 @@ impl Comp {
             val baseTerm: U64 = self.parametricExprTerm(exprId: baseExpr)
             if baseTerm != 0U64 && baseTerm < self.arena.typeCount() {
                 val baseReceiver: CallTemplateReceiver = (try self.directReceiverTemplateForExpr(exprId: baseExpr))
-                val selected = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: baseTerm, nameStart: callStart, nameLen: callLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
+                val selected = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: baseTerm, nameStart: callStart, nameLen: callLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId), request: origin.request))
                 match selected.resolution {
                     StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                         try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: baseTerm, receiver: baseReceiver, args: args, selection: selected, origin: origin, expectedOrigin: expectedOrigin)
@@ -3789,7 +3789,7 @@ impl Comp {
             sourceTraitReceiver = self.methodRecvIsTrait(f: self.arena.functionAt(index: self.cur.checkFn))
         }
         if (sourceTraitReceiver || self.methodRecvIsTrait(f: f)) && (sourceTraitReceiver || f.originTraitId != 0U64) {
-            val selected = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: f.nameStart, nameLen: f.nameLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId)))
+            val selected = (try self.selectWrittenStaticMember(exprId: exprId, receiverRef: receiverTerm, nameStart: f.nameStart, nameLen: f.nameLen, args: args, requiredTraitOwner: self.syntheticRequiredTraitOwner(exprId: exprId), request: origin.request))
             match selected.resolution {
                 StaticMemberResolution.Requirement(proof: _, traitIdx: _, reqIdx: _) => {
                     try self.recordStaticMethodTemplate(exprId: exprId, receiverTerm: receiverTerm, receiver: receiverSource, args: args, selection: selected, origin: origin, expectedOrigin: expectedOrigin)

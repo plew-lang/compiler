@@ -550,7 +550,7 @@ impl Comp {
         return <Result.Ok value=(try self.selectStaticMemberMatch(fnIdx: fnIdx, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: methodOrigin)).resolution />
     }
 
-    inout fn selectStaticMemberMatch(fnIdx: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64, methodOrigin: MethodLookupOrigin) -> Result[SelectedStaticMemberMatch, CompileDiagnostic] {
+    inout fn selectStaticMemberMatch(fnIdx: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64, methodOrigin: MethodLookupOrigin, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[SelectedStaticMemberMatch, CompileDiagnostic] {
         if receiverRef == 0U64 || receiverRef >= self.arena.typeCount() { return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> /> }
         val memberId = intern(c: inout self, start: nameStart, len: nameLen)
         val assumptions = self.functionBoundAssumptions(fnIdx: fnIdx)
@@ -693,7 +693,14 @@ impl Comp {
         }
         if !found {
             match failure { Optional.Some(v: val diagnostic) => { return <Result.Err error=diagnostic /> } Optional.None => {} }
-            if mismatch { return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "type mismatch: no trait member matches these arguments") /> }
+            if mismatch {
+                match methodOrigin.expression {
+                    Optional.Some(v: val expression) => {
+                        return <Result.Err error=self.writtenCallRefusal(kind: <OperandRefusalKind.InapplicableTraitMember />, request: request, expression: expression, args: args, offset: nameStart) />
+                    }
+                    Optional.None => { return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "type mismatch: no trait member matches these arguments") /> }
+                }
+            }
             return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Missing /> /> />
         }
         val resolution = if selectedAdmission.isSome() {

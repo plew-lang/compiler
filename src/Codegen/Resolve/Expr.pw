@@ -134,7 +134,7 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn selectWrittenStaticMember(exprId: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64 = 0U64) -> Result[SelectedStaticMemberMatch, CompileDiagnostic] {
+    inout fn selectWrittenStaticMember(exprId: U64, receiverRef: U64, nameStart: U64, nameLen: U64, args: ArgRange, requiredTraitOwner: U64 = 0U64, request: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[SelectedStaticMemberMatch, CompileDiagnostic] {
         val index = self.syntheticCallSiteIndex(exprId: exprId)
         if index < self.decls.syntheticCallSites.count() {
             val site = self.decls.syntheticCallSites[index]
@@ -192,7 +192,7 @@ impl Comp {
                 return <Result.Ok value=<SelectedStaticMemberMatch resolution=<StaticMemberResolution.Provided proof=proof traitIdx=traitIndex callee=selected /> /> />
             }
         }
-        return self.selectStaticMemberMatch(fnIdx: self.cur.checkFn, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />)
+        return self.selectStaticMemberMatch(fnIdx: self.cur.checkFn, receiverRef: receiverRef, nameStart: nameStart, nameLen: nameLen, args: args, requiredTraitOwner: requiredTraitOwner, methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />, request: request)
     }
 }
 
@@ -3151,7 +3151,7 @@ impl Comp {
             }
             _ => {}
         }
-        try self.recordDeclarationConversion(exprId: exprId, target: requestedContext)
+        try self.recordDeclarationConversionWithOrigin(exprId: exprId, target: requestedContext, request: origin.request, expectation: contextOrigin)
         self.commitSourceTypeContext(exprId: exprId)
         return <Result.Ok value=() />
     }

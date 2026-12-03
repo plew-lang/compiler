@@ -69,7 +69,7 @@ use ./Path only { resolveImport, extractSpan, dirPrefixLen, findSrcRoot, findPkg
 use ./Manifest only { Dep, loadManifestDeps, resolveDepImport, resolveGitDepImport, loadLock, isExternalDepImport }
 use ./Lock only { Lock }
 use ./Cache only { cacheRoot }
-use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
+use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, OperandRefusalKind, OperandRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
 use ./Ops only { opEq, opNe, opLt, opLe, opGt, opGe, opAdd, opSub, opMul, opDiv, opRem, opAnd, opOr, opNot, opBitAnd, opBitOr, opBitXor, opShl, opShr, opBitNot, opAssign, compoundBinOp, isBinTraitOp, binTraitName, binTraitMethodName, unaryMethodName }
 
 // Only an entirely unsuffixed numeric expression accepts a sibling's
@@ -149,6 +149,25 @@ impl SourceExpectedContext {
         }
     }
 }
+
+// Only conversion obligations that may fail need to retain a source receipt.
+struct SourceConversionReceipt {
+    val owner: SemanticCompletionOwner
+    val expression: U64
+    val conversion: DeclarationConversion
+}
+impl SourceConversionReceipt { factory }
+
+enum OperandRefusalEvidence {
+    Call(expression: U64, args: ArgRange, operation: SourceCallOperation, written: Array[Arg], factoryReceiver: U64)
+    Conversion(index: U64)
+}
+struct SourceOperandFailure {
+    val refusal: OperandRefusal
+    val evidence: OperandRefusalEvidence
+}
+impl SourceOperandFailure { factory }
+
 
 enum SourceRecordOrigin {
     Raw
@@ -1732,6 +1751,8 @@ pub struct Comp {
     mut val failedArrayContextFrontiers: Array[SourceArrayFailureFrontier] = []
     mut val authoredNumericLiterals: Dictionary[U64, AuthoredNumericLiteral] = [:]
     mut val failedSourceTyping: Array[SourceTypingFailure] = []
+    mut val sourceConversionReceipts: Dictionary[U64, SourceConversionReceipt] = [:]
+    mut val sourceOperandFailures: Array[SourceOperandFailure] = []
     mut val failedOpaqueNumerics: Array[SourceOpaqueNumericFailure] = []
     mut val failedOperatorRequirements: Array[SourceOperatorRequirementFailure] = []
     mut val failedGenericCallConflicts: Array[SourceGenericCallConflict] = []

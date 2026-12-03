@@ -1,0 +1,39 @@
+fn checkOperandRefusal(path: String, kind: OperandRefusalKind) {
+    mut val compiler = <Comp />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    val filePath = "tests/fixtures/reject/" + path + ".pw"
+    val input = <FrontendInput.File path=filePath />
+    match analyzeFrontend(c: inout compiler, input: input, sources: sources) {
+        Result.Ok(value: _) => { panic("raw frontend admitted an invalid operand") }
+        Result.Err(error: val diagnostic) => {
+            match diagnostic.failureDomain() {
+                FailureDomain.Unclassified => {}
+                _ => { panic("caller-owned frontend classified an operand failure as source") }
+            }
+            val refusal = diagnostic.operand().unwrap()
+            if !refusal.kind().same(other: kind) || !compiler.sourceFailureHasOwner(diagnostic: diagnostic) {
+                panic("raw frontend did not retain the exact operand refusal")
+            }
+            val forged = <CompileDiagnostic.operand refusal=<OperandRefusal session=refusal.session() event=refusal.event() + 1U64 location=refusal.location() kind=kind /> />
+            if compiler.sourceFailureHasOwner(diagnostic: forged) { panic("unissued operand event obtained source authority") }
+        }
+    }
+    match openFrontend(input: input, sources: sources) {
+        Result.Ok(value: _) => { panic("owned frontend admitted an invalid operand") }
+        Result.Err(error: val diagnostic) => {
+            match diagnostic.failureDomain() {
+                FailureDomain.Source => {}
+                _ => { panic("owned frontend did not classify the operand refusal") }
+            }
+            if diagnostic.message() != kind.message() { panic("owned frontend changed the operand diagnostic") }
+        }
+    }
+}
+
+fn checkOperandRefusals() {
+    checkOperandRefusal(path: "abstract_provided_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableTraitMember />)
+    checkOperandRefusal(path: "direct_method_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableMethod />)
+    checkOperandRefusal(path: "direct_projected_operand_wrong_type", kind: <OperandRefusalKind.IncompleteCallArguments />)
+    checkOperandRefusal(path: "deferred_branch_call_context_wrong_type", kind: <OperandRefusalKind.IncompatibleConversion />)
+    print("operand-refusal-source-authority")
+}

@@ -1310,6 +1310,10 @@ pub impl Comp {
             Optional.Some(v: val refusal) => { return self.sourceIndexRequirementHasOwner(refusal: refusal) }
             Optional.None => {}
         }
+        match diagnostic.operand() {
+            Optional.Some(v: val refusal) => { return self.sourceOperandFailureHasOwner(refusal: refusal) }
+            Optional.None => {}
+        }
         match diagnostic.sourceTyping() {
             Optional.Some(v: val refusal) => { return self.sourceTypingFailureHasOwner(refusal: refusal) }
             Optional.None => {}

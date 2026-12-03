@@ -21,7 +21,16 @@ impl Comp {
         if term == 0U64 { return <Result.Err error=self.diagnosticAt(offset: conversion.site.originStart, msg: "source conversion requires a resolved value type") /> }
         val source = try self.normalizedValueType(ref: term)
         val proof = try self.callArgumentConversion(sourceRef: source, targetRef: conversion.target, assumptions: self.functionBoundAssumptions(fnIdx: conversion.site.ownerFnIdx))
-        self.decls.declarationConversions.set(i: index, value: <DeclarationConversion site=conversion.site source=source target=conversion.target proof=self.freezeValueConversionProof(proof: proof) />)
+        val completed = <DeclarationConversion site=conversion.site source=source target=conversion.target proof=self.freezeValueConversionProof(proof: proof) />
+        self.decls.declarationConversions.set(i: index, value: completed)
+        match self.sourceConversionReceipts.get(key: index) {
+            Optional.Some(v: val receipt) => {
+                if self.sameDeclarationConversion(a: receipt.conversion, b: conversion) {
+                    self.retainSourceConversionReceipt(index: index, conversion: completed, expression: expression, owner: receipt.owner, proof: proof)
+                }
+            }
+            Optional.None => {}
+        }
         return <Result.Ok value=() />
     }
 
@@ -38,6 +47,12 @@ impl Comp {
 
 pub impl Comp {
     inout fn recordDeclarationConversion(exprId: U64, target: U64) -> Result[(), CompileDiagnostic] {
+        return self.recordDeclarationConversionWithOrigin(exprId: exprId, target: target, request: <SourceRecordOrigin.Raw />, expectation: <SourceExpectedContext.None />)
+    }
+}
+
+impl Comp {
+    inout fn recordDeclarationConversionWithOrigin(exprId: U64, target: U64, request: SourceRecordOrigin, expectation: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
         if !self.cur.recordCallTemplates || target == 0U64 { return <Result.Ok value=() /> }
         if self.semanticExprConstructionClosed(exprId: exprId) {
             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: completed source owner cannot record a conversion") />
@@ -66,7 +81,9 @@ pub impl Comp {
                 }
                 // Refinement completes this use; it must not append a second
                 // semantic row beside the earlier unresolved request.
-                self.decls.declarationConversions.set(i: index, value: <DeclarationConversion site=site source=source target=normalizedTarget proof=self.freezeValueConversionProof(proof: conversion) />)
+                val completed = <DeclarationConversion site=site source=source target=normalizedTarget proof=self.freezeValueConversionProof(proof: conversion) />
+                self.decls.declarationConversions.set(i: index, value: completed)
+                self.recordSourceConversionReceipt(index: index, conversion: completed, expression: exprId, request: request, expectation: expectation, proof: conversion)
                 self.recordGlobalConversionOwner(index: index)
                 return <Result.Ok value=() />
             }
@@ -76,11 +93,46 @@ pub impl Comp {
             }
         }
         val proof = self.freezeValueConversionProof(proof: conversion)
-        indices.append(self.decls.declarationConversions.count())
-        self.decls.declarationConversions.append(<DeclarationConversion site=site source=source target=normalizedTarget proof=proof pendingSource=(if source == 0U64 { give <Optional.Some v=exprId /> } else { give <Optional.None /> }) />)
+        val index = self.decls.declarationConversions.count()
+        indices.append(index)
+        val recorded = <DeclarationConversion site=site source=source target=normalizedTarget proof=proof pendingSource=(if source == 0U64 { give <Optional.Some v=exprId /> } else { give <Optional.None /> }) />
+        self.decls.declarationConversions.append(recorded)
         self.decls.declarationConversionOwners[owner] = indices
-        self.recordGlobalConversionOwner(index: self.decls.declarationConversions.count() - 1U64)
+        self.recordSourceConversionReceipt(index: index, conversion: recorded, expression: exprId, request: request, expectation: expectation, proof: conversion)
+        self.recordGlobalConversionOwner(index: index)
         return <Result.Ok value=() />
+    }
+
+    inout fn recordSourceConversionReceipt(index: U64, conversion: DeclarationConversion, expression: U64, request: SourceRecordOrigin, expectation: SourceExpectedContext, proof: ValueConversionProof) {
+        match expectation {
+            SourceExpectedContext.Contract(term: _) => {}
+            SourceExpectedContext.None => { return }
+        }
+        match proof {
+            ValueConversionProof.Missing => {
+                match self.sourceRecordOwner(request: request) {
+                    Optional.Some(v: val owner) => {
+                        self.retainSourceConversionReceipt(index: index, conversion: conversion, expression: expression, owner: owner, proof: proof)
+                    }
+                    Optional.None => {}
+                }
+            }
+            _ => { if self.sourceConversionReceipts.count() != 0U64 { self.sourceConversionReceipts.remove(key: index) } }
+        }
+    }
+
+    inout fn retainSourceConversionReceipt(index: U64, conversion: DeclarationConversion, expression: U64, owner: SemanticCompletionOwner, proof: ValueConversionProof) {
+        match proof {
+            ValueConversionProof.Missing => {
+                self.sourceConversionReceipts[index] = <SourceConversionReceipt owner=owner expression=expression conversion=conversion />
+            }
+            _ => { self.sourceConversionReceipts.remove(key: index) }
+        }
+    }
+
+    fn sameDeclarationConversion(a: DeclarationConversion, b: DeclarationConversion) -> Bool {
+        return a.site.sameKey(other: b.site) && a.source == b.source && a.target == b.target && a.proof == b.proof &&
+            a.pendingSource.unwrapOr(fallback: self.arena.exprs.count()) == b.pendingSource.unwrapOr(fallback: self.arena.exprs.count())
     }
 
     inout fn recordGlobalConversionOwner(index: U64) {
@@ -483,13 +535,44 @@ pub impl Comp {
         return <Result.Ok value=<ValueConversionBoundary sourceRef=self.arena.typeAt(index: sourceRef).args[0U64] targetRef=self.arena.typeAt(index: targetRef).args[0U64] /> />
     }
 
+    fn hasSourceConversionReceipt(index: U64) -> Bool {
+        if index >= self.decls.declarationConversions.count() { return false }
+        val receipt = match self.sourceConversionReceipts.get(key: index) {
+            Optional.Some(v: val receipt) => receipt,
+            Optional.None => { return false },
+        }
+        val conversion = self.decls.declarationConversions[index]
+        if conversion.source == 0U64 || conversion.source >= self.arena.typeCount() || conversion.target == 0U64 ||
+            conversion.target >= self.arena.typeCount() || conversion.pendingSource.isSome() ||
+            !self.sameDeclarationConversion(a: conversion, b: receipt.conversion) { return false }
+        val owner = self.sourceFacts.expressionOwners.get(key: receipt.expression)
+        return owner.isSome() && semanticCompletionOwnersEqual(recorded: owner.unwrap(), prepared: receipt.owner) &&
+            conversion.site.originKind == 1U64 && receipt.expression < self.arena.exprOriginSerial.count() &&
+            receipt.expression < self.arena.exprSpanStart.count() && receipt.expression < self.arena.exprSpanEnd.count() &&
+            self.arena.exprOriginSerial[receipt.expression] == conversion.site.originSerial &&
+            self.arena.exprSpanStart[receipt.expression] == conversion.site.originStart &&
+            self.arena.exprSpanEnd[receipt.expression] == conversion.site.originEnd
+    }
+
+    inout fn checkRecordedDeclarationConversion(index: U64) -> Result[(), CompileDiagnostic] {
+        val conversion = self.decls.declarationConversions[index]
+        if self.sourceConversionReceipts.count() != 0U64 && self.hasSourceConversionReceipt(index: index) {
+            val scope = try self.declarationTypeScope(owner: conversion.site.ownerFnIdx)
+            try self.declarationTypeDependency(ref: conversion.source, scope: scope, offset: conversion.site.originStart)
+            try self.declarationTypeDependency(ref: conversion.target, scope: scope, offset: conversion.site.originStart)
+            val location = self.diagnosticLocationAt(offset: conversion.site.originStart)
+            return <Result.Err error=self.retainOperandRefusal(kind: <OperandRefusalKind.IncompatibleConversion />, location: location, evidence: <OperandRefusalEvidence.Conversion index=index />) />
+        }
+        return self.checkDeclarationConversionEvidence(conversion: conversion)
+    }
+
     inout fn checkSourceConversionEvidence(owner: SemanticCompletionOwner) -> Result[(), CompileDiagnostic] {
         val indices = match self.lexicalSourceFactOwner(owner: owner) {
             SemanticCompletionOwner.Closure(expression: val expression) => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: expression), msg: "internal error: closure has no lexical fact parent") /> }
             SemanticCompletionOwner.Function(index: val function) => { give self.decls.declarationConversionOwners.getOr(key: function, fallback: []) }
             SemanticCompletionOwner.Global(target: val target) => { give self.decls.globalDeclarationConversionOwners.getOr(key: target, fallback: []) }
         }
-        for index in indices { try self.checkDeclarationConversionEvidence(conversion: self.decls.declarationConversions[index]) }
+        for index in indices { try self.checkRecordedDeclarationConversion(index: index) }
         return <Result.Ok value=() />
     }
 
@@ -1051,7 +1134,7 @@ pub impl Comp {
         for index in self.decls.declarationConversionOwners.getOr(key: lexical, fallback: []) {
             val conversion = self.decls.declarationConversions[index]
             if self.sameCallSiteKey(a: conversion.site, b: site) && self.typeRefEq(a: conversion.source, b: normalizedSource) && self.typeRefEq(a: conversion.target, b: normalizedExpected) {
-                return self.checkDeclarationConversionEvidence(conversion: conversion)
+                return self.checkRecordedDeclarationConversion(index: index)
             }
         }
         return <Result.Err error=self.diagnosticAt(offset: offset, msg: "selected call argument does not match its signature or retained conversion") />
@@ -1959,8 +2042,8 @@ pub impl Comp {
             try self.completePendingSourceConversion(index: pending)
             pending += 1U64
         }
-        for conversion in self.decls.declarationConversions {
-            try self.checkDeclarationConversionEvidence(conversion: conversion)
+        for index in 0U64..<self.decls.declarationConversions.count() {
+            try self.checkRecordedDeclarationConversion(index: index)
         }
 
         try self.checkDiagnosticContinuationFailures()

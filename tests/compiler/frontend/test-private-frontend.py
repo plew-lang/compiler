@@ -30,7 +30,8 @@ if snapshot.exists():
 shutil.copytree(root / 'src', snapshot / 'src')
 original = (root / 'src/Frontend.pw').read_bytes()
 if profile == 'call-inference':
-    names = ('CallInferenceMain', 'AssociatedLiteralSignatureChecks', 'CallTypeArgumentConstraintChecks')
+    names = ('CallInferenceMain', 'AssociatedLiteralSignatureChecks', 'CallTypeArgumentConstraintChecks',
+             'OperandRefusalChecks')
     scope = 'selected signatures and call type argument constraints'
 else:
     names = ('ProvidedSourceEndpointMain',)
@@ -58,6 +59,10 @@ support_paths.update(tests)
 if profile == 'provided-source-endpoints':
     for fixture in ('traitprovidedblanketgeneric', 'traitprovidedblanketassociated'):
         support_paths.update((root / 'tests/fixtures/part' / fixture).iterdir())
+else:
+    for fixture in ('abstract_provided_projected_operand_wrong_type', 'direct_method_projected_operand_wrong_type',
+                    'direct_projected_operand_wrong_type', 'deferred_branch_call_context_wrong_type'):
+        support_paths.add(root / 'tests/fixtures/reject' / (fixture + '.pw'))
 for name in ('llvm_backend.cpp', 'compiler_callbacks.cpp', 'compiler_execution.cpp', 'llvm_pipeline.h'):
     support_paths.add(root / 'native' / name)
 for name in ('native_build.py', 'llvm_link.py', 'process_watch.py', 'clang_environment.py'):
