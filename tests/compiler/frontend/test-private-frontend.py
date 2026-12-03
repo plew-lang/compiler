@@ -14,7 +14,7 @@ root = Path(__file__).resolve().parents[3]
 compiler = Path(os.environ.get('PLEWC', root / 'bin/plewc')).absolute()
 config = os.environ.get('LLVM_CONFIG', '/opt/homebrew/opt/llvm/bin/llvm-config')
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--profile', choices=('provided-source-endpoints', 'call-inference'),
+parser.add_argument('--profile', choices=('provided-source-endpoints', 'call-inference', 'obligation-evidence'),
                     default='provided-source-endpoints')
 parser.add_argument('--mode', choices=('native', 'compile-only', 'asan'), default='native')
 args = parser.parse_args()
@@ -29,14 +29,19 @@ if snapshot.exists():
     shutil.rmtree(snapshot)
 shutil.copytree(root / 'src', snapshot / 'src')
 original = (root / 'src/Frontend.pw').read_bytes()
+test_dir = root / 'tests/compiler/frontend'
 if profile == 'call-inference':
     names = ('CallInferenceMain', 'AssociatedLiteralSignatureChecks', 'CallTypeArgumentConstraintChecks',
              'OperandRefusalChecks', 'ImplicitCallConstraintChecks')
     scope = 'selected signatures and call type argument constraints'
+elif profile == 'obligation-evidence':
+    test_dir /= 'obligation'
+    names = ('ObligationEvidenceMain', *(p.stem for p in sorted(test_dir.glob('*.pw'))
+                                         if p.stem != 'ObligationEvidenceMain'))
+    scope = 'declaration obligations, retained evidence and source ownership'
 else:
     names = ('ProvidedSourceEndpointMain',)
     scope = 'private endpoint and argument guards, exact instances, strict receivers and generic/associated frontend checks'
-test_dir = root / 'tests/compiler/frontend'
 tests = [test_dir / (name + '.pw') for name in names]
 golden = test_dir / (names[0] + '.out')
 test = b'\n'.join(path.read_bytes() for path in tests)
@@ -59,10 +64,12 @@ support_paths.update(tests)
 if profile == 'provided-source-endpoints':
     for fixture in ('traitprovidedblanketgeneric', 'traitprovidedblanketassociated'):
         support_paths.update((root / 'tests/fixtures/part' / fixture).iterdir())
-else:
+elif profile == 'call-inference':
     for fixture in ('abstract_provided_projected_operand_wrong_type', 'direct_method_projected_operand_wrong_type',
                     'direct_projected_operand_wrong_type', 'deferred_branch_call_context_wrong_type'):
         support_paths.add(root / 'tests/fixtures/reject' / (fixture + '.pw'))
+elif profile == 'obligation-evidence':
+    support_paths.add(test_dir / 'fixtures/interface_final_evidence.pw')
 for name in ('llvm_backend.cpp', 'compiler_callbacks.cpp', 'compiler_execution.cpp', 'llvm_pipeline.h'):
     support_paths.add(root / 'native' / name)
 for name in ('native_build.py', 'llvm_link.py', 'process_watch.py', 'clang_environment.py'):

@@ -1,0 +1,23 @@
+fn checkInternalInterfaceContractScope() {
+    mut val compiler = <Comp />
+    val program = readFile("tests/compiler/frontend/obligation/fixtures/interface_final_evidence.pw")
+    analyzeFrontend(c: inout compiler, input: <FrontendInput.Text text=program path="interface-final.pw" />, sources: <SourceAccess />).unwrap()
+    mut val checked = false
+    for template in compiler.callTemplateSnapshot() {
+        match template.kind {
+            CallTemplateKind.Dynamic(receiver: _, args: _, target: val target) => {
+                match target {
+                    DynamicCallTemplateTarget.ExistentialRequirement(traitIdx: _, slot: _, interfaceRoot: val root) => {
+                        val contractScope = <DeclarationTypeScope origin=<DeclarationScopeOrigin.InterfaceContract /> owner=0U64 parameters=<FuncBindRange start=0U64 len=0U64 /> interfaceRoot=root />
+                        if compiler.checkDeclarationAssumptionScope(source: <DeclarationBoundRef.Interface index=root - 1U64 />, scope: contractScope, offset: 0U64).isOk() { panic("source-call evidence authorized a table-member contract") }
+                        checked = true
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    if !checked { panic("private contract control had no interface root") }
+    print("interface-contract-scope")
+}

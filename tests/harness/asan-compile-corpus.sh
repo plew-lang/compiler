@@ -69,9 +69,11 @@ else
     fail=1
 fi
 
-if ! PLEWC=./plewc_asan python3 -B ./tests/compiler/frontend/test-private-frontend.py --profile call-inference --mode compile-only; then
-    echo "FAIL call-inference-private compile"
-    fail=1
-fi
+for private_profile in call-inference obligation-evidence; do
+    if ! PLEWC=./plewc_asan python3 -B ./tests/compiler/frontend/test-private-frontend.py --profile "$private_profile" --mode compile-only; then
+        echo "FAIL $private_profile-private compile"
+        fail=1
+    fi
+done
 
 exit "$fail"

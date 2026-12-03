@@ -1,0 +1,27 @@
+use ./SourceAccess only { SourceResource }
+use @Std/Core only { assert }
+
+fn main() {
+    checkInternalAssociatedConditionNormalizationChain()
+    checkInternalDeclarationObligationScope()
+    checkInternalDeclarationObligationStates()
+    checkInternalExistentialDeclarationPlan()
+    checkInternalExistentialInheritedDeclarationPlan()
+    checkInternalInferredEnumArgumentSourceOwner()
+    checkInternalInterfaceNominalHiddenReadiness()
+    checkInternalInterfaceSourceScope()
+    checkInternalMemberObligationRelevanceWorklist()
+    checkInternalPendingSourceConversionCompletion()
+    checkInternalSourceAssumptionOwnerEvidence()
+    checkInternalSourceCallResultSiteAuthority()
+    checkInternalSourceConversionEndpointScope()
+    checkInternalSourceMemberConditionEvidence()
+    checkInternalSourceOperatorLiteralContext()
+    checkInternalSourceProvidedConditionEvidence()
+    checkInternalSourceProvidedPathConditions()
+    checkInternalSourceTraitSelfEvidence()
+    checkInternalStaticMethodRecordedArguments()
+    checkInternalValueControlBindingContext()
+    checkInternalInterfaceContractScope()
+    checkInternalWitnessProjectionNormalizations()
+}

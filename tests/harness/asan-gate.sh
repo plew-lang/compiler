@@ -159,10 +159,12 @@ else
     fail=1
 fi
 
-if ! PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-private-frontend.py --profile call-inference --mode asan; then
-    echo "FAIL call-inference-private ASan/LSan"
-    fail=1
-fi
+for private_profile in call-inference obligation-evidence; do
+    if ! PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-private-frontend.py --profile "$private_profile" --mode asan; then
+        echo "FAIL $private_profile-private ASan/LSan"
+        fail=1
+    fi
+done
 
 echo "== D. panic corpus under ASan (abort paths) =="
 # detect_leaks stays 0 here: abort() never reaches LSan's exit-time sweep, so

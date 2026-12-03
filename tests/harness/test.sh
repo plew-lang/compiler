@@ -523,11 +523,11 @@ else
     fail=$((fail + 1)); failed="$failed provided-source-endpoints-private"
 fi
 
-if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-private-frontend.py --profile call-inference; then
-    :
-else
-    fail=$((fail + 1)); failed="$failed call-inference-private"
-fi
+for private_profile in call-inference obligation-evidence; do
+    if ! PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-private-frontend.py --profile "$private_profile"; then
+        fail=$((fail + 1)); failed="$failed $private_profile-private"
+    fi
+done
 
 if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-existential-interfaces.py; then
     :

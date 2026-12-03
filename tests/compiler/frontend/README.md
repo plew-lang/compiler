@@ -692,6 +692,15 @@ The shared golden requires all completion markers. ASan B compiles the same
 profile with the instrumented compiler; ASan C instruments and runs the
 resulting harness under ASan/LSan.
 
+The `obligation-evidence` profile exercises declaration scopes, retained
+proofs, conversion publication, and source ownership inside Frontend.
+`ObligationEvidenceMain.pw` calls the internal controls in `obligation/`;
+the combined golden preserves each migrated test's output. The
+`interface_final_evidence` run fixture continues to exercise the public
+finalization and separate Mid session, sharing its program with the private
+scope check. Normal validation runs the private profile, ASan B compiles it
+with the instrumented compiler, and ASan C instruments and runs it.
+
 `FreeCallAmbiguityFailureDomains.pw` and `StaticMemberAmbiguityFailureDomains.pw` have exact `.out` goldens for manual native checking of retained negative selection. They preserve ordinary free/static/associated ambiguity and add numeric free/member/extension-view controls. Require exit0, exact golden and empty stderr. The assertions cover original operand locations, kind/path/line and owner/session/argument mutations, Raw versus owned adapters, synthetic origins, retries/drains and absence of successful parent result/callee publication. The malformed-cast query Report passthrough is distinct from the equal-text Internal observer control. Public rejection fixtures are discovered separately by the normal/ASan profiles.
 
 `GenericCallConflictMain.pw` is a private-boundary probe: append it to an exact
