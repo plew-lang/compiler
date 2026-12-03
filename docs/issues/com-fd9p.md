@@ -135,6 +135,30 @@ two branches of one trait argument in the draft. Confirm the final candidate
 with linked execution, the internal duplicate/publication controls, the ordinary
 suite, and formal self-host.
 
+## Performance and remaining validation
+
+`b9f7b2697` reached a generation-2 fixed point at 8.438521 s, with
+43 focused results across check, linked AOT and ORC. The private lexical
+header, write-once publication and shared-operand dependency tests passed.
+In five alternating runs on the same source, its median paired cost
+against the prior carrier was +0.101071 s, with identical LLVM output.
+Independent review identified repeated transitive receipt copies, addressed
+by the dependency graph, and separately checked the equation lookup cleanup.
+
+`6973b554c` skips unnecessary parent table lookups and reached a
+generation-2 fixed point with unchanged inputs, at a formal median of
+8.543291 s. Six balanced same-source rounds against both older carriers
+then measured a median of 8.331466 s and a paired delta of +0.000142 s
+against `08c4c5bfc` and -0.038598 s against `b9f7b2697`. All runs emitted
+identical LLVM. The same compiler hash, source manifest and LLVM hash match
+the formal run, so the excess above the limit did not require a compiler
+or source change. These rounds are diagnostic measurements. The formal
+median remains above the limit. The source diff has an independent review.
+
+The task remains open. Run the final-carrier focused and ordinary-suite
+reconciliation once Stage 3 resumes. The ordinary-suite comparison also
+serves `com-wqb7`.
+
 ## Completion
 
 Trace each occurrence's producer, first admitted proof, duplicate request,
