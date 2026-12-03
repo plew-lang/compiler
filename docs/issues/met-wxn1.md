@@ -1,7 +1,7 @@
 ---
 id: met-wxn1
 status: in_progress
-deps: [met-4dxy, met-y2ec, met-k93s, met-6qyz, com-vbzz, com-wr60, com-ssla, com-8v8j, com-yakp]
+deps: [met-4dxy, met-y2ec, met-k93s, met-6qyz, com-vbzz, com-wr60, com-ssla, com-8v8j, com-yakp, com-wqb7, com-fd9p]
 links: []
 created: 2026-11-27T15:58:48Z
 type: task
@@ -498,3 +498,11 @@ are already present in the Nov 30 and Dec 2 runs. Track the stale private
 provided endpoint harness in [com-8v8j](com-8v8j.md) and the inherited
 existential conditions rejection in [com-yakp](com-yakp.md). The Dec 2 run's
 11 additions relative to Nov 30 are separately owned by met-y2ec.
+
+Review of the post-Dec 2 comparison traced two older regressions to
+distinct Frontend contracts. [com-wqb7](com-wqb7.md) owns the four
+generated associated forwards rejected by the Factory-only receiver
+gate. [com-fd9p](com-fd9p.md) owns the four repeated Query admissions.
+Both sets fail on the final `01087470f` product under direct AOT emission,
+with unchanged fixture sources relative to the adopted baseline.
+Dependent receiver identity remains with [com-3jtd](com-3jtd.md).
