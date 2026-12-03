@@ -1,6 +1,6 @@
 ---
 id: com-fctp
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-03T09:24:03Z
@@ -35,3 +35,9 @@ three outcome classes. Preserve real ASan B discovery and mandatory failure
 propagation for both profiles. Verify the standalone test and the ordinary
 suite, with independent review of test fidelity. No change to compiler or
 closure-capture rules.
+
+The standalone registration probe passed with the actual B worker and a
+controlled sibling profile. Its four cases retain the 24-capture checks and
+independently exercise a sibling failure with otherwise clean capture output.
+The independent review found no scoped issue in the worker selection or exit
+propagation. The post-fix ordinary suite remains the closure gate.
