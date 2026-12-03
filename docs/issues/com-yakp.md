@@ -1,6 +1,6 @@
 ---
 id: com-yakp
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-03T05:57:48Z
@@ -28,3 +28,19 @@ slot and its public requirement evidence agrees with that row. Other bound reade
 The private condition gate also checks that evidence from another witness
 cannot justify an unauthored bound, and that an exact duplicate or raw row
 replacement cannot inherit the original plan position.
+
+Candidate `6f3257aec` passed the original Conditions check, four related
+run fixtures, all four existing negative controls through the ordinary Source
+rejection consumer, and the full private existential-interface gate with exact
+stderr golden. The latter executed the accepted, duplicated, replaced and
+foreign premise controls. Independent re-review found no remaining contract
+violation after the origin switched to the exact published plan slot and
+public clause position. Raw row replacement invalidates the origin.
+
+Self-host `20261203T061440-self-host-3e471a` reached the second-generation fixed
+point with invariant inputs and a median of 8.385832s. The local Syntax path
+was fixed; the tracked-history append was inapplicable to that local manifest.
+On identical current source, six paired samples give medians 8.184944s →
+8.174781s, paired median -30.1 ms and identical LLVM across all samples. No
+compiler slowdown is established by this comparison.
+[Verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/requirement-premise-origin.json).
