@@ -4404,9 +4404,9 @@ impl Comp {
         val implementation = self.arena.callableConstraintImplementation(evidence: evidence)
         if implementation == 0U64 && function >= self.arena.functionCount() { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "call constraint has no function owner", failureDomain: <FailureDomain.Internal />) /> }
         val retainedSource = match source {
-            DeclarationBoundRef.Implementation(index: val index) => {
+            DeclarationBoundRef.Implementation | DeclarationBoundRef.Conformance => {
                 give if implementation == 0U64 {
-                    give try self.retainedImplementationCallableClause(function: function, index: index)
+                    give try self.retainedImplementationCallableClause(function: function, source: source)
                 } else { give source }
             }
             _ => source,
@@ -4454,27 +4454,29 @@ impl Comp {
 
     // An impl recipe refers to its lexical clause. The call plan stores the
     // callable row for that same clause, including on a synthesized callable.
-    inout fn retainedImplementationCallableClause(function: U64, index: U64) -> Result[DeclarationBoundRef, CompileDiagnostic] {
-        val source = <DeclarationBoundRef.Implementation index=index />
-        if !self.declarationBoundIsValid(source: source) {
+    inout fn retainedImplementationCallableClause(function: U64, source: DeclarationBoundRef) -> Result[DeclarationBoundRef, CompileDiagnostic] {
+        if !self.declarationBoundIsValid(source: source) || function >= self.arena.functionCount() {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "receiver proof has an invalid implementation clause", failureDomain: <FailureDomain.Internal />) />
         }
-        val clause = self.projectionBoundClauses[index]
         val owner = self.arena.functionLexicalOwner(index: function)
         val method = self.sourceTypeUses.methodScopeFor(function: owner)
-        if method.isNone() || method.unwrap().parent != clause.scope || self.sourceTypeUses.completedMethodImplementation(method: method.unwrap()).isNone() {
+        if method.isNone() || self.sourceTypeUses.completedMethodImplementation(method: method.unwrap()).isNone() {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "receiver proof belongs to another implementation", failureDomain: <FailureDomain.Internal />) />
         }
-        // The lexical row is the canonical source for inherited clauses.
-        // A synthetic callable can copy it, but must not supply another row
-        // as authority for the same authored premise.
+        val parent = method.unwrap().parent
         mut val selected = self.decls.funcBounds.count()
-        for row in self.decls.funcBounds.indices(owner: owner) {
-            if self.decls.funcBounds.at(index: row).sourceClause != index + 1U64 { continue }
+        for index in self.decls.funcBounds.indices(owner: owner) {
+            val row = self.decls.funcBounds.at(index: index)
+            if row.fnIdx != owner || !self.declarationBoundOwnsSourceClause(source: source, clause: row.sourceClause) { continue }
+            if row.sourceClause > self.projectionBoundClauses.count() || self.projectionBoundClauses[row.sourceClause - 1U64].scope != parent { continue }
+            val inherited = try self.retainedSignatureClause(scope: parent, id: row.sourceClause, offset: method.unwrap().anchor)
+            if !self.typeRefEq(a: row.paramTy, b: inherited.subject) || !self.sameTraitConstraint(a: row.constraint, b: inherited.constraint) {
+                return <Result.Err error=self.diagnosticAt(offset: method.unwrap().anchor, msg: "implementation clause differs from its lexical callable row", failureDomain: <FailureDomain.Internal />) />
+            }
             if selected != self.decls.funcBounds.count() {
                 return <Result.Err error=self.diagnosticAt(offset: method.unwrap().anchor, msg: "implementation clause has duplicate callable rows", failureDomain: <FailureDomain.Internal />) />
             }
-            selected = row
+            selected = index
         }
         if selected == self.decls.funcBounds.count() {
             return <Result.Err error=self.diagnosticAt(offset: method.unwrap().anchor, msg: "implementation clause has no lexical callable row", failureDomain: <FailureDomain.Internal />) />
@@ -4500,7 +4502,12 @@ impl Comp {
                     DeclarationBoundRef.Conformance(index: val declared) => {
                         val witness = match self.selectedConstraintWitness(proof: environment.proof) {
                             Optional.Some(v: val witness) => witness,
-                            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "conformance constraint has no retained witness environment") /> },
+                            Optional.None => {
+                                if environment.constraints.isSome() {
+                                    return self.readRetainedCallableConstraint(source: source, receiver: receiverRef, environment: environment, normalizations: normalizations)
+                                }
+                                return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "conformance constraint has no retained witness environment") />
+                            },
                         }
                         return self.retainedConformanceConstraint(declared: declared, receiver: receiverRef, witness: witness)
                     }

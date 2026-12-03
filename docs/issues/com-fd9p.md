@@ -109,6 +109,27 @@ callable row or selected conformance witness. Keep partially checked selection
 receipts invisible if their owning request fails. Retain the successful closed
 operand while completing a lexical header and check the full consumer path.
 
+## Candidate
+
+The implementation indexes authored where operands at declaration preparation.
+A receiver, conformance target or binding that borrows an operand recipe
+requests its owner's admission before consuming its proof and equations.
+The declaration sweep completes unrequested operands and methods import the
+sealed parent results by original recipe. A trait subject in progress supplies
+its independent bounds without assuming the unfinished subject. Callable and
+witness readers relate imported premises by retained source clause identity.
+The call projection reader carries the selected immediate output and its
+normalization derivation alongside the interpreted type.
+
+The fixed pre-change carrier reports duplicate admission for the three new
+ordinary fixtures (`impl_where_projection_conformance_target`,
+`impl_where_projection_associated_binding`, and
+`impl_where_projection_callable_witness`). The draft passes them, the four
+original repros, and the two existing concrete/nested provided-receiver
+controls in check, ORC, and AOT emission. Confirm the final candidate with
+linked execution, the internal duplicate/publication controls, the ordinary
+suite, and formal self-host.
+
 ## Completion
 
 Trace each occurrence's producer, first admitted proof, duplicate request,
@@ -116,6 +137,6 @@ and first and final readers. Repair the responsible admission boundary.
 Preserve the guard against contradictory re-publication and against
 reusing evidence from a different owner, scope or term. Pass the four
 original fixtures, the same-implementation dependency cases above,
-and targeted controls for distinct occurrences and invalid second publication. Finish with independent review and ordinary-suite
-reconciliation under [met-wxn1](met-wxn1.md). Keep authored terms, the
+and targeted controls for distinct occurrences and invalid second publication.
+Finish with independent review and ordinary-suite reconciliation under [met-wxn1](met-wxn1.md). Keep authored terms, the
 trait selection rules, and backend behavior outside the repair.

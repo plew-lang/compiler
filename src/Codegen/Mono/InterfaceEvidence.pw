@@ -378,7 +378,15 @@ impl Comp {
                             StaticProofInstantiation.Missing => { return <Result.Ok value=<ConstraintProofReplay.Missing /> /> }
                         }
                     }
-                    Optional.None => {}
+                    Optional.None => {
+                        if environment.constraints.isSome() {
+                            match (try self.readRetainedCallableConstraint(source: source, receiver: receiver, environment: environment, declaration: true, normalizations: normalizations)) {
+                                StaticProofInstantiation.Ready(proof: val proof) => { return <Result.Ok value=<ConstraintProofReplay.Universal proof=proof /> /> }
+                                StaticProofInstantiation.Deferred => { return <Result.Ok value=<ConstraintProofReplay.Deferred /> /> }
+                                StaticProofInstantiation.Missing => { return <Result.Ok value=<ConstraintProofReplay.Missing /> /> }
+                            }
+                        }
+                    }
                 }
             }
             DeclarationBoundRef.TraitSubject(index: val index) => {

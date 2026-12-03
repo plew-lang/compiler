@@ -534,6 +534,13 @@ enum DeinitBodyInput {
 }
 
 enum AuthoredRecipeEdge { Source ProjectionReceiver FunctionResult LexicalTraitArgument InheritedTraitArgument }
+struct ImplementationRecipeEvidence {
+    val checks: Dictionary[U64, Bool] = [:]
+    val equations: Dictionary[U64, Array[ProjectionNormalizationStep]] = [:]
+    val proofs: Array[AuthoredTypeViewProof] = []
+}
+impl ImplementationRecipeEvidence { factory }
+
 struct SignatureRecipeValidation {
     val parentScope: U64 = 0U64
     val parentParameters: FuncBindRange = <FuncBindRange start=0U64 len=0U64 />
@@ -544,7 +551,10 @@ struct SignatureRecipeValidation {
     mut val equations: Dictionary[U64, Array[ProjectionNormalizationStep]] = [:]
     mut val proofs: Array[AuthoredTypeViewProof] = []
     mut val visited: Dictionary[U64, Bool] = [:]
+    mut val selections: Array[AdmittedAssociatedSelection] = []
     val admittedDeclarations: Dictionary[U64, Bool] = [:]
+    val parentEvidence: ImplementationRecipeEvidence = <ImplementationRecipeEvidence />
+    val ownedBoundOperand: U64 = 0U64
 }
 impl SignatureRecipeValidation { factory }
 
@@ -558,7 +568,6 @@ impl RawRequirementPremise { factory }
 struct SignatureProofScopes {
     val local: DeclarationTypeScope
     val assumptions: Array[DeclarationBoundRef]
-    val inherited: Array[DeclarationBoundRef]
     val receiver: U64
     val scopedBinders: Bool = false
     val useRole: SourceTypeUseRole = <SourceTypeUseRole.Declaration />
@@ -758,6 +767,17 @@ struct SelectedProjectionOutput {
     val outputOccurrence: U64 = 0U64
 }
 impl SelectedProjectionOutput { factory }
+struct SignatureProjectionEvidence {
+    val proof: StaticConformanceProof
+    val selected: SelectedProjectionOutput
+}
+impl SignatureProjectionEvidence { factory }
+struct SignatureProjectionRead {
+    val term: U64
+    val evidence: Optional[SignatureProjectionEvidence] = <Optional.None />
+}
+impl SignatureProjectionRead { factory }
+
 
 // Each proof belongs to the exact instantiated authored clause.
 struct CallClauseProof {
@@ -897,7 +917,6 @@ impl LoweredTraitConstraint { factory }
 
 struct AdmittedConformanceSubject {
     val terms: ConformTypeRange
-    val proofs: Array[LocalAnnotationProof]
 }
 impl AdmittedConformanceSubject { factory }
 
@@ -1886,6 +1905,12 @@ pub struct Comp {
     mut val authoredRequirementViews: Dictionary[U64, AuthoredRequirementSignature] = [:]
     mut val authoredSignatureViews: Dictionary[U64, AuthoredSignatureViews] = [:]
     mut val authoredImplementationReceivers: Dictionary[U64, LocalAnnotationProof] = [:]
+    mut val implementationRecipeEvidence: Dictionary[U64, ImplementationRecipeEvidence] = [:]
+    mut val implementationBoundOperandOwners: Dictionary[U64, U64] = [:]
+    mut val implementationBoundOperandRecipes: Dictionary[U64, Array[U64]] = [:]
+    mut val implementationBoundOperands: Dictionary[U64, LocalAnnotationProof] = [:]
+    mut val activeImplementationBoundOperands: Set[U64] = Set.new()
+    mut val activeConformanceSubjectAdmissions: Set[U64] = Set.new()
     mut val inherentReceiverPremises: Dictionary[U64, Array[U64]] = [:]
     mut val inherentReceiverMatches: Dictionary[U64, Array[InherentReceiverMatch]] = [:]
     mut val nominalConformanceReceiverScopes: Dictionary[U64, U64] = [:]
@@ -3005,7 +3030,7 @@ fn admitFrontendNominalDependencies(c: inout Comp, origin: FrontendDeclarationOr
 }
 
 fn admitFrontendNominalDependenciesInPhase(c: inout Comp, origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
-    c.indexConformanceArgumentScopes()
+    try c.indexImplementationAdmissionInputs()
     try c.admitConformanceSubjects()
     try c.admitAssociatedBindingRecipes()
     try c.admitConformanceTargets()

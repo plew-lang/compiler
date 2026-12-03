@@ -2374,6 +2374,10 @@ impl Comp {
         val owner = match source {
             DeclarationBoundRef.Function(index: val index) => { give self.decls.funcBounds.at(index: index).fnIdx }
             DeclarationBoundRef.MethodReceiver(index: val index) => { give index }
+            DeclarationBoundRef.Implementation | DeclarationBoundRef.Conformance => {
+                try self.retainedImplementationCallableClause(function: scope.owner, source: source)
+                return <Result.Ok value=<DeclarationProofDependencies /> />
+            }
             DeclarationBoundRef.Interface(index: val index) => {
                 try self.checkInterfaceAssumptionScope(index: index, scope: scope, offset: offset)
                 return <Result.Ok value=<DeclarationProofDependencies /> />

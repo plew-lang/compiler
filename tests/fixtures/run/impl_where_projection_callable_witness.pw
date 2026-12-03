@@ -1,0 +1,18 @@
+use @Std/Io only { print }
+trait Project[Kind] { type Item }
+trait Tag { type Item }
+struct First {}
+impl First as Project[I64] { type Item = Bool }
+struct Second {}
+impl Second as Tag { type Item = I64 }
+struct Box[T, U] { val left: T
+    val right: U
+}
+trait Stable { fn keep(value: Bool) -> Bool }
+impl[T, U] Box[T, U] as Stable where T: Project[U.Item, Item=Bool], U: Tag {
+    fn keep(value: T.Item) -> T.Item { return value }
+}
+fn main() {
+    val pair = <Box[First, Second] left=<First /> right=<Second /> />
+    print(pair.keep(value: true))
+}

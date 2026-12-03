@@ -25,7 +25,8 @@ fn main() {
     val assumptions = compiler.declarationScopeAssumptions(scope: scope).unwrap()
     compiler.checkRetainedWitnessClause(expected: selected.graph.roots[0U64], proof: compiler.thawStaticConformanceProof(id: admitted.rootProofs[0U64]), normalizations: admitted.normalizations, offset: 0U64, assumptions: assumptions).unwrap()
     compiler.checkRetainedWitnessClause(expected: <TraitBound subject=selected.graph.roots[0U64].subject constraint=<TraitConstraint key=admitted.declaring assocPredicates=[] /> offset=0U64 />, proof: compiler.thawStaticConformanceProof(id: admitted.declaringProof), normalizations: admitted.normalizations, offset: 0U64, assumptions: assumptions).unwrap()
-    match compiler.admitAssociatedSelectionOccurrence(occurrence: occurrence, ref: parameter.ty, selfRef: 0U64, viewProof: compiler.thawStaticConformanceProof(id: admitted.rootProofs[0U64]), scope: scope, assumptions: assumptions, normalizations: admitted.normalizations, offset: 0U64) {
+    mut val staged: Array[AdmittedAssociatedSelection] = []
+    match compiler.admitAssociatedSelectionOccurrence(occurrence: occurrence, ref: parameter.ty, selfRef: 0U64, viewProof: compiler.thawStaticConformanceProof(id: admitted.rootProofs[0U64]), scope: scope, assumptions: assumptions, normalizations: admitted.normalizations, offset: 0U64, selections: inout staged) {
         Result.Err(error: _) => {}
         Result.Ok(value: _) => { panic("admission receipt was overwritten") }
     }
@@ -37,11 +38,20 @@ fn main() {
     }
     val otherFunction = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "main").nameId)
     val otherScope = compiler.declarationTypeScope(owner: otherFunction).unwrap()
-    match compiler.admitAssociatedSelectionOccurrence(occurrence: occurrence, ref: parameter.ty, selfRef: 0U64, viewProof: compiler.thawStaticConformanceProof(id: admitted.declaringProof), scope: otherScope, assumptions: assumptions, normalizations: admitted.normalizations, offset: 0U64) {
+    match compiler.admitAssociatedSelectionOccurrence(occurrence: occurrence, ref: parameter.ty, selfRef: 0U64, viewProof: compiler.thawStaticConformanceProof(id: admitted.declaringProof), scope: otherScope, assumptions: assumptions, normalizations: admitted.normalizations, offset: 0U64, selections: inout staged) {
         Result.Err(error: _) => {}
         Result.Ok(value: _) => { panic("new Child root evidence escaped declaration scope support") }
     }
-    if compiler.admittedAssociatedSelections.count() != 0U64 { panic("failed scope support published an admission receipt") }
+    if staged.count() != 0U64 || compiler.admittedAssociatedSelections.count() != 0U64 { panic("failed scope support staged or published an admission receipt") }
+    match compiler.publishAssociatedSelections(selections: [admitted, admitted]) {
+        Result.Err(error: val diagnostic) => { match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("duplicate draft reported a source rejection") } } }
+        Result.Ok(value: _) => { panic("duplicate draft published an admission receipt") }
+    }
+    if compiler.admittedAssociatedSelections.count() != 0U64 { panic("rejected batch published its first receipt") }
+    compiler.admitAssociatedSelectionOccurrence(occurrence: occurrence, ref: parameter.ty, selfRef: 0U64, viewProof: compiler.thawStaticConformanceProof(id: admitted.rootProofs[0U64]), scope: scope, assumptions: assumptions, normalizations: admitted.normalizations, offset: 0U64, selections: inout staged).unwrap()
+    if staged.count() != 1U64 || compiler.admittedAssociatedSelections.count() != 0U64 { panic("unfinished recipe exposed its selection") }
+    compiler.publishAssociatedSelections(selections: staged).unwrap()
+    if compiler.retainedAdmittedAssociatedSelection(occurrence: occurrence, ref: parameter.ty).unwrap().isNone() { panic("successful recipe lost its selection") }
     compiler.admittedAssociatedSelections = admissions
     val binding = compiler.associatedSelectionOccurrences.get(key: occurrence).unwrap()
     match compiler.bindLoweredAssociatedSelection(selection: binding.selection, occurrence: occurrence) {
