@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9, com-k6io, com-npmq, com-hqnc, com-xnbi, com-ozft, com-5joh, com-ozen, com-ezrk]
+deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9, com-k6io, com-npmq, com-hqnc, com-xnbi, com-ozft, com-5joh, com-ozen, com-ezrk, com-lyhi, com-fctp]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug
@@ -686,3 +686,17 @@ constraint handoff fixture](com-ozen.md), and [two internal fixtures
 that still call newly private helpers](com-ezrk.md). The parent's whole
 gate remains open until the owned issues and the final whole-case
 reconciliation are verified and independently reviewed.
+
+The three children above are closed. The fixed `01087470f` compiler
+completed native and ASan B/C private profiles; all eight new negative
+fixtures in the ordinary suite now pass. Whole suite
+`20261203T080255-test-90c39f` completed with unchanged inputs and 288
+failures (287 fixtures and one tooling probe), compared with 296 in the
+previous run. The [two-baseline case comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/whole-reconciliation-01087470.json)
+records improvements, retirements, and remaining differences.
+
+[com-lyhi](com-lyhi.md) owns inadvertent private visibility in the
+conversion receipt change. [com-fctp](com-fctp.md) owns the standalone
+capture-limit registration probe whose temporary tree lacks the newly
+required sibling profile. Both must pass before the final suite comparison.
+The final product also needs a fresh generation gate.
