@@ -1,6 +1,6 @@
 ---
 id: com-ozen
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T15:59:22Z
@@ -45,3 +45,22 @@ same carrier builds a program that exits 0, prints exactly
 `implicit-constraint-handoff`, and has empty runtime stderr. This compares
 the original required assertions, including selected Add/Iterator evidence and
 the call without an executable body.
+
+Final validation at `01087470f`: the fixed compiler passed the full private
+call-inference profile natively and with LLVM22 ASan/LSan on the emitted
+program (C). The compiler built with LLVM22 ASan at `-O1` also compiled
+the same profile (B). Six layout, recursion and declaration-limit run
+controls passed. The existing polymorphic-recursion classification
+mismatch tracked under [com-yeua](com-yeua.md) persists with the same
+exit and recursion-limit diagnostic in both candidates.
+
+Independent review verified unchanged assertions, normal and sanitizer
+discovery, and the layout boundary without added allocation or traversal.
+No blocking counterexample was confirmed. The separate Array registration
+input boundary is assigned to [com-pf1a](com-pf1a.md).
+
+Formal self-host `20261203T072259-self-host-eb29ca` reached generation-2
+equality with unchanged inputs and median 8.484329 s. On the same source,
+the previous and final compilers measured 8.151923 s and 8.129013 s in six
+matched pairs (median paired difference −31.5 ms, identical emitted LLVM).
+The local Syntax manifest prevented automatic history append.

@@ -1,6 +1,6 @@
 ---
 id: com-ezrk
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-02T15:59:22Z
@@ -31,3 +31,9 @@ remains open: the attempt to link its LLVM22 instrumented carrier ended
 with watchdog 124 in AArch64 instruction selection before the profile
 ran. This is a verification gap, not a fixture assertion failure. The default provided-endpoint profile remains independent
 of this profile; it already failed in the compared ordinary suites.
+
+At `01087470f`, the LLVM22 `-O1` instrumented compiler linked successfully
+with the standard progress monitor and compiled the call-inference profile
+in mode B. The generation-2 fixed compiler reran the same profile natively
+and in mode C with the complete golden, including both original markers.
+The independent assertion and discovery comparison above remains valid.
