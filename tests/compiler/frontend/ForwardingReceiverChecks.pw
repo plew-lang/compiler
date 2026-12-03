@@ -1,0 +1,76 @@
+fn requireInvalidForwardingReceiver(compiler: inout Comp, site: SyntheticCallSite, replacement: SyntheticCallSite, owner: U64, message: String) {
+    val index = compiler.syntheticCallSiteIndex(exprId: site.exprId)
+    val receiver = match compiler.arena.exprs[site.exprId] {
+        Expr.Method(recv: val recv, nameStart: _, nameLen: _, args: _) => recv,
+        _ => { panic("fixture has no forwarding call") },
+    }
+    compiler.cur.checkFn = owner
+    compiler.decls.syntheticCallSites.set(i: index, value: replacement)
+    val result = compiler.recordSyntheticTypeReceiver(call: site.exprId, receiver: receiver, admitted: 0U64)
+    compiler.decls.syntheticCallSites.set(i: index, value: site)
+    match result {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != message { panic(diagnostic.message()) }
+            match diagnostic.failureDomain() {
+                FailureDomain.Internal => {}
+                _ => { panic("mismatched forwarding was not an internal failure") }
+            }
+        }
+        Result.Ok(value: _) => { panic("an inconsistent forwarding qualifier was accepted") }
+    }
+}
+
+fn checkSyntheticForwardingReceiverOrigins() {
+    mut val compiler = <Comp />
+    val source = "trait Create {{ assoc fn create(value: I64) -> I64 }}\ntrait Defaults {{ assoc fn first() -> I64\nassoc fn second() -> I64 }}\nstruct Counter {{}}\nimpl Counter {{ assoc fn calculate(value: I64) -> I64 {{ return value + 1I64 }}\nassoc fn other(value: I64) -> I64 {{ return value + 9I64 }} }}\nimpl Counter as Create {{ assoc fn create(value: I64) -> I64 via calculate }}\nimpl Counter as Defaults {{ assoc fn first(count: I64 = 3I64) -> I64 {{ return count }}\nassoc fn second(count: I64 = 7I64) -> I64 {{ return count }} }}\nfn main() {{}}"
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="forwarding-receivers.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()
+    val failure = "synthetic associated receiver differs from its forwarding origin"
+
+    if compiler.viaWitnesses.count() != 1U64 { panic("missing authored via") }
+    val via = compiler.viaWitnesses[0U64]
+    val site = compiler.decls.syntheticCallSites[compiler.syntheticCallSiteIndex(exprId: via.callExpr)]
+    val alternate = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "other").nameId)
+    if alternate >= compiler.arena.functionCount() { panic("missing alternate forwarding declaration") }
+    val injected = <SyntheticCallSite exprId=site.exprId kind=site.kind originSerial=site.originSerial selectedDeclaration=<Optional.Some v=alternate /> receiverIsType=true receiverTerm=site.receiverTerm />
+    requireInvalidForwardingReceiver(compiler: inout compiler, site: site, replacement: injected, owner: via.functionIndex, message: failure)
+    val valueRole = <SyntheticCallSite exprId=site.exprId kind=site.kind originSerial=site.originSerial receiverIsType=false receiverTerm=site.receiverTerm />
+    requireInvalidForwardingReceiver(compiler: inout compiler, site: site, replacement: valueRole, owner: via.functionIndex, message: failure)
+    val factoryRole = <SyntheticCallSite exprId=site.exprId kind=<SyntheticCallKind.Factory /> originSerial=site.originSerial receiverIsType=true receiverTerm=site.receiverTerm />
+    requireInvalidForwardingReceiver(compiler: inout compiler, site: site, replacement: factoryRole, owner: via.functionIndex, message: failure)
+    val integerName = compiler.internBytes(s: "I64")
+    val integer = compiler.langTypeRefAt(nameStart: integerName.nameStart, nameLen: integerName.nameLen, args: [])
+    val foreignReceiver = <SyntheticCallSite exprId=site.exprId kind=site.kind originSerial=site.originSerial receiverIsType=true receiverTerm=integer />
+    requireInvalidForwardingReceiver(compiler: inout compiler, site: site, replacement: foreignReceiver, owner: via.functionIndex, message: failure)
+    val foreignSerial = <SyntheticCallSite exprId=site.exprId kind=site.kind originSerial=site.originSerial + 1U64 receiverIsType=true receiverTerm=site.receiverTerm />
+    requireInvalidForwardingReceiver(compiler: inout compiler, site: site, replacement: foreignSerial, owner: via.functionIndex, message: failure)
+
+    mut val adapters: Array[SyntheticCallSite] = []
+    for candidate in compiler.decls.syntheticCallSites {
+        if candidate.selectedConformance != 0U64 { adapters.append(candidate) }
+    }
+    if adapters.count() != 2U64 { panic("missing associated callable-form adapters") }
+    val first = adapters[0U64]
+    val second = adapters[1U64]
+    val firstOrigin = compiler.associatedForwardingOrigins.get(key: first.exprId).unwrap()
+    val secondOrigin = compiler.associatedForwardingOrigins.get(key: second.exprId).unwrap()
+    if firstOrigin.owner == secondOrigin.owner || first.selectedConformance != second.selectedConformance ||
+        first.receiverTerm != second.receiverTerm || first.selectedDeclaration.unwrap() == second.selectedDeclaration.unwrap() {
+        panic("expected distinct adapters with a shared receiver and conformance")
+    }
+    val wrongTarget = <SyntheticCallSite exprId=first.exprId kind=first.kind originSerial=first.originSerial selectedDeclaration=second.selectedDeclaration selectedConformance=first.selectedConformance selectedTypeArgs=first.selectedTypeArgs receiverIsType=true receiverTerm=first.receiverTerm />
+    requireInvalidForwardingReceiver(compiler: inout compiler, site: first, replacement: wrongTarget, owner: firstOrigin.owner, message: failure)
+    requireInvalidForwardingReceiver(compiler: inout compiler, site: first, replacement: first, owner: secondOrigin.owner, message: failure)
+
+    compiler.cur.checkFn = via.functionIndex
+    val index = compiler.decls.syntheticCallSiteByExpr[site.exprId]
+    compiler.decls.syntheticCallSiteByExpr.set(i: site.exprId, value: 0U64)
+    val missing = compiler.recordSyntheticTypeReceiver(call: site.exprId, receiver: 0U64, admitted: 0U64)
+    compiler.decls.syntheticCallSiteByExpr.set(i: site.exprId, value: index)
+    match missing {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != "associated forwarder lost its synthetic call" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("an associated forwarder lost the typed receiver check") }
+    }
+    print("synthetic-forwarding-receiver-origins")
+}

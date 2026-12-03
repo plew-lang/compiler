@@ -3,4 +3,5 @@ fn main() {
     checkCallTypeArgumentConstraints()
     checkOperandRefusals()
     checkImplicitCallConstraintHandoff()
+    checkSyntheticForwardingReceiverOrigins()
 }

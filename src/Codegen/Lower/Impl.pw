@@ -537,9 +537,13 @@ pub impl Comp {
 }
 
 impl Comp {
-    inout fn publishViaWitness(function: U64, call: U64) {
+    inout fn publishViaWitness(function: U64, call: U64, receiver: U64) {
         self.viaCallByFunction[function] = self.viaWitnesses.count()
         self.viaWitnesses.append(<ViaWitness functionIndex=function callExpr=call />)
+        val witness = self.arena.functionAt(index: function)
+        if witness.isAssoc && !witness.isFactory {
+            self.associatedForwardingOrigins[call] = <AssociatedForwardingOrigin owner=function receiver=receiver />
+        }
     }
 }
 
@@ -629,6 +633,9 @@ pub impl Comp {
             originTraitId=source.originTraitId originTraitOwner=source.originTraitOwner originTraitArity=source.originTraitArity
             provTraitArity=source.provTraitArity provTraitOwner=source.provTraitOwner sourceWitnessFuncId=index + 1U64
             defOffset=source.defOffset />, registerSurface: false)
+        if source.isAssoc && !source.isFactory {
+            self.associatedForwardingOrigins[forwarding.call] = <AssociatedForwardingOrigin owner=index receiver=source.recvTy declaration=sourceIndex + 1U64 conformance=conformanceIndex + 1U64 />
+        }
         val boundCount = self.decls.funcBounds.count()
         mut val boundIndex = 0U64
         while boundIndex < boundCount {
@@ -889,7 +896,7 @@ impl Comp {
         if im.isTraitImpl {
             match forwardingCall {
                 Optional.Some(v: val call) => {
-                    self.publishViaWitness(function: fnIdx, call: call)
+                    self.publishViaWitness(function: fnIdx, call: call, receiver: recvTy)
                 }
                 Optional.None => {}
             }
@@ -1057,7 +1064,7 @@ impl Comp {
         if im.isTraitImpl {
             match forwardingCall {
                 Optional.Some(v: val call) => {
-                    self.publishViaWitness(function: fnIdx, call: call)
+                    self.publishViaWitness(function: fnIdx, call: call, receiver: recvTy)
                 }
                 Optional.None => {}
             }

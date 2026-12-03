@@ -32,7 +32,7 @@ original = (root / 'src/Frontend.pw').read_bytes()
 test_dir = root / 'tests/compiler/frontend'
 if profile == 'call-inference':
     names = ('CallInferenceMain', 'AssociatedLiteralSignatureChecks', 'CallTypeArgumentConstraintChecks',
-             'OperandRefusalChecks', 'ImplicitCallConstraintChecks')
+             'OperandRefusalChecks', 'ImplicitCallConstraintChecks', 'ForwardingReceiverChecks')
     scope = 'selected signatures and call type argument constraints'
 elif profile == 'obligation-evidence':
     test_dir /= 'obligation'

@@ -618,23 +618,34 @@ pub impl Comp {
 
 
 
-    // A generated factory receiver is a type operation, not a fresh value
-    // identifier lookup. Its typed producer already owns this distinction.
+    // The producer supplies the type of a synthesized qualifier. Factory
+    // heads and associated forwarding authorize that use in different ways.
     inout fn recordSyntheticTypeReceiver(call: U64, receiver: U64, admitted: U64) -> Result[Bool, CompileDiagnostic] {
         val index = self.syntheticCallSiteIndex(exprId: call)
-        if index >= self.decls.syntheticCallSites.count() { return <Result.Ok value=false /> }
+        if index >= self.decls.syntheticCallSites.count() {
+            if self.associatedForwardingOrigins.count() != 0U64 && self.associatedForwardingOrigins.contains(key: call) {
+                return <Result.Err error=self.associatedMemberInputFailure(message: "associated forwarder lost its synthetic call") />
+            }
+            return <Result.Ok value=false />
+        }
         val site = self.decls.syntheticCallSites[index]
-        if !site.receiverIsType { return <Result.Ok value=false /> }
-        match site.kind { SyntheticCallKind.Factory => {} _ => { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic type receiver has an invalid operation") /> } }
-        val occurrence = try self.constructionHeadOccurrence(exprId: call)
-        if admitted != 0U64 {
-            if occurrence == 0U64 { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver has no authored head admission") /> }
-            val owner = match self.currentSourceOwner() { Optional.Some(v: val owner) => owner Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver has no source owner") /> } }
-            self.sourceFacts.activate(owner: owner)
-            val proof = match self.sourceFacts.activeBuilder.data.constructionHeadProofs.get(key: call) { Optional.Some(v: val proof) => proof Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver lost its head admission") /> } }
-            val use = try self.signatureOccurrence(id: occurrence)
-            if proof.occurrence != occurrence || proof.recipe != use.recipe || !self.typeRefEq(a: proof.sourceTerm, b: admitted, sourceTerms: true) || (!self.typeRefEq(a: site.receiverTerm, b: use.term, sourceTerms: true) && !self.typeRefEq(a: site.receiverTerm, b: proof.sourceTerm, sourceTerms: true)) { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver differs from its admitted construction head") /> }
-        } else if occurrence != 0U64 && self.bodyTypeNeedsViewAdmission(ref: (try self.signatureOccurrence(id: occurrence)).term) { return <Result.Err error=self.associatedMemberInputFailure(message: "typed factory receiver lost its admitted head") /> }
+        if site.exprId != call { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver has a foreign call origin") /> }
+        val forwarding: Optional[AssociatedForwardingOrigin] = if self.associatedForwardingOrigins.count() == 0U64 { give <Optional.None /> }
+            else { give self.associatedForwardingOrigins.get(key: call) }
+        match forwarding {
+            Optional.Some(v: val origin) => {
+                if admitted != 0U64 || !self.associatedForwardingMatchesOrigin(site: site, origin: origin) {
+                    return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic associated receiver differs from its forwarding origin") />
+                }
+            }
+            Optional.None => {
+                if !site.receiverIsType { return <Result.Ok value=false /> }
+                match site.kind {
+                    SyntheticCallKind.Factory => { try self.checkSyntheticFactoryHead(site: site, admitted: admitted) }
+                    _ => { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic type receiver has an invalid operation") /> }
+                }
+            }
+        }
         val term = if admitted != 0U64 { give admitted } else { give site.receiverTerm }
         if term == 0U64 { return <Result.Ok value=false /> }
         if term >= self.arena.typeCount() { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic type receiver has an invalid term") /> }
@@ -645,7 +656,36 @@ pub impl Comp {
         self.recordSemanticExprTerm(exprId: receiver, term: term)
         return <Result.Ok value=true />
     }
+}
 
+impl Comp {
+    fn associatedForwardingMatchesOrigin(site: SyntheticCallSite, origin: AssociatedForwardingOrigin) -> Bool {
+        match site.kind { SyntheticCallKind.Ordinary => {} _ => { return false } }
+        if !site.receiverIsType || self.cur.checkFn != origin.owner || site.receiverTerm != origin.receiver ||
+            site.receiverTerm == 0U64 || site.receiverTerm >= self.arena.typeCount() || site.originSerial == 0U64 ||
+            site.exprId >= self.arena.exprOriginSerial.count() || site.originSerial != self.arena.exprOriginSerial[site.exprId] { return false }
+        if site.selectedConformance != origin.conformance { return false }
+        if origin.declaration == 0U64 {
+            return site.selectedDeclaration.isNone() && site.selectedTypeArgs.count() == 0U64
+        }
+        return site.selectedDeclaration.isSome() && site.selectedDeclaration.unwrap() == origin.declaration - 1U64
+    }
+
+    inout fn checkSyntheticFactoryHead(site: SyntheticCallSite, admitted: U64) -> Result[(), CompileDiagnostic] {
+        val occurrence = try self.constructionHeadOccurrence(exprId: site.exprId)
+        if admitted != 0U64 {
+            if occurrence == 0U64 { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver has no authored head admission") /> }
+            val owner = match self.currentSourceOwner() { Optional.Some(v: val owner) => owner Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver has no source owner") /> } }
+            self.sourceFacts.activate(owner: owner)
+            val proof = match self.sourceFacts.activeBuilder.data.constructionHeadProofs.get(key: site.exprId) { Optional.Some(v: val proof) => proof Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver lost its head admission") /> } }
+            val use = try self.signatureOccurrence(id: occurrence)
+            if proof.occurrence != occurrence || proof.recipe != use.recipe || !self.typeRefEq(a: proof.sourceTerm, b: admitted, sourceTerms: true) || (!self.typeRefEq(a: site.receiverTerm, b: use.term, sourceTerms: true) && !self.typeRefEq(a: site.receiverTerm, b: proof.sourceTerm, sourceTerms: true)) { return <Result.Err error=self.associatedMemberInputFailure(message: "synthetic receiver differs from its admitted construction head") /> }
+        } else if occurrence != 0U64 && self.bodyTypeNeedsViewAdmission(ref: (try self.signatureOccurrence(id: occurrence)).term) { return <Result.Err error=self.associatedMemberInputFailure(message: "typed factory receiver lost its admitted head") /> }
+        return <Result.Ok value=() />
+    }
+}
+
+pub impl Comp {
     inout fn syntheticCallReceiverTerm(exprId: U64, fallback: U64) -> U64 {
         val index: U64 = self.syntheticCallSiteIndex(exprId: exprId)
         if index < self.decls.syntheticCallSites.count() {

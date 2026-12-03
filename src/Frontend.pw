@@ -1680,6 +1680,14 @@ struct AuthoredNamedFactory {
 }
 impl AuthoredNamedFactory { factory }
 
+struct AssociatedForwardingOrigin {
+    val owner: U64
+    val receiver: U64
+    // One-based selected source declaration; zero for authored via.
+    val declaration: U64 = 0U64
+    val conformance: U64 = 0U64
+}
+
 pub struct Comp {
     mut val checkingTraitOperandDependencies: Bool = false
     mut val traitDeclarationPremises: Dictionary[U64, TraitBound] = [:]
@@ -1715,6 +1723,7 @@ pub struct Comp {
     mut val callTemplateLocations: Array[SourceCallLocation]
     mut val viaWitnesses: Array[ViaWitness] = []
     mut val viaCallByFunction: Dictionary[U64, U64] = [:]
+    mut val associatedForwardingOrigins: Dictionary[U64, AssociatedForwardingOrigin] = [:]
     mut val authoredIdentifiers: Array[AuthoredIdentifier] = []
     mut val authoredFields: Array[AuthoredField] = []
     mut val sourceTypeDeclarationClauseLimit: U64 = 0U64

@@ -1,6 +1,6 @@
 ---
 id: com-wqb7
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-03T10:27:26Z
@@ -40,3 +40,20 @@ kind/receiver/provenance. Verify the four existing forwards, a legitimate
 factory and an invalid-role control, including final callee and runtime
 output. Obtain independent review and reconcile the fixed ordinary suite
 under [met-wxn1](met-wxn1.md). No language-rule change or fallback lookup.
+
+## Repair and controls
+
+The lowerer records the exact associated forwarding origin for both authored
+`via` and callable-form adapters. Record validates it before interpreting the
+qualifier, including the role, expression serial, current owner, receiver,
+and exact preselected declaration and conformance. Authored `via` retains
+its ordinary source selection. The factory branch retains construction-head
+admission. Final call preparation keeps the existing binder and conformance
+checks and consumes the selected operation.
+
+Independent review found and verified fixes for in-conformance target
+replacement and a role bit that could skip verification. The private
+call-inference profile checks each invalid input at the real Record entry.
+The extra lookup is bounded per method expression when the source has an
+associated forwarding origin. The exact final fixed point, performance and
+whole-suite gates are pending.
