@@ -887,6 +887,8 @@ impl AuthoredRecipeRead { factory }
 struct ProjectionBoundContext {
     val own: SourceBoundRange
     val inherited: SourceBoundRange
+    // Lexical receiver of a nominal method. Trait Self remains a binder.
+    val nominalSelf: U64
 }
 impl ProjectionBoundContext {
     factory

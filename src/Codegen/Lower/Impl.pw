@@ -493,7 +493,7 @@ pub impl Comp {
         return <Result.Ok value=out />
     }
 
-    inout fn prepareSyntaxMemberProjectionBounds(member: SyntaxMember) -> Result[(), CompileDiagnostic] {
+    inout fn prepareSyntaxMemberProjectionBounds(member: SyntaxMember, nominalSelf: U64) -> Result[(), CompileDiagnostic] {
         val inherited = self.activeProjectionBounds.unwrap().own
         val first = self.projectionBoundClauses.count() + 1U64
         val parameters = self.projectionBoundParameterIds()
@@ -502,7 +502,7 @@ pub impl Comp {
             self.reserveSyntaxProjectionClause(subject: syntaxMemberWhereType(file: self.syntax, member: member, index: index), traitType: syntaxMemberWhereTraitType(file: self.syntax, member: member, index: index), parameter: syntaxMemberWhereParamSpan(file: self.syntax, member: member, index: index), parameters: parameters)
             index += 1U64
         }
-        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />, inherited: inherited)
+        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />, inherited: inherited, nominalSelf: nominalSelf)
     }
 
     inout fn prepareSyntaxImplProjectionBounds(implementation: SyntaxImpl) -> Result[(), CompileDiagnostic] {
@@ -809,7 +809,8 @@ impl Comp {
             i += 1U64
         }
         self.cur.typeParams = skipScope
-        try self.prepareSyntaxMemberProjectionBounds(member: m)
+        val nominalSelf = if recvTraitOwner == 0U64 { give recvTy } else { give 0U64 }
+        try self.prepareSyntaxMemberProjectionBounds(member: m, nominalSelf: nominalSelf)
         val params: Array[Param] = (try self.lowerSyntaxMemberParams(member: m))
         mut val retStart: U64 = 0U64
         mut val retLen: U64 = 0U64
@@ -965,7 +966,8 @@ impl Comp {
             ski += 1
         }
         self.cur.typeParams = skipScope
-        try self.reserveValueProjectionBounds(parameters: m.whereParams, traits: m.whereTraits, subjects: m.whereTypes, traitTypes: m.whereTraitTypes, anchor: m.nameSpan.start, inherited: self.activeProjectionBounds.unwrap().own)
+        val nominalSelf = if recvTraitOwner == 0U64 { give recvTy } else { give 0U64 }
+        try self.reserveValueProjectionBounds(parameters: m.whereParams, traits: m.whereTraits, subjects: m.whereTypes, traitTypes: m.whereTraitTypes, anchor: m.nameSpan.start, inherited: self.activeProjectionBounds.unwrap().own, nominalSelf: nominalSelf)
         val normParams: Array[ParamAst] = (try self.normalizeParams(params: m.params))
         val params: Array[Param] = (try self.lowerParams(params: normParams))
         mut val retStart: U64 = 0
