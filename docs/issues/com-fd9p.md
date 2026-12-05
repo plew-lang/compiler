@@ -157,9 +157,16 @@ or source change. These rounds are diagnostic measurements. The formal median me
 The source diff has an independent review.
 
 The exact measured compiler passed 43 focused check, linked AOT, and ORC
-results. Ordinary suite `20261203T234343-test-fe087c` is running against
-the fixed carrier for reconciliation with `20261203T101926-test-b6bc0d`.
-That comparison also serves `com-wqb7`; both tasks remain open.
+results. [com-fatn](com-fatn.md) reconciled its ordinary suite against the
+preceding run. The unchanged `source_derived_assumption_evidence` fixture now
+compiles and links but aborts when it sees `receiver proof belongs to another
+implementation`. Its ordinary function tests rejection of a forged lexical
+premise. The candidate routes implementation/conformance premises through
+`retainedImplementationCallableClause` before establishing that the lexical
+owner is an implementation method. Follow this existing evidence boundary
+through both lexical and whole-target consumers. Preserve the valid method
+cases and the foreign-premise refusal. The final ordinary-suite gate remains
+open.
 
 ## Completion
 
