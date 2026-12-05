@@ -12,7 +12,7 @@ Keep the design in the compiler repository. Code and contract updates can then s
 
 | Record | Owns |
 |---|---|
-| Language specification | Meaning, accepted/rejected source forms and language guarantees |
+| Language specification repository | Meaning, accepted/rejected source forms, language guarantees, and language decision records in `decisions/` |
 | Reference chapter or detailed supplement | Adopted responsibility, representation, boundary contract and rationale |
 | Active proposal | A comparison that is too difficult to review through conversation and the reference diff alone |
 | Decision note | A concise adopted/rejected judgment, tradeoffs and reconsideration conditions |
@@ -76,6 +76,8 @@ After the first edition, decide with the user whether a separate proposal improv
 Active proposals use descriptive filenames under `proposals/` when needed; no numbering, review board, waiting period or new adoption ledger is required. Distinguish under discussion, under review, adopted and declined. On adoption, update the relevant reference and specification if meaning changes. Adoption does not mean implementation completion.
 
 ## Retaining Decisions and Gaps
+
+The [language specification repository](https://github.com/plew-lang/spec) records every change to language meaning under `decisions/`, with its own policy in `decisions/README.md`. The rules below apply to compiler design decisions.
 
 Retain rejected alternatives so they are searchable and can be reconsidered when assumptions change. Usually a few lines in the owning chapter or a themed decision note suffice: alternative, reason/tradeoff, and reconsideration condition. Use a separate descriptive file for a complex judgment. Rejection is not a permanent prohibition.
 
