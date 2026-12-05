@@ -18,8 +18,6 @@ impl Box as Numberish {
     fn number() -> I64 { return self.cell->value }
 }
 
-newtype WrappedBox = Box
-
 fn main() {
-    val value: any sendable Numberish = (<Box cell=<MutableRef value=<Cell value=1 /> /> /> as WrappedBox)
+    val value: any sendable Numberish = <Box cell=<MutableRef value=<Cell value=1 /> /> />
 }

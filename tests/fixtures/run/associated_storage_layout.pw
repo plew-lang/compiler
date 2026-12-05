@@ -14,7 +14,6 @@ pub impl Holder { factory }
 enum Choice { Value(value: Provider#Source.Item) Empty }
 struct Wrapper[T] { val value: T val projected: Provider#Source.Item }
 pub impl Wrapper { factory }
-newtype Wrapped = Holder
 
 fn read(choice: Choice) -> I64 {
     match choice {
@@ -32,8 +31,6 @@ fn main() {
     val generic = <Wrapper[I64] value=33I64 projected=44I64 />
     print(generic.value)
     print(generic.projected)
-    val wrapped: Wrapped = <Holder value=55I64 /> as Wrapped
-    print((wrapped as Holder).value)
     val nested = <Wrapper[Choice] value=<Choice.Value value=66I64 /> projected=77I64 />
     val copied = nested
     print(read(choice: copied.value))

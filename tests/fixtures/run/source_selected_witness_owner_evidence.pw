@@ -52,7 +52,6 @@ fn check(text: String, compatible: Bool, targetIndex: Bool = false, proofSubject
 fn main() {
     check(text: "trait P {{}} struct Value {{}} struct Other {{}} impl Other as P {{}} fn probe(source: Value, yes: any P, no: any P, proofSubject: Other) {{}}", compatible: false, proofSubjectIndex: 3U64, corrupt: true, message: "selected conformance evidence does not match its declaration subject")
     check(text: "trait P {{}} struct Value {{}} impl Value as P {{}} fn probe(source: Value, yes: any P, no: any P) {{}}", compatible: true)
-    check(text: "trait P {{}} struct Value {{}} impl Value as P {{}} newtype Wrapped = Value fn probe(source: Wrapped, yes: any P, no: any P) {{}}", compatible: true)
     check(text: "trait P {{}} struct Value[T] {{}} impl[T] Value[T] as P {{}} fn probe(source: Value[I64], yes: any P, no: any P) {{}}", compatible: true)
     check(text: "trait P {{}} struct Value {{}} extension E {{ impl Value as P {{}} }} fn probe(source: Value#E, yes: any P, no: any P) {{}}", compatible: true)
     check(text: "trait P {{}} struct Value[T] {{}} impl[T] Value[T] as P {{}} fn probe(source: Value[I64], yes: any P, no: any P) {{}}", compatible: false, corruptBindings: true, message: "selected conformance evidence does not match its declaration subject")

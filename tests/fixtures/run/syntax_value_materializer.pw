@@ -14,7 +14,7 @@ fn main() {
         _ => { print(0U64) }
     }
 
-    val source = "newtype Bytes = Array[U8]\n"
+    val source = "struct Bytes {{ val value: Array[U8] }}\n"
     mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
     lex(lx: inout lexer)
     mut val parser = <P bytes=source.bytes() toks=lexer.toks pos=0U64 base=0U64 />

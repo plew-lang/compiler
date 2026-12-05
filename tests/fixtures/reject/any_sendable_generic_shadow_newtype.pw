@@ -2,11 +2,11 @@ trait Numberish {
     fn number() -> I64
 }
 
-impl I64 as Numberish {
-    fn number() -> I64 { return self }
-}
+struct Payload {}
 
-newtype Payload = I64
+impl Payload as Numberish {
+    fn number() -> I64 { return 0I64 }
+}
 
 struct Count {
     val value: I64

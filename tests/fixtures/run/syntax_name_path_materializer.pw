@@ -12,8 +12,10 @@ fn main() {
         }
         _ => { print(99U64) }
     }
-    match parseItem(source: "newtype Alias = Facade.Models.Box[I64]", start: 0U64, end: 36U64) {
-        TopItemAst.NewType(name: _, nameSpan: _, val ty, isPub: _, span: _) => {
+    val source = "struct Alias {{ val value: Facade.Models.Box[I64] }}"
+    match parseItem(source: source, start: 0U64, end: source.bytes().count()) {
+        TopItemAst.Decl(d: val decl) => {
+            val ty = decl.fields[0U64].ty
             print(ty.namePath.count())
             print(ty.namePath[2U64].name)
             print(ty.namePath[2U64].args[0U64].name)

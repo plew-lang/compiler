@@ -13,9 +13,7 @@ impl Count as Numberish {
     fn number() -> I64 { return self.value }
 }
 
-newtype WrappedCount = Count
-
 fn main() {
-    val value: any sendable Numberish = (<Count value=9 /> as WrappedCount)
+    val value: any sendable Numberish = <Count value=9 />
     print(value.number())
 }

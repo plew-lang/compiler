@@ -19,7 +19,6 @@ struct Holder {
 fn makePair() -> Slot[Counter#Read, Counter#Other] {
     return <Slot[Counter#Read, Counter#Other] item=<Counter n=42I64 />#Read other=<Counter n=8I64 />#Other />
 }
-newtype Wrapped = Slot[Counter#Read, Counter#Other]
 trait PairSource {
     fn pair() -> Slot[Counter#Other, Counter#Read]
 }
@@ -47,8 +46,6 @@ fn main() {
     val alias = inferred
     val inferredReverse = <Slot other=<Counter n=42I64 />#Read item=<Counter n=8I64 />#Other />
     print(take(value: inferredReverse).get())
-    val wrapped = <Wrapped item=<Counter n=42I64 />#Read other=<Counter n=8I64 />#Other />
-    print(take(value: wrapped as Slot[Counter#Read, Counter#Other]).get())
     val projected: Choice#Selection.Output = inferred
     print(inferred.read().get())
     print(take(value: alias).get())

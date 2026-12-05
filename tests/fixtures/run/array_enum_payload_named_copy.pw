@@ -1,18 +1,20 @@
 // `append(x)` is a value copy: the source binding remains an owner after the
 // call, so an enum payload containing Array[TypeAst] must be retained for the
 // destination.  This is distinct from appending a freshly-constructed value.
-use @Plew/Syntax only { Span, TopItemAst, TypeAst }
+use @Plew/Syntax only { Span, TypeAst }
 use @Std/Io only { print }
+
+enum Item { Empty Declaration(ty: TypeAst) }
 
 fn main() {
     val span = <Span start=0U64 end=5U64 />
     val byte = <TypeAst name="U8" args=[] span=span />
     val array = <TypeAst name="Array" args=[byte] span=span />
-    val item = <TopItemAst.NewType name="Bytes" nameSpan=span ty=array isPub=false span=span />
-    mut val items: Array[TopItemAst] = []
+    val item = <Item.Declaration ty=array />
+    mut val items: Array[Item] = []
     items.append(item)
     match items[0U64] {
-        TopItemAst.NewType(name: _, nameSpan: _, ty: val ty, isPub: _, span: _) => {
+        Item.Declaration(ty: val ty) => {
             print(ty.args.count())
         }
         _ => { print(0U64) }

@@ -3,8 +3,6 @@
 // carried through Mid rather than re-derived from Expr.Cast by LLVM.
 use @Std/Io only { print }
 
-newtype UserNumber = I64
-
 fn main() {
     val signed: I32 = 7
     val widened: I64 = signed as I64
@@ -13,8 +11,4 @@ fn main() {
     val unsigned: U16 = 9
     val float: F64 = unsigned as F64
     print(float)
-
-    val tagged: UserNumber = widened as UserNumber
-    val untagged: I64 = tagged as I64
-    print(untagged)
 }

@@ -1,12 +1,14 @@
+use @Std/Core only { From }
 use @Std/Io only { print }
 
-// `(x as T).method()` where the cast target is a (newtype-over-)struct: the cast
-// result must dispatch on T's struct, like a plain receiver (regression — once
-// rejected as "method call only on a registered struct value").
+// A struct returned by a From conversion provides the receiver for the method call.
 struct Plain { pub val n: I64 }
 pub impl Plain { factory }
 pub impl Plain { fn show() -> I64 { return self.n } }
-newtype Wrapped = Plain
+struct Wrapped { val n: I64 }
+pub impl Plain as From[Wrapped] {
+    factory(from: Wrapped) { return <Plain n=from.n /> }
+}
 
 fn main() {
     val w: Wrapped = <Wrapped n=7 />

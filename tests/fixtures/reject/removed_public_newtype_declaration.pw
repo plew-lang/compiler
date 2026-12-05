@@ -1,0 +1,3 @@
+pub newtype Meter = I64
+
+fn main() {}
