@@ -1,6 +1,6 @@
 ---
 id: com-yo50
-status: in_progress
+status: closed
 deps: [com-isam]
 links: []
 created: 2026-12-02T14:57:47Z
@@ -157,3 +157,19 @@ must retain its type term without rebuilding views.
   and preserving authored Self and its clause identity for signature replay.
 - Keep the scope limited to predicate-derived Self. The direct occurrence
   and evidence replay boundary belongs to the parent issue.
+
+## Verified outcome
+
+`a574a35a5` interprets nominal `Self` when preparing its own method predicate
+and keeps the written operand and source recipe for diagnosis and replay.
+The same prepared clause serves direct, inherited and nested projections.
+Actual AOT and ORC pass those cases and both ordinary contrasts. Missing or
+wrong equations and the unimported type retain their Source refusals. A raw
+control verified both declaration adapters, clause identity and the distinct
+authored and semantic terms.
+
+Independent review accepted the scope. The official second-generation fixed
+point measured 8.099949 seconds. Same-input comparisons differed by about
+12–18 ms in paired medians with identical LLVM output and mixed individual
+differences. The larger difference between formal benchmark runs remains
+unattributed. The [evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/nominal-self-predicate-verification.json) records both comparisons. Continue the direct projection graph at [met-k93s](met-k93s.md).
