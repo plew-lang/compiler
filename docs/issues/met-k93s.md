@@ -79,3 +79,30 @@ Validation must cover both REDs, explicit and distinct-instance controls,
 the existing missing-conformance rejection, and private replay with a
 changed authored root, missing evidence and a broken incoming edge.
 Confirm Check, AOT and ORC, then formal self-host and independent closure.
+
+### Decision boundary: a closed conditional projection before a call
+
+Candidate `2d6f25ebd` passes the new nominal Self convergence and generic
+where-premise controls. The independent review found a remaining distinction:
+with an unconditional `Plain as P` whose Item is I64, a nongeneric method
+with `where Self: P` and result `Self#P.Item` worked on the baseline, but the
+equivalent explicit `where Plain: P` already failed. Both spellings now
+produce an internal missing-call-constraint error. Even an unused declaration
+triggers a concrete recipe read during layout discovery, before any call plan
+exists. The lexical proof query also treats a fully concrete exact clause as
+opaque, hiding the independently known conformance. Closed subject plus open
+instance (`Plain: P[T]`) is independently useful and must retain its premise.
+
+Without any actual conformance, an unused declaration that only forwards its
+`Plain#P.Item` argument under `where Plain: P` also fails internally on both
+revisions. Its projection-free counterpart checks successfully. The spec and
+existing constant-subject tests establish ordinary where applicability, but
+do not settle whether the conditional signature may mention this projection
+when no actual conformance is available. Decide that boundary before changing
+acceptance. Read declaration recipes during discovery and preserve exact call
+proof requirements at executable use. Do not select a witness as a fallback
+in the concrete reader. Recheck the fixed and missing conformance, open key,
+authored associated equalities and the normal callable layout receipts before
+formal self-host and closure.
+
+See the [paired carrier evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/nominal-self-selection-checkpoint.json).
