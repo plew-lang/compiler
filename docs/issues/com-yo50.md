@@ -139,6 +139,13 @@ receiver and with a plain return type pass. The
 `nominal_self_predicate_wrong_instance` comparison fails at the exact-trait
 instance source check as intended.
 
+The independent review added `nominal_self_predicate_missing_import`. The
+fixed-point baseline classifies the missing import as a Source refusal. The
+first lowering trial retained the diagnostic text but lost that classification
+by replacing the written operand. The retained source recipe and the resolved
+predicate now have separate readers. An open predicate without nominal `Self`
+must retain its type term without rebuilding views.
+
 ## Completion
 
 - Confirm RED and exact check/AOT/JIT success for the ordinary nominal

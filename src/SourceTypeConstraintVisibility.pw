@@ -56,7 +56,8 @@ impl Comp {
             }
             SourceTypeConstraintOperand.Predicate(index: val index) => {
                 if index >= bound.predicateRecipes.count() || index >= bound.constraint.assocPredicates.count() { return <Optional.None /> }
-                give (recipe: bound.predicateRecipes[index], term: bound.constraint.assocPredicates[index].value, member: bound.constraint.assocPredicates[index].member)
+                val predicate = bound.authoredPredicate(index: index)
+                give (recipe: bound.predicateRecipes[index], term: predicate.value, member: predicate.member)
             }
         }
         if selected.recipe != root.recipe || selected.term != root.term { return <Optional.None /> }

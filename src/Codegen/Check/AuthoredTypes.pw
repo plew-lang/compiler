@@ -3598,7 +3598,7 @@ impl Comp {
         if term.assocNameId != 0U64 {
             if self.associatedProjectionTraitOwner(projection: term) == key.owner && self.typeRefEq(a: self.typeTermProjectionReceiver(t: term), b: read.symbolic.subject) && self.sameResolvedTypeRefs(a: term.assocTraitArgs, b: key.positionalArgs) {
                 for index in 0U64..<prepared.predicateRecipes.count() {
-                    val predicate = prepared.constraint.assocPredicates[index]
+                    val predicate = prepared.authoredPredicate(index: index)
                     if predicate.member == term.assocNameId {
                         return self.readAuthoredClauseType(recipe: prepared.predicateRecipes[index], ref: predicate.value, proofs: read.proofs, context: read.context, environment: read.environment, memo: inout memo)
                     }
@@ -3641,7 +3641,7 @@ impl Comp {
     inout fn readAuthoredSignaturePredicates(prepared: PreparedProjectionBound, proofs: Array[AuthoredTypeViewProof], context: SignatureRecipeContext, environment: InstanceEnvironment, memo: inout Dictionary[U64, AuthoredRecipeRead], onlyMember: U64 = 0U64) -> Result[Array[TraitAssocPredicate], CompileDiagnostic] {
         mut val predicates: Array[TraitAssocPredicate] = []
         for index in 0U64..<prepared.predicateRecipes.count() {
-            val predicate = prepared.constraint.assocPredicates[index]
+            val predicate = prepared.authoredPredicate(index: index)
             if onlyMember != 0U64 && predicate.member != onlyMember { continue }
             val value = try self.readAuthoredClauseType(recipe: prepared.predicateRecipes[index], ref: predicate.value, proofs: proofs, context: context, environment: environment, memo: inout memo)
             predicates.append(<TraitAssocPredicate member=predicate.member value=value span=predicate.span />)

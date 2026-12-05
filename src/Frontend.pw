@@ -516,12 +516,24 @@ struct PreparedProjectionBound {
     val source: ResolvedViewSource
     val subject: U64
     val constraint: TraitConstraint
+    // Present when nominal Self changed a predicate's semantic term. The
+    // source occurrence and recipe still describe the written predicate.
+    val authoredPredicates: Optional[Array[TraitAssocPredicate]] = <Optional.None />
     val arguments: Array[U64]
     val subjectRecipe: U64
     val predicateRecipes: Array[U64]
     val parameter: Bind
 }
-impl PreparedProjectionBound { factory }
+impl PreparedProjectionBound {
+    factory
+
+    fn authoredPredicate(index: U64) -> TraitAssocPredicate {
+        return match self.authoredPredicates {
+            Optional.Some(v: val predicates) => predicates[index],
+            Optional.None => self.constraint.assocPredicates[index],
+        }
+    }
+}
 enum ProjectionBoundState {
     Unlowered
     Lowering

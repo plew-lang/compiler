@@ -160,26 +160,47 @@ impl Comp {
             }
         }
         val lowered = authored.lowered
-        val constraint = self.interpretNominalPredicateSelf(constraint: lowered.constraint, receiver: nominalSelf)
-        return <Result.Ok value=<PreparedProjectionBound source=authored.head.withArguments(arguments: constraint.key.positionalArgs)
-            subject=loweredSubject.term constraint=constraint arguments=lowered.arguments
+        val written = lowered.constraint
+        val interpreted = self.interpretNominalPredicates(predicates: written.assocPredicates, recipes: lowered.predicateRecipes, receiver: nominalSelf)
+        val constraint = match interpreted {
+            Optional.Some(v: val predicates) => <TraitConstraint key=written.key positionalArgsOpen=written.positionalArgsOpen assocPredicates=predicates />,
+            Optional.None => written,
+        }
+        val authoredPredicates = if interpreted.isSome() { give <Optional.Some v=written.assocPredicates /> } else { give <Optional.None /> }
+        return <Result.Ok value=<PreparedProjectionBound source=authored.head.withArguments(arguments: written.key.positionalArgs)
+            subject=loweredSubject.term constraint=constraint authoredPredicates=authoredPredicates arguments=lowered.arguments
             subjectRecipe=loweredSubject.recipe predicateRecipes=lowered.predicateRecipes parameter=authored.parameter /> />
     }
 
     // The exact nominal receiver owns the meaning of Self in this clause.
     // Keep the authored recipes for provenance and later instantiation.
-    inout fn interpretNominalPredicateSelf(constraint: TraitConstraint, receiver: U64) -> TraitConstraint {
-        if receiver == 0U64 || constraint.assocPredicates.count() == 0U64 { return constraint }
-        mut val predicates = constraint.assocPredicates
+    inout fn interpretNominalPredicates(predicates: Array[TraitAssocPredicate], recipes: Array[U64], receiver: U64) -> Optional[Array[TraitAssocPredicate]] {
+        if receiver == 0U64 { return <Optional.None /> }
+        mut val resolved = predicates
+        mut val changed = false
         for index in 0U64..<predicates.count() {
             val predicate = predicates[index]
-            if self.arena.typeIsClosed(ref: predicate.value) { continue }
+            if !self.predicateRecipeUsesNominalSelf(recipe: recipes[index], receiver: receiver) { continue }
             val interpreted = self.groundTermInEnvironment(ref: predicate.value, params: [], values: [], selfRef: receiver)
             if interpreted != predicate.value {
-                predicates[index] = <TraitAssocPredicate member=predicate.member value=interpreted span=predicate.span />
+                resolved[index] = <TraitAssocPredicate member=predicate.member value=interpreted span=predicate.span />
+                changed = true
             }
         }
-        return <TraitConstraint key=constraint.key positionalArgsOpen=constraint.positionalArgsOpen assocPredicates=predicates />
+        if !changed { return <Optional.None /> }
+        return <Optional.Some v=resolved />
+    }
+
+    // A recipe already enumerates the actual children, including view
+    // arguments. Untouched predicates must retain their existing term IDs.
+    fn predicateRecipeUsesNominalSelf(recipe: U64, receiver: U64) -> Bool {
+        val source = self.sourceTypeUses.recipeAt(id: recipe).unwrap()
+        if self.arena.typeIsClosed(ref: source.term) { return false }
+        if self.typeTermHeadReplacement(ref: source.term, params: [], values: [], selfRef: receiver, itemRef: 0U64).isSome() { return true }
+        for child in source.children {
+            if self.predicateRecipeUsesNominalSelf(recipe: child, receiver: receiver) { return true }
+        }
+        return false
     }
 
     inout fn appendPreparedFunctionBounds(function: U64) -> Result[(), CompileDiagnostic] {

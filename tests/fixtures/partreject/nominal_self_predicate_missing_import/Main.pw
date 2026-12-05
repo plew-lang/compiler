@@ -1,0 +1,11 @@
+use ./Other only { load }
+
+trait Key { type Member }
+struct Box {}
+
+// Resolving Self must retain the written type occurrence for the import error.
+impl Box {
+    fn probe[Input](value: Input) where Input: Key[Member = Marker[Self]] {}
+}
+
+fn main() {}
