@@ -22,7 +22,7 @@ Exact affected API subsets and preserved required data are owned by the linked d
 - codegen-public-signature-head-owner-and-legacy-record-adapters: ['checkSurfaceName', 'checkSurfaceTraitOwner', 'isRecordSurfaceName', 'checkRecordSurfaceFields']
 - codegen-public-signature-type-term-walk: ['checkSurfaceType']
 - codegen-public-function-parameter-return-and-bound-signature: ['checkSurfaceParam', 'checkSurfaceFuncSignature']
-- codegen-public-nominal-and-global-value-signature-adapters: ['checkStructSurfaceInModule', 'checkEnumSurfaceInModule', 'checkNewtypeSurfaceInModule']
+- codegen-public-nominal-and-global-value-signature-adapters: ['checkStructSurfaceInModule', 'checkEnumSurfaceInModule']
 - codegen-public-trait-signature-and-supertrait-terms: ['checkTraitSurfaceInModule']
 - codegen-public-conformance-and-associated-binding-surface: ['checkPublicConformanceSurface', 'checkPublicConformanceAssocBindings']
 

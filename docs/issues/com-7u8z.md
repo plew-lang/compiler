@@ -37,7 +37,7 @@ A bounded schema/admission disposition and owned concrete repair work; actual re
 - `tests/fixtures/part/publicapi_namespace/Plew.toml`
 - `tests/fixtures/part/publicapiclosure_external_dep/Plew.toml`
 - `tests/fixtures/part/publicapiclosure_external_dep/dep/Plew.toml`
-- `tests/fixtures/part/publicnewtype/Plew.toml`
+- `tests/fixtures/part/public_id_wrapper/Plew.toml`
 - `tests/fixtures/part/rootimport/Plew.toml`
 - `tests/fixtures/part/transdep/Plew.toml`
 - `tests/fixtures/part/transdep/leaf/Plew.toml`
@@ -65,7 +65,7 @@ Batches0006/0007 add exactly these nine paths, bringing the selected scope to tw
 - tests/fixtures/partreject/publicapiclosure_same_name/dep/Plew.toml
 - tests/fixtures/partreject/publicapiclosure_trait_alias/Plew.toml
 
-All omit the specified target plew version; same_name also uses the old dependency table. Preserve intended phantom dependency versus genuinely package-root-public hidden type/trait rejection, alias/global/namespace/newtype identity and same-spelling external type contrasts. Specific Main.err substring checks can fail during invalid setup and do not certify these manifests. Canonical schema reconciliation remains bounded; there is no arbitrary extension to all packages.
+The audited revisions omit the specified target Plew version. `same_name` also uses the old dependency table. Preserve intended phantom dependency versus genuinely package-root-public hidden type/trait rejection, alias/global/namespace/nominal-wrapper identity and same-spelling external type contrasts. Verify manifest setup before interpreting each `Main.err` check. Canonical schema reconciliation remains bounded to the named manifests.
 
 ## Generated Dependency Harness Manifest Contexts
 

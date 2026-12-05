@@ -26,6 +26,8 @@ Finite expectation disposition and concrete correction ownership; later repair n
 
 Source-rejection batches0006/0007 add exactly `tests/fixtures/partreject/public_factory_hidden_parameter`, `publicapiclosure`, `publicapiclosure_assocbinding`, `publicapiclosure_global`, and `publicapiclosure_newtype` (each Main.pw, Lib.pw, Main.err). Each asserts package-public API closure without a manifest/src/_.pw exposing the relevant public surface. This brings the finite investigation to six roots, preserving factory parameter, returned/field type, associated binding, global and newtype distinctions. Do not change expectation merely to mirror current packageRootModuleOf fallback treating each standalone Lib as root; reconcile the adopted standalone/package policy first. No unread unit is transferred.
 
+The last input is now `partreject/publicapiclosure_public_field`. It preserves the ordinary public field visibility obligation. See the [fixture mapping](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/newtype-fixture-inventory.json).
+
 ## Scoped Test Audit Intake com-2kze
 
 The [exact scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/test-dispositions-034-066.json) retains each original row, primary/secondary role, correction and current/excluded boundary. Required original row ordinal(s): 34.

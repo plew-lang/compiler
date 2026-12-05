@@ -16,7 +16,7 @@ Evidence: [input-authority answer](../../../evidence/compiler-api-audit/resoluti
 ## Guarantee and Scope
 Exact APIs: verifySelectedFieldExists. Actual product calls 4; no fixture calls.
 
-FE retains saved source field projection reader, bare lexical Self restricted structural/view substitution under explicit empty params/values+Item0, newtype storage/field name interner and diagnostic. Recorded projection/Unit result and unknown storage early success stay; no typeOf/general query/source activation/diagnostic latch or arbitrary layout writer.
+FE retains saved source field projection reader, bare lexical Self restricted structural/view substitution under explicit empty params/values+Item0, receiver index validation, field name interner and diagnostic. Recorded projection/Unit result and unknown storage early success stay; no typeOf/general query/source activation/diagnostic latch or arbitrary layout writer.
 
 ## Completion
 Change real signatures and every actual consumer in this exact group using per-entry necessary services. Preserve source/session/owner/type/ParamId/proof/pool/environment/diagnostic identity, original early guards, memo/default/restore/error prefixes and downstream lifetime. Remove unrelated whole compiler authority through facade/capture without splitting coherent passive domain records. IP synthesis appends all expression/span/origin slots and increments nextExprOriginSerial; actual persistent prefixes remain on later failure. Current success-only frame gaps are observed, not approved replacement for adopted all-exit temporary scopes. Relevant normal/reject/boundary/noninterference/failure controls and independent real-boundary review/gates are future product work.

@@ -42,8 +42,8 @@ identity behavior from the spec before assigning that case an oracle.
 - Add a rejecting source fixture for the missing conversion. Check, reached JIT
   and native emission must all reject it with a source-anchored conversion
   diagnostic, with no internal diagnostic.
-- Preserve admitted numeric, explicit `From`, and exact newtype retag controls
-  through check, JIT and linked native. Add a generic case that retains a
+- Preserve admitted numeric, explicit `From`, and ordinary trait-view conversion
+  controls through check, JIT and linked native. Add a generic case that retains a
   declared conversion witness through instantiation.
 - Keep conversion selection with source checking and pass the selected
   conversion and endpoint facts to Mid. Target type admission is handled by

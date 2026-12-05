@@ -20,7 +20,6 @@ Exact affected API subsets and preserved required data are owned by the linked d
 - llvm-concrete-struct-retain-witnesses: ['structRetainWitness: unused c']
 - llvm-mid-buffer-inout-and-owned-destination-queries: ['midCanonicalOperandNeedsOwnedDestination']
 - llvm-mid-canonical-binding-to-local-index: ['midCanonicalBindingLocal']
-- llvm-mid-physical-boundary-layout-comparison: ['midBoundaryLayoutMatches']
 - llvm-mid-coverage-reason-to-scalar: ['midPreflightCoverageDetail', 'midCallPreflightCoverageDetail', 'midEligibilityCoverageDetail']
 - llvm-mid-buffer-element-type-reader: ['midBufferElementRef']
 - llvm-mid-canonical-operand-value-and-type-readers: ['midCanonicalOperandTypeTerm: whole Comp/unused body/unused self']

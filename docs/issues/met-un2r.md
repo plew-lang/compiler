@@ -22,7 +22,7 @@ is negative lookup evidence, not a selected canonical declaration. Raw gen walks
 remain Raw; rendering text cannot grant Source authority.
 
 Existing roots are reject/{ordering_needs_import,
-use_type_without_import_localval,use_type_without_import_newtype,
+use_type_without_import_localval,field_type_without_import,
 use_type_without_import,private_extern_generic_type_not_ambient}. This finite
 repair does not close com-yeua, repair all type collection, change inference or
 namespace rules, or certify main/seed adoption.
@@ -41,7 +41,7 @@ namespace rules, or certify main/seed adoption.
   checked at production and final observation. Function, extern and requirement
   owners are separate; scope kind alone is not a root inventory.
 - Actual Conform receiver/arguments/module/extension must match the Lower-bound
-  implementation owner. Legitimate nominal receiver and field/enum/newtype
+  implementation owner. Legitimate nominal receiver and field/enum
   representation changes use existing occurrence/recipe-bound normalization
   records, without semantic lookup or projection re-resolution.
 - Where roots bind to the original clause's own scope range. Deferred completion

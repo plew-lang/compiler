@@ -98,8 +98,8 @@ completed child.
 | [com-yjq0](com-yjq0.md) | Requested local/closure/provided/deinit body annotations and value views through saved final facts |
 | [com-0cwy](com-0cwy.md) | Default argument/field expression evidence through its exact generator and actual use |
 | [com-6p30](com-6p30.md) | Global annotation and initializer evidence through exact declaration/request identity |
-| [com-0n6g](com-0n6g.md) | Struct-field/enum-payload/newtype RHS annotation evidence through declared-type use |
-| [com-3jtd](com-3jtd.md) | Common complete-instance type/value formation, semantic receiver/inherited premise/short-form and newtype receiver preservation |
+| [com-0n6g](com-0n6g.md) | Struct-field and enum-payload annotation evidence through declared-type use |
+| [com-3jtd](com-3jtd.md) | Complete-instance type/value formation, semantic receiver identity, inherited premises and short-form selection |
 | [com-1a3k](com-1a3k.md) | Authorized success-fixture correction with original equality/cycle/growth/binder graph oracles intact |
 
 Begin with [com-1hd3](com-1hd3.md); then [com-erlx](com-erlx.md) before its method and associated-RHS consumers.
@@ -151,7 +151,7 @@ plan embedded in this epic.
 
 | Finite boundary / decision | Canonical saved evidence |
 | --- | --- |
-| Complete Array receiver query; newtype underlying full-ref migration is still [com-3jtd](com-3jtd.md) | [diagnosis](../../../evidence/rejection-domains/diagnostic-domain-implementation/array-view-receiver-investigation.json), [repair](../../../evidence/rejection-domains/diagnostic-domain-implementation/array-view-receiver-repair.json) |
+| Complete Array receiver query; common view formation remains [com-3jtd](com-3jtd.md) | [diagnosis](../../../evidence/rejection-domains/diagnostic-domain-implementation/array-view-receiver-investigation.json), [repair](../../../evidence/rejection-domains/diagnostic-domain-implementation/array-view-receiver-repair.json) |
 | Structural normalization oracle and nested conditional controls | [test repair](../../../evidence/rejection-domains/diagnostic-domain-implementation/structural-normalization-test-repair.json), [nested controls](../../../evidence/rejection-domains/diagnostic-domain-implementation/nested-conditional-wrapper-controls.json) |
 | Explicit original owner identity/roles and rigid query premises | [provenance](../../../evidence/rejection-domains/diagnostic-domain-implementation/authored-type-provenance-prefix.json), [query](../../../evidence/rejection-domains/diagnostic-domain-implementation/rigid-trait-query-environment.json) |
 | Free root admission; production consumer remains [com-1hd3](com-1hd3.md) | [admission](../../../evidence/rejection-domains/diagnostic-domain-implementation/authored-signature-admission.json) |

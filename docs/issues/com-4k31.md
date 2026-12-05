@@ -22,7 +22,7 @@ Consume the shared complete selector produced by type/value lowering through com
 
 Coarse candidate buckets may still filter by owner/arity where appropriate, but those filters are not complete identity, conformance proof or final call selection. Do not alter declaration overlap rules merely to make the selection key more precise.
 
-Reuse com-amjl's shared exact receiver/trait-instance justification. Missing conformance/bound must fail before successful source admission; no second view-only conformance solver or existence-as-unique proof. Preserve extension composition, nominal/newtype semantics, same-owner/bound environment, witness substitutions and the specification's unrelated-base-member visibility. Do not make fallback select a different instance in place of an explicit selection. If a candidate/fallback case is not determined by existing base-surface rules, obtain a decision rather than silently ban all unrelated members.
+Reuse com-amjl's shared exact receiver/trait-instance justification. Missing conformance/bound must fail before successful source admission; no second view-only conformance solver or existence-as-unique proof. Preserve extension composition, ordinary nominal receiver identity, same-owner/bound environment, witness substitutions and the specification's unrelated-base-member visibility. Do not make fallback select a different instance in place of an explicit selection. If a candidate/fallback case is not determined by existing base-surface rules, obtain a decision rather than silently ban all unrelated members.
 
 ## Guarantees and TDD
 
@@ -60,8 +60,9 @@ the call leaves a type- and value-view control that runs. Replacing the
 underlying and the constructor with `Box[Bool]` instead rejects the
 view itself. The baseline is compiler `f0ac23c4`, candidate
 `92b3cf006403`. The AOT trace reports Mid build detail 3 at fn 0.
-Trace the selected extension's method and receiver into the generated
-newtype adapter before changing the check or expected output.
+This observation is historical. [com-isam](com-isam.md) retires the adapter
+case. Ordinary extension selection still requires the exact `Box[I64]`
+receiver and rejects `Box[Bool]`.
 
 ```plew
 use @Std/Io only { print }

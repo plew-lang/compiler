@@ -18,7 +18,7 @@ Evidence: [input-authority answer](../../../evidence/compiler-api-audit/resoluti
 The endpoint names and call counts in the original audit below describe its
 frozen source, not instructions to recreate removed APIs. Removal commits:
 `2da08785`. Current same-path entries: `anonymousConstructionCandidates` in [Codegen/Resolve/Global.pw](../../src/Codegen/Resolve/Global.pw).
-The other listed audit endpoints survive; constructionHasAnonymousFactories was eliminated from associated receiver handling. Use checkedAssociatedReceiverName in Resolve/Module and the real candidate reader, rather than recreating the deleted constructor heuristic. Existing semantic repair owner: [com-0n6g](com-0n6g.md).
+`typeHasAssocFn` and `typeHasAssocVal` use `realTypeNameInModule` for ordinary associated receiver classification. Actual candidate lookup still goes through the selected declaration reader such as `findAssocWithOrigin`. The constructor heuristic and `checkedAssociatedReceiverName` are retired. Existing semantic repair owner: [com-0n6g](com-0n6g.md).
 
 Apply this task's original per-entry authority/lifetime guarantees to the
 surviving path and its actual callers. Retain the existing audit evidence as the
@@ -34,6 +34,10 @@ Audit-time APIs (9665094d): resolvedImplTraitBind, resolvedSyntaxImplTraitBind, 
 Keep actual per-entry readonly owners and controlled writer services. Mutable inout Comp exposes unrelated source/Syntax construction/preparation, body/executable registration, source body recording/inference cache, instantiation/worklist/configuration authority beyond each entry actual required controlled services. Not a claim Comp owns LlvmCtx native handles. Keep per-entry source operation/default/guard/identity contract and all existing main C repair classifications and owners separate.
 
 ## Completion
+
+The audit inventory above includes `newtypeUnderRef` and `newtypeUnderName`.
+[com-isam](com-isam.md) retires those readers. Enumerate the current callers
+of the ordinary declaration, global, namespace and factory queries.
 Change real listed signatures and exactly their recorded actual source/fixture consumers plus necessary limited readers/writers/unifier/query/frame boundaries. No Comp/CompRef/raw mutable owner/capture facade. Preserve source/module/selected declaration/ParamId/view/proof identity, defaults, ordering, pending Local/interner/type/memo/evidence/layout prefixes, diagnostics/sentinels, same-session lifetime and future all-exit temporary restore. Appropriate structural/behavior TDD and independent product review are separate future work.
 
 Preserve exact actual caller and source/session/type/proof/pool lifetimes, ordering/defaults, diagnostic provenance, legitimate mutation and error prefixes in the pinned answer. A wrapper or callback retaining unrelated whole compiler authority is not a narrowing. Readonly grants are not writers. Cover relevant normal, rejected, boundary and failure-prefix controls, verify the real producer-to-final-consumer path and remove competing broad signatures. No statement of future GREEN is evidence that the repair has passed.

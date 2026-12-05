@@ -103,7 +103,7 @@ Batch0035 adds exactly run/{arc_nested_generic_box,arg_convention_guaranteed_arc
 
 ## Explicit Associated-Storage Layout Admission Context
 
-Batch0037 adds exactly run/associated_storage_layout.pw/.out. Projected[T] and Wrapper[T] have bare generic-owner publication markers, repeating the unresolved shorthand. Preserve concrete and projected fields, generic receiver grounding, enum payload/value copies, newtype storage and I64/String outputs through the eventual common ruling. Holder is nongeneric and not part of this publication question. No layout/codegen outcome is newly certified by this admission role.
+Batch0037 adds exactly run/associated_storage_layout.pw/.out. Projected[T] and Wrapper[T] have bare generic-owner publication markers, repeating the unresolved shorthand. Preserve concrete and projected fields, generic receiver grounding, ordinary struct storage, enum payload copies and I64/String outputs through the eventual common ruling. Holder is nongeneric and not part of this publication question. No layout/codegen outcome is newly certified by this admission role.
 
 ## Explicit Associated Body-Signature Context
 

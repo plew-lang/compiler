@@ -1,7 +1,7 @@
 ---
 id: com-r4a9
 status: open
-deps: []
+deps: [com-385s]
 links: [com-mmk9]
 created: 2026-10-30T15:50:23Z
 type: task
@@ -12,6 +12,12 @@ tags: [frontend, ownership, verification]
 # Narrow inherited body constraint inputs
 
 Evidence: [input-authority answer](../../../evidence/compiler-api-audit/resolutions/destruction-interface-inputs.json) and [independent review](../../../evidence/compiler-api-audit/review-resolution-destruction-interface-inputs.json), source 9665094dcec8aa63ed20573b1306a0015058f595. Linked audit [com-mmk9](com-mmk9.md). This issue owns product repair; implementing it is not a prerequisite for the source-only input investigation.
+
+[Newtype removal](com-isam.md) deletes the exact `inheritedBodyEnvironment`
+owner and all its callers. Close this task when [com-385s](com-385s.md) confirms
+the removal. [com-v2xk](com-v2xk.md) and [met-ia09](met-ia09.md) retain the
+ordinary provided-method condition and witness contracts. The scope below
+records the pinned audit finding.
 
 ## Guarantee and Scope
 Exact APIs: inheritedBodyEnvironment; actual calls 2. Narrow this original family as one finite owner across real APIs, necessary actual semantic/read/write delegates and all enumerated source/fixture callers; preserve every entry-specific default/frame/identity/retain/error prefix and cache/interner/layout/proof/source-bound mode. Only actual needed service slices, no whole Comp wrapper/capture or facade exposing source prepare/publish.

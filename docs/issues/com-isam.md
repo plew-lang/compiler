@@ -1,7 +1,7 @@
 ---
 id: com-isam
 status: open
-deps: [com-385s, com-hfwv, com-n6qd, com-qomc]
+deps: [com-385s, com-hfwv, com-n6qd, com-qomc, com-r4a9]
 links: [com-4k31, com-3jtd, com-gewn, com-9ovy]
 created: 2026-12-05T06:17:53Z
 type: epic
@@ -21,5 +21,5 @@ Complete the child tasks through final reconciliation. Retire `newtype`-only pat
 ## Scope transitions
 
 - [com-yo50](com-yo50.md) resumes with ordinary nominal `Self`, including projections reached through trait inheritance. Its `newtype` control becomes part of the removed surface.
-- [com-hfwv](com-hfwv.md), [com-n6qd](com-n6qd.md), and [com-qomc](com-qomc.md) concern only the removed feature. Their former repairs are superseded. After [final reconciliation](com-385s.md) verifies deletion and closes, close the three tickets with its evidence before closing this epic.
+- [com-hfwv](com-hfwv.md), [com-n6qd](com-n6qd.md), [com-qomc](com-qomc.md), and [com-r4a9](com-r4a9.md) concern only the removed feature. Close these tasks with the [final reconciliation](com-385s.md) evidence before closing this epic.
 - [com-9ovy](com-9ovy.md) and [com-gewn](com-gewn.md) also cover surviving existential, witness, closure, or drop paths. [com-3jtd](com-3jtd.md) and [com-4k31](com-4k31.md) still own ordinary view admission and dispatch. Reconcile the exact affected scope in final validation and retain outstanding obligations for surviving paths.

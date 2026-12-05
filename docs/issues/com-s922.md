@@ -39,7 +39,7 @@ spec12's From[Source] explanation still need reconciliation with that design.
 
 Recover the direct-literal cast decision and determine the exact permitted
 literal/target pairs, contrasting typed integer operands, unsuffixed direct
-literals, explicit suffixes, Bool, block-wrapped operands and newtype boundaries.
+literals, explicit suffixes, Bool and block-wrapped operands.
 Keep all four float_cast outputs and the existing Mid literal-cast control.
 If canonical records do not decide the source oracle, obtain a focused judgment;
 do not silently repair the last literal, add a default source width, remove a
@@ -68,6 +68,8 @@ Batch0058 adds exactly run/mid_float_operand_context.pw/.out for final value:F32
 ## Explicit Mid Immediate Newtype Float Literal Question
 
 Batch0059 adds exactly run/mid_newtype_literal_context.pw/.out for direct7 asRatio where Ratio=F32. Retain existing direct-literal/immediate-newtype contract reconciliation rather than blanket rejection or automatic suffix fix. Other integer extremes, suffixed operand, decimal and nested-wrapper controls remain distinct valid purposes.
+
+[com-isam](com-isam.md) retires that retag input. The ordinary direct-literal control is `run/mid_cast_literal_context.pw`.
 
 ## Explicit Nested Operator Literal Context Questions
 

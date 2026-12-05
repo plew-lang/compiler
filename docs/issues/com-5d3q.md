@@ -14,7 +14,7 @@ tags: [frontend, verification]
 Evidence: [capability decision](../../../evidence/compiler-api-audit/capabilities/source-construction-and-declaration-inputs.json) and [independent review](../../../evidence/compiler-api-audit/review-capability-source-construction-and-declaration-inputs.json), source 9665094dcec8aa63ed20573b1306a0015058f595. Linked audit [com-mmk9](com-mmk9.md). This finite follow-up is independent of audit closure; implementation admission is assigned below; no product repair was performed by the audit.
 
 ## Guarantee and Scope
-Only alpha/plain-binder/occurs/unify/subject/newtype/overlap reader routes with explicit local substitutions. Canonical ordinary/assoc children and typed binder ranges; preserve ignoreTopView defaults and partial local binds; algorithm soundness excluded.
+Only alpha/plain-binder/occurs/unify/subject/overlap reader routes with explicit local substitutions. Canonical ordinary/assoc children and typed binder ranges; preserve ignoreTopView defaults and partial local binds; algorithm soundness excluded.
 
 Exact affected API subsets and preserved required data are owned by the linked decision rows:
 - codegen-declaration-alpha-type-and-list-equality: ['typeRefsAlphaEq', 'sameTypeRefListAlphaEq']
@@ -22,7 +22,6 @@ Exact affected API subsets and preserved required data are owned by the linked d
 - codegen-pattern-unifier-occurs-query: ['occursInPattern']
 - codegen-side-scoped-pattern-unification: ['unifyPatterns']
 - codegen-conformance-subject-instance-query: ['conformanceSubjectMatches']
-- codegen-conformance-physical-newtype-subject-query: ['conformancePhysicalSubject']
 - codegen-conformance-pattern-overlap-and-coverage: ['conformancePatternsMayOverlap', 'conformanceSubjectCovers']
 
 ## Actions and Completion

@@ -148,9 +148,9 @@ Batch0050 adds exactly run/{generic_enum_loop_constant_print,generic_enum_loop_i
 
 Batch0051 adds exactly run/{global_address_identity,global_call_constraint_evidence,global_initializer_requests}.pw/.out. Adopt coherent Optional.Some value label for sealed address, cursor and global request result patterns/construction; preserve negative absent/nonpublished owner facts.
 
-## Explicit Guard, Newtype and Minimal-Std Optional Shapes
+## Explicit Guard and Minimal-Std Optional Shapes
 
-Batch0052 adds exactly run/{guard_completion_expression,i64_newtype_self,if_let,implicit_call_constraint_handoff}.pw/.out; guard_stmt already exact via earlier audit/correction. Guard/newtype/if-let constructors/patterns migrate coherently to Some(value:T). implicit_call_constraint_handoff embeds minimal plew:std/Lang.pw Optional(v:T), a standard API substitute needing coherent shape, not an arbitrary local custom enum v rename or all generic-capability implementation. Preserve retained implicit Add/Iterator evidence, not merely host source admission.
+Batch0052 retains the ordinary `run/{guard_completion_expression,if_let}.pw/.out` controls. Use the `Some` label `value` consistently with the existing `guard_stmt` migration above. `tests/compiler/frontend/ImplicitCallConstraintChecks.pw` is the current implicit-call control. Align the `Some` label in its substitute `plew:std/Lang.pw` while retaining implicit Add/Iterator evidence. [com-isam](com-isam.md) retires `i64_newtype_self`.
 
 ## Explicit Iterator Adapter and Interface Optional Shapes
 
@@ -184,9 +184,9 @@ Batch0061 adds exactly run/mid_storage_optional_conversion.pw/.out. Coherently m
 
 Batch0062 adds exactly run/{mid_value_block_context,module_source_attributes}.pw/.out. Standard Some constructors/patterns migrate v to value. The raw registered Optional(v) carrier inside mid_type_recipe_instances is deliberately synthetic and is excluded: its explicit owner/payload recipe test is not a Std declaration migration.
 
-## Explicit Nested Enum and Newtype Boundary Optional Labels
+## Explicit Nested Enum Optional Labels
 
-Batch0063 adds exactly run/{nested_generic_enum,newtype_adapter_boundary}.pw/.out. Standard Some constructor/pattern v migrates to value, preserving inner versus outer generic instance identity and inherited Self adapter behavior. Array[Self]/Optional[Self] adaptation is explicitly allowed at spec10 newtype inheritance boundary; this is not generic nominal covariance.
+Batch0063 retains `run/nested_generic_enum.pw/.out`. Use the standard `Some` label `value` and preserve inner versus outer generic instance identity. [com-isam](com-isam.md) retires `newtype_adapter_boundary`.
 
 ## Explicit Chain and Unsigned Optional Label Controls
 

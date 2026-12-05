@@ -98,7 +98,7 @@ Batch0018 adds reject/give_result_before_return.pw: original e607bd5b checks giv
 
 The read reject/give_unreachable_name.pw originated a73b1528 to catch an unknown name in an unreachable suffix. Since any code after give is now forbidden, it no longer discriminates unreachable-name checking. Its valid rejection can be retained/reclassified or removed as redundant after checking explicit source-transfer controls; this is optional purpose precision, not a demand for diagnostic recovery after the first error.
 
-Batch0018 also adds reject/impl_on_newtype.pw. Original b27eeae5 intended the prohibition on user impls for newtypes. Main calls print without importing ordinary Std/Io, so an unrelated missing-name rejection can mask loss of the impl gate under adopted lookup. Preserve the declaration-only ban and valid inherited-method/as contrast using an isolated reason/input; do not make newtype methods user-definable or infer a language exception from current acceptance. These are exactly three inspected roots, not all give/newtype tests.
+Batch0018 also inspected `reject/impl_on_newtype.pw` for reason isolation. [com-isam](com-isam.md) retires the input and covers the earlier rejection at the shared parser. The two ordinary `give` inputs above retain their own diagnostic obligations.
 
 ## Explicit Inline-Constraint Reason Isolation
 

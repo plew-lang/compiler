@@ -131,20 +131,17 @@ weaken scope/integrity checks to turn them into absent slots.
 
 ## Inherited Receiver Boundary
 
-The public inherited signature uses logical newtype Self; the original body runs
-with its original physical Self. Keep the original requirement clause and the
-checked method ParamId alpha map. A declaration-normalized entailment bound is
-not the public signature of every inherited receiver. Concrete type names do not
-become implicit Self.
+Trait inheritance and provided methods preserve the selected conformance path,
+original requirement and implementation clauses, and checked method ParamId
+mapping through executable preparation. Resolve concrete type names and `Self`
+according to their lexical owners. Both worklists consume the same retained
+condition identities and evidence. Existential invocation consumes the admitted
+witness slot and the real Mid body. The ordinary controls include
+`interface_boxing_conditions` and `mid_typed_witness_call`.
 
-Both worklists follow the same explicit inherited boundary with retained
-condition IDs/proofs. Selected witness interpretation preserves its chosen
-conformance/path while changing logical Self within valid newtype inheritance;
-no Declaration fallback or receiver-name conformance search repairs that edge.
-Actual adapter chains, original implementation conditions and real Mid are
-covered by interface_boxing_conditions and existential_newtype_condition_witness.
-Self in inherited trait arguments and existing generic-method derivations have
-separate positive controls.
+[Newtype removal](com-isam.md) retires the former logical/physical receiver
+boundary and its adapter controls. [com-v2xk](com-v2xk.md) records the original
+clause and method mapping validation and the preserved ordinary obligations.
 
 ## Reconciled Area Completion
 
@@ -160,7 +157,7 @@ paths, applicable controls and independent receipts.
 | Placement vs lexical source vs body identity | B3, com-6paa, com-072n/com-9clj and com-3qne: original source remains separate from concrete placement; exact receiver survives body keys and signatures. |
 | First concrete admission, prepared-empty vs missing | B3 and D3/com-wqa0: retained conditions interpreted in explicit caller environments; missing/unprepared evidence cannot become success. |
 | Hidden Self, Universal vs Ready, formation vs availability | B4 and C6/com-3q2n: four root authorities, static escape rejection and corrupted/unavailable distinctions through Mid/dynamic descriptors. |
-| Inherited logical/physical Self and boxing | B3: two-stage newtype chains, original clauses, alpha maps, real adapters and Mid. |
+| Existential boxing and selected witness execution | B3/com-v2xk and com-nutc: ordinary original clauses, alpha maps, witness slots and real Mid. |
 | Written, implicit, root, bodyless and synthetic entry | B1/B2/B3, com-6paa, C6 and com-3qne: complete signature admission and saved callee identity rather than downstream name selection. |
 
 providedBodyProof and concrete witness interpretation retain an already selected

@@ -17,7 +17,6 @@ Evidence: [capability decision](../../../evidence/compiler-api-audit/capabilitie
 nominal ownership/type structural relation、published discriminant scalar、template argument/operand pools、Array shape reader と trace sink を必要 query ごとに許可。pure key equality は値 API、trace は explicit scalar/context にする。 same-session type/decl/view labels/proof identity、fixed tag ABI/sentinels、trace text/enabled behavior、argument defaults/bounds、no-production helper inventory を維持。
 
 Exact affected API subsets and preserved required data are owned by the linked decision rows:
-- mid-builder-adapter-place-and-mode-values: ['midAdapterPlace']
 - mid-builder-nominal-value-ownership-queries: ['midTermIsUnique', 'midAggregateHasUniqueValue']
 - mid-builder-direct-array-and-unsupported-shape-queries: ['midDirectArrayIndexExpr']
 - mid-builder-unique-return-operand-adapter: ['midReturnOperand']

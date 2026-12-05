@@ -22,7 +22,7 @@ Preserve generic element substitution and method/call-result behavior through an
 
 Batch0008 adds exactly tests/fixtures/reject/any_sendable_generic_shadow_newtype.pw and .err. Besides the intended generic sendable-guarantee rejection, this root writes `impl I64 as Numberish` outside I64's defining Core module. Spec09 requires a named extension even when the target trait is local. The negative's type-mismatch companion can fail on a correct earlier ownership diagnostic; current acceptance of the illegal setup is not normative proof.
 
-Preserve the original shadowing stress: global newtype Payload inherits the intended Numberish evidence, but the function's generic Payload must not borrow that global nominal/sendability fact. Recover the original setup and find an owner-authorized local nominal/extension form keeping that contrast. Do not merely remove the bait witness and weaken the regression. Include missing generic sendable proof, valid declared proof and foreign-impl rejection contrasts. This explicitly adds one root to the earlier Array inherent-impl fixture; different custom-trait versus inherent paths remain separately exercised. No general coherence rewrite or unread-corpus transfer.
+The retained case is `tests/fixtures/reject/any_sendable_shadowed_nominal.pw`. An owner-authorized local `Payload` conforms to `Numberish`. The generic parameter of the same name must not acquire the nominal type's sendability. Keep the missing generic sendability, valid declared proof and foreign-impl rejection contrasts. The custom-trait and Array inherent paths exercise distinct cases.
 
 ## Explicit Conditional-Proof Fixture Setup
 
@@ -41,6 +41,8 @@ Batch0050 adds exactly run/generic_method_bound_inout.pw/.out. pub impl U64 as l
 ## Explicit Inherited Newtype Custom Trait Setup
 
 Batch0063 adds exactly run/newtype_conformance_inherit.pw/.out. pub impl String as local Loud is foreign unnamed impl under spec07/09. Preserve inherited standard String/I64 formatting and custom witness dispatch using owner-authorized setup, not a local-trait exception. No current compiler bug reproduced.
+
+[com-isam](com-isam.md) retires this inheritance-only input. The foreign-impl placement obligation remains covered by the retained ordinary controls in this issue.
 
 ## Explicit Trait Method Result Context Foreign Primitive Setup
 

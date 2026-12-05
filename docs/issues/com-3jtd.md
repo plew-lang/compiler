@@ -16,12 +16,12 @@ tags: [frontend, generics, verification]
 
 Close the common source view-formation boundary outside the accepted free-signature receipt gate. Actual type/value entries must pass semantic receiver, canonical trait owner, every positional argument and exact lexical premises into the same source-admission query and retain its selected proof. Inventory these finite adapters before changing them; distinguish confirmed structural gaps from unexecuted source cases.
 
-Remove boundLhsMatches raw-form/lexical-owner shortcuts that discard semantic receiver/ParamId or instance arguments; preserve unique inherited short-form selection and the newtype-underlying full receiver ref in extension recursion. Extension selectors remain distinct from trait selectors. This task owns common formation/applicability and evidence handoff, not each sibling's owner lifecycle or com-4k31 final member dispatch.
+Remove boundLhsMatches raw-form/lexical-owner shortcuts that discard semantic receiver/ParamId or instance arguments; preserve unique inherited-trait short-form selection and complete nominal receiver arguments in extension applicability. Extension selectors remain distinct from trait selectors. This task owns common formation/applicability and evidence handoff, not each sibling's owner lifecycle or com-4k31 final member dispatch.
 
 ## Required Scenarios
 
 - Standalone/projected type and value view; no/unrelated/wrong positional premise, direct/inherited premise, qualified and ambiguous/unique short forms.
-- Same-spelled foreign binders, full Array/newtype receiver, inherited extension recursion, mismatched/missing extension and no-view controls.
+- Same-spelled foreign binders, full Array and ordinary nominal receiver instances, mismatched/missing extension and no-view controls.
 - Inventory every actual caller and preserve its exact selected-evidence handoff; exercise at least one real production consumer for each changed shared adapter. No alternate unchecked source-success or ambient lookup repair may remain.
 - Missing owner/member/arity stays distinct; supported bad source is Source failure, raw malformed input remains typed non-Source; bounded Limit and recovery remain intact.
 
