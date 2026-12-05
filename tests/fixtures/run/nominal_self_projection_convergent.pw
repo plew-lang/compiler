@@ -1,0 +1,10 @@
+use @Std/Io only { print }
+trait Parent[A] { type Item }
+trait Child[K]: Parent[Self] + Parent[K] {}
+struct Wrap[T] { val value: T }
+impl[T] Wrap[T] as Parent[Wrap[T]] { type Item = T }
+impl[T] Wrap[T] as Child[Wrap[T]] {}
+impl[T] Wrap[T] {
+    fn get() -> Self#Child[Wrap[T]].Item { return self.value }
+}
+fn main() { print(<Wrap[I64] value=42I64 />.get()) }
