@@ -1,6 +1,6 @@
 ---
 id: com-nutc
-status: in_progress
+status: closed
 deps: [com-ml4t]
 links: []
 created: 2026-12-05T06:17:54Z
@@ -24,4 +24,4 @@ Remove obsolete metadata and fallback paths rather than leaving dormant cases. R
 - Keep authored cast and From selection, trait view retag, primitive conversions, and existential witness adapters. Remove the former retention fields, Mid place tag, representation edge and their LLVM consumers.
 - Preserve ordinary field shape, closure/drop, ARC ownership, recursive enum/struct representation, and FFI scalar lowering. Assert cleanup and actual invocation in the focused native/ORC cases.
 - Retire only [mapped cases](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/newtype-fixture-inventory.json) and their companions. Preserve source rejection of the removed declarations. Reconcile the former types, AST bridges, Mid and LLVM symbols structurally.
-- Source check with the pinned parser-removal candidate passed. A fresh development build and focused linked execution are required before independent completion.
+- The exact `0048900d6` build preserved its inputs. Linked AOT passed 24 cases and reproduced the two baseline failures with the same reasons. All six rejection cases and 17 exact-output ORC cases passed. Independent review also ran four ORC controls, one source rejection, and two structural gates. See the [verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/newtype-consumer-removal.json). Full-suite reconciliation and formal self-host are owned by [com-385s](com-385s.md).
