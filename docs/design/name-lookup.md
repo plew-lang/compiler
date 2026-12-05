@@ -22,7 +22,7 @@ Aliases and re-publication preserve the original declaration identity. An import
 ### Shared Module Binding Admission
 
 Module scope construction admits one binding per name across nominal types
-(struct, enum and newtype), traits, named extensions, free functions, globals
+(including structs and enums), traits, named extensions, free functions, globals
 and imported namespace/selected/alias bindings. The sole multi-declaration
 binding is a valid free-function overload set. Registration and use/public-surface
 construction share this conflict authority; separate per-kind name indices

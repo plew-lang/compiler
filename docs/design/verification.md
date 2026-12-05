@@ -76,9 +76,6 @@ The expect family uses explicit expected/actual values and a failure channel
 that lets the runner continue; production assert/panic retains its ordinary
 termination behavior. [Implementation and remaining runner
 protocols](../issues/com-8ec0.md) must not be inferred from fixture-suite success.
-Newtype language regressions should define their own types and explicitly
-exercise Self versus concrete positions; Std numeric API validation is a
-separate assertion rather than an incidental dependency of those regressions.
 
 ## Self-Hosting and Performance
 

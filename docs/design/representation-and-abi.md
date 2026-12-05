@@ -15,7 +15,7 @@ Physical lowering consumes finalized layouts, instantiated types, selected conve
 
 Finalization retains a native-representation identity separately from semantic
 and destruction identity. An outer zero-cost view refers to its base's
-representation; a newtype follows its explicit underlying representation edge.
+representation.
 Nested generic arguments keep their semantic identities. Distinct nominal types
 are never merged merely because field shapes or byte sizes match. Every ready
 contract has a valid edge to a ready representative, terminating at itself;

@@ -210,7 +210,7 @@ Selected field types are substituted under the exact receiver declaration before
    Analytical loop warnings remain separate from source divergence.
 
 These paths share the same publication protocol. None permits a missing source
-fact merely because an internal function, closure, newtype or synthetic body is
+fact merely because an internal function, closure, or synthetic body is
 involved. See [Frontend Handoffs](frontend-handoffs.md) for each record family's
 logical detail; this supplement does not duplicate those rules into a new solver.
 

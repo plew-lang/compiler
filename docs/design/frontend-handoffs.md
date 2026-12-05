@@ -48,9 +48,8 @@ partial state. The driver owns final execution publication, not row presence.
 Semantic expression types contain complete terms, value shape, and contextual
 literal information. Diagnostic spelling is not identity. Source signatures
 retain lexical parameter terms separately from public dispatch signatures:
-newtype inheritance and provided bodies must not overwrite the authored body's
-`Self`. Annotation traversal resolves nested binders, `Self`, associated types,
-and views in the declaration environment.
+provided bodies retain the authored body's lexical `Self`. Annotation traversal
+resolves nested binders, `Self`, associated types, and views in the declaration environment.
 
 A source-expression key includes its lexical body, source domain, and expression
 identity. A type recipe (`Term`, `CallResult`, `Project`, optional payload) is not
@@ -70,8 +69,8 @@ AST, parameter ABI, or another argument's type. Missing resolution is failure,
 not an invitation to infer again. The array/record/closure context rules in
 Body Checking apply before publication; full compatibility still checks all
 nominal arguments, including phantom arguments. Cast context affects only the
-permitted direct unsuffixed literal and immediate newtype boundary, not arbitrary
-expressions, explicit suffixes, Bool, or recursively invented casts.
+permitted direct unsuffixed literal. Arbitrary expressions, explicit suffixes,
+and Bool retain their own typing rules.
 
 Sparse pending-expression obligations close before successful owner publication.
 An exempt conditional index-set capability root is not an exemption for its
@@ -457,23 +456,13 @@ without selecting evidence again. Bodyless extern declarations and explicitly
 registered ABI adapters use their own declared slot protocols.
 
 Physical storage strips only a permitted outer view; nested view meaning survives.
-Newtype adapters are reachable on demand through calls and witnesses, keyed by
-newtype, original function, complete arguments, and evidence. The original body
-keeps its method binders and lexical `Self`; the adapter performs boundary
-conversion, including fallible/nested results and inout writeback. Whole-owner
-newtype boundary equivalence follows same type, immediate underlying type, and
-recursive constructor/label structure, not arbitrary bitcast compatibility.
-LLVM additionally validates both physical layouts. Reinstantiating the original
-body with newtype `Self` is rejected because it changes meaning; Rust’s [newtype wrappers](https://doc.rust-lang.org/book/ch20-02-advanced-traits.html#implementing-external-traits-with-the-newtype-pattern) and
-Swift’s [type aliases](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/declarations/#Type-Alias-Declaration) are comparison points, not equivalent Plew semantics.
 
-Final ownership classification follows nominal declaration identity, including
-unique newtypes, not names. Final destruction descriptors cover reached signature,
-local, aggregate, and primitive types; a scalar no-release result is still ready
+Final ownership classification follows nominal declaration identity. Destruction
+descriptors cover reached signature, local, aggregate, and primitive types; a scalar no-release result is still ready
 information. Recursive release need is a least fixed point over String, Buffer,
 strong references, closures, existentials, and user deinit roots. An unfinished
 recursive descriptor is not no-release. LLVM consumes finalized physical field,
-variant, box, and underlying layouts; unknown layout cannot default to an integer.
+variant, and box layouts; unknown layout cannot default to an integer.
 Named declarations precede recursive layout completion, with boxed enum payloads
 forming the intended recursion boundary.
 
@@ -519,7 +508,6 @@ preserve every current class or helper name.
 | `FinalForResolution` / `ForTypeRecipe` | Retain iterator/next selection, identity-versus-call setup, Optional/Item terms, enum and Some/None identities. One lexical statement recipe is distinct from per-instance final terms. A private row/index query replaces whole-table scans and missing-fact inference from Array/AST/associated names. Typed for bindings desugar to ordinary typed lets with unspellable generated names; moved blocks retain type-use obligations. |
 | Closure signature | Publish its source signature before nested-body checking. Store the final function term and capture list on its own body instance, not an expression-ID-wide ABI cache. Mid verifies capture source types, bindings, and modes; LLVM consumes the grounded list. Closure return/try uses that closure's result contract, including global closures. |
 | Inferred local storage | Consume its saved initializer term or selected call recipe, not a new expression walk after a match scope exits. Binding storage and storage-conversion destination use the same term; explicit annotations remain a different source constraint. |
-| Newtype field representation | Follow resolved declaration identity to the underlying storage term without changing nominal type. Field index/type/count and boxing use the same query. Bound malformed cycles; never choose another same-named newtype. |
 | Access input | Retain evaluated key and reference owner per access occurrence, then map prepared value identity to those locals. Getter/setter cannot reread mutable keys or reference variables. Dereference/field paths retain the same shared cell, ordinary scopes retain owner lifetime, and `accessPlace` remains separate from an ABI temporary. Verifier checks place validity and root liveness. |
 | Inout facet | Free, ordinary method, and extension calls share selected parameter mapping/write-mode admission. Prior-call-result views preserve one evaluation and the original place. A private `placeSource` query supplies provenance without repeated AST traversal; values still use value-view conversion. |
 | Method instance registration | Consume a completed call's receiver, callee, arguments, and result with presence, callee, and arena-range checks. Receiver and result are different fields. Prepared concrete static calls read the matching ready body signature instead of re-grounding; bodyless declarations use the explicit selected environment. Signature readiness is not body success. |

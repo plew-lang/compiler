@@ -208,8 +208,8 @@ Identity conversion preserves ReturnBoundary exprId/targetTerm. ViewBoundary
 only permitted outer views, checks nominal identity and retains views inside type
 arguments, producing IdentityRetag. Borrow/inout/unexpanded Access cannot be turned
 into owned view temporaries. Place views require their own storage contract. The retained executable-type
-checker admits explicit retag only at outer-view boundaries, the immediate
-newtype boundary, and its existing floating cast cases. This is the documented
+checker admits explicit retag only at outer-view boundaries and its existing
+floating cast cases. This is the documented
 checker/operation subset, not permission to erase arbitrary nested nominal or
 view identity or an independent expansion of the language's cast rules.
 

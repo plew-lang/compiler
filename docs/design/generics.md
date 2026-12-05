@@ -57,8 +57,8 @@ Receiver-pattern matching is directional. For an impl pattern `Packed[Array[T]]`
 A provided copy retains two relevant provenances: the conformance placing the body on its concrete receiver determines body `Self` and nested requirements; the source witness identifies the original impl binders to substitute. One conformance index cannot silently stand for both. The lexical source owner remains the authority for source types and visibility, while concrete placement belongs to this instance.
 
 Selecting a provided copy consumes that saved edge and the complete logical
-receiver, including newtype identity and nested type arguments. Equal ABI or a
-common source witness does not make two receiver placements interchangeable.
+receiver, including its nominal identity and nested type arguments. Equal ABI
+or a common source witness does not make two receiver placements interchangeable.
 A shared trait-subject template is identified by its saved receiver declaration
 and the selected placement subject, not by ABI self presence or the lexical
 trait's argument count. Match its canonical lexical Self under the edge's
@@ -97,15 +97,12 @@ The final body receives implementation-bound identities; intermediate requiremen
 bindings are not themselves proof that the body environment is complete.
 
 The method derivation retains the checked alpha-renaming from requirement method
-ParamIds to implementation terms. Its declaration-normalized bound is an
-entailment premise for the original receiver, not a substitute for the public
-signature of every inherited receiver. Interpret the original requirement clause
-with that saved map and the selected trait instance at the call boundary.
+ParamIds to implementation terms. Interpret the public requirement clause
+with that saved map and the selected trait instance at the call boundary. Keep
+the implementation's declaration-normalized entailment premises distinct from
+the public requirements, including when the path goes through a supertrait.
 Signature validation and worklist publication consume the same admitted
-environment. Newtype adapters interpret its retained declaration bindings for
-the original physical body; they do not reselect those conditions from its name.
-Changing logical Self within a validated newtype inheritance boundary preserves
-the conformance declaration/path and concrete spelling in its authored terms.
+environment.
 
 Source-bound admission first requires the unique path described in [conformance evidence](types-and-evidence.md#5-conformance-evidence), even if no member is used. A weaker internal existence obligation cannot stand in for that admission. Presence obligations do not automatically demand unique member dispatch. A saved
 existence proof cannot silently choose a caller path as a shared callee's dispatch
@@ -220,7 +217,7 @@ Instance body construction reads the saved source-body receiver, parameters and 
 
 Final calls retain parameter types, conversions, passing modes, evaluation sources, source-visible result adapters, and the exact callee body identity. Backend lowering reads these instance results instead of reconstructing an environment from a function index and receiver arguments. For extern declarations with no source body, signature preparation has an explicit declaration-based constructor; this is not a fallback for missing ordinary-body facts.
 
-An inherited or forwarding surface can require an adapter around the original body: execute the original body with its original type and apply checked boundary conversions. The adapter has explicit origin, target instance and selected conversion/call evidence. It does not reinterpret the original AST under the wrapper receiver. Its registration also does not imply its target is ready. Physical ABI and adapter realization belong to the representation chapter; this chapter requires preservation of their semantic inputs.
+A selected forwarding witness or an explicit ABI boundary can require an adapter. The adapter applies checked boundary conversions and invokes the selected body under its saved lexical types. It retains its origin, target instance and selected conversion/call evidence. Its registration also does not imply its target is ready. Physical ABI and adapter realization belong to the representation chapter; this chapter requires preservation of their semantic inputs.
 
 A return reads the saved source result and destination contract, then its instance conversion. It does not derive a new source type from an ABI return slot. Provided bodies, closures, globals and ordinary functions all obey the same distinction.
 
@@ -228,9 +225,7 @@ A library's use of Self is intentional: I64 same-kind operations describe their
 applicable parameters, results, associated outputs and trait arguments with
 Self; heterogeneous operands and quantities such as U64 distances retain their
 concrete types. The compiler must not treat a concrete type name as implicit
-Self. [Newtype inheritance](https://github.com/plew-lang/spec/blob/main/spec/02-type-system/10-newtype.md)
-therefore changes only the positions the declaration actually marked. The
-original body remains typed for its original type behind the boundary adapter.
+Self.
 
 ## 7. Discovery, Recursion, and Execution Readiness
 

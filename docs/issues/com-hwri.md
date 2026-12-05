@@ -1,6 +1,6 @@
 ---
 id: com-hwri
-status: open
+status: closed
 deps: [com-fatn]
 links: []
 created: 2026-12-05T06:17:54Z
@@ -17,3 +17,7 @@ Remove the declaration, grammar, terminology, inherited behavior, and the specia
 ## Acceptance Criteria
 
 The current spec and its book navigation contain only supported rules. Active design contracts describe surviving paths and have no dangling link to the deleted chapter. Decision rationale lives in spec; historical evidence remains traceable without requiring live links to the old chapter.
+
+## Verification
+
+Removed the declaration chapter and active contracts, retained the diagnostic specification IDs and existing chapter URLs, and added the bilingual decision. Independent review checked surviving conformance and forwarding contracts and checked 727 documentation links. The rebuilt book contains no removed chapter or search entry.
