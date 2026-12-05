@@ -2,7 +2,7 @@
 id: com-3jtd
 status: in_progress
 deps: [com-v5zn, com-nppi]
-links: [com-6esv]
+links: [com-6esv, com-isam]
 created: 2026-11-09T08:54:16Z
 type: task
 priority: 1

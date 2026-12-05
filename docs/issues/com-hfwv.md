@@ -1,7 +1,7 @@
 ---
 id: com-hfwv
 status: open
-deps: []
+deps: [com-385s]
 links: [com-mmk9]
 created: 2026-10-30T15:50:23Z
 type: task
@@ -10,6 +10,8 @@ assignee: Koji Murata
 tags: [frontend, ownership, verification]
 ---
 # Narrow finalized newtype adapter inputs
+
+The [removal decision](com-isam.md) supersedes this repair. Close this ticket with the evidence from [removal validation](com-385s.md) after that task closes.
 
 Evidence: [input-authority answer](../../../evidence/compiler-api-audit/resolutions/destruction-interface-inputs.json) and [independent review](../../../evidence/compiler-api-audit/review-resolution-destruction-interface-inputs.json), source 9665094dcec8aa63ed20573b1306a0015058f595. Linked audit [com-mmk9](com-mmk9.md). This issue owns product repair; implementing it is not a prerequisite for the source-only input investigation.
 

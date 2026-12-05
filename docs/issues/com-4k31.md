@@ -2,7 +2,7 @@
 id: com-4k31
 status: open
 deps: [com-9hde, com-amjl]
-links: [met-c1pg, com-oir7]
+links: [met-c1pg, com-oir7, com-isam]
 created: 2026-11-06T23:54:58Z
 type: bug
 priority: 1

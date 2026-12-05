@@ -1,7 +1,7 @@
 ---
 id: com-qomc
 status: open
-deps: []
+deps: [com-385s]
 links: []
 created: 2026-11-13T20:47:03Z
 type: bug
@@ -11,6 +11,8 @@ parent: met-ia09
 tags: [frontend, generics, verification]
 ---
 # Restore inherited conditional evidence when boxing newtypes as existentials
+
+The [removal decision](com-isam.md) supersedes this repair. Close this ticket with the evidence from [removal validation](com-385s.md) after that task closes.
 
 
 ## Guarantee and scope

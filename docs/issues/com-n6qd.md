@@ -1,7 +1,7 @@
 ---
 id: com-n6qd
 status: open
-deps: []
+deps: [com-385s]
 links: []
 created: 2026-11-02T21:46:43Z
 type: bug
@@ -10,6 +10,8 @@ assignee: Koji Murata
 tags: [frontend, verification]
 ---
 # Retain full newtype underlying receiver in extension applicability
+
+The [removal decision](com-isam.md) supersedes this repair. Close this ticket with the evidence from [removal validation](com-385s.md) after that task closes.
 
 ## Contract and audit evidence
 

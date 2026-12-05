@@ -2,7 +2,7 @@
 id: com-9ovy
 status: open
 deps: []
-links: [com-mmk9]
+links: [com-mmk9, com-isam]
 created: 2026-10-29T18:26:07Z
 type: task
 priority: 2

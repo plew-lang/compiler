@@ -1,7 +1,7 @@
 ---
 id: com-yo50
 status: in_progress
-deps: []
+deps: [com-isam]
 links: []
 created: 2026-12-02T14:57:47Z
 type: bug
@@ -19,8 +19,9 @@ A method's associated-type predicate can name the nominal receiver as
 `Self`. If that predicate supplies the result of a projection inside another
 exact trait instance, interpret its right-hand term with the lexical
 receiver before checking type dependencies and reusing the evidence.
-Preserve the authored equation and clause identity for signature replay
-and newtype inheritance. The receiver and both trait instances are
+Preserve the authored equation and clause identity for signature replay.
+This task resumes after [newtype removal](com-isam.md) and covers ordinary
+nominal receivers. The receiver and both trait instances are
 already determined in the reproduction; this is not additional inference.
 
 ## Reproduction
@@ -114,24 +115,27 @@ projection matching. A further source probe has `get` return `key.read()`
 as `Self`, making the where equality an input to the body rather than an
 unused bound.
 
-[The newtype specification](../../../spec/spec/02-type-system/10-newtype.md)
-substitutes authored signature Self with the newtype. The
+The then-current newtype specification substituted authored signature Self with
+the newtype. The
 [body handoff contract](../design/frontend-handoffs.md#9-abi-ownership-and-intrinsic-consumers)
 keeps the original body's lexical Self. It does not say how to handle a
 where predicate that is valid only on the public side. Keeping both
 obligations requires an explicit rejection boundary when the body
 obligation cannot be discharged. Allowing the public proof alone requires
 a defined adaptation for evidence used by the body. Selection of either
-policy is pending; simply accepting the mismatched proof is unsupported.
+policy was pending at this experiment. [The removal decision](../../../spec/decisions/remove-newtype.md)
+supersedes both alternatives. The pre-removal observations remain useful evidence
+about the boundary between the inherited control and the ordinary case.
 
 
 ## Completion
 
-- Confirm RED and exact check/AOT/JIT success for the reproduction, the
-  explicit control, and an inherited equivalent. Retain the plain
-  predicate control and reject a truly missing or different equation.
+- Confirm RED and exact check/AOT/JIT success for the ordinary nominal
+  reproduction, the explicit-owner control, and the projection through an
+  inherited trait. Retain the plain predicate control and reject a truly
+  missing or different equation.
 - Trace the published equation and the final associated-type consumer,
   keeping trait-bound Self identity separate from the nominal receiver
-  and preserving authored Self for a newtype signature.
+  and preserving authored Self and its clause identity for signature replay.
 - Keep the scope limited to predicate-derived Self. The direct occurrence
   and evidence replay boundary belongs to the parent issue.

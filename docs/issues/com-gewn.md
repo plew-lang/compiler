@@ -2,7 +2,7 @@
 id: com-gewn
 status: open
 deps: []
-links: [com-mmk9]
+links: [com-mmk9, com-isam]
 created: 2026-10-29T18:35:24Z
 type: task
 priority: 2
