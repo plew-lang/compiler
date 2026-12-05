@@ -105,7 +105,7 @@ def main():
                 errors.append(label + ': unused namespace body inspected')
     # Receiver/proof boundaries share the private producer with public rejection.
     for name in ['Extension', 'StaticExtension', 'TraitView', 'Conditional',
-                 'Incomplete', 'MultiTrait', 'Families', 'Bridge', 'Any', 'NewtypeInherited']:
+                 'Incomplete', 'MultiTrait', 'Families', 'Bridge', 'Any']:
         path = ROOT / 'tests/compiler/frontend/fixtures/MemberDeclaration' / (name + '.pw')
         message = associated if name in ['StaticExtension', 'Incomplete'] else b'a method cannot be used as a value'
         for mode, flags in modes:

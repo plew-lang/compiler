@@ -312,15 +312,6 @@ pub impl Comp {
                     self.recordExport(nameStart: self.arena.globals[gB].nameStart, nameLen: self.arena.globals[gB].nameLen)
                 }
             }
-            TopItemAst.NewType(val name, nameSpan: _, val ty, isPub: _, val span) => {
-                // `pub newtype Name = Underlying` (spec/10,15): lower the distinct type,
-                // then record its name as exported so other modules ca use it.
-                val ntB: U64 = self.arena.newtypeCount()
-                try self.lowerNewtype(name: name, ty: ty, defOffset: span.start)
-                if self.arena.newtypeCount() > ntB {
-                    self.recordExportFrom(nameStart: self.arena.newtypeAt(index: ntB).nameStart, nameLen: self.arena.newtypeAt(index: ntB).nameLen, moduleOffset: self.arena.newtypeAt(index: ntB).defOffset)
-                }
-            }
             _ => { try self.lowerTopItem(item: inner) }
         }
         return <Result.Ok value=() />
@@ -342,7 +333,6 @@ pub impl Comp {
             TopItemAst.Published(val inner) => { try self.lowerPublishedItem(inner: inner) }
             TopItemAst.Directive(val dir) => { try self.lowerDirective(dir: dir) }
             TopItemAst.GlobalVal(val s) => { try self.lowerGlobalVal(s: s) }
-            TopItemAst.NewType(val name, nameSpan: _, val ty, val isPub, val span) => { try self.lowerNewtype(name: name, ty: ty, defOffset: span.start) }
         }
         return <Result.Ok value=() />
     }
@@ -397,11 +387,6 @@ impl Comp {
                 try self.lowerSyntaxGlobalVal(id: <StmtId raw=syntaxTopItemPayload(file: self.syntax, item: item) />)
                 if self.arena.globals.count() > before { self.recordExport(nameStart: self.arena.globals[before].nameStart, nameLen: self.arena.globals[before].nameLen) }
             }
-            SyntaxTopItemKind.NewType => {
-                val before: U64 = self.arena.newtypeCount()
-                try self.lowerSyntaxNewtype(id: <NewtypeId raw=syntaxTopItemPayload(file: self.syntax, item: item) />)
-                if self.arena.newtypeCount() > before { self.recordExportFrom(nameStart: self.arena.newtypeAt(index: before).nameStart, nameLen: self.arena.newtypeAt(index: before).nameLen, moduleOffset: self.arena.newtypeAt(index: before).defOffset) }
-            }
             _ => { try self.lowerSyntaxTopItemForAdmission(item: item, origin: origin) }
         }
         return <Result.Ok value=() />
@@ -428,7 +413,6 @@ impl Comp {
             SyntaxTopItemKind.Published => { try self.lowerSyntaxPublishedItemForAdmission(item: <TopItemId raw=syntaxTopItemPayload(file: self.syntax, item: item) />, origin: origin) }
             SyntaxTopItemKind.Directive => { try self.lowerSyntaxDirective(dir: syntaxDirective(file: self.syntax, id: <DirectiveId raw=syntaxTopItemPayload(file: self.syntax, item: item) />)) }
             SyntaxTopItemKind.GlobalVal => { try self.lowerSyntaxGlobalVal(id: <StmtId raw=syntaxTopItemPayload(file: self.syntax, item: item) />) }
-            SyntaxTopItemKind.NewType => { try self.lowerSyntaxNewtype(id: <NewtypeId raw=syntaxTopItemPayload(file: self.syntax, item: item) />) }
         }
         return <Result.Ok value=() />
     }
@@ -441,35 +425,6 @@ pub impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: offset, msg: "invalid nominal source scope completion", failureDomain: <FailureDomain.Internal />) />
         }
         return result
-    }
-
-    inout fn lowerNewtype(name: String, ty: TypeAst, defOffset: U64) -> Result[(), CompileDiagnostic] {
-        val scope = self.beginAuthoredTypeScope(kind: <SourceTypeScopeKind.Nominal />, anchor: defOffset)
-        val result = self.lowerType(t: ty)
-        val binding = self.internBytes(s: name)
-        return self.finishLoweredNewtype(name: binding, result: result, typeSite: ty.span.start, defOffset: defOffset, scope: scope)
-    }
-
-    inout fn lowerSyntaxNewtype(id: NewtypeId) -> Result[(), CompileDiagnostic] {
-        val item: SyntaxNewtype = syntaxNewtype(file: self.syntax, id: id)
-        val nameLen: U64 = item.name.end - item.name.start
-        val name: Bind = <Bind nameStart=item.name.start nameLen=nameLen fieldStart=item.name.start fieldLen=nameLen />
-        val scope = self.beginAuthoredTypeScope(kind: <SourceTypeScopeKind.Nominal />, anchor: item.span.start)
-        val result = self.lowerSyntaxType(id: item.ty)
-        return self.finishLoweredNewtype(name: name, result: result, typeSite: syntaxType(file: self.syntax, id: item.ty).span.start, defOffset: item.span.start, scope: scope)
-    }
-
-    inout fn finishLoweredNewtype(name: Bind, result: Result[PType, CompileDiagnostic], typeSite: U64, defOffset: U64, scope: U64) -> Result[(), CompileDiagnostic] {
-        if !self.sourceTypeUses.finish(token: scope, succeeded: result.isOk()) {
-            return <Result.Err error=self.diagnosticAt(offset: defOffset, msg: "invalid nominal source scope completion", failureDomain: <FailureDomain.Internal />) />
-        }
-        val under = try result
-        self.appendLoweredNewtype(name: name, under: under, typeSite: typeSite, defOffset: defOffset, scope: scope)
-        return <Result.Ok value=() />
-    }
-
-    inout fn appendLoweredNewtype(name: Bind, under: PType, typeSite: U64, defOffset: U64, scope: U64) {
-        self.arena.registerNewtype(<NewtypeDef sourceTypeScope=scope authoredTypeUse=under.authoredUse authoredTypeSite=typeSite nameStart=name.nameStart nameLen=name.nameLen nameId=intern(c: inout self, start: name.nameStart, len: name.nameLen) underStart=under.start underLen=under.len underRef=under.ref defOffset=defOffset />)
     }
 
     inout fn lowerGlobalVal(s: StmtAst) -> Result[(), CompileDiagnostic] {
