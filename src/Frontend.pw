@@ -513,8 +513,10 @@ enum ProjectionBoundSyntax {
     Syntax(subject: TypeId, traitType: TypeId, parameter: Span)
 }
 struct PreparedProjectionBound {
+    // Source recipes use the written subject and selector arguments.
     val source: ResolvedViewSource
     val subject: U64
+    val authoredSubject: U64
     val constraint: TraitConstraint
     // Present when nominal Self changed a predicate's semantic term. The
     // source occurrence and recipe still describe the written predicate.
@@ -914,6 +916,7 @@ impl ProjectionBoundContext {
 
 struct PreparedProjectionSubject {
     val term: U64
+    val authoredTerm: U64
     val recipe: U64
 }
 impl PreparedProjectionSubject { factory }
@@ -1337,6 +1340,8 @@ struct AssociatedMemberReachability {
 impl AssociatedMemberReachability { factory }
 struct AssociatedMemberQueryWork {
     val context: Array[TraitBound]
+    val nominalSelf: U64 = 0U64
+    mut val nominalTerms: Dictionary[U64, U64] = [:]
     mut val graphs: Array[AssociatedMemberEquationGraph] = []
     mut val equations: Array[AssociatedMemberEquation] = []
     mut val normalized: Dictionary[U64, U64] = [:]
@@ -1377,16 +1382,16 @@ struct AssociatedSelectionReplayBound {
     val expected: TraitBound
 }
 impl AssociatedSelectionReplayBound { factory }
-struct AssociatedSelectionReplayRoot {
-    val expected: TraitBound
-    val proof: StaticConformanceProof
-}
-impl AssociatedSelectionReplayRoot { factory }
 struct AssociatedSelectionReplayNode {
     val bound: AssociatedSelectionReplayBound
     val proof: U64
 }
 impl AssociatedSelectionReplayNode { factory }
+struct AssociatedSelectionReplay {
+    val roots: Array[U64]
+    val declaring: StaticConformanceProof
+}
+impl AssociatedSelectionReplay { factory }
 
 struct SourceProjectionMemberFailure {
     val refusal: ProjectionMemberRefusal

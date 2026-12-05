@@ -140,7 +140,8 @@ impl Comp {
     // its arguments: a known parent equation may itself determine an argument.
     inout fn associatedMemberEquationGraph(context: U64, site: U64, work: inout AssociatedMemberQueryWork) -> Result[U64, CompileDiagnostic] {
         for index in 0U64..<work.graphs.count() { if work.graphs[index].context == context { return <Result.Ok value=index /> } }
-        mut val nodes = [work.context[context]]
+        val root = self.interpretAssociatedMemberQueryBound(bound: work.context[context], nominalSelf: work.nominalSelf)
+        mut val nodes = [root]
         mut val edges: Array[AssociatedMemberEdge] = []
         mut val outgoing: Array[AssociatedMemberEdgeRange] = []
         mut val cursor = 0U64
@@ -254,17 +255,34 @@ impl Comp {
         nodes.append(bound)
         return <Result.Ok value=index />
     }
-    inout fn queryAssociatedMember(subject: U64, roots: Array[TraitBound], equationContext: Array[TraitBound], member: U64, site: U64) -> Result[AssociatedMemberResult, CompileDiagnostic] {
+    inout fn interpretAssociatedMemberQueryBound(bound: TraitBound, nominalSelf: U64) -> TraitBound {
+        if nominalSelf == 0U64 { return bound }
+        return self.substituteRetainedBound(bound: bound, environment: <InstanceEnvironment />, selfRef: nominalSelf, itemRef: 0U64)
+    }
+
+    inout fn interpretAssociatedMemberQueryTerm(ref: U64, work: inout AssociatedMemberQueryWork) -> U64 {
+        if work.nominalSelf == 0U64 || self.arena.typeIsClosed(ref: ref) { return ref }
+        val previous = work.nominalTerms.get(key: ref)
+        if previous.isSome() { return previous.unwrap() }
+        val interpreted = self.groundTermInEnvironment(ref: ref, params: [], values: [], selfRef: work.nominalSelf)
+        work.nominalTerms[ref] = interpreted
+        return interpreted
+    }
+
+    inout fn queryAssociatedMember(subject: U64, roots: Array[TraitBound], equationContext: Array[TraitBound], member: U64, site: U64, nominalSelf: U64 = 0U64) -> Result[AssociatedMemberResult, CompileDiagnostic] {
         if subject >= self.arena.typeTermCount() || member == 0U64 || member > self.interner.entries.count() { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member query has an invalid subject or member") /> }
         mut val context = roots
         for bound in equationContext { context.append(bound) }
         for bound in context { try self.checkAssociatedMemberBound(bound: bound, site: site) }
-        mut val work = <AssociatedMemberQueryWork context=context />
-        val receiver = try self.normalizeAssociatedMemberTerm(ref: subject, site: site, depth: 0U64, active: [], work: inout work)
+        // Search using the declaration's type for Self. Preserve the written
+        // roots and equations in the receipt for source and premise checks.
+        mut val work = <AssociatedMemberQueryWork context=context nominalSelf=nominalSelf />
+        val interpretedSubject = self.interpretAssociatedMemberQueryTerm(ref: subject, work: inout work)
+        val receiver = try self.normalizeAssociatedMemberTerm(ref: interpretedSubject, site: site, depth: 0U64, active: [], work: inout work)
         mut val rootNodes: Array[AssociatedMemberRoot] = []
         mut val nodes: Array[TraitBound] = []
         for rootIndex in 0U64..<roots.count() {
-            val root = roots[rootIndex]
+            val root = self.interpretAssociatedMemberQueryBound(bound: roots[rootIndex], nominalSelf: nominalSelf)
             val normalized = try self.normalizeAssociatedMemberBound(bound: root, site: site, work: inout work)
             if !self.typeRefEq(a: receiver, b: normalized.subject, sourceTerms: true) { continue }
             rootNodes.append(<AssociatedMemberRoot root=rootIndex node=(try self.associatedMemberNode(bound: normalized, nodes: inout nodes, site: site)) />)
@@ -339,7 +357,7 @@ impl Comp {
             give saved
         } else {
             val equations = try self.prepareAssociatedSelectionEquations(root: root, site: site)
-            val query = try self.queryAssociatedMember(subject: receiver, roots: [root], equationContext: equations.bounds, member: type.assocNameId, site: site)
+            val query = try self.queryAssociatedMember(subject: receiver, roots: [root], equationContext: equations.bounds, member: type.assocNameId, site: site, nominalSelf: self.projectionNominalSelf())
             give <PreparedAssociatedMemberSelection site=site receiver=receiver member=type.assocNameId session=self.sourceFactSession() scope=self.sourceTypeUses.currentScope() representationRoot=0U64 equationClauses=equations.clauses result=query />
         }
         mut val arguments: Array[U64] = []

@@ -85,11 +85,7 @@ impl Comp {
             _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "source bound must be prepared before parameter defaults and bodies", failureDomain: <FailureDomain.Internal />) /> }
         }
         self.projectionBoundClauses[id - 1U64] = <ProjectionBoundClause scope=clause.scope parameters=clause.parameters syntax=clause.syntax syntheticSubject=clause.syntheticSubject subject=clause.subject head=clause.head state=<ProjectionBoundState.Lowering /> />
-        val nominalSelf = match self.activeProjectionBounds {
-            Optional.Some(v: val context) => context.nominalSelf,
-            Optional.None => 0U64,
-        }
-        val result = self.lowerProjectionBoundClause(id: id, clause: clause, nominalSelf: nominalSelf)
+        val result = self.lowerProjectionBoundClause(id: id, clause: clause, nominalSelf: self.projectionNominalSelf())
         val state = match result {
             Result.Ok(value: val bound) => <ProjectionBoundState.Ready bound=bound />,
             Result.Err(error: val diagnostic) => <ProjectionBoundState.Failed diagnostic=diagnostic />,
@@ -140,7 +136,8 @@ impl Comp {
             ProjectionBoundSyntax.Syntax(subject: val subject, traitType: _, parameter: _) => (try self.lowerSyntaxType(id: subject))
         }
         val recipe = if clause.syntheticSubject { give 0U64 } else { give try self.authoredChildRecipe(type: lowered) }
-        return <Result.Ok value=<PreparedProjectionSubject term=lowered.ref recipe=recipe /> />
+        val term = self.interpretNominalRecipeTerm(ref: lowered.ref, recipe: recipe, receiver: self.projectionNominalSelf())
+        return <Result.Ok value=<PreparedProjectionSubject term=term authoredTerm=lowered.ref recipe=recipe /> />
     }
     inout fn lowerProjectionBoundClause(id: U64, clause: ProjectionBoundClause, nominalSelf: U64) -> Result[PreparedProjectionBound, CompileDiagnostic] {
         val loweredSubject = try self.preparedProjectionSubject(id: id)
@@ -162,13 +159,19 @@ impl Comp {
         val lowered = authored.lowered
         val written = lowered.constraint
         val interpreted = self.interpretNominalPredicates(predicates: written.assocPredicates, recipes: lowered.predicateRecipes, receiver: nominalSelf)
-        val constraint = match interpreted {
-            Optional.Some(v: val predicates) => <TraitConstraint key=written.key positionalArgsOpen=written.positionalArgsOpen assocPredicates=predicates />,
-            Optional.None => written,
+        mut val arguments = written.key.positionalArgs
+        if nominalSelf != 0U64 {
+            for index in 0U64..<arguments.count() {
+                val argument = arguments[index]
+                val term = self.interpretNominalRecipeTerm(ref: argument, recipe: lowered.arguments[index], receiver: nominalSelf)
+                if term != argument { arguments[index] = term }
+            }
         }
         val authoredPredicates = if interpreted.isSome() { give <Optional.Some v=written.assocPredicates /> } else { give <Optional.None /> }
         return <Result.Ok value=<PreparedProjectionBound source=authored.head.withArguments(arguments: written.key.positionalArgs)
-            subject=loweredSubject.term constraint=constraint authoredPredicates=authoredPredicates arguments=lowered.arguments
+            subject=loweredSubject.term authoredSubject=loweredSubject.authoredTerm
+            constraint=<TraitConstraint key=<TraitInstanceKey owner=written.key.owner positionalArgs=arguments /> positionalArgsOpen=written.positionalArgsOpen assocPredicates=interpreted.unwrapOr(fallback: written.assocPredicates) />
+            authoredPredicates=authoredPredicates arguments=lowered.arguments
             subjectRecipe=loweredSubject.recipe predicateRecipes=lowered.predicateRecipes parameter=authored.parameter /> />
     }
 
@@ -180,8 +183,7 @@ impl Comp {
         mut val changed = false
         for index in 0U64..<predicates.count() {
             val predicate = predicates[index]
-            if !self.predicateRecipeUsesNominalSelf(recipe: recipes[index], receiver: receiver) { continue }
-            val interpreted = self.groundTermInEnvironment(ref: predicate.value, params: [], values: [], selfRef: receiver)
+            val interpreted = self.interpretNominalRecipeTerm(ref: predicate.value, recipe: recipes[index], receiver: receiver)
             if interpreted != predicate.value {
                 resolved[index] = <TraitAssocPredicate member=predicate.member value=interpreted span=predicate.span />
                 changed = true
@@ -193,12 +195,18 @@ impl Comp {
 
     // A recipe already enumerates the actual children, including view
     // arguments. Untouched predicates must retain their existing term IDs.
-    fn predicateRecipeUsesNominalSelf(recipe: U64, receiver: U64) -> Bool {
+    inout fn interpretNominalRecipeTerm(ref: U64, recipe: U64, receiver: U64) -> U64 {
+        if receiver == 0U64 || self.arena.typeIsClosed(ref: ref) { return ref }
+        if recipe != 0U64 && !self.recipeUsesNominalSelf(recipe: recipe, receiver: receiver) { return ref }
+        return self.groundTermInEnvironment(ref: ref, params: [], values: [], selfRef: receiver)
+    }
+
+    fn recipeUsesNominalSelf(recipe: U64, receiver: U64) -> Bool {
         val source = self.sourceTypeUses.recipeAt(id: recipe).unwrap()
         if self.arena.typeIsClosed(ref: source.term) { return false }
         if self.typeTermHeadReplacement(ref: source.term, params: [], values: [], selfRef: receiver, itemRef: 0U64).isSome() { return true }
         for child in source.children {
-            if self.predicateRecipeUsesNominalSelf(recipe: child, receiver: receiver) { return true }
+            if self.recipeUsesNominalSelf(recipe: child, receiver: receiver) { return true }
         }
         return false
     }
@@ -281,17 +289,18 @@ impl Comp {
                 val subject = try self.preparedProjectionSubject(id: id)
                 val receiverContext = try self.prepareAssociatedSelectionTermEquations(terms: [subject.term, receiver], site: site)
                 try self.appendAssociatedSelectionContext(context: receiverContext, bounds: inout equations, clauses: inout clauses)
-                mut val normalization = <AssociatedMemberQueryWork context=equations />
+                mut val normalization = <AssociatedMemberQueryWork context=equations nominalSelf=context.nominalSelf />
                 if !(try self.associatedSelectionReceiversEqual(subject: subject.term, receiver: receiver, site: site, work: inout normalization)) { continue }
                 val bound = try self.preparedProjectionBound(id: id, requestSite: <Optional.Some v=site />)
-                roots.append(<TraitBound subject=bound.subject constraint=bound.constraint offset=site />)
+                val root = <TraitConstraint key=bound.source.traitInstance positionalArgsOpen=bound.constraint.positionalArgsOpen assocPredicates=bound.authoredPredicates.unwrapOr(fallback: bound.constraint.assocPredicates) />
+                roots.append(<TraitBound subject=bound.authoredSubject constraint=root offset=site />)
                 sources.append(<LoweredTypeViewRecipe source=bound.source arguments=bound.arguments />)
             }
         }
         for root in roots {
             try self.appendAssociatedSelectionContext(context: (try self.prepareAssociatedSelectionEquations(root: root, site: site)), bounds: inout equations, clauses: inout clauses)
         }
-        val result = try self.queryAssociatedMember(subject: receiver, roots: roots, equationContext: equations, member: member, site: site)
+        val result = try self.queryAssociatedMember(subject: receiver, roots: roots, equationContext: equations, member: member, site: site, nominalSelf: self.projectionNominalSelf())
         match result.outcome {
             AssociatedMemberOutcome.Unique(candidate: _) => {
                 val root = try result.representationRoot()
@@ -311,10 +320,17 @@ impl Comp {
 // terms and reached headers. Binder substitution cannot invent a projection
 // owner absent from either an argument or one of these declared edge terms.
 impl Comp {
+    fn projectionNominalSelf() -> U64 {
+        return match self.activeProjectionBounds {
+            Optional.Some(v: val context) => context.nominalSelf,
+            Optional.None => 0U64,
+        }
+    }
+
     inout fn appendAssociatedSelectionDependencies(root: TraitBound, dependencies: inout Array[AssociatedSelectionDependency], site: U64) -> Result[(), CompileDiagnostic] {
         // Reuse the explicit-substitution graph, so Self and trait parameters
         // in inherited edges name this query's receiver and actual arguments.
-        mut val work = <AssociatedMemberQueryWork context=[root] />
+        mut val work = <AssociatedMemberQueryWork context=[root] nominalSelf=self.projectionNominalSelf() />
         val index = try self.associatedMemberEquationGraph(context: 0U64, site: site, work: inout work)
         mut val pending: Array[U64] = []
         for bound in work.graphs[index].nodes {
@@ -348,8 +364,10 @@ impl Comp {
     }
     inout fn associatedSelectionReceiversEqual(subject: U64, receiver: U64, site: U64, work: inout AssociatedMemberQueryWork) -> Result[Bool, CompileDiagnostic] {
         if self.typeRefEq(a: subject, b: receiver, sourceTerms: true) { return <Result.Ok value=true /> }
-        val normalizedSubject = try self.normalizeAssociatedMemberTerm(ref: subject, site: site, depth: 0U64, active: [], work: inout work)
-        val normalizedReceiver = try self.normalizeAssociatedMemberTerm(ref: receiver, site: site, depth: 0U64, active: [], work: inout work)
+        val interpretedSubject = self.interpretAssociatedMemberQueryTerm(ref: subject, work: inout work)
+        val interpretedReceiver = self.interpretAssociatedMemberQueryTerm(ref: receiver, work: inout work)
+        val normalizedSubject = try self.normalizeAssociatedMemberTerm(ref: interpretedSubject, site: site, depth: 0U64, active: [], work: inout work)
+        val normalizedReceiver = try self.normalizeAssociatedMemberTerm(ref: interpretedReceiver, site: site, depth: 0U64, active: [], work: inout work)
         return <Result.Ok value=self.typeRefEq(a: normalizedSubject, b: normalizedReceiver, sourceTerms: true) />
     }
     inout fn prepareAssociatedSelectionEquations(root: TraitBound, site: U64) -> Result[PreparedAssociatedSelectionContext, CompileDiagnostic] {
@@ -371,7 +389,7 @@ impl Comp {
         mut val dependencies = needed
         mut val included: Set[U64] = Set.new()
         mut val expanded: Set[U64] = Set.new()
-        mut val normalization = <AssociatedMemberQueryWork context=roots />
+        mut val normalization = <AssociatedMemberQueryWork context=roots nominalSelf=context.nominalSelf />
         mut val normalizationCount = 0U64
         mut val changed = true
         while changed {
@@ -401,7 +419,7 @@ impl Comp {
                         if normalizationCount != equations.count() {
                             mut val available = roots
                             for equation in equations { available.append(equation) }
-                            normalization = <AssociatedMemberQueryWork context=available />
+                            normalization = <AssociatedMemberQueryWork context=available nominalSelf=context.nominalSelf nominalTerms=normalization.nominalTerms />
                             normalizationCount = equations.count()
                         }
                         if try self.associatedSelectionReceiversEqual(subject: subject, receiver: dependency.receiver, site: site, work: inout normalization) { needed = true break }

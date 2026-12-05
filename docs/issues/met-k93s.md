@@ -61,11 +61,21 @@ The older combined receiver-record/control with and without
 `where Self: Parent` now checks. Internal 24-profile native validation
 passes after adapting only the callers of the changed private API.
 
-Independent review confirmed the proximal cause and requested that
-resumption avoid the raw/grounded row-ID inequality as a substitution
-test, and interpret graph roots and nodes once per replay. These
-structural refinements and formal performance remain pending. An
-inherited convergent-instance control succeeds with the candidate.
-A further reproduction uses Self only in a method's associated-type
-equation and still fails with the unconditional receiver trial.
-[com-yo50](com-yo50.md) owns that additional mandatory boundary.
+The candidate interprets each graph node once per replay using the declaration
+receiver and verifies every incoming proof. The replay owns its root admission
+and checks the authored root and its graph node. This removes the row-ID
+inequality as a proxy for the lexical substitution environment.
+
+Two additional cases within the same contract fail on the fixed 4d5225ca9740
+carrier. A nominal Self and its explicit nominal type converge to the same
+inherited trait instance, but the Self spelling is refused as an unbound
+associated type. A conditional nominal conformance supplied by `where Self: P`
+is refused as missing in a method signature. The candidate interprets the
+lexical type before namespace expansion and saves the prepared where premise
+while retaining its authored operands independently. The separate
+[com-yo50](com-yo50.md) predicate case remains a compatibility control.
+
+Validation must cover both REDs, explicit and distinct-instance controls,
+the existing missing-conformance rejection, and private replay with a
+changed authored root, missing evidence and a broken incoming edge.
+Confirm Check, AOT and ORC, then formal self-host and independent closure.

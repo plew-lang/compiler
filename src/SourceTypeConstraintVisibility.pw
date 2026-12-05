@@ -48,11 +48,11 @@ impl Comp {
         val selected = match operand {
             SourceTypeConstraintOperand.Subject => {
                 if bound.subjectRecipe == 0U64 { return <Optional.None /> }
-                give (recipe: bound.subjectRecipe, term: bound.subject, member: 0U64)
+                give (recipe: bound.subjectRecipe, term: bound.authoredSubject, member: 0U64)
             }
             SourceTypeConstraintOperand.Argument(index: val index) => {
                 if index >= bound.arguments.count() || index >= bound.constraint.key.positionalArgs.count() { return <Optional.None /> }
-                give (recipe: bound.arguments[index], term: bound.constraint.key.positionalArgs[index], member: 0U64)
+                give (recipe: bound.arguments[index], term: bound.source.traitInstance.positionalArgs[index], member: 0U64)
             }
             SourceTypeConstraintOperand.Predicate(index: val index) => {
                 if index >= bound.predicateRecipes.count() || index >= bound.constraint.assocPredicates.count() { return <Optional.None /> }

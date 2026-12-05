@@ -30,7 +30,7 @@ fn main() {
     val oldScope = compiler.sourceTypeUses.currentScope()
     val oldContext = compiler.activeProjectionBounds
     compiler.sourceTypeUses.selectionProbeScope(scope: clause.scope)
-    compiler.activeProjectionBounds = <Optional.Some v=<ProjectionBoundContext own=<SourceBoundRange first=slot+1U64 count=1U64 /> inherited=<SourceBoundRange /> /> />
+    compiler.activeProjectionBounds = <Optional.Some v=<ProjectionBoundContext own=<SourceBoundRange first=slot+1U64 count=1U64 /> inherited=<SourceBoundRange /> nominalSelf=0U64 /> />
     for lowering in [false, true] {
         val failed = <CompileDiagnostic failureDomain=<FailureDomain.Input /> location=<DiagnosticLocation.Unpositioned /> message="failed equation prerequisite" />
         val state = if lowering { give <ProjectionBoundState.Lowering /> } else { give <ProjectionBoundState.Failed diagnostic=failed /> }
@@ -63,7 +63,7 @@ fn main() {
     }
     if unrelatedSlot == compiler.projectionBoundClauses.count() { panic("unrelated equation clause setup missing") }
     val unrelated = compiler.projectionBoundClauses[unrelatedSlot]
-    compiler.activeProjectionBounds = <Optional.Some v=<ProjectionBoundContext own=<SourceBoundRange first=first+1U64 count=last-first+1U64 /> inherited=<SourceBoundRange /> /> />
+    compiler.activeProjectionBounds = <Optional.Some v=<ProjectionBoundContext own=<SourceBoundRange first=first+1U64 count=last-first+1U64 /> inherited=<SourceBoundRange /> nominalSelf=0U64 /> />
     for lowering in [false, true] {
         val state = if lowering { give <ProjectionBoundState.Lowering /> } else { give <ProjectionBoundState.Failed diagnostic=<CompileDiagnostic failureDomain=<FailureDomain.Input /> location=<DiagnosticLocation.Unpositioned /> message="unrelated prerequisite failed" /> /> }
         compiler.projectionBoundClauses[unrelatedSlot] = <ProjectionBoundClause scope=unrelated.scope parameters=unrelated.parameters syntax=unrelated.syntax syntheticSubject=unrelated.syntheticSubject subject=unrelated.subject head=unrelated.head state=state />
