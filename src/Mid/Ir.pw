@@ -414,9 +414,6 @@ pub impl MidCanonicalBody { factory }
 // Field/index paths are already needed for assignments and future borrow/access
 // analysis; partial unique moves stay rejected by the frontend.
 pub enum MidProjection {
-    // A transparent, whole-place boundary inside a synthesized adapter. The
-    // source term and target are checked during instantiation. This neither
-    // projects a subobject nor acquires a new owner or mutable capability.
     // Cross from a strong reference value to its pointee storage. This is
     // an aliasing boundary, not a field of the reference variable.
     Deref(typeTerm: U64)

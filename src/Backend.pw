@@ -655,8 +655,6 @@ extern(c) {
     fn LLVMCountStructElementTypes(structTy~: LLVMTypeRef) -> U32
     fn LLVMIsOpaqueStruct(structTy~: LLVMTypeRef) -> I32
     fn LLVMIsPackedStruct(structTy~: LLVMTypeRef) -> I32
-    fn LLVMGetElementType(ty~: LLVMTypeRef) -> LLVMTypeRef
-    fn LLVMGetArrayLength2(ty~: LLVMTypeRef) -> U64
     fn LLVMArrayType2(elemTy~: LLVMTypeRef, count~: U64) -> LLVMTypeRef
     fn LLVMBuildStructGEP2(b~: LLVMBuilderRef, ty~: LLVMTypeRef, ptr~: LLVMValueRef, idx~: U64, name~: CPtr[U8]) -> LLVMValueRef
     // count is the C API's `unsigned`; declared U64 here because Plew has no

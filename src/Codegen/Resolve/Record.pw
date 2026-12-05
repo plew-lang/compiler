@@ -3193,11 +3193,9 @@ impl Comp {
                 // Other index forms lower through a final method callable and
                 // intentionally remain outside this direct type-term rule.
                 mut val baseTerm: U64 = self.parametricExprTerm(exprId: base)
-                // A selected inherited method can expose its exact result to
-                // the frontend type query before its CallTemplate result has
-                // been recorded as a direct TypeTerm. Normalize that query at
-                // this producer boundary: `u.bytes()[0]` is structurally the
-                // U8 child of Array[U8], never a Mono inference problem.
+                // A call's result type can be available before its TypeTerm
+                // is recorded. Resolve it here so indexing can select the
+                // element term before monomorphization.
                 if baseTerm == 0U64 {
                     baseTerm = self.typedIrRefOfInfo(ti: (try self.exprTypeWithChainHole(id: base, chainHoleRef: chainHoleRef)))
                 }

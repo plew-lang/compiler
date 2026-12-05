@@ -34,7 +34,7 @@ pub impl Comp {
     // (resolved by hasCompareWitness); anything else — a struct/enum/array with no witness
     // — has no comparison and must be a clean compile error rather than broken codegen.
     // (Reached only after the witness path has been ruled out.)
-    inout fn compareNeedsTrait(op: I64, lhs: U64, rhs: U64) -> Result[Bool, CompileDiagnostic] {
+    inout fn compareNeedsTrait(op: I64, lhs: U64) -> Result[Bool, CompileDiagnostic] {
         if op < 50 {
             return <Result.Ok value=false />
         }

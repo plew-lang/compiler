@@ -902,11 +902,7 @@ pub impl Comp {
                 }
             }
         }
-        // An inherited callable belongs to the underlying declaration. This
-        // does not equate distinct nominal types that happen to share storage.
-        if self.fieldStorageTypeRef(receiverRef: expected) != expected { return false }
-        val storage = self.fieldStorageTypeRef(receiverRef: actual)
-        return storage != actual && self.typeRefEq(a: expected, b: self.typeRefWithoutOuterViews(ref: storage))
+        return false
     }
 
     // Associated calls have a namespace even without an ABI self operand.
