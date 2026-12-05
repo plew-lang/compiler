@@ -1,6 +1,6 @@
 ---
 id: com-hfwv
-status: open
+status: closed
 deps: [com-385s]
 links: [com-mmk9]
 created: 2026-10-30T15:50:23Z
@@ -35,3 +35,10 @@ Other prior mainC/J/O/optional/API scopes; no language/destruction/interface/pro
 [Scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-mid-and-lowering.json) retains all main/mixed roles and normative grounds. Newtype adapter finalization binds source-selected conversions and signatures to final evidence. Preserve exact conditional layout/proof/cache effects and all current callers while preventing broad source/executable authority.
 
 Original audit-time independence does not waive this implementation admission. Preserve the original finite guarantee, actual callers/delegates, controls and excluded optional/new-feature scopes. Assignment is not product repair/GREEN.
+
+## Disposition
+
+[com-385s](com-385s.md) verifies removal of `finalizeNewtypeAdapter`, its sole
+caller and the adapter identity through Mid and LLVM. The narrowing obligation
+ended with that API. Ordinary witness, closure and destruction input
+boundaries remain in [com-gewn](com-gewn.md) and [met-ia09](met-ia09.md).

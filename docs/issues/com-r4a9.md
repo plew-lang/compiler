@@ -1,6 +1,6 @@
 ---
 id: com-r4a9
-status: open
+status: closed
 deps: [com-385s]
 links: [com-mmk9]
 created: 2026-10-30T15:50:23Z
@@ -39,3 +39,10 @@ Other prior mainC/J/O/optional/API scopes; no language/destruction/interface/pro
 [Scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-mid-and-lowering.json) retains all main/mixed roles and normative grounds. Inherited/provided body environments carry original declaration binders and requirement evidence to actual callee use. Limit exact environment/query services while preserving Self/ParamId/provenance and conditional effects.
 
 Original audit-time independence does not waive this implementation admission. Preserve the original finite guarantee, actual callers/delegates, controls and excluded optional/new-feature scopes. Assignment is not product repair/GREEN.
+
+## Disposition
+
+[com-385s](com-385s.md) verifies removal of `inheritedBodyEnvironment` and
+both declaration/executable callers. Ordinary provided-method preparation
+and retained condition evidence remain in [met-ia09](met-ia09.md) and
+[com-v2xk](com-v2xk.md).

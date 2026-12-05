@@ -1,6 +1,6 @@
 ---
 id: com-n6qd
-status: open
+status: closed
 deps: [com-385s]
 links: []
 created: 2026-11-02T21:46:43Z
@@ -39,3 +39,9 @@ Static conditional required applicability gate loses generic receiver precision;
 Exact producer→retention→required consumer, meaningful defect-specific RED/positive/refusal/boundary/noninterference controls, original failure preserved, legitimate prefixes retained, applicable gates and independent review. This proposal is not implemented or verified. Do not infer authorization for an undecided syntax/panic/CLI policy from this assignment. Preserve original error and legitimate published prefixes; make no rollback/recovery promise beyond the actual API contract.
 
 Required admission proposal: {"phase": "3-source", "receivers": ["met-ucze", "met-6e6k", "com-61jt"], "reason": "Required existing source meaning/publication/final consumer closure; install at named area and G1, not merely assignment epic."}. Actual accepted edges are recorded in the audit adoption evidence after cycle review.
+
+## Disposition
+
+[com-385s](com-385s.md) verifies removal of the former underlying-type
+recursion from extension applicability. Ordinary full-receiver formation
+remains in [com-3jtd](com-3jtd.md) and dispatch in [com-4k31](com-4k31.md).

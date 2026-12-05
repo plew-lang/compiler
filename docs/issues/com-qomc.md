@@ -1,6 +1,6 @@
 ---
 id: com-qomc
-status: open
+status: closed
 deps: [com-385s]
 links: []
 created: 2026-11-13T20:47:03Z
@@ -56,3 +56,11 @@ This fixture is a real consumer in the earlier
 - Use the [evidence contract](../design/types-and-evidence.md#5-conformance-evidence)
   and previous [boundary](com-v2xk.md#closure-reconciliation). No
   proof-verifier weakening or ambient receiver lookup is permitted.
+
+## Disposition
+
+[com-385s](com-385s.md) records the former two-level inherited case and its
+retirement. Ordinary conditional existential formation and actual witness
+execution remain covered by [met-ia09](met-ia09.md) and
+[com-9ovy](com-9ovy.md). Original clause and parameter mapping evidence stays
+in [com-v2xk](com-v2xk.md).
