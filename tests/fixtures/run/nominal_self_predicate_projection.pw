@@ -1,0 +1,22 @@
+use @Std/Io only { print }
+
+trait Key { type Member }
+trait Child[Input] { type Item }
+
+struct Wrapper[Value] { val value: Value }
+struct Identity[Target] {}
+
+impl[Target] Identity[Target] as Key { type Member = Target }
+impl[Value] Wrapper[Value] as Child[Wrapper[Value]] { type Item = Value }
+
+// The where-clause output supplies the exact argument of the outer trait instance.
+impl[Value] Wrapper[Value] {
+    fn get[KeyType](key: KeyType) -> Wrapper[Value]#Child[KeyType#Key.Member].Item where KeyType: Key[Member = Self] {
+        return self.value
+    }
+}
+
+fn main() {
+    val wrapper = <Wrapper[I64] value=91I64 />
+    print(wrapper.get(key: <Identity[Wrapper[I64]] />))
+}

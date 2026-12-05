@@ -128,6 +128,17 @@ supersedes both alternatives. The pre-removal observations remain useful evidenc
 about the boundary between the inherited control and the ordinary case.
 
 
+## Fixed post-removal baseline
+
+The fixed-point compiler from [newtype removal](com-385s.md),
+product `0048900d6`, rejects `nominal_self_predicate_projection` and
+`nominal_self_predicate_supertrait` before resolving the enclosing trait
+instance. The diagnostic is `unresolved declaration type has no lexical
+parameter dependency`. The ordinary controls with an explicit nominal
+receiver and with a plain return type pass. The
+`nominal_self_predicate_wrong_instance` comparison fails at the exact-trait
+instance source check as intended.
+
 ## Completion
 
 - Confirm RED and exact check/AOT/JIT success for the ordinary nominal

@@ -1,0 +1,24 @@
+use @Std/Io only { print }
+
+trait Key { type Member }
+trait Parent[Input] { type Item }
+trait Child[Input]: Parent[Input] {}
+
+struct Wrapper[Value] { val value: Value }
+struct Identity[Target] {}
+
+impl[Target] Identity[Target] as Key { type Member = Target }
+impl[Value] Wrapper[Value] as Parent[Wrapper[Value]] { type Item = Value }
+impl[Value] Wrapper[Value] as Child[Wrapper[Value]] {}
+
+// The predicate selects the complete Child instance; the output belongs to its Parent.
+impl[Value] Wrapper[Value] {
+    fn get[KeyType](key: KeyType) -> Wrapper[Value]#Child[KeyType#Key.Member].Item where KeyType: Key[Member = Self] {
+        return self.value
+    }
+}
+
+fn main() {
+    val wrapper = <Wrapper[I64] value=91I64 />
+    print(wrapper.get(key: <Identity[Wrapper[I64]] />))
+}
