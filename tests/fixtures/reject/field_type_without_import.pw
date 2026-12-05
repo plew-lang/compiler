@@ -1,0 +1,7 @@
+// A field type must be in scope. Tok is loaded with @Plew/Syntax but only kindCode is imported.
+use @Plew/Syntax only { kindCode }
+
+struct WrappedTok { val value: Tok }
+
+fn main() {
+}

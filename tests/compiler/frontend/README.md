@@ -645,7 +645,7 @@ compare stdout byte-for-byte; stderr must be empty.
 `ProvidedCandidateProofAdmission.pw` checks that copied provided methods with a
 missing conformance proof cannot enter as matching candidates, while the valid
 trait-subject path remains selected for distinct nominal receivers and the
-existing generic/newtype fixture prepares successfully.
+existing generic fixture prepares successfully.
 
 `AssociatedReceiverPendingArguments.pw` compares an omitted generic receiver,
 its explicit concrete instance and the declaration receiver equation. Omitted

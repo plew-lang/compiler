@@ -1,11 +1,13 @@
-use @Plew/Syntax only { Lexer, P, lex, parseProgramAst }
+use @Plew/Syntax only { Lexer, P, SyntaxFile, lex, parseProgramAst, syntaxFileTopLevelCount }
 use @Std/Io only { print }
 
 fn main() {
-    val source = "newtype Bytes = Array[U8]\n"
+    val source = "struct Bytes {{ val data: Array[U8] }}\n"
     mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
     lex(lx: inout lexer)
     mut val parser = <P bytes=source.bytes() toks=lexer.toks pos=0U64 base=0U64 />
     val items = parseProgramAst(p: inout parser)
-    print(items.count())
+    mut val file = <SyntaxFile />
+    file.freezeTopItem(ast: items[0U64])
+    print(syntaxFileTopLevelCount(file: file))
 }

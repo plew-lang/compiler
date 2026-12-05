@@ -2,14 +2,15 @@ use @Plew/Syntax only { Lexer, P, TopItemAst, lex, parseProgramAst }
 use @Std/Io only { print }
 
 fn main() {
-    val source = "newtype Bytes = Array[U8]\n"
+    val source = "struct Bytes {{ val data: Array[U8] }}\n"
     mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
     lex(lx: inout lexer)
     mut val parser = <P bytes=source.bytes() toks=lexer.toks pos=0U64 base=0U64 />
     val items = parseProgramAst(p: inout parser)
     val item = items[0U64]
     match item {
-        TopItemAst.NewType(name: _, nameSpan: val nameSpan, ty: _, isPub: _, span: _) => {
+        TopItemAst.Decl(d: val decl) => {
+            val nameSpan = decl.nameSpan
             print(nameSpan.end - nameSpan.start)
         }
         _ => { print(0U64) }

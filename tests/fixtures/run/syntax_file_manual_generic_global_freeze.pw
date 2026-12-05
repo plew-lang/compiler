@@ -1,0 +1,13 @@
+use @Plew/Syntax only { ExprAst, Span, StmtAst, SyntaxFile, TopItemAst, TypeAst, syntaxFileTopLevelCount }
+use @Std/Io only { print }
+
+fn main() {
+    mut val file = <SyntaxFile />
+    val span = <Span start=0U64 end=5U64 />
+    val byte = <TypeAst name="U8" args=[] span=span />
+    val array = <TypeAst name="Array" args=[byte] span=span />
+    val init = <ExprAst.IntLit value=0U64 isBool=false tySuffix="" literalSpan=span tySuffixSpan=span span=span />
+    val binding = <StmtAst.Let mutable=false name="Bytes" nameSpan=span hasTy=true ty=array init=init span=span />
+    file.freezeTopItem(ast: <TopItemAst.GlobalVal s=binding />)
+    print(syntaxFileTopLevelCount(file: file))
+}

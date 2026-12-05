@@ -1,0 +1,5 @@
+struct Hidden {
+    pub val n: I64
+}
+
+pub struct Token { pub val value: Hidden }

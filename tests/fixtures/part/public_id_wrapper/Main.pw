@@ -1,0 +1,9 @@
+use @Std/Io only { print }
+use /Models/User only { UserId, makeUser }
+
+fn main() {
+    val id: UserId = makeUser("alice")
+    print(id.text)
+    print(id.text.bytes().count())
+    print(id.text.isEmpty())
+}

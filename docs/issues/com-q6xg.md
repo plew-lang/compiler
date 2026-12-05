@@ -50,3 +50,7 @@ identity behavior from the spec before assigning that case an oracle.
   [com-3jtd](com-3jtd.md); coordinate with the broader
   [conversion-evidence audit](com-loyb.md).
 - Verify the source-to-Mid boundary and obtain independent completion review.
+
+## Projected target control
+
+On the compiler pinned for newtype removal (`6973b554c`), `I32 as T#Project.Item` executes in native and JIT when `T#Project.Item = I64`. Substituting `Bool` for `I64` in the binding, where-clause, and result allows `--check`, but AOT and ORC fail during Mid preparation (cast rvalue tag 7). Writing `as Bool` directly rejects at the source boundary. Retain these three contrasts when centralizing conversion selection for the existing unsupported-conversion task. The ordinary projected positive is registered in `projected_selector_view.pw`.

@@ -1,5 +1,5 @@
 use /Frontend only { Comp }
-use /Ir only { Bind, StructDef, EnumDef, TraitDef, NewtypeDef }
+use /Ir only { Bind, StructDef, EnumDef, TraitDef }
 use @Std/Io only { write }
 
 fn main() {
@@ -8,9 +8,6 @@ fn main() {
     val second = c.internTmpName(prefix: "Second", n: 0U64)
     val identity = <Bind nameStart=first.nameStart nameLen=1U64 fieldStart=0U64 fieldLen=0U64 />
     if c.declIdentityHasName(identity: identity, start: first.nameStart, len: first.nameLen) { panic "unregistered identity" }
-    c.arena.registerNewtype(<NewtypeDef nameStart=second.nameStart nameLen=second.nameLen nameId=second.nameId underStart=0U64 underLen=0U64 underRef=0U64 defOffset=first.nameStart />)
-    if !c.declIdentityHasName(identity: identity, start: second.nameStart, len: second.nameLen) { panic "category priority" }
-    if c.declIdentityHasName(identity: identity, start: first.nameStart, len: first.nameLen) { panic "must not fall through on name mismatch" }
     c.decls.registerTrait(<TraitDef nameStart=first.nameStart nameLen=first.nameLen nameId=first.nameId   />)
     if !c.declIdentityHasName(identity: identity, start: first.nameStart, len: first.nameLen) { panic "category priority" }
     if c.declIdentityHasName(identity: identity, start: second.nameStart, len: second.nameLen) { panic "must not fall through on name mismatch" }

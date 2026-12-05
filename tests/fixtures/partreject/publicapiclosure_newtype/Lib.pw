@@ -1,5 +1,0 @@
-struct Hidden {
-    pub val n: I64
-}
-
-pub newtype Token = Hidden

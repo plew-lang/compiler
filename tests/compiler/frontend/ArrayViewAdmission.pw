@@ -32,8 +32,7 @@ fn main() {
     if !accepts(scenario: "GroupedExtensionIndex") { print("0") return }
     if !accepts(scenario: "ZeroTraitIndex") { print("0") return }
     if !accepts(scenario: "NominalExtension") { print("0") return }
-    if !accepts(scenario: "NewtypeExtension") { print("0") return }
-    if !accepts(scenario: "ArrayNewtypeWrongExtension", expectedError: "extension does not apply to this trait instance or concrete receiver (spec/09)") { print("0") return }
+    if !accepts(scenario: "ArrayWrongReceiverExtension", expectedError: "extension does not apply to this trait instance or concrete receiver (spec/09)") { print("0") return }
     if !accepts(scenario: "WrongExtension", expectedError: "extension does not apply to this trait instance or concrete receiver (spec/09)") { print("0") return }
     if !accepts(scenario: "MissingConformance", expectedError: "cannot view this value through that trait (`value#P`): its type does not conform to the trait — a trait view only narrows an existing conformance, it never confers one (spec/09)") { print("0") return }
     print("1")

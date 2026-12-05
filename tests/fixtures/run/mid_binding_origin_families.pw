@@ -8,7 +8,7 @@ use /Mid/Program only { MidExecutableRequests, MidExecutableProgram }
 
 fn main() {
     mut val compiler = <Comp />
-    analyzeFrontendDeclarations(c: inout compiler, input: <FrontendInput.Text path="origin-families.pw" text="val first: I64 = {{ val local = 1I64 give local }} val second: I64 = {{ mut val local = 2I64 give local }} val globalDefaultOne = withDefault() val globalDefaultTwo = withDefault() trait Reader {{ fn read() -> I64 }} pub impl Reader {{ fn provided() -> I64 {{ val local = self.read() return local }} }} struct Value {{}} newtype Wrapped = Value impl Value as Reader {{ fn read() -> I64 {{ val local = 3I64 return local }} }} fn identity[T](value: T) -> T {{ val local = value return local }} fn withDefault(value: I64 = {{ val local = 4I64 give local }}) -> I64 {{ return value }} fn repeat(flag: Bool) {{ while flag {{ val local = 5I64 }} }} fn main() {{   mut val captured = 1I64   val callback = fn() -> I64 {{ val local = captured return local }}   val fixed = 2I64   val reader = fn() -> I64 {{ val local = fixed return local }}   val one = identity(value: 1I64)   val two = identity(value: true)   val value = <Value />   val provided = value.provided()   val wrapped = value as Wrapped val wrappedResult = wrapped.read() val erased: any Reader = value   val result = erased.read()   val firstDefault = withDefault()   val secondDefault = withDefault()   val fromCell = callback()   val fromValue = reader()   repeat(flag: false) }}" />, sources: <SourceAccess />).unwrap()
+    analyzeFrontendDeclarations(c: inout compiler, input: <FrontendInput.Text path="origin-families.pw" text="val first: I64 = {{ val local = 1I64 give local }} val second: I64 = {{ mut val local = 2I64 give local }} val globalDefaultOne = withDefault() val globalDefaultTwo = withDefault() trait Reader {{ fn read() -> I64 }} pub impl Reader {{ fn provided() -> I64 {{ val local = self.read() return local }} }} struct Value {{}} impl Value as Reader {{ fn read() -> I64 {{ val local = 3I64 return local }} }} fn identity[T](value: T) -> T {{ val local = value return local }} fn withDefault(value: I64 = {{ val local = 4I64 give local }}) -> I64 {{ return value }} fn repeat(flag: Bool) {{ while flag {{ val local = 5I64 }} }} fn main() {{   mut val captured = 1I64   val callback = fn() -> I64 {{ val local = captured return local }}   val fixed = 2I64   val reader = fn() -> I64 {{ val local = fixed return local }}   val one = identity(value: 1I64)   val two = identity(value: true)   val value = <Value />   val provided = value.provided()   val erased: any Reader = value   val result = erased.read()   val firstDefault = withDefault()   val secondDefault = withDefault()   val fromCell = callback()   val fromValue = reader()   repeat(flag: false) }}" />, sources: <SourceAccess />).unwrap()
     finalizeFrontendExecutables(c: inout compiler).unwrap()
     val defaultOwner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "withDefault").nameId)
     val defaultGenerator = compiler.defaultArgumentGenerator(ownerFnIdx: defaultOwner, parameterIndex: 0U64)
@@ -26,14 +26,12 @@ fn main() {
     mut val defaultLocals = 0U64
     mut val witnesses = 0U64
     mut val environmentDrops = 0U64
-    mut val adapters = 0U64
     mut val globalReaders: Dictionary[U64, Bool] = [:]
     mut val index = 1U64
     while index <= compiler.arena.bodyInstanceCount() {
         match program.body(bodyId: index) {
             Optional.None => {}
             Optional.Some(v: val executable) => {
-                val instance = compiler.arena.bodyInstanceAt(index: index - 1U64)
                 val body = compiler.mid.bodies[executable.canonical.body - 1U64]
                 val closure = compiler.arena.bodySignature(bodyId: index).closureSignatureId != 0U64
                 mut val authored = 0U64
@@ -66,10 +64,6 @@ fn main() {
                         loopLocals += authored
                     }
                     if function.isProvided { providedLocals += authored }
-                    if instance.adapterTargetBodyId != 0U64 {
-                        if authored != 0U64 { panic("adapter gained local proof") }
-                        adapters += 1U64
-                    }
                     if body.sourceFunction == defaultGenerator {
                         if authored != 1U64 || function.isProvided { panic("default generator lost independent local") }
                         defaultLocals += authored
@@ -98,7 +92,6 @@ fn main() {
     if cells == 0U64 { panic("capture cell not exercised") }
     if defaultLocals != 1U64 { panic("block default local not exercised") }
     if globalReaders.count() != 2U64 { panic("mixed global readers not exercised") }
-    if adapters == 0U64 { panic("newtype adapter not exercised") }
     if witnesses == 0U64 || environmentDrops == 0U64 { panic("synthetic bodies not exercised") }
     print("binding-origin-families-ok")
 }

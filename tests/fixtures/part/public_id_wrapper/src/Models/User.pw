@@ -1,0 +1,3 @@
+pub struct UserId { pub val text: String }
+
+pub fn makeUser(name~: String) -> UserId { return <UserId text=name /> }

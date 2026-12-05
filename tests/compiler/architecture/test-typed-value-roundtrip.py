@@ -33,7 +33,7 @@ assert 'LlvmBodyCompatibility.Destruction' not in destruction
 print('PASS user deinit and C conversion consume typed Body inputs; no raw compatibility remains')
 
 # Every normal-body publisher must carry the target signature receiver, even
-# generated newtype/witness adapters whose source receiver is a different term.
+# generated witness adapters whose source receiver is a different term.
 publishers=[]
 for path in (root/'src/Codegen/Mono').glob('*.pw'):
  for line in path.read_text().splitlines():

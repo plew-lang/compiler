@@ -1,6 +1,6 @@
 // Append to frozen Frontend; exercise admission and retained owner authority.
 fn main() {
-    for name in ["Associated", "Instance", "Bound", "BoundInstance", "Newtype", "Extension", "StaticExtension", "TraitView", "Conditional", "Incomplete", "Provided", "MultiTrait", "Families", "Bridge", "Any", "NewtypeInherited"] {
+    for name in ["Associated", "Instance", "Bound", "BoundInstance", "Extension", "StaticExtension", "TraitView", "Conditional", "Incomplete", "Provided", "MultiTrait", "Families", "Bridge", "Any"] {
         mut val compiler = <Comp />
         analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/MemberDeclaration/"+name+".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
         val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "broken").nameId)
@@ -17,7 +17,7 @@ fn main() {
         val group = compiler.memberDeclarationAdmissions[admission].group
         val field = match proof.source { NamedDeclarationSource.Member(val authored) => authored _ => { panic("member lost Field receipt") } }
         if !compiler.sourceFailureHasOwner(diagnostic: diagnostic) || diagnostic.isSourceRejection() { panic("member lost private authority") }
-        if group.associated != (name == "Associated" || name == "Bound" || name == "Newtype" || name == "StaticExtension" || name == "Incomplete") { panic("member changed category") }
+        if group.associated != (name == "Associated" || name == "Bound" || name == "StaticExtension" || name == "Incomplete") { panic("member changed category") }
         if name == "Bound" || name == "BoundInstance" || name == "Provided" { if group.abstract.count() == 0U64 { panic(name+": bound lost canonical requirement") } }
         if name == "Incomplete" && group.nominal.count() != 2U64 { panic("incomplete head selected a concrete receiver") }
         if name == "MultiTrait" && group.nominal.count() != 1U64 { panic("trait selector admitted another complete instance") }

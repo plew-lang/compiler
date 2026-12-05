@@ -1,6 +1,6 @@
 ---
 id: com-ml4t
-status: open
+status: in_progress
 deps: [com-hwri, com-ce92]
 links: []
 created: 2026-12-05T06:17:54Z
@@ -17,3 +17,9 @@ Remove parsing, keyword handling, shared Syntax raw/materialized AST and builder
 ## Acceptance Criteria
 
 Old declarations reject in the shared parser and compiler entry points, including `check`, `build`, `run`, and generated/part input where applicable, without reaching internal failure. Surviving syntax/materialization and nearby declaration/identifier controls pass under the updated pin. Any temporarily unreachable compiler-only machinery is removed by the dedicated downstream task.
+
+## Shared parse publication
+
+The former public spelling newly reaches the ordinary invalid-public-declaration syntax branch. Its recovery candidate may hold an absent declaration ID. Emit the original syntax failure without publishing that candidate to the direct root range or materializing it through the value AST entry. Exercise malformed `pub` generally and keep successful roots preceding a failure reachable.
+
+Delete the former inherited-declaration probe in the qualified callable harness together with its obsolete fixture; retain the ordinary associated and instance probes. Mid adapter execution and its harness registration are removed in [com-nutc](com-nutc.md).

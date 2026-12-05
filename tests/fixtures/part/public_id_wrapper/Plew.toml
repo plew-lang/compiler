@@ -1,2 +1,2 @@
 # Package manifest: marks the package root; `/` resolves from src/.
-name = "publicnewtype"
+name = "public-id-wrapper"

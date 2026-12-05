@@ -1,4 +1,4 @@
-use /Ir only { Arena, Decls, DeclarationName, StructDef, EnumDef, TraitDef, NewtypeDef }
+use /Ir only { Arena, Decls, DeclarationName, StructDef, EnumDef, TraitDef }
 use @Std/Io only { write }
 
 fn verify(actual: Optional[DeclarationName], start: U64, len: U64, present: Bool) {
@@ -32,16 +32,6 @@ fn main() {
     verify(actual: arena.enumNameByOffset(offset: 18446744073709551615U64), start: 19U64, len: 3U64, present: true)
     verify(actual: enumCopy.enumNameByOffset(offset: 18446744073709551615U64), start: 19U64, len: 4U64, present: true)
     verify(actual: arena.enumNameByOffset(offset: 123U64), start: 0U64, len: 0U64, present: false)
-    verify(actual: arena.newtypeNameByOffset(offset: 0U64), start: 0U64, len: 0U64, present: false)
-    arena.registerNewtype(<NewtypeDef nameStart=13U64 nameLen=0U64 nameId=1U64 underStart=0U64 underLen=0U64 underRef=0U64 defOffset=0U64 />)
-    arena.registerNewtype(<NewtypeDef nameStart=13U64 nameLen=7U64 nameId=1U64 underStart=0U64 underLen=0U64 underRef=0U64 defOffset=0U64 />)
-    verify(actual: arena.newtypeNameByOffset(offset: 0U64), start: 13U64, len: 0U64, present: true)
-    mut val newtypeCopy = arena
-    arena.registerNewtype(<NewtypeDef nameStart=19U64 nameLen=3U64 nameId=1U64 underStart=0U64 underLen=0U64 underRef=0U64 defOffset=18446744073709551615U64 />)
-    newtypeCopy.registerNewtype(<NewtypeDef nameStart=19U64 nameLen=4U64 nameId=1U64 underStart=0U64 underLen=0U64 underRef=0U64 defOffset=18446744073709551615U64 />)
-    verify(actual: arena.newtypeNameByOffset(offset: 18446744073709551615U64), start: 19U64, len: 3U64, present: true)
-    verify(actual: newtypeCopy.newtypeNameByOffset(offset: 18446744073709551615U64), start: 19U64, len: 4U64, present: true)
-    verify(actual: arena.newtypeNameByOffset(offset: 123U64), start: 0U64, len: 0U64, present: false)
     verify(actual: decls.traitNameByOffset(offset: 0U64), start: 0U64, len: 0U64, present: false)
     decls.registerTrait(<TraitDef nameStart=0U64 nameLen=0U64 nameId=1U64   />)
     decls.registerTrait(<TraitDef nameStart=0U64 nameLen=7U64 nameId=1U64   />)

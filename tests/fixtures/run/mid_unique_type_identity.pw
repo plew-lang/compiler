@@ -1,7 +1,7 @@
 use @Std/Io only { print }
 use @Std/Core only { assert }
 use /Frontend only { Comp }
-use /Ir only { StructDef, EnumDef, NewtypeDef, TypeRef }
+use /Ir only { StructDef, EnumDef, TypeRef }
 
 fn main() {
     mut val compiler = <Comp />
@@ -35,16 +35,6 @@ fn main() {
     assert(compiler.structIndexForType(ref: copyable) == 0U64)
     assert(compiler.structIndexForType(ref: resource) == 1U64)
     assert(compiler.enumIndexForType(ref: enumeration) == 0U64)
-    // Newtype edges retain identity even when every declaration is homonymous.
-    compiler.arena.registerNewtype(<NewtypeDef nameStart=name.nameStart nameLen=name.nameLen nameId=name.nameId underStart=name.nameStart underLen=name.nameLen underRef=resource defOffset=400U64 />)
-    val wrapper = compiler.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen args=[] hasDecl=true declOffset=400U64 />)
-    compiler.arena.registerNewtype(<NewtypeDef nameStart=name.nameStart nameLen=name.nameLen nameId=name.nameId underStart=name.nameStart underLen=name.nameLen underRef=wrapper defOffset=500U64 />)
-    val nested = compiler.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen args=[] hasDecl=true declOffset=500U64 />)
-    assert(compiler.arena.typeTermIsUnique(ref: wrapper))
-    assert(compiler.arena.typeTermIsUnique(ref: nested))
-    compiler.arena.registerNewtype(<NewtypeDef nameStart=name.nameStart nameLen=name.nameLen nameId=name.nameId underStart=name.nameStart underLen=name.nameLen underRef=copyable defOffset=600U64 />)
-    val copyableWrapper = compiler.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen args=[] hasDecl=true declOffset=600U64 />)
-    assert(!compiler.arena.typeTermIsUnique(ref: copyableWrapper))
     assert(!compiler.arena.typeTermIsUnique(ref: 0U64))
     assert(!compiler.arena.typeTermIsUnique(ref: compiler.arena.typeCount()))
     print("ok")

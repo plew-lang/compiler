@@ -54,7 +54,6 @@ def main():
         'associated-global': ('struct Item {}\nimpl Item { assoc fn make() -> I64 { return 1I64 } }\nval broken: fn() -> I64 = Item.make\nfn main() {}', associated),
         'associated-closure': ('struct Item {}\nimpl Item { assoc fn make() -> I64 { return 1I64 } }\nfn main() { val action: fn() = fn() { val broken: fn() -> I64 = Item.make } }', associated),
         'associated-overloads': ('struct Item {}\nimpl Item { assoc fn make() -> I64 { return 1I64 } assoc fn make(value: Bool) -> Bool { return value } }\nfn main() { val broken: fn() -> I64 = Item.make }', associated),
-        'associated-newtype': ('struct Item {}\nimpl Item { assoc fn make() -> I64 { return 1I64 } }\nnewtype Brand = Item\nfn main() { val broken: fn() -> I64 = Brand.make }', associated),
     }
     for name, (body, message) in member_owners.items():
         path = out / (name + '.pw')

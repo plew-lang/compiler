@@ -45,7 +45,6 @@ fn main() {
         val represented = match root.site {
             SourceTypeDeclarationSite.StructField(structure: val structure, field: val field) => compiler.arena.structAt(index: structure).fields[field].ty
             SourceTypeDeclarationSite.EnumField(enumeration: val enumeration, variant: val variant, field: val field) => compiler.arena.enumAt(index: enumeration).variants[variant].fields[field].ty
-            SourceTypeDeclarationSite.Underlying(index: val index) => compiler.arena.newtypeAt(index: index).underRef
             _ => root.term
         }
         if represented != root.term {
@@ -67,6 +66,6 @@ fn main() {
         }
     }
     if parameters == 0U64 || results == 0U64 || errors == 0U64 || targets == 0U64 || predicates == 0U64 { panic("inventory fixture did not exercise required slot families") }
-    if normalized < 3U64 { panic("normalization fixture did not exercise nominal slot families") }
+    if normalized < 2U64 { panic("normalization fixture did not exercise nominal slot families") }
 
 }

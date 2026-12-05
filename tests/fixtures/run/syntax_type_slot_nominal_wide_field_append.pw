@@ -1,5 +1,12 @@
-use @Plew/Syntax only { SyntaxNewtype, TypeId, Span }
+use @Plew/Syntax only { TypeId, Span }
 use @Std/Io only { print }
+
+struct TypeSlot {
+    val name: Span
+    val ty: TypeId
+    val isPub: Bool
+    val span: Span
+}
 
 struct A0 {}
 struct A1 {}
@@ -20,14 +27,14 @@ struct NominalWideStore {
     mut val a5: Array[A5] = []
     mut val a6: Array[A6] = []
     mut val a7: Array[A7] = []
-    mut val nodes: Array[SyntaxNewtype] = []
+    mut val nodes: Array[TypeSlot] = []
     mut val a9: Array[A9] = []
 }
 
 pub impl NominalWideStore {
     factory
     inout fn appendNode() {
-        self.nodes.append(<SyntaxNewtype name=<Span start=1U64 end=2U64 /> ty=<TypeId raw=3U64 /> isPub=false span=<Span start=0U64 end=4U64 /> />)
+        self.nodes.append(<TypeSlot name=<Span start=1U64 end=2U64 /> ty=<TypeId raw=3U64 /> isPub=false span=<Span start=0U64 end=4U64 /> />)
     }
 
     fn firstRaw() -> U64 {

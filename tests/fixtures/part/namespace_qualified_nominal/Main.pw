@@ -1,0 +1,8 @@
+use ./Models
+use @Std/Io only { print }
+struct Item { val original: Models.Item }
+fn main() {
+    val value = <Models.Item value=41I64 />
+    val wrapped = <Item original=value />
+    print(wrapped.original.value)
+}
