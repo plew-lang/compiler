@@ -1,0 +1,15 @@
+use @Std/Io only { print }
+trait M {}
+trait P { type Item }
+struct Token {}
+impl Token as M {}
+struct W[T] { val value: T }
+impl[T] W[T] as P where T: M { type Item = T }
+impl[T] W[T] {
+    fn echo(item: Self#P.Item) -> Self#P.Item where Self: P { return item }
+}
+fn main() {
+    val w = <W[Token] value=<Token /> />
+    val output: Token = w.echo(item: <Token />)
+    print(42I64)
+}
