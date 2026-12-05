@@ -20,7 +20,7 @@ path = sys.argv[1]
 ALLOW = set(sys.argv[2].split(",")) if len(sys.argv) > 2 and sys.argv[2] else None
 lines = open(path).read().split("\n")
 
-_decl_re = re.compile(r'^(pub )?(struct|enum|trait|newtype|extern|val|mut val)\b')
+_decl_re = re.compile(r'^(pub )?(struct|enum|trait|extern|val|mut val)\b')
 _bad = [L for L in lines if _decl_re.match(L)]
 if _bad:
     print(f"REFUSE: {path} has top-level non-fn declarations that would be dropped:", file=sys.stderr)

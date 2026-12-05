@@ -1857,7 +1857,7 @@ pub impl WitnessBind { factory }
 // A direct selected witness. `conformIdx` is one-based (0 means no match), and
 // its bindings map only that witness's impl-binder slots to semantic TypeRefs.
 pub struct WitnessMatch {
-    // Semantic Self of the selected conformance, including newtype inheritance.
+    // Semantic Self of the selected conformance.
     pub val selfRef: U64 = 0U64
     pub val conformIdx: U64 = 0U64
     pub val binds: Array[WitnessBind] = []
@@ -2949,10 +2949,6 @@ pub impl CallConstraintInstance { factory }
 pub struct BodyInstance {
     pub val fnIdx: U64
     pub val environment: InstanceEnvironment
-    // A reachable inherited surface owns an adapter, never a reinterpretation
-    // of the declaration's AST. Zero denotes an ordinary executable body.
-    pub val adapterTargetBodyId: U64 = 0U64
-    pub val adapterCallResolutionId: U64 = 0U64
 }
 
 pub struct EnumDef {
@@ -3277,23 +3273,6 @@ pub struct SemanticGlobalAddress {
 }
 pub impl SemanticGlobalAddress { factory }
 
-// A `newtype Name = Underlying` (spec/10): a distinct type sharing the underlying's
-// representation. `nameId` is the interned newtype name; (underStart, underLen) /
-// underRef name the underlying type (its head span and full TypeRef).
-pub struct NewtypeDef {
-    pub val sourceTypeScope: U64 = 0U64
-    pub val nameStart: U64
-    pub val nameLen: U64
-    pub val nameId: U64
-    pub val underStart: U64
-    pub val underLen: U64
-    pub(get) mut val underRef: U64
-    pub val authoredTypeUse: U64 = 0U64
-    pub val authoredTypeSite: U64 = 0U64
-    // original source offset of the declaration (see StructDef.defOffset): kept for
-    // `moduleOf` (scoped type-visibility), since nameStart is re-interned. 0 if unknown.
-    pub val defOffset: U64 = 0
-}
 
 // Name interner (content-keyed, Phase C): maps each name span (start,len into
 // `Comp.arena.bytes`) to a stable 1-based id, so name equality becomes an integer
@@ -3309,8 +3288,7 @@ pub struct NewtypeDef {
 // span — appends land past existing token offsets). `exprs`/`stmts`/`blocks`/
 // `funcs`/`structs`/`enums` are the AST node arenas (cross-referenced by U64
 // index). `types` is the structured TypeRef arena (indexed by nodes' `ty`/`ref`
-// fields). `globals` are module-level vars in lowering (= init) order. `newtypes`
-// are `newtype Name = Underlying` declarations (spec/10).
+// fields). `globals` are module-level vars in lowering (= init) order.
 pub struct Arena {
     pub mut val bytes: Array[U8] = []
     pub mut val exprs: Array[Expr] = []
@@ -3422,11 +3400,6 @@ pub struct Arena {
     mut val typeDeclarationResolutionFinished: Bool = false
     mut val bareTypeNameRefs: Array[U64] = []
     pub mut val globals: Array[Global] = []
-    mut val newtypes: Array[NewtypeDef] = []
-    mut val newtypesByOffset: Dictionary[U64, U64] = [:]
-    mut val newtypeNameHeads: Dictionary[U64, U64] = [:]
-    mut val newtypeNameTails: Dictionary[U64, U64] = [:]
-    mut val newtypeNameNext: Array[U64] = []
     // Final static call selections belong to the analyzed program, not to
     // MonoWork's transient discovery queues.  LLVM consumes this immutable
     // semantic result after frontend finalization.
@@ -4205,7 +4178,6 @@ pub struct DestructionShape {
     pub val destructorDeclaration: U64 = 0U64
     pub val hasStructStorage: Bool = false
     pub val isOpaquePointer: Bool = false
-    pub val underlying: U64 = 0U64
     pub val fieldTypes: Array[U64] = []
     pub val fieldBoxed: Array[Bool] = []
     pub val variantFieldStarts: Array[U64] = []
@@ -4232,10 +4204,9 @@ pub struct FinalDestruction {
     pub val ownershipClass: ArcClass = <ArcClass.Scalar />
     pub val ready: Bool = false
     pub val deinitCall: FinalDestructorCall = <FinalDestructorCall />
-    // One-based finalized struct layout; zero for scalar, opaque, enum or newtype.
+    // One-based finalized struct layout; zero for scalar, opaque, or enum.
     pub val structLayout: U64 = 0U64
     pub val isOpaquePointer: Bool = false
-    pub val underlying: U64 = 0U64
     pub val fieldTypes: Array[U64] = []
     pub val fieldBoxed: Array[Bool] = []
     pub val fieldNeedsRelease: Array[Bool] = []
@@ -4509,7 +4480,6 @@ pub impl BodyInstance { factory }
 pub impl EnumDef { factory }
 pub impl Func { factory }
 pub impl Global { factory }
-pub impl NewtypeDef { factory }
 
 // Append every byte of `from` onto `into`. A generic byte-buffer primitive used
 // across the whole compiler (path building, LLVM string emission, …), so it lives

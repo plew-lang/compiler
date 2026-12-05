@@ -672,56 +672,22 @@ pub impl Comp {
         return <WitnessMatch conformIdx=conformIdx + 1U64 binds=out />
     }
 
-    inout fn nominalNewtypeIndex(ref: U64) -> U64 {
-        val missing = self.arena.newtypeCount()
-        if ref == 0U64 || ref >= self.arena.typeCount() { return missing }
-        val term = self.arena.typeTermAt(index: ref)
-        if term.paramId != 0U64 || term.assocNameId != 0U64 || term.isAny || term.isRecord { return missing }
-        if term.hasDecl { return self.arena.newtypeIndexByOffset(offset: term.declOffset) }
-        if !self.newtypeAnnotationAdmissionOpen || term.siteOffset == 0U64 { return missing }
-        // Early admission can precede canonical identity publication. Use the
-        // same visible declaration identity at the written site.
-        val identity = self.typeDeclIdentityAt(useMod: self.moduleOf(offset: term.siteOffset), start: term.nameStart, len: term.nameLen)
-        if identity.nameLen == 0U64 { return missing }
-        return self.arena.newtypeIndexByOffset(offset: identity.nameStart)
-    }
-
-    // A selected proof retains semantic Self, while inherited newtype
-    // implementations match their physical underlying subject.
-    inout fn conformancePhysicalSubject(typeRef: U64) -> Result[U64, CompileDiagnostic] {
-        mut val matchRef: U64 = typeRef
-        mut val depth: U64 = 0U64
-        while matchRef != 0U64 && matchRef < self.arena.typeCount() && depth < self.arena.newtypeCount() {
-            val index = self.nominalNewtypeIndex(ref: matchRef)
-            if index >= self.arena.newtypeCount() { break }
-            if self.newtypeAnnotationAdmissionOpen { try self.admitNewtypeAnnotation(index: index) }
-            val underlying = try self.readAdmittedNewtypeUnderlying(declaration: self.arena.newtypeAt(index: index))
-            if underlying == 0U64 || underlying == matchRef { break }
-            matchRef = underlying
-            depth += 1U64
-        }
-        return <Result.Ok value=matchRef />
-    }
-
     // Directional concrete-witness selection. This is the one entry that
     // matches receiver and trait arguments under a shared substitution, and it
     // returns that substitution instead of erasing it to a Bool.
     inout fn conformancePatternWitnessMatch(conformIdx: U64, subjectId: U64, subjectTy: U64, subjectArgs: PatternTypeInput, typeParams: PatternBindInput, declaredTraitArgs: PatternTypeInput, typeRef: U64, traitArgs: PatternTypeInput, traitArgsOpen: Bool = false) -> Result[WitnessMatch, CompileDiagnostic] {
         if !traitArgsOpen && declaredTraitArgs.count() != traitArgs.count() { return <Result.Ok value=<WitnessMatch /> />}
-        // Match the inherited implementation against its physical subject,
-        // but preserve the authored receiver as Self in the returned proof.
-        val matchRef = try self.conformancePhysicalSubject(typeRef: typeRef)
         mut val binds: Array[UnifyBind] = []
         if subjectTy != 0U64 {
-            if !(self.unifyPatterns(a: subjectTy, aSide: 0U64, b: matchRef, bSide: 1U64, aParams: typeParams, bParams: <PatternBindInput.Values values=[] />, binds: inout binds, ignoreTopView: true)) { return <Result.Ok value=<WitnessMatch /> />}
+            if !(self.unifyPatterns(a: subjectTy, aSide: 0U64, b: typeRef, bSide: 1U64, aParams: typeParams, bParams: <PatternBindInput.Values values=[] />, binds: inout binds, ignoreTopView: true)) { return <Result.Ok value=<WitnessMatch /> />}
         } else {
             // A trait subject (`impl Sub as Marker`) has no nominal TypeRef
             // body in the receiver table.  That is not a wildcard subject:
             // preserve the same head-and-arguments match used by a structured
             // receiver, or the blanket declaration would incorrectly apply to
             // every concrete type before trait-subject conferral materializes it.
-            if matchRef >= self.arena.typeCount() { return <Result.Ok value=<WitnessMatch /> />}
-            val actual: TypeRef = self.arena.typeAt(index: matchRef)
+            if typeRef >= self.arena.typeCount() { return <Result.Ok value=<WitnessMatch /> />}
+            val actual: TypeRef = self.arena.typeAt(index: typeRef)
             // `nameId` is an interning cache, not a semantic name. Synthetic
             // TypeRefs (including the receiver used while finalizing a
             // provided call) legitimately carry 0, so matching a legacy
@@ -771,8 +737,7 @@ pub impl Comp {
             val token = self.nominalConformanceReceiverScopes.getOr(key: conformIdx, fallback: 0U64)
             if token != 0U64 && !self.authoredImplementationReceivers.contains(key: token) {
                 val owner = self.sourceTypeUses.scopeAt(token: token).unwrap().implementation.unwrap()
-                val physical = try self.conformancePhysicalSubject(typeRef: typeRef)
-                if !self.typeTermRefSameHead(a: owner.receiver, b: physical) || self.activeNominalReceiverAdmissions.contains(token) {
+                if !self.typeTermRefSameHead(a: owner.receiver, b: typeRef) || self.activeNominalReceiverAdmissions.contains(token) {
                     return <Result.Ok value=<WitnessMatch /> />
                 }
                 try self.admitNominalImplementationReceiver(token: token, owner: owner)
@@ -780,10 +745,9 @@ pub impl Comp {
         }
         val cf: Conform = self.decls.conformAt(index: conformIdx)
         if self.nominalConformanceReceiverScopes.count() != 0U64 && self.nominalConformanceReceiverScopes.contains(key: conformIdx) && self.arena.typeContainsAssociatedProjection(ref: cf.subjectTy) {
-            val matchRef = try self.conformancePhysicalSubject(typeRef: typeRef)
             val params = <PatternBindInput.Conformance range=cf.typeParams />
             mut val binds: Array[UnifyBind] = []
-            if !self.unifyPatterns(a: cf.subjectTy, aSide: 0U64, b: matchRef, bSide: 1U64, aParams: params, bParams: <PatternBindInput.Values values=[] />, binds: inout binds, ignoreTopView: true, deferPatternProjections: true) { return <Result.Ok value=<WitnessMatch /> /> }
+            if !self.unifyPatterns(a: cf.subjectTy, aSide: 0U64, b: typeRef, bSide: 1U64, aParams: params, bParams: <PatternBindInput.Values values=[] />, binds: inout binds, ignoreTopView: true, deferPatternProjections: true) { return <Result.Ok value=<WitnessMatch /> /> }
             val partial = self.witnessMatchFromUnify(conformIdx: conformIdx, typeParams: params, binds: binds)
             if partial.binds.count() != cf.typeParams.count() { return <Result.Ok value=<WitnessMatch /> /> }
             val witness = <WitnessMatch conformIdx=partial.conformIdx binds=partial.binds selfRef=typeRef />

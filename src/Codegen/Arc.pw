@@ -7,8 +7,7 @@
 // the drift that produced the leak/UAF families of review/06/07/12).
 //
 // Contract: the caller passes a GROUNDED ref (groundTypeRef output / an
-// instance-env-substituted field type). The classifier itself resolves only
-// representation-transparent layers (newtype -> underlying, spec/10). An
+// instance-env-substituted field type). An
 // unresolved or unknown name classifies as Scalar (ARC no-op) — deliberately
 // quiet so action sites stay total; a gate that must be loud checks resolution
 // before classifying.
@@ -68,14 +67,6 @@ pub impl Comp {
             }
             if rangeEquals(bytes: self.arena.bytes, start: t.nameStart, len: t.nameLen, kw: "Promise") {
                 return <Result.Ok value=<ArcClass.PromiseCell inst=ref /> />
-            }
-        }
-        // a newtype shares its underlying type's representation AND ownership class
-        // (spec/10) — classify the underlying.
-        val ntu: U64 = self.arena.newtypeUnderlying(ref: ref)
-        if ntu != 0U64 {
-            if ntu != ref {
-                return <Result.Ok value=(try self.arcClassOfRef(ref: ntu)) />
             }
         }
         // a registered struct (any arity: `Point`, `Array[I64]`, any grounded generic

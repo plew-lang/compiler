@@ -1361,7 +1361,7 @@ pub impl Comp {
                 // Validate the resolved construction before publishing layout.
                 // Earlier verification can still see deferred contextual arguments.
                 val constructionType = resultTerm
-                val storage = try self.readFieldStorageType(receiverRef: constructionType, requireEvidence: true)
+                val storage = self.fieldStorageTypeRef(receiverRef: constructionType)
                 if isEnum {
                     if self.enumIndexForType(ref: constructionType) >= self.arena.enumCount() {
                         return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "this type has no enum variant or named factory with this construction") />
@@ -1516,7 +1516,7 @@ pub impl Comp {
     }
 
     inout fn recordStructPattern(matchSource: MatchSource, isConsuming: Bool, scrutineeTerm: U64, layoutReceiver: U64, arms: Array[PatInfo]) -> Result[(), CompileDiagnostic] {
-        val storage: U64 = try self.readFieldStorageType(receiverRef: layoutReceiver, requireEvidence: true)
+        val storage: U64 = self.fieldStorageTypeRef(receiverRef: layoutReceiver)
         if storage == 0U64 || storage >= self.arena.typeCount() { return <Result.Ok value=() /> }
         val declaration: TypeRef = self.arena.typeAt(index: storage)
         val structIndex: U64 = self.structIndexForType(ref: storage)
@@ -1716,7 +1716,7 @@ pub impl Comp {
 
     // Declaration layout selection is separate from the value's lexical type.
     // Keep Self in operand/signature facts so each BodyInstance can substitute
-    // its nominal receiver, including an inherited newtype receiver.
+    // its nominal receiver.
     inout fn lexicalLayoutReceiver(receiverTerm: U64) -> U64 {
         // A bare lexical Self selects the declaration's field layout. Keep
         // the parameter and expression type unchanged: executable bodies use
@@ -1736,7 +1736,7 @@ pub impl Comp {
     // receiver term is its pointee; Mid must not repeat this layout lookup.
     inout fn recordFieldSelection(exprId: U64, receiverTerm: U64, nameStart: U64, nameLen: U64, base: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val layoutReceiver: U64 = self.lexicalLayoutReceiver(receiverTerm: receiverTerm)
-        val storageRef: U64 = try self.readFieldStorageType(receiverRef: layoutReceiver, requireEvidence: true)
+        val storageRef: U64 = self.fieldStorageTypeRef(receiverRef: layoutReceiver)
         val fieldTerm: U64 = (try self.fieldTypeRefOfReceiver(receiverRef: storageRef, fieldStart: nameStart, fieldLen: nameLen))
         if fieldTerm != 0U64 {
             self.recordSemanticExprTerm(exprId: exprId, term: fieldTerm)
@@ -2810,11 +2810,8 @@ impl Comp {
                             methodSelection = (try self.findAssocWithOrigin(recvStart: assocRecv.nameStart, recvLen: assocRecv.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: receiverTerm, methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />))
                         }
                     }
-                    // Some valid inherited surfaces (notably a newtype's
-                    // underlying methods) have no early type-cache callee. Record
-                    // still owns the one frontend selection: resolve it now from
-                    // the already-recorded receiver, rather than leaving Mono to
-                    // reopen this method Expr during finalization.
+                    // Some receiver types have no early type-cache callee.
+                    // Record resolves them from the recorded receiver term.
                     if self.memberLookupIsMissing(selection: methodSelection) && receiverTerm != 0U64 {
                         methodSelection = (try self.resolveMethodForResolvedReceiverWithOrigin(recv: recv, surfaceRef: receiverTerm, sourceId: 0U64, sourceOwner: 0U64, nameStart: nameStart, nameLen: nameLen, args: args, useOffset: self.exprOffset(id: exprId), methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />))
                     }
@@ -2826,19 +2823,6 @@ impl Comp {
                     // resulting template once; Mono only grounds it later.
                     if self.memberLookupIsMissing(selection: methodSelection) {
                         methodSelection = (try self.resolveMethodFinalWithOrigin(recv: recv, nameStart: nameStart, nameLen: nameLen, args: args, methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />))
-                    }
-                    // Newtype member inheritance selects the underlying surface
-                    // while preserving the authored newtype as the value term.
-                    // The finalizer already normalizes that receiver for the
-                    // selected declaration; Record must make the same frontend
-                    // selection so it can publish a Direct template first.
-                    if self.memberLookupIsMissing(selection: methodSelection) && receiverTerm != 0U64 && receiverTerm < self.arena.typeCount() {
-                        val receiver: TypeRef = self.arena.typeAt(index: receiverTerm)
-                        val underlying: U64 = try self.checkedNominalUnderlying(ref: receiverTerm)
-                        if underlying != 0U64 && underlying < self.arena.typeCount() {
-                            val under: TypeRef = self.arena.typeAt(index: underlying)
-                            methodSelection = (try self.findMethodWithOrigin(recvStart: under.nameStart, recvLen: under.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: underlying, useOffset: self.exprOffset(id: exprId), methodOrigin: <MethodLookupOrigin expression=<Optional.Some v=exprId /> />))
-                        }
                     }
                     // A lexical bound selects a requirement/provided member, even
                     // when ordinary lookup can see a concrete witness elsewhere.
@@ -3243,7 +3227,7 @@ impl Comp {
             Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => {
                 try self.collectRecordedType(ref: castTarget)
                 if !hasPreparedCastOperand {
-                    val operandContext = try self.castLiteralContextTerm(operand: operand, targetTerm: castTarget)
+                    val operandContext = self.castLiteralContextTerm(operand: operand, targetTerm: castTarget)
                     try self.recordExprWithOrigin(exprId: operand, chainHoleRef: chainHoleRef, expectedTerm: operandContext, origin: origin, expectedOrigin: contextOrigin.projected(term: operandContext))
                 }
                 try self.recordValueOperandCall(exprId: operand)

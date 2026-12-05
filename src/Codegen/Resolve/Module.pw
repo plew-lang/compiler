@@ -816,7 +816,7 @@ impl Comp {
     }
 
     // The semantic query for a method call whose receiver has already been
-    // grounded by a BodyInstance.  Candidate search, newtype normalization and
+    // grounded by a BodyInstance.  Candidate search and
     // view-source normalization belong to the frontend resolver; Mono supplies
     // only the concrete receiver term it obtained from its environment.
     inout fn resolveMethodForResolvedReceiver(recv: U64, surfaceRef: U64, sourceId: U64, sourceOwner: U64, nameStart: U64, nameLen: U64, args: ArgRange, useOffset: U64, readReceiverSyntax: Bool = true, requiredTraitOwner: U64 = 0U64, extensionProofs: Array[SourceExtensionViewProof] = [], admittedTrait: Optional[ResolvedViewSource] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
@@ -829,24 +829,15 @@ impl Comp {
         if surfaceRef == 0U64 || surfaceRef >= self.arena.typeCount() {
             return <Result.Ok value=<MemberCallLookup.NoCandidate /> />
         }
-        // A newtype is a distinct source type but inherits the underlying
-        // callable surface and representation. Normalize inside the semantic
-        // query so every caller applies the same rule.
-        mut val resolvedRef: U64 = surfaceRef
-        val original: TypeRef = self.arena.typeAt(index: surfaceRef)
-        val underlying: U64 = try self.checkedNominalUnderlying(ref: surfaceRef)
-        if underlying != 0U64 && underlying < self.arena.typeCount() {
-            resolvedRef = underlying
-        }
-        val rt: TypeRef = self.arena.typeAt(index: resolvedRef)
+        val rt: TypeRef = self.arena.typeAt(index: surfaceRef)
         mut val sources: Array[CallableSourceHead] = (try self.collectViewSources(recv: recv, recvStart: rt.nameStart, recvLen: rt.nameLen, recvRef: surfaceRef, finalSourceId: sourceId, finalSourceOwner: sourceOwner, readReceiverSyntax: readReceiverSyntax, extensionProofs: extensionProofs, admittedTrait: admittedTrait))
         if !self.appendRequiredTraitSource(sources: inout sources, owner: requiredTraitOwner) { return <Result.Ok value=<MemberCallLookup.NoCandidate /> /> }
         mut val callee: MemberCallLookup = <MemberCallLookup.NoCandidate />
         if sources.count() > 0U64 {
-            callee = (try self.findCallableInViewSetWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, sources: sources, nameStart: nameStart, nameLen: nameLen, args: args, associated: false, recvRef: resolvedRef, requiredTraitOwner: requiredTraitOwner, methodOrigin: methodOrigin))
+            callee = (try self.findCallableInViewSetWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, sources: sources, nameStart: nameStart, nameLen: nameLen, args: args, associated: false, recvRef: surfaceRef, requiredTraitOwner: requiredTraitOwner, methodOrigin: methodOrigin))
         }
         if self.memberLookupIsMissing(selection: callee) && requiredTraitOwner == 0U64 {
-            callee = (try self.findMethodWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: resolvedRef, useOffset: useOffset, methodOrigin: methodOrigin))
+            callee = (try self.findMethodWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: surfaceRef, useOffset: useOffset, methodOrigin: methodOrigin))
         }
         return <Result.Ok value=callee />
     }
@@ -860,7 +851,7 @@ pub impl Comp {
     // The associated-callable twin of resolveMethodForResolvedReceiver. A
     // bare `pow(base:, exp:)` is syntactically a free call, but its semantic
     // subject is the base value and its target is an associated trait member.
-    // Keep view/newtype normalization in this one frontend query so static
+    // Keep view-source normalization in this one frontend query so static
     // associated calls and explicit `Type#View.member()` cannot drift.
     inout fn resolveAssocForResolvedReceiver(surfaceRef: U64, sourceId: U64, sourceOwner: U64, nameStart: U64, nameLen: U64, args: ArgRange, useOffset: U64) -> Result[U64, CompileDiagnostic] {
         return <Result.Ok value=self.selectedMemberFunction(selection: (try self.lookupAssocForResolvedReceiver(surfaceRef: surfaceRef, sourceId: sourceId, sourceOwner: sourceOwner, nameStart: nameStart, nameLen: nameLen, args: args, useOffset: useOffset))) />
@@ -1140,10 +1131,7 @@ pub impl Comp {
     // identity here; argument/pattern checking remains in its normal phase.
     fn receiverDeclarationMatches(f: Func, receiverRef: U64) -> Bool {
         if receiverRef == 0U64 || receiverRef >= self.arena.typeCount() || f.recvTy == 0U64 || f.recvTy >= self.arena.typeCount() { return true }
-        mut val receiver = receiverRef
-        val underlying = self.arena.newtypeUnderlying(ref: receiver)
-        if underlying != 0U64 { receiver = underlying }
-        val selected = self.arena.typeTermAt(index: receiver)
+        val selected = self.arena.typeTermAt(index: receiverRef)
         val declared = self.arena.typeTermAt(index: f.recvTy)
         if selected.hasDecl && declared.hasDecl { return selected.declOffset == declared.declOffset }
         return true
@@ -1170,13 +1158,10 @@ impl Comp {
         mut val typeMatch: U64 = self.arena.functionCount()
         mut val typeMatch2: U64 = self.arena.functionCount()
         val qNameId: U64 = intern(c: inout self, start: nameStart, len: nameLen)
-        // a newtype inherits the underlying's assoc fns/factories (spec/10): resolve the
-        // receiver name to the underlying so `Brand.checked(…)` finds Rgb's `checked`.
         val source = self.realTypeNameInModule(useMod: self.moduleOf(offset: recvStart), start: recvStart, len: recvLen)
-        val rnu: Bind = self.newtypeUnderName(start: source.nameStart, len: source.nameLen)
-        val qRecvId: U64 = intern(c: inout self, start: rnu.nameStart, len: rnu.nameLen)
+        val qRecvId: U64 = intern(c: inout self, start: source.nameStart, len: source.nameLen)
         val receiverDeclaration = if recvRef == 0U64 {
-            give self.typeDeclIdentityAt(useMod: self.moduleOf(offset: rnu.nameStart), start: rnu.nameStart, len: rnu.nameLen)
+            give self.typeDeclIdentityAt(useMod: self.moduleOf(offset: source.nameStart), start: source.nameStart, len: source.nameLen)
         } else { give self.missingDeclIdentity() }
         mut val names = self.nominalMemberNames(name: qNameId, receiver: qRecvId, receiverTerm: recvRef, declaration: receiverDeclaration, surface: <NominalMemberSurface.Associated />)
         while true {
@@ -1219,7 +1204,7 @@ impl Comp {
         // A concrete trait-subject witness carries a trait source even on
         // the bare surface. Keep inherent/namespace calls above, then use
         // the shared provided-call contract instead of dropping that source.
-        val provided = try self.findMethodWithOrigin(recvStart: rnu.nameStart, recvLen: rnu.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: recvRef, associated: true, typeMatchOnly: true, methodOrigin: methodOrigin)
+        val provided = try self.findMethodWithOrigin(recvStart: source.nameStart, recvLen: source.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: recvRef, associated: true, typeMatchOnly: true, methodOrigin: methodOrigin)
         if !self.memberLookupIsMissing(selection: provided) { return <Result.Ok value=provided /> }
         if firstLabel != self.arena.functionCount() { return <Result.Ok value=<MemberCallLookup.DiagnosticCandidate function=firstLabel /> /> }
         return <Result.Ok value=<MemberCallLookup.NoCandidate /> />
@@ -1233,30 +1218,9 @@ pub impl Comp {
         return declaration.nameLen != 0U64
     }
 
-    inout fn checkedAssociatedReceiverName(start: U64, len: U64) -> Result[Bind, CompileDiagnostic] {
-        val useMod = self.moduleOf(offset: start)
-        if self.arena.newtypeCount() == 0U64 {
-            return <Result.Ok value=self.realTypeNameInModule(useMod: useMod, start: start, len: len) />
-        }
-        val identity = self.typeDeclIdentityAt(useMod: useMod, start: start, len: len)
-        if identity.nameLen != 0U64 {
-            match self.arena.newtypeByOffset(offset: identity.nameStart) {
-                Optional.Some(v: val declaration) => {
-                    val underlying = try self.readAdmittedNewtypeUnderlying(declaration: declaration)
-                    val type = self.arena.typeAt(index: underlying)
-                    return <Result.Ok value=<Bind nameStart=type.nameStart nameLen=type.nameLen fieldStart=0U64 fieldLen=0U64 /> />
-                }
-                Optional.None => {}
-            }
-        }
-        return <Result.Ok value=self.realTypeNameInModule(useMod: useMod, start: start, len: len) />
-    }
-
     inout fn typeHasAssocFn(typeStart: U64, typeLen: U64, nameStart: U64, nameLen: U64) -> Result[Bool, CompileDiagnostic] {
-        // a newtype inherits the underlying type's factories/assoc fns (spec/10): resolve
-        // to the underlying so `<Brand.checked …/>` finds Rgb's `checked` factory.
-        val tnu = try self.checkedAssociatedReceiverName(start: typeStart, len: typeLen)
-        val tId: U64 = intern(c: inout self, start: tnu.nameStart, len: tnu.nameLen)
+        val receiver = self.realTypeNameInModule(useMod: self.moduleOf(offset: typeStart), start: typeStart, len: typeLen)
+        val tId: U64 = intern(c: inout self, start: receiver.nameStart, len: receiver.nameLen)
         val nId: U64 = intern(c: inout self, start: nameStart, len: nameLen)
         mut val i: U64 = self.decls.firstCallableNamed(nameId: nId)
         while i < self.decls.callableCount() {
@@ -1309,8 +1273,8 @@ pub impl Comp {
     }
 
     inout fn typeHasAssocVal(typeStart: U64, typeLen: U64, nameStart: U64, nameLen: U64) -> Result[Bool, CompileDiagnostic] {
-        val tnu = try self.checkedAssociatedReceiverName(start: typeStart, len: typeLen)
-        val tId: U64 = intern(c: inout self, start: tnu.nameStart, len: tnu.nameLen)
+        val receiver = self.realTypeNameInModule(useMod: self.moduleOf(offset: typeStart), start: typeStart, len: typeLen)
+        val tId: U64 = intern(c: inout self, start: receiver.nameStart, len: receiver.nameLen)
         val nId: U64 = intern(c: inout self, start: nameStart, len: nameLen)
         mut val i: U64 = self.decls.firstCallableNamed(nameId: nId)
         while i < self.decls.callableCount() {
@@ -1483,20 +1447,14 @@ impl Comp {
         if surfaceRef == 0U64 || surfaceRef >= self.arena.typeCount() {
             return <Result.Ok value=<MemberCallLookup.NoCandidate /> />
         }
-        mut val resolvedRef: U64 = surfaceRef
-        val original: TypeRef = self.arena.typeAt(index: surfaceRef)
-        val underlying: U64 = try self.checkedNominalUnderlying(ref: surfaceRef)
-        if underlying != 0U64 && underlying < self.arena.typeCount() {
-            resolvedRef = underlying
-        }
-        val rt: TypeRef = self.arena.typeAt(index: resolvedRef)
+        val rt: TypeRef = self.arena.typeAt(index: surfaceRef)
         val sources: Array[CallableSourceHead] = (try self.collectViewSources(recv: 0U64, recvStart: rt.nameStart, recvLen: rt.nameLen, recvRef: surfaceRef, finalSourceId: sourceId, finalSourceOwner: sourceOwner, readReceiverSyntax: false))
         mut val callee: MemberCallLookup = <MemberCallLookup.NoCandidate />
         if sources.count() > 0U64 {
-            callee = (try self.findCallableInViewSetWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, sources: sources, nameStart: nameStart, nameLen: nameLen, args: args, associated: true, recvRef: resolvedRef, methodOrigin: <MethodLookupOrigin />))
+            callee = (try self.findCallableInViewSetWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, sources: sources, nameStart: nameStart, nameLen: nameLen, args: args, associated: true, recvRef: surfaceRef, methodOrigin: <MethodLookupOrigin />))
         }
         if self.memberLookupIsMissing(selection: callee) {
-            callee = (try self.findAssocWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: resolvedRef))
+            callee = (try self.findAssocWithOrigin(recvStart: rt.nameStart, recvLen: rt.nameLen, nameStart: nameStart, nameLen: nameLen, args: args, recvRef: surfaceRef))
         }
         return <Result.Ok value=callee />
     }

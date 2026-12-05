@@ -37,7 +37,6 @@ fn parameter(compiler: inout Comp, function: U64, index: U64) -> U64 {
 fn checkedShape(compiler: inout Comp, term: U64) -> DestructionShape {
     val before = counts(compiler: inout compiler)
     val shape = compiler.closedDestructionShape(typeRef: term).unwrap()
-    assert(compiler.arena.typeIsClosed(ref: shape.underlying))
     for field in shape.fieldTypes { assert(compiler.arena.typeIsClosed(ref: field)) }
     val dependencies = compiler.closedDestructionDependencies(typeRef: term).unwrap()
     for child in dependencies.children { assert(compiler.arena.typeIsClosed(ref: child)) }

@@ -1,5 +1,5 @@
 // Part of the lowering pass (root: _.pw): top-level item dispatch
-// (extern / decl / use / directive / newtype / global).
+// (extern / decl / use / directive / global).
 
 // Lower an `extern(plewIntrinsic)` block (spec/15): each fn -> a Func(isExtern),
 // each opaque struct -> a body-less StructDef(isExtern). Mirrors parseExtern. fns

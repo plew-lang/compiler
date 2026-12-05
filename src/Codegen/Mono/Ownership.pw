@@ -44,7 +44,7 @@ pub impl Comp {
                     return <Result.Err error=self.diagnosticAt(offset: self.arena.typeTermAt(index: contract.typeRef).nameStart, msg: "internal error: destructor requires a finalized borrowed receiver and a nullary Unit body") />
                 }
                 val finalized = <FinalDestructorCall bodyId=call.bodyId receiverType=call.receiverType receiverPassing=call.receiverPassing ready=true />
-                self.arena.finalDestructions[index] = <FinalDestruction representation=contract.representation typeRef=contract.typeRef isUnique=contract.isUnique ownershipClass=contract.ownershipClass ready=contract.ready needsRelease=contract.needsRelease deinitCall=finalized structLayout=contract.structLayout isOpaquePointer=contract.isOpaquePointer underlying=contract.underlying fieldTypes=contract.fieldTypes fieldBoxed=contract.fieldBoxed fieldNeedsRelease=contract.fieldNeedsRelease variantFieldStarts=contract.variantFieldStarts />
+                self.arena.finalDestructions[index] = <FinalDestruction representation=contract.representation typeRef=contract.typeRef isUnique=contract.isUnique ownershipClass=contract.ownershipClass ready=contract.ready needsRelease=contract.needsRelease deinitCall=finalized structLayout=contract.structLayout isOpaquePointer=contract.isOpaquePointer fieldTypes=contract.fieldTypes fieldBoxed=contract.fieldBoxed fieldNeedsRelease=contract.fieldNeedsRelease variantFieldStarts=contract.variantFieldStarts />
             }
             index += 1U64
         }
@@ -142,26 +142,22 @@ pub impl Comp {
         index = 0U64
         while index < count {
             val contract = self.arena.finalDestructions[start + index]
-            if contract.underlying != 0U64 {
-                try self.recordFinalReleaseDependency(typeRef: contract.underlying, owner: index, start: start, needs: inout needs, heads: inout heads, edges: inout edges)
-            } else {
-                mut val aggregate = false
-                match contract.ownershipClass {
-                    ArcClass.Scalar => {}
-                    ArcClass.StructVal(sidx: _) => { aggregate = true }
-                    ArcClass.EnumVal(eidx: _) => { aggregate = true }
-                    _ => { needs[index] = true }
-                }
-                if aggregate {
-                    if contract.deinitCall.bodyId != 0U64 { needs[index] = true }
-                    mut val field = 0U64
-                    while field < contract.fieldTypes.count() {
-                        if contract.fieldBoxed[field] { needs[index] = true }
-                        else {
-                            try self.recordFinalReleaseDependency(typeRef: contract.fieldTypes[field], owner: index, start: start, needs: inout needs, heads: inout heads, edges: inout edges)
-                        }
-                        field += 1U64
+            mut val aggregate = false
+            match contract.ownershipClass {
+                ArcClass.Scalar => {}
+                ArcClass.StructVal(sidx: _) => { aggregate = true }
+                ArcClass.EnumVal(eidx: _) => { aggregate = true }
+                _ => { needs[index] = true }
+            }
+            if aggregate {
+                if contract.deinitCall.bodyId != 0U64 { needs[index] = true }
+                mut val field = 0U64
+                while field < contract.fieldTypes.count() {
+                    if contract.fieldBoxed[field] { needs[index] = true }
+                    else {
+                        try self.recordFinalReleaseDependency(typeRef: contract.fieldTypes[field], owner: index, start: start, needs: inout needs, heads: inout heads, edges: inout edges)
                     }
+                    field += 1U64
                 }
             }
             if needs[index] { pending.append(index) }
@@ -189,7 +185,7 @@ pub impl Comp {
                 releases.append(contract.fieldBoxed[field] || (try self.collectedFinalReleaseEffect(typeRef: contract.fieldTypes[field], start: start, needs: needs)))
                 field += 1U64
             }
-            self.arena.finalDestructions[start + index] = <FinalDestruction representation=contract.representation typeRef=contract.typeRef isUnique=contract.isUnique ownershipClass=contract.ownershipClass ready=true needsRelease=needs[index] deinitCall=contract.deinitCall structLayout=contract.structLayout isOpaquePointer=contract.isOpaquePointer underlying=contract.underlying fieldTypes=contract.fieldTypes fieldBoxed=contract.fieldBoxed fieldNeedsRelease=releases variantFieldStarts=contract.variantFieldStarts />
+            self.arena.finalDestructions[start + index] = <FinalDestruction representation=contract.representation typeRef=contract.typeRef isUnique=contract.isUnique ownershipClass=contract.ownershipClass ready=true needsRelease=needs[index] deinitCall=contract.deinitCall structLayout=contract.structLayout isOpaquePointer=contract.isOpaquePointer fieldTypes=contract.fieldTypes fieldBoxed=contract.fieldBoxed fieldNeedsRelease=releases variantFieldStarts=contract.variantFieldStarts />
             index += 1U64
         }
         return <Result.Ok value=() />
@@ -237,8 +233,7 @@ pub impl Comp {
         val shape = try self.closedDestructionShape(typeRef: typeRef)
         mut val children = shape.fieldTypes
         mut val dynamicPayload = false
-        if shape.underlying != 0U64 { children = [shape.underlying] }
-        else if !self.arena.typeTermAt(index: typeRef).isRecord {
+        if !self.arena.typeTermAt(index: typeRef).isRecord {
             match (try self.arcClassOfRef(ref: typeRef)) {
                 ArcClass.BufferLike(elem: val element) => { children.append(element) }
                 ArcClass.RefCell(inst: val instance) => { children.append(self.arena.typeAt(index: instance).args[0U64]) }
@@ -263,7 +258,6 @@ pub impl Comp {
         mut val structureDeclaration = 0U64
         mut val destructorDeclaration = 0U64
         mut val hasStructStorage = false
-        mut val underlying = 0U64
         mut val isOpaquePointer = rangeEquals(bytes: self.arena.bytes, start: type.nameStart, len: type.nameLen, kw: "CPtr")
         if type.isRecord {
             fields = type.recordFieldTerms
@@ -271,52 +265,42 @@ pub impl Comp {
             while field < fields.count() { boxed.append(false)
                 field += 1U64 }
         } else {
-            underlying = try self.checkedNominalUnderlying(ref: typeRef)
-            if underlying == typeRef { underlying = 0U64 }
-            if underlying == 0U64 {
-                val structure = self.structIndexForType(ref: typeRef)
-                if structure < self.arena.structCount() {
-                    val declaration = self.arena.structAt(index: structure)
-                    structureDeclaration = structure + 1U64
-                    isOpaquePointer = declaration.isCExtern || (declaration.isExtern && type.args.count() > 0U64)
-                    hasStructStorage = !declaration.isExtern && !declaration.isCExtern
-                    if declaration.isUnique {
-                        val function = self.structOwnDeinitFi(sidx: structure)
-                        if function < self.arena.functionCount() { destructorDeclaration = function + 1U64 }
-                    }
-                    mut val field = 0U64
-                    while field < declaration.fields.count() {
-                        val slot = declaration.fields[field]
-                        fields.append(try self.selectedNominalFieldType(field: slot, token: declaration.sourceTypeScope, owner: declaration.defOffset, params: declaration.typeParams, receiver: typeRef))
-                        boxed.append(self.fieldIsBoxed(f: slot))
-                        field += 1U64
-                    }
-                } else {
-                    val enumeration = self.enumIndexForType(ref: typeRef)
-                    if enumeration < self.arena.enumCount() {
-                        val declaration = self.arena.enumAt(index: enumeration)
-                        variantStarts.append(fields.count())
-                        mut val variant = 0U64
-                        while variant < declaration.variants.count() {
-                            mut val field = 0U64
-                            while field < declaration.variants[variant].fields.count() {
-                                val slot = declaration.variants[variant].fields[field]
-                                fields.append(try self.selectedNominalFieldType(field: slot, token: declaration.sourceTypeScope, owner: declaration.defOffset, params: declaration.typeParams, receiver: typeRef))
-                                boxed.append(self.fieldIsBoxed(f: slot))
-                                field += 1U64
-                            }
-                            variantStarts.append(fields.count())
-                            variant += 1U64
+            val structure = self.structIndexForType(ref: typeRef)
+            if structure < self.arena.structCount() {
+                val declaration = self.arena.structAt(index: structure)
+                structureDeclaration = structure + 1U64
+                isOpaquePointer = declaration.isCExtern || (declaration.isExtern && type.args.count() > 0U64)
+                hasStructStorage = !declaration.isExtern && !declaration.isCExtern
+                if declaration.isUnique {
+                    val function = self.structOwnDeinitFi(sidx: structure)
+                    if function < self.arena.functionCount() { destructorDeclaration = function + 1U64 }
+                }
+                mut val field = 0U64
+                while field < declaration.fields.count() {
+                    val slot = declaration.fields[field]
+                    fields.append(try self.selectedNominalFieldType(field: slot, token: declaration.sourceTypeScope, owner: declaration.defOffset, params: declaration.typeParams, receiver: typeRef))
+                    boxed.append(self.fieldIsBoxed(f: slot))
+                    field += 1U64
+                }
+            } else {
+                val enumeration = self.enumIndexForType(ref: typeRef)
+                if enumeration < self.arena.enumCount() {
+                    val declaration = self.arena.enumAt(index: enumeration)
+                    variantStarts.append(fields.count())
+                    mut val variant = 0U64
+                    while variant < declaration.variants.count() {
+                        mut val field = 0U64
+                        while field < declaration.variants[variant].fields.count() {
+                            val slot = declaration.variants[variant].fields[field]
+                            fields.append(try self.selectedNominalFieldType(field: slot, token: declaration.sourceTypeScope, owner: declaration.defOffset, params: declaration.typeParams, receiver: typeRef))
+                            boxed.append(self.fieldIsBoxed(f: slot))
+                            field += 1U64
                         }
+                        variantStarts.append(fields.count())
+                        variant += 1U64
                     }
                 }
             }
-        }
-        // A newtype's declared underlying identity also supplies uniqueness
-        // and ARC classification elsewhere. It must already be closed; this
-        // query cannot privately reinterpret it for physical layout alone.
-        if !self.arena.typeIsClosed(ref: underlying) {
-            return <Result.Err error=self.diagnosticAt(offset: type.nameStart, msg: "internal error: destruction underlying type is not closed") />
         }
         // Structural children are part of the parent's canonical closedness
         // proof. Nominal declaration fields are not, so close them under this
@@ -330,7 +314,7 @@ pub impl Comp {
                 field += 1U64
             }
         }
-        return <Result.Ok value=<DestructionShape structureDeclaration=structureDeclaration destructorDeclaration=destructorDeclaration hasStructStorage=hasStructStorage isOpaquePointer=isOpaquePointer underlying=underlying fieldTypes=fields fieldBoxed=boxed variantFieldStarts=variantStarts /> />
+        return <Result.Ok value=<DestructionShape structureDeclaration=structureDeclaration destructorDeclaration=destructorDeclaration hasStructStorage=hasStructStorage isOpaquePointer=isOpaquePointer fieldTypes=fields fieldBoxed=boxed variantFieldStarts=variantStarts /> />
     }
 
     inout fn collectFinalDestruction(typeRef: U64) -> Result[(), CompileDiagnostic] {
@@ -372,8 +356,6 @@ pub impl Comp {
                 return <Result.Err error=self.diagnosticAt(offset: type.nameStart, msg: "internal error: finalized record has no physical layout") />
             }
             structLayout = layout + 1U64
-        } else if shape.underlying != 0U64 {
-            try self.collectFinalDestruction(typeRef: shape.underlying)
         } else {
             if shape.hasStructStorage { structLayout = shape.structureDeclaration }
             if shape.destructorDeclaration != 0U64 {
@@ -400,13 +382,11 @@ pub impl Comp {
         if bare != typeRef {
             try self.collectFinalDestruction(typeRef: bare)
             representation = self.finalDestructionIndex(typeRef: bare)
-        } else if shape.underlying != 0U64 {
-            representation = self.finalDestructionIndex(typeRef: shape.underlying)
         }
         if representation == 0U64 {
             return <Result.Err error=self.diagnosticAt(offset: type.nameStart, msg: "internal error: finalized type has no native representation contract", failureDomain: <FailureDomain.Internal />) />
         }
-        self.arena.finalDestructions[contract - 1U64] = <FinalDestruction representation=representation typeRef=typeRef isUnique=self.arena.typeTermIsUnique(ref: typeRef) ownershipClass=ownershipClass deinitCall=<FinalDestructorCall bodyId=destructor receiverType=typeRef receiverPassing=<CallReceiverPassing.Borrow /> /> structLayout=structLayout isOpaquePointer=shape.isOpaquePointer underlying=shape.underlying fieldTypes=shape.fieldTypes fieldBoxed=shape.fieldBoxed variantFieldStarts=shape.variantFieldStarts />
+        self.arena.finalDestructions[contract - 1U64] = <FinalDestruction representation=representation typeRef=typeRef isUnique=self.arena.typeTermIsUnique(ref: typeRef) ownershipClass=ownershipClass deinitCall=<FinalDestructorCall bodyId=destructor receiverType=typeRef receiverPassing=<CallReceiverPassing.Borrow /> /> structLayout=structLayout isOpaquePointer=shape.isOpaquePointer fieldTypes=shape.fieldTypes fieldBoxed=shape.fieldBoxed variantFieldStarts=shape.variantFieldStarts />
         return <Result.Ok value=() />
     }
 }

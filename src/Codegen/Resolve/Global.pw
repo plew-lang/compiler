@@ -621,7 +621,7 @@ pub impl Comp {
     }
 
     inout fn anonymousConstructionCandidates(typeStart: U64, typeLen: U64) -> Result[Array[U64], CompileDiagnostic] {
-        val receiver = try self.checkedAssociatedReceiverName(start: typeStart, len: typeLen)
+        val receiver = self.realTypeNameInModule(useMod: self.moduleOf(offset: typeStart), start: typeStart, len: typeLen)
         val name = intern(c: inout self, start: receiver.nameStart, len: receiver.nameLen)
         return <Result.Ok value=self.arena.anonymousFactoriesForReceiver(nameId: name) />
     }
@@ -708,8 +708,7 @@ pub impl Comp {
         return <Result.Ok value=selected />
     }
 
-    // An exact newtype retag takes precedence over From. Both operand
-    // evidence and the cast target are available in Record's lexical scope.
+    // Select From with the operand and target evidence in the lexical scope.
     inout fn prepareCastFactory(exprId: U64, operand: U64, target: U64, typeStart: U64, typeLen: U64, chainHoleRef: U64) -> Result[Bool, CompileDiagnostic] {
         return self.prepareCastFactoryWithOrigin(exprId: exprId, operand: operand, target: target, typeStart: typeStart, typeLen: typeLen, chainHoleRef: chainHoleRef, origin: <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=<SourceExpectedContext.None /> />, expectedOrigin: <SourceExpectedContext.None />)
     }
@@ -728,11 +727,8 @@ impl Comp {
         if !(try self.typeHasAssocFn(typeStart: typeStart, typeLen: typeLen, nameStart: fromName.nameStart, nameLen: fromName.nameLen)) {
             return <Result.Ok value=false />
         }
-        val context = try self.castLiteralContextTerm(operand: operand, targetTerm: target)
+        val context = self.castLiteralContextTerm(operand: operand, targetTerm: target)
         try self.recordExprWithOrigin(exprId: operand, chainHoleRef: chainHoleRef, expectedTerm: context, deferContext: true, origin: origin, expectedOrigin: expectedOrigin.projected(term: context))
-        if try self.isExactNewtypeRetag(source: self.parametricExprTerm(exprId: operand), target: target) {
-            return <Result.Ok value=true />
-        }
         val offset = self.exprOffset(id: exprId)
         val receiverTerm = try self.factoryConstructionReceiver(writtenTerm: target, typeStart: typeStart, typeLen: typeLen, offset: offset)
         val receiver = self.pushExpr(e: <Expr.Ident start=typeStart len=typeLen />)

@@ -47,7 +47,6 @@ fn main() {
             if contractId != 0U64 {
                 compared += 1U64
                 val contract = compiler.arena.finalDestructions[contractId - 1U64]
-                assert(compiler.typeRefEq(a: shape.underlying, b: contract.underlying))
                 assert(shape.fieldTypes.count() == contract.fieldTypes.count())
                 assert(shape.fieldBoxed.count() == contract.fieldBoxed.count())
                 assert(shape.variantFieldStarts.count() == contract.variantFieldStarts.count())

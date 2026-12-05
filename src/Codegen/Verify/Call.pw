@@ -33,10 +33,6 @@ pub impl Comp {
         }
         val ei = self.arena.enumIndexByOffset(offset: offset)
         if ei < self.arena.enumCount() { return self.arena.enumAt(index: ei).nameId }
-        match self.arena.newtypeNameByOffset(offset: offset) {
-            Optional.Some(v: val name) => { return intern(c: inout self, start: name.start, len: name.len) }
-            Optional.None => {}
-        }
         return 0U64
     }
 

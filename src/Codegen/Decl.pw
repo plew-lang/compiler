@@ -71,16 +71,7 @@ pub impl Comp {
             if args.count() != nominal.typeParams.count() { return 0U64 }
             canonicalStart = nominal.nameStart
             canonicalLength = nominal.nameLen
-        } else {
-            match self.arena.newtypeNameByOffset(offset: declaration.nameStart) {
-                Optional.Some(v: val name) => {
-                    if args.count() != 0U64 { return 0U64 }
-                    canonicalStart = name.start
-                    canonicalLength = name.len
-                }
-                Optional.None => { return 0U64 }
-            }
-        }
+        } else { return 0U64 }
         if args.count() == 0U64 {
             val prior = self.arena.firstBareTypeNamed(nameId: intern(c: inout self, start: canonicalStart, len: canonicalLength))
             if prior < self.arena.typeCount() {
@@ -503,12 +494,6 @@ pub impl Comp {
             }
             i += 1
         }
-        // a `newtype` inherits the underlying type's trait conformances automatically
-        // (spec/10: methods, conformances, operators, factories). So `UserId = String`
-        // satisfies `where T: Format` because String does — `print(u)` type-checks and
-        // dispatches to String's witness (the newtype shares String's representation).
-        val underlying = self.arena.newtypeUnderlying(ref: typeRef)
-        if underlying != 0U64 { return self.conformExists(typeRef: underlying, traitOwner: traitOwner) }
         return false
     }
 
@@ -529,8 +514,6 @@ pub impl Comp {
             }
             i += 1
         }
-        val underlying = self.arena.newtypeUnderlying(ref: typeRef)
-        if underlying != 0U64 { return self.conformExistsTraitInstance(typeRef: underlying, traitOwner: traitOwner, traitArgs: traitArgs, patternParams: patternParams) }
         return false
     }
 
@@ -598,14 +581,6 @@ impl Comp {
                         Optional.None => {}
                     }
                 }
-            }
-        }
-        // Inheritance follows the semantic newtype declaration. The
-        // admitted RHS retains its arguments and any already selected views.
-        if typeRef != 0U64 {
-            val underlying = try self.checkedNominalUnderlying(ref: typeRef)
-            if underlying != 0U64 {
-                return self.matchExtensionApplicability(extensionId: extensionId, typeStart: 0U64, typeLen: 0U64, typeRef: underlying, assumptions: assumptions)
             }
         }
         return <Result.Ok value=<Optional.None /> />

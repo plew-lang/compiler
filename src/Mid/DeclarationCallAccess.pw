@@ -105,7 +105,7 @@ fn sameAccessPlace(left: MidCanonicalArena, a: U64, right: MidCanonicalArena, b:
         val xp = left.projections[x.projections.start + i]
         val yp = right.projections[y.projections.start + i]
         if xp.tag != yp.tag || xp.index != yp.index || xp.indexLocal != yp.indexLocal ||
-            xp.isBoxed != yp.isBoxed || xp.typeTerm != yp.typeTerm || xp.sourceTerm != yp.sourceTerm { return false }
+            xp.isBoxed != yp.isBoxed || xp.typeTerm != yp.typeTerm { return false }
         i += 1U64
     }
     return true

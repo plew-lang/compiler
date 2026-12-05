@@ -4033,15 +4033,7 @@ pub fn buildParametricMidGlobalInit(c: inout Comp) -> MidBodyBuild {
     return <MidBodyBuild body=body canonical=canonical sourceAdmission=<MidBodySource.GlobalComposite /> fresh=true />
 }
 
-// A concrete adapter is built from frozen signatures, with no source AST walk.
-// Its place boundaries preserve aliasing for borrow/inout and transfer the
-// same whole owner for move. The normal Mid pipeline checks the resulting CFG.
-fn midAdapterPlace(c: inout Comp, local: U64, source: U64, target: U64) -> MidPlace {
-    if c.typeRefEq(a: source, b: target) { return <MidPlace local=local typeTerm=target /> }
-    return <MidPlace local=local typeTerm=target projections=[<MidProjection.NewtypeBoundary sourceTerm=source typeTerm=target />] />
-}
-
-fn midAdapterOperand(place: MidPlace, isMove: Bool, isInout: Bool) -> MidOperand {
+fn midWitnessOperand(place: MidPlace, isMove: Bool, isInout: Bool) -> MidOperand {
     if isMove { return <MidOperand.Move place=place /> }
     if isInout { return <MidOperand.Borrow place=place capability=<MidBorrowCapability.Inout /> /> }
     return <MidOperand.Borrow place=place capability=<MidBorrowCapability.Read /> />
@@ -4049,7 +4041,7 @@ fn midAdapterOperand(place: MidPlace, isMove: Bool, isInout: Bool) -> MidOperand
 
 // One preparation owns this table. Function declarations and semantic facts
 // are frozen during that preparation; only immutable parametric snapshots
-// are shared. Grounded adapters and synthetic bodies remain instance-owned.
+// are shared. Synthetic bodies remain instance-owned.
 pub struct MidFunctionTemplates {
     mut val session: U64
     mut val bodies: Array[U64] = []
@@ -4120,50 +4112,7 @@ pub fn buildMidBodyForInstance(c: inout Comp, fnIdx: U64, bodyId: U64, templates
         BodyOrigin.ExistentialWitness(resolution: val resolution, member: val member) => { return buildMidExistentialWitness(c: inout c, bodyId: bodyId, resolutionIndex: resolution, memberIndex: member) }
         BodyOrigin.Callable => {}
     }
-    val instance = c.arena.bodyInstanceAt(index: bodyId - 1U64)
-    if instance.adapterTargetBodyId == 0U64 { return templates.body(c: inout c, function: fnIdx) }
-    val target = c.arena.bodyInstanceAt(index: instance.adapterTargetBodyId - 1U64)
-    val surface = c.arena.bodySignature(bodyId: bodyId)
-    val executable = c.arena.bodySignature(bodyId: instance.adapterTargetBodyId)
-    val function = c.arena.functionAt(index: fnIdx)
-    if instance.fnIdx != fnIdx || target.fnIdx != fnIdx || !surface.ready || !executable.ready || surface.parameterTypes.count() != function.params.count() || executable.parameterTypes.count() != function.params.count() || instance.adapterCallResolutionId == 0U64 {
-        return <MidBodyBuild body=emptyMidBody(sourceFunction: fnIdx) error=<MidBuildError.InvalidFunction /> />
-    }
-    mut val locals: Array[MidLocalDecl] = []
-    mut val receiver: MidCallReceiver = <MidCallReceiver.None />
-    if function.hasRecv {
-        val sourceTerm = instance.environment.receiverRef
-        val targetTerm = target.environment.receiverRef
-        if !c.newtypeBoundaryTypesCompatible(source: sourceTerm, target: targetTerm) { return <MidBodyBuild body=emptyMidBody(sourceFunction: fnIdx) error=<MidBuildError.InvalidFunction /> /> }
-        locals.append(<MidLocalDecl typeTerm=sourceTerm sourceScope=0U64 isUnique=midTermIsUnique(c: inout c, term: sourceTerm) isParameter=true isInout=function.selfInout ownsAtEntry=function.selfMove sourceNameStart=identSelfTarget() />)
-        receiver = <MidCallReceiver.Value operand=midAdapterOperand(place: midAdapterPlace(c: inout c, local: 0U64, source: sourceTerm, target: targetTerm), isMove: function.selfMove, isInout: function.selfInout) />
-    }
-    mut val args: Array[MidOperand] = []
-    mut val index = 0U64
-    while index < function.params.count() {
-        val param = c.funcParamAt(params: function.params, index: index)
-        val sourceTerm = surface.parameterTypes[index]
-        val targetTerm = executable.parameterTypes[index]
-        if !c.newtypeBoundaryTypesCompatible(source: sourceTerm, target: targetTerm) { return <MidBodyBuild body=emptyMidBody(sourceFunction: fnIdx) error=<MidBuildError.InvalidFunction /> /> }
-        val local = locals.count()
-        locals.append(<MidLocalDecl typeTerm=sourceTerm sourceScope=0U64 isUnique=midTermIsUnique(c: inout c, term: sourceTerm) isParameter=true isInout=param.isInout ownsAtEntry=param.isMove sourceNameStart=param.nameStart />)
-        args.append(midAdapterOperand(place: midAdapterPlace(c: inout c, local: local, source: sourceTerm, target: targetTerm), isMove: param.isMove, isInout: param.isInout))
-        index += 1U64
-    }
-    val parameterCount = locals.count()
-    val resultLocal = locals.count()
-    locals.append(<MidLocalDecl typeTerm=executable.resultType sourceScope=0U64 isUnique=midTermIsUnique(c: inout c, term: executable.resultType) isParameter=false isReturnPlace=function.hasRet />)
-    val destination = <MidPlace local=resultLocal typeTerm=executable.resultType />
-    mut val exit: MidTerminator = <MidTerminator.Return />
-    if function.hasRet {
-        if !c.newtypeBoundaryTypesCompatible(source: executable.resultType, target: surface.resultType) { return <MidBodyBuild body=emptyMidBody(sourceFunction: fnIdx) error=<MidBuildError.InvalidFunction /> /> }
-        exit = <MidTerminator.ReturnValue value=<MidOperand.Move place=midAdapterPlace(c: inout c, local: resultLocal, source: executable.resultType, target: surface.resultType) /> />
-    }
-    val cleanupCount = if function.hasRet { give parameterCount } else { give locals.count() }
-    val body = <MidBody bodyInstance=bodyId sourceFunction=fnIdx locals=locals scopes=[<MidScope firstLocal=0U64 localCount=cleanupCount />] blocks=[<MidBlock terminator=<MidTerminator.Call callee=<MidCallTarget.Resolved resolution=instance.adapterCallResolutionId - 1U64 /> receiver=receiver args=args destination=destination target=1U64 /> />, <MidBlock statements=[<MidStatement.ScopeExit scope=0U64 />] terminator=exit />] entry=0U64 />
-    val canonical = c.mid.store(body: body)
-    if !c.mid.isWellFormed(body: canonical) { return <MidBodyBuild body=body canonical=canonical error=<MidBuildError.InvalidBlock /> /> }
-    return <MidBodyBuild body=body canonical=canonical sourceAdmission=<MidBodySource.Synthetic /> />
+    return templates.body(c: inout c, function: fnIdx)
 }
 
 // Witness bodies have no lexical AST. Their call, ABI and result conversion
@@ -4179,7 +4128,7 @@ fn buildMidExistentialWitness(c: inout Comp, bodyId: U64, resolutionIndex: U64, 
     val receiverMove = match member.receiverPassing { CallReceiverPassing.Move => { give true } _ => { give false } }
     val receiverInout = match member.receiverPassing { CallReceiverPassing.Inout => { give true } _ => { give false } }
     mut val locals: Array[MidLocalDecl] = [<MidLocalDecl typeTerm=receiverType sourceScope=0U64 isUnique=midTermIsUnique(c: inout c, term: receiverType) isParameter=true isInout=receiverInout ownsAtEntry=receiverMove sourceNameStart=identSelfTarget() />]
-    val receiver = <MidCallReceiver.Value operand=midAdapterOperand(place: <MidPlace local=0U64 typeTerm=receiverType />, isMove: receiverMove, isInout: receiverInout) />
+    val receiver = <MidCallReceiver.Value operand=midWitnessOperand(place: <MidPlace local=0U64 typeTerm=receiverType />, isMove: receiverMove, isInout: receiverInout) />
     mut val arguments: Array[MidOperand] = []
     mut val parameter = 0U64
     while parameter < member.parameterTypes.count() {
@@ -4188,7 +4137,7 @@ fn buildMidExistentialWitness(c: inout Comp, bodyId: U64, resolutionIndex: U64, 
         val isInout = match member.argumentPassings[parameter] { CallArgumentPassing.Inout => { give true } _ => { give false } }
         val local = locals.count()
         locals.append(<MidLocalDecl typeTerm=type sourceScope=0U64 isUnique=midTermIsUnique(c: inout c, term: type) isParameter=true isInout=isInout ownsAtEntry=isMove />)
-        arguments.append(midAdapterOperand(place: <MidPlace local=local typeTerm=type />, isMove: isMove, isInout: isInout))
+        arguments.append(midWitnessOperand(place: <MidPlace local=local typeTerm=type />, isMove: isMove, isInout: isInout))
         parameter += 1U64
     }
     val hasResult = member.resultType != 0U64

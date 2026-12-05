@@ -464,29 +464,24 @@ pub impl Comp {
 
 
     // Only a direct polymorphic literal takes its type from an explicit cast.
-    // A newtype boundary supplies its declared immediate underlying type;
-    // following further wrappers would invent additional implicit casts.
-    inout fn castLiteralContextTerm(operand: U64, targetTerm: U64) -> Result[U64, CompileDiagnostic] {
-        if targetTerm == 0U64 || targetTerm >= self.arena.typeCount() { return <Result.Ok value=0U64 /> }
+    inout fn castLiteralContextTerm(operand: U64, targetTerm: U64) -> U64 {
+        if targetTerm == 0U64 || targetTerm >= self.arena.typeCount() { return 0U64 }
         mut val isFloat: Bool = false
         match self.arena.exprs[operand] {
             Expr.Int(value: _, offset: _, isBool: val isBool, tyStart: _, tyLen: val suffixLen, isNeg: _) => {
-                if isBool || suffixLen != 0U64 { return <Result.Ok value=0U64 /> }
+                if isBool || suffixLen != 0U64 { return 0U64 }
             }
             Expr.Float(start: _, len: _, tyStart: _, tyLen: val suffixLen) => {
-                if suffixLen != 0U64 { return <Result.Ok value=0U64 /> }
+                if suffixLen != 0U64 { return 0U64 }
                 isFloat = true
             }
-            _ => { return <Result.Ok value=0U64 /> }
+            _ => { return 0U64 }
         }
-        val underlying = try self.checkedNominalUnderlying(ref: targetTerm)
-        val contextTerm = if underlying != 0U64 { give underlying } else { give targetTerm }
-        if contextTerm >= self.arena.typeCount() { return <Result.Ok value=0U64 /> }
-        val context = self.arena.typeAt(index: contextTerm)
-        if context.paramId != 0U64 || context.assocNameId != 0U64 { return <Result.Ok value=0U64 /> }
-        if self.isFloatType(start: context.nameStart, len: context.nameLen) { return <Result.Ok value=contextTerm /> }
-        if !isFloat && self.isIntType(start: context.nameStart, len: context.nameLen) { return <Result.Ok value=contextTerm /> }
-        return <Result.Ok value=0U64 />
+        val context = self.arena.typeAt(index: targetTerm)
+        if context.paramId != 0U64 || context.assocNameId != 0U64 { return 0U64 }
+        if self.isFloatType(start: context.nameStart, len: context.nameLen) { return targetTerm }
+        if !isFloat && self.isIntType(start: context.nameStart, len: context.nameLen) { return targetTerm }
+        return 0U64
     }
 
     fn hasSemanticExprTypeFact(exprId: U64) -> Bool {
@@ -2538,7 +2533,7 @@ impl Comp {
         if function.isAssoc && selectedReceiver != 0U64 && selectedReceiver < self.arena.typeCount() && function.recvTy != 0U64 && function.recvTy < self.arena.typeCount() {
             // A qualifier with omitted arguments is completed from the same
             // recorded substitution as parameters and result. Do not replace
-            // an explicit receiver or a distinct inherited newtype surface.
+            // a receiver with explicit arguments.
             if self.arena.typeTermAt(index: selectedReceiver).args.len == 0U64 && self.arena.typeTermAt(index: function.recvTy).args.len != 0U64 && self.typeTermRefSameHead(a: selectedReceiver, b: function.recvTy) {
                 selectedReceiver = self.groundTermInEnvironment(ref: function.recvTy, params: params, values: typeArgs)
             }

@@ -225,23 +225,6 @@ fn canonicalMidVerifyConsumeOperand(c: inout Comp, body: MidBodyNode, states: in
             val error => { return <MidVerification error=error block=block local=source.local /> }
         }
     }
-    if operand.place != 0U64 && operand.place <= c.mid.places.count() {
-        val place = c.mid.places[operand.place - 1U64]
-        mut val currentTerm = 0U64
-        if place.rootTag == 1U64 && place.local < body.locals.len { currentTerm = c.mid.locals[body.locals.start + place.local].typeTerm }
-        mut val index = 0U64
-        while index < place.projections.len {
-            val projection = c.mid.projections[place.projections.start + index]
-            if projection.tag == 4U64 {
-                if body.bodyInstance == 0U64 || body.bodyInstance > c.arena.bodyInstanceCount() || c.arena.bodyInstanceAt(index: body.bodyInstance - 1U64).adapterTargetBodyId == 0U64 || projection.sourceTerm != currentTerm || projection.typeTerm == 0U64 {
-                    return <MidVerification error=<MidVerifyError.UnelaboratedAccess /> block=block local=place.local />
-                }
-            }
-            currentTerm = projection.typeTerm
-            index += 1U64
-        }
-    }
-
     if operand.accessPlace != 0U64 {
         if operand.tag != 4U64 || operand.capability != 2U64 || operand.accessPlace > c.mid.places.count() { return <MidVerification error=<MidVerifyError.UnelaboratedAccess /> block=block /> }
         val storage: MidPlaceNode = c.mid.places[operand.accessPlace - 1U64]
@@ -360,7 +343,7 @@ fn canonicalMidWritablePhysicalPath(locals: Array[MidLocalDecl], projections: Ar
         val projection: MidProjectionNode = projections[place.projections.start + projectionI]
         if projection.tag == 3U64 {
             if !types.matches(ref: currentTerm, name: "MutableRef", arity: 1U64) { return false }
-        } else if projection.tag != 1U64 && projection.tag != 4U64 { return false }
+        } else if projection.tag != 1U64 { return false }
         currentTerm = projection.typeTerm
         projectionI += 1U64
     }
@@ -390,7 +373,7 @@ fn canonicalMidSamePlace(arena: MidCanonicalArena, leftId: U64, rightId: U64) ->
     while projectionI < left.projections.len {
         val leftProjection: MidProjectionNode = arena.projections[left.projections.start + projectionI]
         val rightProjection: MidProjectionNode = arena.projections[right.projections.start + projectionI]
-        if leftProjection.sourceTerm != rightProjection.sourceTerm || leftProjection.tag != rightProjection.tag || leftProjection.index != rightProjection.index || leftProjection.indexLocal != rightProjection.indexLocal || leftProjection.typeTerm != rightProjection.typeTerm || leftProjection.isBoxed != rightProjection.isBoxed { return false }
+        if leftProjection.tag != rightProjection.tag || leftProjection.index != rightProjection.index || leftProjection.indexLocal != rightProjection.indexLocal || leftProjection.typeTerm != rightProjection.typeTerm || leftProjection.isBoxed != rightProjection.isBoxed { return false }
         projectionI = projectionI + 1U64
     }
     return true

@@ -211,15 +211,6 @@ fi
 
 # Static view values must retain their type facet through Mid.
 
-# Inherited fields retain their newtype declaration identity.
-
-# Inherited calls use shared, demand-driven typed boundaries.
-if sh ./tests/compiler/codegen/test-mid-newtype-adapters.sh; then
-    :
-else
-    fail=$((fail + 1)); failed="$failed mid-newtype-adapters"
-fi
-
 # Loop patterns lower to ordinary owned elements and field bindings.
 
 # Raw external symbols and bundled runtime targets retain distinct identities.

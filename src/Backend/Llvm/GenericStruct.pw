@@ -13,7 +13,7 @@ pub impl LlvmCtx {
         self.genStructDefs.append(structIndex)
     }
 
-    // Follow only the finalized representation edge. Views and newtypes retain
+    // Follow only the finalized representation edge. Views retain
     // their semantic/destruction identities; no type re-resolution occurs here.
     inout fn physicalLayoutContract(c: inout Comp, typeRef: U64) -> Result[U64, CompileDiagnostic] {
         mut val identity = (try c.checkedFinalDestruction(typeRef: typeRef))

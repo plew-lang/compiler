@@ -34,26 +34,6 @@ pub impl Comp {
     // (resolved by hasCompareWitness); anything else — a struct/enum/array with no witness
     // — has no comparison and must be a clean compile error rather than broken codegen.
     // (Reached only after the witness path has been ruled out.)
-    // The comparison operand type for witness lookup. A `newtype` inherits its underlying's
-    // `Eq`/`Ord` with `Self` substituted, so a comparison of two values of the SAME newtype
-    // resolves to the underlying's witness; a newtype compared with anything else stays the
-    // newtype (no witness) and is rejected (sound, like the arithmetic path).
-    inout fn cmpOperandType(lhs: U64, rhs: U64) -> Result[TypeInfo, CompileDiagnostic] {
-        val lt: TypeInfo = (try self.typeOf(id: lhs))
-        if lt.kind == 2 {
-            val under: Bind = self.newtypeUnderName(start: lt.nameStart, len: lt.nameLen)
-            if under.nameStart != lt.nameStart || under.nameLen != lt.nameLen {
-                val rt: TypeInfo = (try self.typeOf(id: rhs))
-                if rt.kind == 2 {
-                    if spansEqual(c: inout self, aStart: lt.nameStart, aLen: lt.nameLen, bStart: rt.nameStart, bLen: rt.nameLen) {
-                        return <Result.Ok value=self.typeInfoOfName(start: under.nameStart, len: under.nameLen, isArray: false) />
-                    }
-                }
-            }
-        }
-        return <Result.Ok value=lt />
-    }
-
     inout fn compareNeedsTrait(op: I64, lhs: U64, rhs: U64) -> Result[Bool, CompileDiagnostic] {
         if op < 50 {
             return <Result.Ok value=false />
@@ -61,7 +41,7 @@ pub impl Comp {
         if op > 55 {
             return <Result.Ok value=false />
         }
-        val lt: TypeInfo = (try self.cmpOperandType(lhs: lhs, rhs: rhs))
+        val lt: TypeInfo = (try self.typeOf(id: lhs))
         if lt.kind == 3 {
             return <Result.Ok value=true />
         }

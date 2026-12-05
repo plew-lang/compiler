@@ -234,8 +234,7 @@ pub impl Comp {
         } else {
             give try self.groundWitnessTypeTerm(ref: declaration.subjectTy, params: <PatternBindInput.Conformance range=declaration.typeParams />, matchResult: witness)
         }
-        val actual = try self.conformancePhysicalSubject(typeRef: witness.selfRef)
-        return <Result.Ok value=self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: declared), b: self.typeRefWithoutOuterViews(ref: actual)) />
+        return <Result.Ok value=self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: declared), b: self.typeRefWithoutOuterViews(ref: witness.selfRef)) />
     }
 
     // Conditions belong to the source impl and are substituted by its selected

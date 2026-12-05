@@ -80,25 +80,22 @@ pub fn analyzeMidGlobalAccess(c: inout Comp) -> Result[MidGlobalAccessAnalysis, 
                 }
                 graph.edge(caller: owner, callee: bodyMap[contract.deinitCall.bodyId] - 1U64)
             }
-            if contract.underlying != 0U64 { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: contract.underlying) }
-            else {
-                match contract.ownershipClass {
-                    ArcClass.BufferLike(elem: val element) => { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: element) }
-                    ArcClass.RefCell(inst: val instance) => { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: c.arena.typeAt(index: instance).args[0U64]) }
-                    ArcClass.StructVal(sidx: _) => {
-                        mut val field = 0U64
-                        while field < contract.fieldTypes.count() { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: contract.fieldTypes[field])
-                            field += 1U64 }
-                    }
-                    ArcClass.EnumVal(eidx: _) => {
-                        mut val field = 0U64
-                        while field < contract.fieldTypes.count() { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: contract.fieldTypes[field])
-                            field += 1U64 }
-                    }
-                    // Erased targets retain dynamic checks; no absent static
-                    // edge is interpreted as a proof of no effect.
-                    _ => {}
+            match contract.ownershipClass {
+                ArcClass.BufferLike(elem: val element) => { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: element) }
+                ArcClass.RefCell(inst: val instance) => { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: c.arena.typeAt(index: instance).args[0U64]) }
+                ArcClass.StructVal(sidx: _) => {
+                    mut val field = 0U64
+                    while field < contract.fieldTypes.count() { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: contract.fieldTypes[field])
+                        field += 1U64 }
                 }
+                ArcClass.EnumVal(eidx: _) => {
+                    mut val field = 0U64
+                    while field < contract.fieldTypes.count() { try addFinalDestructionEdge(c: inout c, graph: inout graph, caller: owner, type: contract.fieldTypes[field])
+                        field += 1U64 }
+                }
+                // Erased targets retain dynamic checks; no absent static
+                // edge is interpreted as a proof of no effect.
+                _ => {}
             }
         }
         index += 1U64

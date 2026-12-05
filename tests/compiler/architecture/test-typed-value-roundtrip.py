@@ -40,5 +40,5 @@ for path in (root/'src/Codegen/Mono').glob('*.pw'):
   if 'self.appendFinalCallee(' in line and 'calleeBodyId:' in line:
    assert 'receiverSignatureTypeRef: signature.receiverType' in line, str(path)
    publishers.append(path.name)
-assert sorted(publishers)==['Call.pw','Call.pw','Newtype.pw'], publishers
+assert sorted(publishers)==['Call.pw','Call.pw'], publishers
 print('PASS normal and generated publishers retain canonical receiver terms')

@@ -9,7 +9,7 @@ pub fn indexedBufferField(c: inout Comp, array: U64) -> U64 {
     val contract = c.finalDestructionIndex(typeRef: array)
     if contract == 0U64 || contract > c.arena.finalDestructions.count() { return 0U64 }
     val layout = c.arena.finalDestructions[contract - 1U64]
-    if !layout.ready || layout.isUnique || layout.underlying != 0U64 || layout.fieldTypes.count() != 1U64 || layout.fieldBoxed.count() != 1U64 || layout.fieldBoxed[0U64] { return 0U64 }
+    if !layout.ready || layout.isUnique || layout.fieldTypes.count() != 1U64 || layout.fieldBoxed.count() != 1U64 || layout.fieldBoxed[0U64] { return 0U64 }
     val buffer = layout.fieldTypes[0U64]
     if buffer == 0U64 || buffer >= c.arena.typeCount() { return 0U64 }
     val bufferContract = c.finalDestructionIndex(typeRef: buffer)

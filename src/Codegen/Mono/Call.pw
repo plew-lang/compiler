@@ -903,7 +903,7 @@ pub impl Comp {
             }
         }
         // An inherited callable belongs to the underlying declaration. This
-        // does not equate two distinct newtypes that happen to share storage.
+        // does not equate distinct nominal types that happen to share storage.
         if self.fieldStorageTypeRef(receiverRef: expected) != expected { return false }
         val storage = self.fieldStorageTypeRef(receiverRef: actual)
         return storage != actual && self.typeRefEq(a: expected, b: self.typeRefWithoutOuterViews(ref: storage))
@@ -1190,7 +1190,7 @@ pub impl Comp {
         // A call contract exists even when its implementation has no Plew
         // body. Admit the grounded signature before deciding body demand.
         val environment = try self.prepareSelectedCallableEnvironment(fnIdx: fnIdx, args: args, recvInstRef: recvInstRef, selectedProof: selectedProof, constraints: constraints)
-        return self.enqueuePreparedFinalBody(fnIdx: fnIdx, args: args, recvInstRef: recvInstRef, environment: environment)
+        return self.enqueuePreparedFinalBody(fnIdx: fnIdx, recvInstRef: recvInstRef, environment: environment)
     }
 
     inout fn prepareSelectedCallableEnvironment(fnIdx: U64, args: Array[U64], recvInstRef: U64, selectedProof: StaticConformanceProof, constraints: CallableConstraintEvidence) -> Result[InstanceEnvironment, CompileDiagnostic] {
@@ -1203,8 +1203,7 @@ pub impl Comp {
 
     inout fn selectedInherentReceiverMatches(scope: U64, environment: InstanceEnvironment) -> Result[Bool, CompileDiagnostic] {
         val admitted = try self.readConcreteInherentReceiver(scope: scope, environment: environment)
-        val physical = try self.conformancePhysicalSubject(typeRef: environment.receiverRef)
-        return <Result.Ok value=self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: admitted), b: self.typeRefWithoutOuterViews(ref: physical)) />
+        return <Result.Ok value=self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: admitted), b: self.typeRefWithoutOuterViews(ref: environment.receiverRef)) />
     }
 
     inout fn checkSelectedInherentReceiver(fnIdx: U64, scope: U64, environment: InstanceEnvironment) -> Result[(), CompileDiagnostic] {
@@ -1395,7 +1394,7 @@ pub impl Comp {
         // separate declaration producer; this entry cannot fall back to it.
         val constraints = try self.selectedCallConstraintEvidence(template: template, callee: callee, proof: calleeProof, environment: self.cur.bodyEnvironment, selfRef: self.cur.bodySelfRef, itemRef: self.cur.bodyItemRef)
         val environment = try self.prepareSelectedCallableEnvironment(fnIdx: callee, args: finalArgs, recvInstRef: recvInst, selectedProof: calleeProof, constraints: constraints)
-        val calleeBodyId = try self.prepareFinalBodyIdentity(fnIdx: callee, args: finalArgs, recvInstRef: recvInst, environment: environment)
+        val calleeBodyId = try self.prepareFinalBodyIdentity(fnIdx: callee, recvInstRef: recvInst, environment: environment)
         try self.completeStaticBodyCallee(exprId: exprId, callee: callee, recvRef: recvInst, calleeArgs: finalArgs, argumentSources: selection.argumentSources, resultRef: selection.resultRef, resultProjection: selection.resultProjection, siteIsStmt: siteIsStmt, slot: slot, calleeBodyId: calleeBodyId, deferConversionDependencies: true)
         val finalResult: U64 = (try self.bodyCalleeResultRef(exprId: exprId, siteIsStmt: siteIsStmt, slot: slot))
         self.traceProvidedFinalCallee(f: f, args: finalArgs, recvRef: recvInst, resultRef: finalResult)
@@ -2690,7 +2689,7 @@ pub impl Comp {
                             val selected = selectedMember.implementation
                             val admitted = selectedMember.environment
                             val plan = selectedMember.plan
-                            val bodyId = try self.enqueuePreparedFinalBody(fnIdx: selected.function, args: selected.arguments, recvInstRef: sourceRef, environment: admitted)
+                            val bodyId = try self.enqueuePreparedFinalBody(fnIdx: selected.function, recvInstRef: sourceRef, environment: admitted)
                             if bodyId == 0U64 { return <Result.Err error=self.diagnosticAt(offset: req.nameStart, msg: "internal error: existential implementation has no executable body") /> }
                             try self.finalizeConversionDependencies(conversion: plan.resultConversion)
                             try self.scanType(ref: plan.sourceResultType)
@@ -3967,7 +3966,7 @@ impl Comp {
     inout fn selectedWitnessReceiverMatches(witness: WitnessMatch, receiverRef: U64) -> Bool {
         if witness.selfRef == 0U64 || witness.selfRef >= self.arena.typeCount() || receiverRef == 0U64 || receiverRef >= self.arena.typeCount() { return false }
         // Placement retains logical Self. Only outer selection views may differ;
-        // newtypes and nested arguments/views remain distinct semantic types.
+        // nominal declarations and nested arguments/views remain distinct semantic types.
         return self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: witness.selfRef), b: self.typeRefWithoutOuterViews(ref: receiverRef))
     }
 
@@ -5001,8 +5000,7 @@ pub impl Comp {
         // Mid consumes the immutable checked body's slots, whose term IDs
         // need not be the authored annotation IDs. Publish the selected ABI
         // against that body signature for every ordinary callable body.
-        // Synthesized ABI adapters have their own executable slot protocol.
-        if f.body != 0U64 && instance.adapterTargetBodyId == 0U64 {
+        if f.body != 0U64 {
             val source = try self.preparedFunctionBodySignature(fnIdx: instance.fnIdx)
             val signature = self.arena.bodySignature(bodyId: bodyId)
             if source.parameters.count() != signature.parameterTypes.count() {
@@ -5020,21 +5018,17 @@ pub impl Comp {
             self.addLocal(nameStart: p.nameStart, nameLen: p.nameLen, tyStart: p.tyStart, tyLen: p.tyLen, isArray: p.tyIsArray, ty: p.ty, isInout: p.isInout, isMut: false, owned: false)
             parameter += 1U64
         }
-        if instance.adapterTargetBodyId != 0U64 {
-            try self.finalizeNewtypeAdapter(bodyId: bodyId)
-        } else {
-            try self.scanBlockInsts(blkId: f.body)
-            match self.cur.checkedLocalStorage {
-                Optional.Some(v: val storage) => {
-                    for statement in self.cur.checkedLocalStorageOrder {
-                        if self.finalStorageIndex(bodyId: bodyId, stmtId: statement) >= self.arena.finalStorages.count() {
-                            val request = storage.get(key: statement).unwrap()
-                            return <Result.Err error=self.diagnosticAt(offset: request.declarationTarget, msg: "checked Mid local was not finalized at its initializer", failureDomain: <FailureDomain.Internal />) />
-                        }
+        try self.scanBlockInsts(blkId: f.body)
+        match self.cur.checkedLocalStorage {
+            Optional.Some(v: val storage) => {
+                for statement in self.cur.checkedLocalStorageOrder {
+                    if self.finalStorageIndex(bodyId: bodyId, stmtId: statement) >= self.arena.finalStorages.count() {
+                        val request = storage.get(key: statement).unwrap()
+                        return <Result.Err error=self.diagnosticAt(offset: request.declarationTarget, msg: "checked Mid local was not finalized at its initializer", failureDomain: <FailureDomain.Internal />) />
                     }
                 }
-                Optional.None => {}
             }
+            Optional.None => {}
         }
         if f.hasRecv || f.isAssoc { self.clearSelfItemEnv() }
         return <Result.Ok value=() />
@@ -7628,20 +7622,18 @@ impl Comp {
 impl Comp {
     // Admission owns the proof interpretation. Signature checking and worklist
     // publication consume that same environment; neither replays its clauses.
-    inout fn enqueuePreparedFinalBody(fnIdx: U64, args: Array[U64], recvInstRef: U64, environment: InstanceEnvironment) -> Result[U64, CompileDiagnostic] {
-        val bodyId = try self.prepareFinalBodyIdentity(fnIdx: fnIdx, args: args, recvInstRef: recvInstRef, environment: environment)
+    inout fn enqueuePreparedFinalBody(fnIdx: U64, recvInstRef: U64, environment: InstanceEnvironment) -> Result[U64, CompileDiagnostic] {
+        val bodyId = try self.prepareFinalBodyIdentity(fnIdx: fnIdx, recvInstRef: recvInstRef, environment: environment)
         self.demandFinalBody(bodyId: bodyId)
         return <Result.Ok value=bodyId />
     }
 
     inout fn demandFinalBody(bodyId: U64) {
         if bodyId == 0U64 || self.monoWork.containsBody(bodyId: bodyId) { return }
-        val target = self.arena.bodyAdapterTarget(bodyId: bodyId)
-        if target != 0U64 { self.demandFinalBody(bodyId: target) }
         self.monoWork.appendBody(bodyId: bodyId)
     }
 
-    inout fn prepareFinalBodyIdentity(fnIdx: U64, args: Array[U64], recvInstRef: U64, environment: InstanceEnvironment) -> Result[U64, CompileDiagnostic] {
+    inout fn prepareFinalBodyIdentity(fnIdx: U64, recvInstRef: U64, environment: InstanceEnvironment) -> Result[U64, CompileDiagnostic] {
         val f = self.arena.functionAt(index: fnIdx)
         if f.isExtern || f.body == 0U64 {
             if self.traceCodegen && !f.isExtern {
@@ -7672,17 +7664,7 @@ impl Comp {
             }
             return <Result.Ok value=0U64 />
         }
-        mut val adapterTarget: U64 = 0U64
-        val underlying: U64 = try self.checkedNominalUnderlying(ref: environment.receiverRef)
-        if underlying != 0U64 {
-            val target = try self.inheritedBodyEnvironment(function: fnIdx, arguments: args, source: environment, receiver: underlying)
-            adapterTarget = try self.prepareFinalBodyIdentity(fnIdx: fnIdx, args: args, recvInstRef: underlying, environment: target)
-            if adapterTarget == 0U64 {
-                return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "internal error: inherited body has no executable target") />
-            }
-        }
         val bodyId: U64 = self.internBodyInstance(fnIdx: fnIdx, environment: environment)
-        if adapterTarget != 0U64 { self.arena.setBodyAdapter(bodyId: bodyId, targetBodyId: adapterTarget) }
         try self.prepareFinalCallableSignature(bodyId: bodyId)
         return <Result.Ok value=bodyId />
     }

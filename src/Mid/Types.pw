@@ -21,12 +21,10 @@ pub fn midViewTypesMatch(c: inout Comp, sourceTerm: U64, targetTerm: U64) -> Boo
     return c.typeRefEq(a: source, b: target)
 }
 
-// IdentityRetag also carries explicit immediate newtype casts and float
-// casts. Its allowed source/target relation is semantic, never just ABI size.
+// IdentityRetag carries explicit view boundaries and floating-point casts.
 fn midRetagTypesMatch(c: inout Comp, source: U64, target: U64) -> Bool {
     if source == 0U64 || target == 0U64 || source >= c.arena.typeCount() || target >= c.arena.typeCount() { return false }
     if midViewTypesMatch(c: inout c, sourceTerm: source, targetTerm: target) { return true }
-    if c.newtypeBoundaryTypesCompatible(source: source, target: target) { return true }
     val from = c.arena.typeTermAt(index: source)
     val to = c.arena.typeTermAt(index: target)
     return c.isFloatType(start: from.nameStart, len: from.nameLen) && c.isFloatType(start: to.nameStart, len: to.nameLen)
@@ -81,13 +79,8 @@ fn midPlaceTypeIsValid(c: inout Comp, body: MidBodyNode, placeId: U64) -> Bool {
         val projection = c.mid.projections[place.projections.start + index]
         if projection.typeTerm == 0U64 || projection.typeTerm >= c.arena.typeCount() { return false }
         if projection.tag == 1U64 {
-            mut val contract = c.finalDestructionIndex(typeRef: current)
-            mut val remaining = c.arena.finalDestructions.count()
-            while contract != 0U64 && c.arena.finalDestructions[contract - 1U64].underlying != 0U64 && remaining > 0U64 {
-                contract = c.finalDestructionIndex(typeRef: c.arena.finalDestructions[contract - 1U64].underlying)
-                remaining -= 1U64
-            }
-            if contract == 0U64 || remaining == 0U64 {
+            val contract = c.finalDestructionIndex(typeRef: current)
+            if contract == 0U64 {
                 if c.traceCodegen { eprint(text: "[trace-mid-types] missing field layout type=") c.traceMonoTypeHead(ref: current) eprint(text: "\n") }
                 return false
             }
@@ -107,8 +100,6 @@ fn midPlaceTypeIsValid(c: inout Comp, body: MidBodyNode, placeId: U64) -> Bool {
             if current == 0U64 || !c.isStrongRefInst(ref: current) { return false }
             val reference = c.arena.typeTermAt(index: current)
             if reference.args.len != 1U64 || !midTypesEqual(c: inout c, left: c.arena.typeArgumentAt(index: reference.args.start), right: projection.typeTerm) { return false }
-        } else if projection.tag == 4U64 {
-            if !midTypesEqual(c: inout c, left: current, right: projection.sourceTerm) || !c.newtypeBoundaryTypesCompatible(source: current, target: projection.typeTerm) { return false }
         } else {
             if c.traceCodegen { eprint(text: "[trace-mid-types] projection tag=") eprintU64(n: projection.tag) eprint(text: "\n") }
             return false
@@ -251,7 +242,7 @@ fn midGuardedAppendTypesMatch(c: inout Comp, body: MidBodyNode, term: MidTermina
     val elementLayout = c.finalDestructionIndex(typeRef: access.valueTerm)
     if elementLayout == 0U64 || elementLayout > c.arena.finalDestructions.count() { return false }
     val element = c.arena.finalDestructions[elementLayout - 1U64]
-    if !element.ready || element.underlying != 0U64 || plan.fieldIndex >= element.fieldTypes.count() || plan.fieldIndex >= element.fieldBoxed.count() || element.fieldBoxed[plan.fieldIndex] { return false }
+    if !element.ready || plan.fieldIndex >= element.fieldTypes.count() || plan.fieldIndex >= element.fieldBoxed.count() || element.fieldBoxed[plan.fieldIndex] { return false }
     if !midTypesEqual(c: inout c, left: element.fieldTypes[plan.fieldIndex], right: field.typeTerm) { return false }
 
     val outer = indexedBufferField(c: inout c, array: container)

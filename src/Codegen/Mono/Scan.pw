@@ -114,27 +114,9 @@ pub impl Comp {
         return <Result.Ok value=self.typeInfoOfRef(ref: field) />
     }
 
-    // Newtypes inherit their underlying field layout without losing their
-    // nominal value type. Follow declaration identity, never a same-spelled
-    // type from another module. The declaration count bounds malformed cycles.
-    inout fn fieldStorageTypeRef(receiverRef: U64) -> U64 {
-        return self.readFieldStorageType(receiverRef: receiverRef, requireEvidence: false).unwrap()
-    }
-
-    inout fn readFieldStorageType(receiverRef: U64, requireEvidence: Bool) -> Result[U64, CompileDiagnostic] {
-        mut val current: U64 = receiverRef
-        mut val depth: U64 = 0U64
-        while current != 0U64 && current < self.arena.typeCount() {
-            val term = self.arena.typeAt(index: current)
-            if !term.hasDecl { return <Result.Ok value=current /> }
-            val underlying = if requireEvidence { give try self.checkedNominalUnderlying(ref: current) }
-              else { give self.arena.newtypeUnderlyingByOffset(offset: term.declOffset) }
-            if underlying == 0U64 { return <Result.Ok value=current /> }
-            if depth >= self.arena.newtypeCount() { return <Result.Ok value=0U64 /> }
-            current = underlying
-            depth += 1U64
-        }
-        return <Result.Ok value=0U64 />
+    fn fieldStorageTypeRef(receiverRef: U64) -> U64 {
+        if receiverRef >= self.arena.typeCount() { return 0U64 }
+        return receiverRef
     }
 
     // Exact semantic field term. Unlike the legacy projection above, this is
@@ -266,7 +248,7 @@ pub impl Comp {
 
 impl Comp {
     inout fn fieldContractOfReceiver(receiverRef: U64, fieldStart: U64, fieldLen: U64) -> Result[SourceFieldContract, CompileDiagnostic] {
-        val storageRef: U64 = try self.readFieldStorageType(receiverRef: receiverRef, requireEvidence: true)
+        val storageRef: U64 = self.fieldStorageTypeRef(receiverRef: receiverRef)
         if storageRef == 0U64 || storageRef >= self.arena.typeCount() { return <Result.Ok value=<SourceFieldContract term=0U64 /> />}
         val t: TypeRef = self.arena.typeAt(index: storageRef)
         // Record selection is a direct TypeTerm child query.  In particular,

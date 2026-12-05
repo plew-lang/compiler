@@ -7,7 +7,7 @@
 #
 # Usage: relocate_free.py [--root <module-root.pw>] [--types] <part-file.pw> [...]
 # --root  defaults to the Frontend module root.
-# --types also relocate top-level TYPE decls (struct/enum/trait/newtype/extern),
+# --types also relocate top-level TYPE decls (struct/enum/trait/extern),
 #         not just free `fn` — for a module whose parts still hold types (e.g.
 #         @Std/Syntax's AST). Both fns and types are brace-balanced so `consume`
 #         segments them identically.
@@ -24,7 +24,7 @@ while argv and argv[0].startswith("--"):
     else:
         sys.exit("unknown flag: " + argv[0])
 if MOVE_TYPES:
-    movable_start = re.compile(r'^(pub )?(fn|struct|enum|trait|newtype|extern) ')
+    movable_start = re.compile(r'^(pub )?(fn|struct|enum|trait|extern) ')
 else:
     movable_start = re.compile(r'^(pub )?fn ')
 fn_start = movable_start

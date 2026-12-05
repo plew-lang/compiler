@@ -2,7 +2,6 @@
 pub impl LlvmCtx {
     inout fn cScalarType(c: inout Comp, ref: U64) -> Result[LLVMTypeRef, CompileDiagnostic] {
         val contract = c.arena.finalDestructions[(try c.checkedFinalDestruction(typeRef: ref)) - 1U64]
-        if contract.underlying != 0U64 { return self.cScalarType(c: inout c, ref: contract.underlying) }
         val logical = (try self.llvmTypeOfRef(c: inout c, ref: ref))
         val type = c.arena.typeAt(index: contract.typeRef)
         if LLVMGetTypeKind(logical) == 3U32 && rangeEquals(bytes: c.arena.bytes, start: type.nameStart, len: type.nameLen, kw: "F32") {
@@ -95,7 +94,6 @@ pub impl LlvmCtx {
             LlvmCIntegerPolicy.Extend => {}
         }
         val contract = c.arena.finalDestructions[(try c.checkedFinalDestruction(typeRef: ref)) - 1U64]
-        if contract.underlying != 0U64 { return self.cIntegerExtension(c: inout c, ref: contract.underlying, physical: physical) }
         val type = c.arena.typeAt(index: contract.typeRef)
         val unsigned = LLVMGetIntTypeWidth(physical) == 1U32 || isUnsignedName(c: inout c, start: type.nameStart, len: type.nameLen)
         mut val name = "signext"

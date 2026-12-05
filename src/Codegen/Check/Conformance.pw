@@ -1,4 +1,4 @@
-// Part of compile-time checks (root: _.pw): impl-on-builtin / newtype and
+// Part of compile-time checks (root: _.pw): impl-on-builtin and
 // move-receiver validation.
 
 pub impl Comp {
@@ -38,20 +38,6 @@ pub impl Comp {
             }
             if onBuiltin {
                 return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "cannot define methods on a built-in type you do not own (use a trait conformance via core, or an extension `#Ext`)") />
-            }
-            i += 1
-        }
-        return <Result.Ok value=() />
-    }
-
-    inout fn checkImplOnNewtype() -> Result[(), CompileDiagnostic] {
-        mut val i: U64 = 0
-        while i < self.arena.functionCount() {
-            val f: Func = self.arena.functionAt(index: i)
-            if f.hasRecv || f.isAssoc {
-                if self.arena.newtypeUnderlying(ref: f.recvTy) != 0U64 {
-                    return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "cannot write `impl` on a newtype — it inherits the underlying type's methods and conformances automatically; wrap in a struct to add behaviour (spec/10)") />
-                }
             }
             i += 1
         }

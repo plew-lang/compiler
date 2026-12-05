@@ -999,16 +999,7 @@ pub impl Comp {
                     return <Result.Ok value=scalarInfo() />
                 }
                 val requiredTraitOwner = self.syntheticRequiredTraitOwner(exprId: id)
-                mut val rt: TypeInfo = (try self.exprTypeWithChainHole(id: recv, chainHoleRef: chainHoleRef))
-                // a newtype receiver inherits its underlying's members (spec/10):
-                // resolve the name to the underlying BEFORE method lookup (`u.bytes()`
-                // where `newtype UserId = String` dispatches String's `bytes`).
-                if rt.nameLen > 0U64 {
-                    val ntu: Bind = self.newtypeUnderName(start: rt.nameStart, len: rt.nameLen)
-                    if ntu.nameStart != rt.nameStart {
-                        rt = <TypeInfo kind=rt.kind nameStart=ntu.nameStart nameLen=ntu.nameLen ref=rt.ref />
-                    }
-                }
+                val rt: TypeInfo = (try self.exprTypeWithChainHole(id: recv, chainHoleRef: chainHoleRef))
                 // a NAMED prim receiver (kind 0 carrying its name: `n.format(…)` on U64)
                 // joins the concrete-receiver path: its `impl U64 { … }` methods resolve
                 // through the same findMethod table, and a prim is never a generic inst,

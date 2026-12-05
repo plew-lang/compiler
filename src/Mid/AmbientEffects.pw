@@ -74,26 +74,23 @@ pub impl MidAmbientEffects {
             val node = bodyCount + index + 1U64
             if contract.needsRelease {
                 if contract.deinitCall.bodyId != 0U64 { graph.edge(owner: node, dependency: contract.deinitCall.bodyId) }
-                if contract.underlying != 0U64 { try graph.destruction(c: inout c, owner: node, type: contract.underlying) }
-                else {
-                    match contract.ownershipClass {
-                        ArcClass.BufferLike(elem: val element) => { try graph.destruction(c: inout c, owner: node, type: element) }
-                        ArcClass.RefCell(inst: val instance) => { try graph.destruction(c: inout c, owner: node, type: c.arena.typeAt(index: instance).args[0U64]) }
-                        ArcClass.StructVal(sidx: _) => {
-                            mut val field = 0U64
-                            while field < contract.fieldTypes.count() { try graph.destruction(c: inout c, owner: node, type: contract.fieldTypes[field])
-                                field += 1U64 }
-                        }
-                        ArcClass.EnumVal(eidx: _) => {
-                            mut val field = 0U64
-                            while field < contract.fieldTypes.count() { try graph.destruction(c: inout c, owner: node, type: contract.fieldTypes[field])
-                                field += 1U64 }
-                        }
-                        ArcClass.ClosureVal => { graph.mark(node: node) }
-                        ArcClass.AnyBox => { graph.mark(node: node) }
-                        ArcClass.PromiseCell(inst: _) => { graph.mark(node: node) }
-                        _ => {}
+                match contract.ownershipClass {
+                    ArcClass.BufferLike(elem: val element) => { try graph.destruction(c: inout c, owner: node, type: element) }
+                    ArcClass.RefCell(inst: val instance) => { try graph.destruction(c: inout c, owner: node, type: c.arena.typeAt(index: instance).args[0U64]) }
+                    ArcClass.StructVal(sidx: _) => {
+                        mut val field = 0U64
+                        while field < contract.fieldTypes.count() { try graph.destruction(c: inout c, owner: node, type: contract.fieldTypes[field])
+                            field += 1U64 }
                     }
+                    ArcClass.EnumVal(eidx: _) => {
+                        mut val field = 0U64
+                        while field < contract.fieldTypes.count() { try graph.destruction(c: inout c, owner: node, type: contract.fieldTypes[field])
+                            field += 1U64 }
+                    }
+                    ArcClass.ClosureVal => { graph.mark(node: node) }
+                    ArcClass.AnyBox => { graph.mark(node: node) }
+                    ArcClass.PromiseCell(inst: _) => { graph.mark(node: node) }
+                    _ => {}
                 }
             }
             index += 1U64

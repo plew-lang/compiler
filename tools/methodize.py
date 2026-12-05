@@ -19,7 +19,7 @@ lines = open(path).read().split("\n")
 # Refuse loudly so the human moves it out first (column-0 keyword = top-level item).
 # `impl` is exempt: an existing `pub impl Comp { }` block (e.g. from earlier twin
 # work) is preserved verbatim as a raw segment, and new methods join a fresh block.
-_decl_re = re.compile(r'^(pub )?(struct|enum|trait|newtype|extern|val|mut val)\b')
+_decl_re = re.compile(r'^(pub )?(struct|enum|trait|extern|val|mut val)\b')
 _bad = [L for L in lines if _decl_re.match(L)]
 if _bad:
     print(f"REFUSE: {path} has top-level non-fn declarations that would be dropped:", file=sys.stderr)

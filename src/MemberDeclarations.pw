@@ -11,7 +11,7 @@ impl Comp {
 
     inout fn memberReceiverHasField(receiverTerm: U64, nameStart: U64, nameLen: U64) -> Result[Bool, CompileDiagnostic] {
         if receiverTerm == 0U64 { return <Result.Ok value=false /> }
-        val storage = try self.readFieldStorageType(receiverRef: self.lexicalLayoutReceiver(receiverTerm: receiverTerm), requireEvidence: true)
+        val storage = self.fieldStorageTypeRef(receiverRef: self.lexicalLayoutReceiver(receiverTerm: receiverTerm))
         if storage == 0U64 { return <Result.Ok value=false /> }
         val type = self.arena.typeAt(index: storage)
         val index = self.fieldIndexOfReceiver(receiverRef: storage, fieldStart: nameStart, fieldLen: nameLen)
@@ -58,7 +58,7 @@ impl Comp {
         mut val receiverId = 0U64
         mut val storage = receiverTerm
         if storage != 0U64 {
-            storage = try self.readFieldStorageType(receiverRef: storage, requireEvidence: true)
+            storage = self.fieldStorageTypeRef(receiverRef: storage)
             if storage != 0U64 {
                 val type = self.arena.typeAt(index: storage)
                 receiverId = type.nameId

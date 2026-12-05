@@ -1652,14 +1652,6 @@ pub impl Comp {
             }
             i += 1
         }
-        // a `newtype` inherits the underlying type's trait conformances automatically
-        // (spec/10), so `UserId = String` satisfies `where T: Format` because String
-        // does — `print(u)` type-checks and dispatches to the underlying's witness.
-        val underlying = self.newtypeUnderRef(start: typeStart, len: typeLen)
-        if underlying != 0U64 {
-            val type = self.arena.typeAt(index: underlying)
-            return self.typeConformsTo(typeStart: type.nameStart, typeLen: type.nameLen, traitStart: traitStart, traitLen: traitLen)
-        }
         return false
     }
 
@@ -2158,7 +2150,7 @@ impl Comp {
 
     inout fn queryInherentReceiverMatch(function: Func, receiver: U64, params: PatternBindInput, assumptions: Array[DeclarationBoundRef]) -> Result[InherentReceiverMatch, CompileDiagnostic] {
         // During nominal admission the declaration catalog can still change.
-        if self.newtypeAnnotationAdmissionOpen {
+        if self.nominalDependencyAdmissionOpen {
             return self.admitInherentReceiverMatch(token: function.dependentReceiverScope, pattern: function.recvTy, receiver: receiver, params: params, assumptions: assumptions, callable: function.dependentReceiverCallable)
         }
         val cached = self.findInherentReceiverMatch(function: function, receiver: receiver, assumptions: assumptions)
@@ -2191,10 +2183,9 @@ impl Comp {
     }
 
     inout fn admitInherentReceiverMatch(token: U64, pattern: U64, receiver: U64, params: PatternBindInput, assumptions: Array[DeclarationBoundRef], callable: U64 = 0U64) -> Result[InherentReceiverMatch, CompileDiagnostic] {
-        val physical = try self.conformancePhysicalSubject(typeRef: receiver)
         val absent = <InherentReceiverMatch receiver=receiver assumptions=assumptions witness=<WitnessMatch /> />
         mut val binds: Array[UnifyBind] = []
-        if !self.unifyPatterns(a: pattern, aSide: 0U64, b: physical, bSide: 1U64, aParams: params, bParams: <PatternBindInput.Values values=[] />, binds: inout binds, ignoreTopView: true, deferPatternProjections: true) { return <Result.Ok value=absent /> }
+        if !self.unifyPatterns(a: pattern, aSide: 0U64, b: receiver, bSide: 1U64, aParams: params, bParams: <PatternBindInput.Values values=[] />, binds: inout binds, ignoreTopView: true, deferPatternProjections: true) { return <Result.Ok value=absent /> }
         val candidate = self.witnessMatchFromUnify(conformIdx: 0U64, typeParams: params, binds: binds)
         val implementation = self.sourceTypeUses.scopeAt(token: token).unwrap().implementation.unwrap()
         mut val parameters: Array[Bind] = []
@@ -2249,7 +2240,7 @@ impl Comp {
         val saved = self.authoredImplementationReceivers[token]
         mut val memo: Dictionary[U64, AuthoredRecipeRead] = [:]
         val read = try self.readAuthoredTypeRecipe(proofs: saved.proofs, recipe: saved.recipe, environment: prepared, memo: inout memo, receiverEquations: normalizations, context: <SignatureRecipeContext.AssociatedBinding requirement=<Optional.None /> />)
-        if !self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: read.term), b: self.typeRefWithoutOuterViews(ref: physical)) { return <Result.Ok value=absent /> }
+        if !self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: read.term), b: self.typeRefWithoutOuterViews(ref: receiver)) { return <Result.Ok value=absent /> }
         return <Result.Ok value=<InherentReceiverMatch receiver=receiver assumptions=assumptions witness=<WitnessMatch conformIdx=candidate.conformIdx binds=candidate.binds selfRef=receiver /> indices=indices bounds=bounds proofs=proofs normalizations=normalizations /> />
     }
 

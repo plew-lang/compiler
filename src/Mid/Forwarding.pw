@@ -151,7 +151,7 @@ fn selectedForwardingPassings(arena: Arena, selected: CallResolution, receiver: 
 // An exact forwarding edge bound to the finalized call occurrence. A valid
 // edge is necessary but is not an effect summary of its selected callee.
 pub fn concreteForwardingCall(arena: Arena, mid: MidCanonicalArena, template: MidCanonicalBody, bodyId: U64, receiver: MidForwardedReceiver, arguments: U64, writes: Bool, returnsValue: Bool) -> U64 {
-    if bodyId == 0U64 || bodyId > arena.bodyInstanceCount() || !arena.bodyIsCallable(bodyId: bodyId) || arena.bodyAdapterTarget(bodyId: bodyId) != 0U64 { return 0U64 }
+    if bodyId == 0U64 || bodyId > arena.bodyInstanceCount() || !arena.bodyIsCallable(bodyId: bodyId) { return 0U64 }
     val instance = arena.bodyInstanceAt(index: bodyId - 1U64)
     if instance.fnIdx >= arena.functionCount() { return 0U64 }
     val function = arena.functionAt(index: instance.fnIdx)
@@ -168,7 +168,7 @@ pub fn concreteForwardingCall(arena: Arena, mid: MidCanonicalArena, template: Mi
     match selected.resultProjection { CallResultProjection.Identity => {} _ => { return 0U64 } }
     match selected.target {
         CallTarget.Direct => {
-            if selected.calleeBodyId == 0U64 || selected.calleeBodyId > arena.bodyInstanceCount() || arena.bodyAdapterTarget(bodyId: selected.calleeBodyId) != 0U64 { return 0U64 }
+            if selected.calleeBodyId == 0U64 || selected.calleeBodyId > arena.bodyInstanceCount() { return 0U64 }
         }
         CallTarget.RuntimeIntrinsic(intrinsic: val intrinsic) => {
             match intrinsic { RuntimeIntrinsic.Buffer(intrinsic: _) => {} _ => { return 0U64 } }

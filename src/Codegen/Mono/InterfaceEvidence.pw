@@ -181,14 +181,14 @@ impl Comp {
     }
 
     // Terms have already crossed their one environment substitution frontier.
-    inout fn finishRetainedWitness(witness: WitnessMatch, receiverRef: U64, normalizations: Array[ProjectionNormalizationStep], retain: Bool = true, symbolic: Bool = false) -> Result[SelectedWitnessInstantiation, CompileDiagnostic] {
+    inout fn finishRetainedWitness(witness: WitnessMatch, normalizations: Array[ProjectionNormalizationStep], retain: Bool = true, symbolic: Bool = false) -> Result[SelectedWitnessInstantiation, CompileDiagnostic] {
         mut val bindings: Array[WitnessBind] = []
         for binding in witness.binds {
             val term = try self.replayProjectionNormalizations(ref: binding.term, normalizations: normalizations, offset: 0U64)
             if !symbolic && (term == 0U64 || !self.arena.typeIsClosed(ref: term)) { return <Result.Ok value=<SelectedWitnessInstantiation.Deferred /> /> }
             bindings.append(<WitnessBind binder=binding.binder paramId=binding.paramId term=term />)
         }
-        val receiver = try self.selectedWitnessReceiver(declared: (try self.replayProjectionNormalizations(ref: witness.selfRef, normalizations: normalizations, offset: 0U64)), requested: receiverRef)
+        val receiver = try self.replayProjectionNormalizations(ref: witness.selfRef, normalizations: normalizations, offset: 0U64)
         if !symbolic && (receiver == 0U64 || !self.arena.typeIsClosed(ref: receiver)) { return <Result.Ok value=<SelectedWitnessInstantiation.Deferred /> /> }
         val grounded = <WitnessMatch conformIdx=witness.conformIdx binds=bindings selfRef=receiver />
         if !retain || normalizations.count() == 0U64 { return <Result.Ok value=<SelectedWitnessInstantiation.Ready witness=grounded /> /> }
@@ -231,7 +231,7 @@ impl Comp {
         val owner = self.decls.conformAt(index: witness.conformIdx - 1U64)
         if witness.conditions == 0U64 {
             if owner.bounds.len != 0U64 { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "selected conformance has no retained condition plan") /> }
-            return self.finishRetainedWitness(witness: <WitnessMatch conformIdx=witness.conformIdx binds=bindings selfRef=rawReceiver />, receiverRef: receiverRef, normalizations: inherited, symbolic: symbolic)
+            return self.finishRetainedWitness(witness: <WitnessMatch conformIdx=witness.conformIdx binds=bindings selfRef=rawReceiver />, normalizations: inherited, symbolic: symbolic)
         }
         if witness.conditions > self.arena.witnessConditionPlanCount() { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "selected conformance has an invalid condition plan") /> }
         val plan = self.arena.witnessConditionPlanAt(index: witness.conditions - 1U64)
@@ -242,7 +242,7 @@ impl Comp {
             Optional.Some(v: val equations) => equations,
             Optional.None => { return <Result.Ok value=<SelectedWitnessInstantiation.Deferred /> /> },
         }
-        val finalized = try self.finishRetainedWitness(witness: <WitnessMatch conformIdx=witness.conformIdx binds=bindings selfRef=rawReceiver />, receiverRef: receiverRef, normalizations: normalizations, retain: false, symbolic: symbolic)
+        val finalized = try self.finishRetainedWitness(witness: <WitnessMatch conformIdx=witness.conformIdx binds=bindings selfRef=rawReceiver />, normalizations: normalizations, retain: false, symbolic: symbolic)
         val grounded = match finalized {
             SelectedWitnessInstantiation.Ready(witness: val grounded) => grounded,
             SelectedWitnessInstantiation.Deferred => { return <Result.Ok value=<SelectedWitnessInstantiation.Deferred /> /> },

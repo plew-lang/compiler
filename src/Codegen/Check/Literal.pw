@@ -192,7 +192,7 @@ pub impl Comp {
                             try self.checkArithNoCtx(lhs: lhs, rhs: rhs)
                             handled = true
                         }
-                        // (2) a NON-numeric concrete lhs (struct/newtype kind 2, String kind 1)
+                        // (2) a NON-numeric concrete lhs (struct kind 2, String kind 1)
                         // can carry a heterogeneous trait: type the rhs from the witness's Rhs
                         // param, the lhs from its own type. (exprType is non-caching, so a
                         // payload bind resolved here does not poison the typeOf cache.)

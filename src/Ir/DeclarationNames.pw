@@ -269,54 +269,6 @@ pub impl Arena {
         val declaration = self.enums[entry - 1U64]
         return <Optional.Some v=<DeclarationName start=declaration.nameStart len=declaration.nameLen /> />
     }
-    fn newtypeCount() -> U64 { return self.newtypes.count() }
-    fn newtypeAt(index: U64) -> NewtypeDef { return self.newtypes[index] }
-    fn nextNewtypeNamed(index: U64) -> U64 {
-        val entry = self.newtypeNameNext[index]
-        if entry != 0U64 { return entry - 1U64 }
-        return self.newtypes.count()
-    }
-    fn firstNewtypeNamed(nameId: U64) -> U64 {
-        val entry = self.newtypeNameHeads.getOr(key: nameId, fallback: 0U64)
-        if entry != 0U64 { return entry - 1U64 }
-        return self.newtypes.count()
-    }
-    inout fn registerNewtype(declaration~: NewtypeDef) {
-        val nameEntry = self.newtypes.count() + 1U64
-        val nameTail = self.newtypeNameTails.getOr(key: declaration.nameId, fallback: 0U64)
-        self.newtypeNameNext.append(0U64)
-        if nameTail == 0U64 { self.newtypeNameHeads[declaration.nameId] = nameEntry }
-        else { self.newtypeNameNext[nameTail - 1U64] = nameEntry }
-        self.newtypeNameTails[declaration.nameId] = nameEntry
-        if self.newtypesByOffset.getOr(key: declaration.defOffset, fallback: 0U64) == 0U64 {
-            self.newtypesByOffset[declaration.defOffset] = self.newtypes.count() + 1U64
-        }
-        self.newtypes.append(declaration)
-    }
-    inout fn setAdmittedNewtypeUnderlying(index: U64, term: U64) {
-        self.newtypes[index].underRef = term
-    }
-    fn newtypeIndexByOffset(offset: U64) -> U64 {
-        val entry = self.newtypesByOffset.getOr(key: offset, fallback: 0U64)
-        if entry == 0U64 { return self.newtypes.count() }
-        return entry - 1U64
-    }
-    fn newtypeByOffset(offset: U64) -> Optional[NewtypeDef] {
-        val entry = self.newtypesByOffset.getOr(key: offset, fallback: 0U64)
-        if entry == 0U64 { return <Optional.None /> }
-        return <Optional.Some v=self.newtypes[entry - 1U64] />
-    }
-    fn newtypeUnderlyingByOffset(offset: U64) -> U64 {
-        val entry = self.newtypesByOffset.getOr(key: offset, fallback: 0U64)
-        if entry == 0U64 { return 0U64 }
-        return self.newtypes[entry - 1U64].underRef
-    }
-    fn newtypeNameByOffset(offset: U64) -> Optional[DeclarationName] {
-        val entry = self.newtypesByOffset.getOr(key: offset, fallback: 0U64)
-        if entry == 0U64 { return <Optional.None /> }
-        val declaration = self.newtypes[entry - 1U64]
-        return <Optional.Some v=<DeclarationName start=declaration.nameStart len=declaration.nameLen /> />
-    }
 }
 
 // Offset indexes preserve the first declaration within each category.

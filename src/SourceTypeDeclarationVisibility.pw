@@ -13,7 +13,7 @@ impl Comp {
     }
     inout fn beginSourceTypeDeclarationConstruction(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         match origin { FrontendDeclarationOrigin.Raw => { return <Result.Ok value=() /> } FrontendDeclarationOrigin.SourceAdmission => {} }
-        if self.arena.bytes.count() != 0U64 || self.arena.typeCount() != 0U64 || self.arena.functionCount() != 0U64 || self.arena.structCount() != 0U64 || self.arena.enumCount() != 0U64 || self.arena.newtypeCount() != 0U64 || self.arena.globals.count() != 0U64 || self.modules.sourceFileCount() != 0U64 || self.sourceTypeUses.scopeCount() != 0U64 || self.authoredTypeDeclarationRoots.count() != 0U64 {
+        if self.arena.bytes.count() != 0U64 || self.arena.typeCount() != 0U64 || self.arena.functionCount() != 0U64 || self.arena.structCount() != 0U64 || self.arena.enumCount() != 0U64 || self.arena.globals.count() != 0U64 || self.modules.sourceFileCount() != 0U64 || self.sourceTypeUses.scopeCount() != 0U64 || self.authoredTypeDeclarationRoots.count() != 0U64 {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "source declaration constructor requires fresh state", failureDomain: <FailureDomain.Internal />) />
         }
         match self.sourceTypeDeclarationState { SourceTypeDeclarationState.Raw => {} _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "source declaration construction already started", failureDomain: <FailureDomain.Internal />) /> } }
@@ -58,10 +58,6 @@ impl Comp {
             for variant in 0U64..<declaration.variants.count() {
                 for field in 0U64..<declaration.variants[variant].fields.count() { self.recordTypeDeclarationRoot(scope: declaration.sourceTypeScope, occurrence: declaration.variants[variant].fields[field].authoredTypeUse, site: <SourceTypeDeclarationSite.EnumField enumeration=index variant=variant field=field />) }
             }
-        }
-        for index in 0U64..<self.arena.newtypeCount() {
-            val declaration = self.arena.newtypeAt(index: index)
-            self.recordTypeDeclarationRoot(scope: declaration.sourceTypeScope, occurrence: declaration.authoredTypeUse, site: <SourceTypeDeclarationSite.Underlying index=index />)
         }
         for index in 0U64..<self.arena.globals.count() {
             val declaration = self.arena.globals[index]
@@ -244,12 +240,6 @@ impl Comp {
                 val annotation = declaration.variants[variant].fields[field]
                 if annotation.authoredTypeUse != root.occurrence || !self.sourceTypeNominalSlotMatches(root: root, term: annotation.ty) { return <Optional.None /> }
                 give <Optional.Some v=[declaration.defOffset, declaration.sourceTypeScope, variant, field, annotation.nameStart, annotation.authoredTypeUse, annotation.authoredTypeSite, annotation.ty] />
-            }
-            SourceTypeDeclarationSite.Underlying(index: val index) => {
-                if index >= self.arena.newtypeCount() { return <Optional.None /> }
-                val declaration = self.arena.newtypeAt(index: index)
-                if declaration.sourceTypeScope != root.scope || declaration.defOffset != scope.anchor || declaration.authoredTypeUse != root.occurrence || !self.sourceTypeNominalSlotMatches(root: root, term: declaration.underRef) { return <Optional.None /> }
-                give <Optional.Some v=[declaration.defOffset, declaration.sourceTypeScope, declaration.nameStart, declaration.authoredTypeUse, declaration.authoredTypeSite, declaration.underRef] />
             }
             SourceTypeDeclarationSite.Global(index: val index) => {
                 if index >= self.arena.globals.count() { return <Optional.None /> }

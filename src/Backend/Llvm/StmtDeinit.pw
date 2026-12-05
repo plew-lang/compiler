@@ -62,10 +62,6 @@ pub impl LlvmCtx {
         val contractId = c.finalDestructionIndex(typeRef: typeRef)
         if contractId != 0U64 {
             val contract = c.arena.finalDestructions[contractId - 1U64]
-            if contract.ready && contract.underlying != 0U64 {
-                try self.emitFinalDropValue(c: inout c, v: v, typeRef: contract.underlying)
-                return <Result.Ok value=() />
-            }
             if contract.ready && contract.deinitCall.bodyId == 0U64 && contract.fieldTypes.count() == 1U64 {
                 match contract.ownershipClass {
                     ArcClass.StructVal(sidx: val index) => {
@@ -85,10 +81,7 @@ pub impl LlvmCtx {
 
     inout fn emitDropWitnessWalk(c: inout Comp, v: LLVMValueRef, sidx: U64, typeRef: U64) -> Result[(), CompileDiagnostic] {
         val declaration = c.arena.structAt(index: sidx)
-        mut val contractId = c.finalDestructionIndex(typeRef: typeRef)
-        while contractId != 0U64 && c.arena.finalDestructions[contractId - 1U64].underlying != 0U64 {
-            contractId = c.finalDestructionIndex(typeRef: c.arena.finalDestructions[contractId - 1U64].underlying)
-        }
+        val contractId = c.finalDestructionIndex(typeRef: typeRef)
         if contractId == 0U64 {
             return <Result.Err error=c.diagnosticAt(offset: declaration.defOffset, msg: "internal error: struct drop has no finalized destruction contract") />
         }

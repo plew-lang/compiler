@@ -1,25 +1,6 @@
 // Declaration success must establish the exact trait-view premise while the
 // originating function's rigid binders are available. No body cursor is used.
 pub impl Comp {
-    inout fn checkedNominalUnderlying(ref: U64) -> Result[U64, CompileDiagnostic] {
-        if ref == 0U64 || ref >= self.arena.typeCount() { return <Result.Ok value=0U64 /> }
-        val term = self.arena.typeTermAt(index: ref)
-        if !term.hasDecl { return <Result.Ok value=0U64 /> }
-        val declaration = match self.arena.newtypeByOffset(offset: term.declOffset) {
-            Optional.None => { return <Result.Ok value=0U64 /> }
-            Optional.Some(v: val declaration) => declaration,
-        }
-        return self.readAdmittedNewtypeUnderlying(declaration: declaration)
-    }
-
-    inout fn isExactNewtypeRetag(source: U64, target: U64) -> Result[Bool, CompileDiagnostic] {
-        if source == 0U64 || target == 0U64 { return <Result.Ok value=false /> }
-        val sourceUnderlying = try self.checkedNominalUnderlying(ref: source)
-        if sourceUnderlying != 0U64 && self.typeRefEq(a: sourceUnderlying, b: target) { return <Result.Ok value=true /> }
-        val targetUnderlying = try self.checkedNominalUnderlying(ref: target)
-        return <Result.Ok value=targetUnderlying != 0U64 && self.typeRefEq(a: source, b: targetUnderlying) />
-    }
-
     inout fn admitAuthoredFunctionViews() -> Result[(), CompileDiagnostic] {
         match self.authoredSignatureAdmission {
             AuthoredSignatureAdmissionPhase.Open => {}
@@ -91,13 +72,10 @@ impl Comp {
     inout fn readSelectedProjectionOutput(proof: StaticConformanceProof, traitOwner: U64, assocId: U64, requirement: Optional[AssociatedBindingRequirementRead] = <Optional.None />) -> Result[SelectedProjectionOutput, CompileDiagnostic] {
         val normalizations = try self.retainedProofProjectionContext(proof: proof)
         mut val output = 0U64
-        if self.associatedBindingAdmissionComplete || self.activeNewtypeAnnotations.count() != 0U64 {
+        if self.associatedBindingAdmissionComplete {
             val binding = try self.selectedAssociatedBinding(proof: proof, traitOwner: traitOwner, assocId: assocId)
             if binding.isSome() {
                 val selected = binding.unwrap()
-                if !self.associatedBindingAdmissionComplete {
-                    try self.admitAssociatedBindingRecipe(bindingIndex: selected.bindingIndex)
-                }
                 return self.readAssociatedBindingOutput(bindingIndex: selected.bindingIndex, proof: proof, witness: selected.witness, normalizations: normalizations, requirement: requirement)
             }
             output = try self.assumedProjectionOutput(proof: proof, traitOwner: traitOwner, assocId: assocId)
@@ -135,8 +113,7 @@ impl Comp {
         if declaration.subjectTraitOwner == 0U64 {
             val subject = self.groundTermInEnvironment(ref: declaration.subjectTy, params: environment.params, values: environment.args)
             val declared = try self.replayProjectionNormalizations(ref: subject, normalizations: normalizations, offset: binding.tyStart)
-            val actual = try self.conformancePhysicalSubject(typeRef: witness.selfRef)
-            if witness.selfRef == 0U64 || !self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: declared), b: self.typeRefWithoutOuterViews(ref: actual)) {
+            if witness.selfRef == 0U64 || !self.typeRefEq(a: self.typeRefWithoutOuterViews(ref: declared), b: self.typeRefWithoutOuterViews(ref: witness.selfRef)) {
                 return <Result.Err error=self.diagnosticAt(offset: binding.tyStart, msg: "associated binding substitution does not match its witness subject", failureDomain: <FailureDomain.Internal />) />
             }
         }
@@ -1811,10 +1788,7 @@ impl Comp {
     }
 
     inout fn admitNominalTypeAnnotations() -> Result[(), CompileDiagnostic] {
-        for index in 0U64..<self.arena.newtypeCount() {
-            try self.admitNewtypeAnnotation(index: index)
-        }
-        self.newtypeAnnotationAdmissionOpen = false
+        self.nominalDependencyAdmissionOpen = false
         for index in 0U64..<self.arena.structCount() {
             val declaration = self.arena.structAt(index: index)
             if declaration.sourceTypeScope == 0U64 { continue }
@@ -1841,34 +1815,6 @@ impl Comp {
                     }
                 }
             }
-        }
-        return <Result.Ok value=() />
-    }
-
-    // Resolve once per declaration. A view requiring another newtype's
-    // inherited conformance may request that underlying before its source row
-    // is reached. Active declarations cannot supply their own prerequisites.
-    inout fn readAdmittedNewtypeUnderlying(declaration: NewtypeDef) -> Result[U64, CompileDiagnostic] {
-        val saved = try self.requireNominalTypeAnnotation(id: declaration.authoredTypeUse, site: declaration.authoredTypeSite, term: declaration.underRef, token: declaration.sourceTypeScope, owner: declaration.defOffset)
-        try self.checkNominalAnnotationEvidence(saved: saved, offset: declaration.authoredTypeSite)
-        return <Result.Ok value=declaration.underRef />
-    }
-
-    inout fn admitNewtypeAnnotation(index: U64) -> Result[(), CompileDiagnostic] {
-        val declaration = self.arena.newtypeAt(index: index)
-        if declaration.sourceTypeScope == 0U64 || self.nominalAnnotationProofs.contains(key: declaration.authoredTypeUse) {
-            return <Result.Ok value=() />
-        }
-        if self.activeNewtypeAnnotations.contains(index) {
-            return <Result.Err error=self.diagnosticAt(offset: declaration.authoredTypeSite, msg: "newtype underlying annotation has a cyclic dependency (spec/10)", failureDomain: <FailureDomain.Source />) />
-        }
-        self.activeNewtypeAnnotations.insert(index)
-        val scope = <DeclarationTypeScope origin=<DeclarationScopeOrigin.Nominal /> owner=declaration.defOffset parameters=<FuncBindRange start=0U64 len=0U64 /> />
-        val result = self.admitNominalTypeAnnotation(id: declaration.authoredTypeUse, site: declaration.authoredTypeSite, term: declaration.underRef, token: declaration.sourceTypeScope, scope: scope, admitUnderlying: true)
-        self.activeNewtypeAnnotations.remove(index)
-        val proof = try result
-        if proof.sourceTerm != declaration.underRef {
-            self.arena.setAdmittedNewtypeUnderlying(index: index, term: proof.sourceTerm)
         }
         return <Result.Ok value=() />
     }
@@ -1930,7 +1876,7 @@ impl Comp {
         return self.sourceTypeUses.useAt(index: id - 1U64).unwrap().term
     }
 
-    inout fn admitNominalTypeAnnotation(id: U64, site: U64, term: U64, token: U64, scope: DeclarationTypeScope, admitUnderlying: Bool = false) -> Result[LocalAnnotationProof, CompileDiagnostic] {
+    inout fn admitNominalTypeAnnotation(id: U64, site: U64, term: U64, token: U64, scope: DeclarationTypeScope) -> Result[LocalAnnotationProof, CompileDiagnostic] {
         val occurrence = try self.signatureOccurrence(id: id)
         val source = match self.sourceTypeUses.scopeAt(token: token) {
             Optional.Some(v: val source) => source,
@@ -1952,10 +1898,6 @@ impl Comp {
         try self.checkAuthoredTypeRecipe(sourceScope: token, recipe: occurrence.recipe, edge: <AuthoredRecipeEdge.Source />, scopes: scopes, validation: inout validation, offset: occurrence.site)
         val equations = validation.equations.getOr(key: occurrence.recipe, fallback: [])
         val sourceTerm = try self.replayProjectionNormalizations(ref: term, normalizations: equations, offset: occurrence.site)
-        if admitUnderlying {
-            val index = self.nominalNewtypeIndex(ref: sourceTerm)
-            if index < self.arena.newtypeCount() { try self.admitNewtypeAnnotation(index: index) }
-        }
         val proof = <LocalAnnotationProof occurrence=id recipe=occurrence.recipe sourceTerm=sourceTerm normalizations=equations proofs=validation.proofs />
         try self.publishAssociatedSelections(selections: validation.selections)
         self.nominalAnnotationProofs[id] = proof

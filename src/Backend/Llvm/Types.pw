@@ -2,7 +2,7 @@
 
 pub impl LlvmCtx {
     // Primitive language-item widths are a physical lowering decision.
-    // Nominal, generic, newtype and opaque representations are already closed.
+    // Nominal, generic, and opaque representations are already closed.
     inout fn llvmPrimitiveTy(c: inout Comp, tyStart: U64, tyLen: U64) -> Result[LLVMTypeRef, CompileDiagnostic] {
         if rangeEquals(bytes: c.arena.bytes, start: tyStart, len: tyLen, kw: "Bool") { return <Result.Ok value=self.i1ty /> }
         // Preserve the current F32-as-double runtime representation.

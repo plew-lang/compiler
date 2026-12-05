@@ -76,7 +76,7 @@ pub impl Comp {
     // Is `(nameStart,nameLen)` exported BY the specific module `mod` (spec/15)? Unlike
     // `isExportedName` (which asks "does SOME module export this text"), this pins the
     // exporting module: an export entry's `nameStart` is the exported decl's real source
-    // offset (free fn / global / newtype / re-export name all keep their original offset —
+    // offset (free fn / global / re-export name all keep their original offset —
     // only struct/enum names are re-interned, and those go through type visibility, not
     // this free-fn path), so `moduleOf(e.nameStart)` recovers the module that exported it.
     // This is the (name, module) pairing that keeps a private same-named decl in another
@@ -287,12 +287,6 @@ pub impl Comp {
             if td.nameId == qId { return true }
             i += 1
         }
-        i = 0
-        while i < self.arena.newtypeCount() {
-            val nt: NewtypeDef = self.arena.newtypeAt(index: i)
-            if spansEqual(c: inout self, aStart: nt.nameStart, aLen: nt.nameLen, bStart: start, bLen: len) { return true }
-            i += 1
-        }
         return false
     }
 
@@ -419,14 +413,6 @@ pub impl Comp {
             }
             i = self.decls.nextTraitNamed(index: i)
         }
-        i = self.arena.firstNewtypeNamed(nameId: qId)
-        while i < self.arena.newtypeCount() {
-            val d: NewtypeDef = self.arena.newtypeAt(index: i)
-            if d.nameId == qId && self.moduleOf(offset: d.defOffset) == mod {
-                return <Bind nameStart=d.defOffset nameLen=1 fieldStart=0 fieldLen=0 />
-            }
-            i = self.arena.nextNewtypeNamed(index: i)
-        }
         return self.missingDeclIdentity()
     }
 
@@ -522,10 +508,6 @@ pub impl Comp {
             Optional.None => {}
         }
         match self.decls.traitNameByOffset(offset: identity.nameStart) {
-            Optional.Some(v: val name) => { return <Bind nameStart=name.start nameLen=name.len fieldStart=0 fieldLen=0 /> }
-            Optional.None => {}
-        }
-        match self.arena.newtypeNameByOffset(offset: identity.nameStart) {
             Optional.Some(v: val name) => { return <Bind nameStart=name.start nameLen=name.len fieldStart=0 fieldLen=0 /> }
             Optional.None => {}
         }
@@ -755,11 +737,6 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkNewtypeSurfaceInModule(surfaces: inout PublicSurfaceIndex, surfaceMod: U64, nt: NewtypeDef) -> Result[(), PublicSurfaceFailure] {
-        try self.checkSurfaceType(surfaces: inout surfaces, surfaceMod: surfaceMod, ref: self.writtenNominalAnnotation(id: nt.authoredTypeUse, fallback: nt.underRef), offset: nt.defOffset)
-        return <Result.Ok value=() />
-    }
-
     inout fn checkGlobalSurfaceInModule(surfaces: inout PublicSurfaceIndex, surfaceMod: U64, g: Global) -> Result[(), PublicSurfaceFailure] {
         if g.letStmt >= self.arena.stmts.count() { return <Result.Ok value=() /> }
         match self.arena.stmts[g.letStmt] {
@@ -906,14 +883,6 @@ impl Comp {
                 try self.checkEnumSurfaceInModule(surfaces: inout surfaces, surfaceMod: surfaceMod, ed: ed)
             }
             ei = self.arena.nextEnumNamed(index: ei)
-        }
-        mut val nti: U64 = self.arena.firstNewtypeNamed(nameId: declarationNameId)
-        while nti < self.arena.newtypeCount() {
-            val nt: NewtypeDef = self.arena.newtypeAt(index: nti)
-            if identity.nameLen != 0U64 && nt.defOffset == identity.nameStart {
-                try self.checkNewtypeSurfaceInModule(surfaces: inout surfaces, surfaceMod: surfaceMod, nt: nt)
-            }
-            nti = self.arena.nextNewtypeNamed(index: nti)
         }
         mut val ti: U64 = self.decls.firstTraitNamed(nameId: declarationNameId)
         while ti < self.decls.traitCount() {
