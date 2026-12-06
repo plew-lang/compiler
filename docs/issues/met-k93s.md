@@ -96,11 +96,25 @@ instance (`Plain: P[T]`) is independently useful and must retain its premise.
 [com-6ipq](com-6ipq.md) owns fixed where predicate admission and its fixture
 migration. Its closure is required before the integrated projection gate.
 
-A lexical projection on a concrete type still requires a visible exact
-conformance. Check both Self and explicit type spellings with and without an
-actual conformance, with no where predicate. Read declaration recipes during
-layout discovery and preserve exact call proof requirements at executable
-use. Also recheck authored associated equalities and the normal callable
-layout receipts before formal self-host and closure.
+A lexical projection on a concrete type requires a visible exact conformance.
+Without a where predicate, the eight controls combine the presence of that
+conformance, the spelling of the receiver (Self or explicit), and whether the
+method is used. Check and AOT/ORC agree. In the positive used controls, the
+projection determines the returned Array layout and native and ORC print 91.
+Without the conformance, all three entry points give the spec/09 Source
+diagnostic even for the unused declaration.
+
+Layout discovery continues to read closed, nongeneric signatures in the
+concrete context and signatures with lexical binders in the declaration
+context. Admitted open positional and associated-type predicates retain their
+recipe; the newly prohibited fixed premise cannot reach layout discovery.
+The distinct-instance control still refuses, with the pre-existing
+Missing/Ambiguous diagnostic mismatch owned by [met-2yhf](met-2yhf.md).
+The pre-existing dependent receiver construction limit remains with
+[com-3jtd](com-3jtd.md).
+
+Before closure, recheck the normal callable layout receipts, run the
+integrated formal and normal gates, and reconcile the results with the
+independent review.
 
 See the [paired carrier evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/nominal-self-selection-checkpoint.json).
