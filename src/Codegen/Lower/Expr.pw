@@ -28,6 +28,12 @@ impl Comp {
         self.arena.exprSpanEnd[exprId] = end
         return exprId
     }
+
+    inout fn pushAuthoredTry(operand: U64) -> U64 {
+        val expression = self.pushExpr(e: <Expr.Try expr=operand />)
+        self.authoredTryExpressions[expression] = <AuthoredTryExpression serial=self.arena.exprOriginSerial[expression] operand=operand operandSerial=self.arena.exprOriginSerial[operand] />
+        return expression
+    }
 }
 
 pub impl Comp {
@@ -358,7 +364,7 @@ pub impl Comp {
             }
             ExprAst.Try(val operand, val span) => {
                 val o: U64 = (try self.lowerExpr(e: operand))
-                result = self.pushExpr(e: <Expr.Try expr=o />)
+                result = self.pushAuthoredTry(operand: o)
             }
             ExprAst.Arrow(val base, val name, val nameSpan, val span) => {
                 // SOURCE span for the pointee field name (see ExprAst.Field above).
@@ -616,7 +622,7 @@ pub impl Comp {
                 result = self.pushExpr(e: <Expr.ChainHole />)
             }
             SyntaxExprKind.Try => {
-                result = self.pushExpr(e: <Expr.Try expr=(try self.lowerSyntaxExpr(id: e.child0)) />)
+                result = self.pushAuthoredTry(operand: (try self.lowerSyntaxExpr(id: e.child0)))
             }
             SyntaxExprKind.Move => {
                 result = self.pushExpr(e: <Expr.Move operand=(try self.lowerSyntaxExpr(id: e.child0)) isBorrow=e.flag0 />)

@@ -1,3 +1,5 @@
+use @Plew/Syntax only { parseItem }
+
 fn checkOperandRefusal(path: String, kind: OperandRefusalKind) {
     mut val compiler = <Comp />
     val sources = <SourceAccess stdRoot="std/".bytes() />
@@ -16,6 +18,19 @@ fn checkOperandRefusal(path: String, kind: OperandRefusalKind) {
             }
             val forged = <CompileDiagnostic.operand refusal=<OperandRefusal session=refusal.session() event=refusal.event() + 1U64 location=refusal.location() kind=kind /> />
             if compiler.sourceFailureHasOwner(diagnostic: forged) { panic("unissued operand event obtained source authority") }
+            match compiler.sourceOperandFailures[refusal.event()].evidence {
+                OperandRefusalEvidence.Try(expression: val expression, operation: val operation, owner: _) => {
+                    if compiler.sourceFacts.expressionOwners.contains(key: expression) { panic("failed try published a successful expression") }
+                    val raw = compiler.writtenTryRefusal(kind: kind, request: <SourceRecordOrigin.Raw />, expression: expression, operand: operation.operand)
+                    if raw.operand().isSome() || raw.message() != diagnostic.message() { panic("Raw try produced an owned refusal") }
+                    val original = compiler.arena.exprs[expression]
+                    compiler.arena.exprs.set(i: expression, value: <Expr.Try expr=expression />)
+                    if compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("changed try operation retained source authority") }
+                    compiler.arena.exprs.set(i: expression, value: original)
+                    if !compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("restored try operation lost source authority") }
+                }
+                _ => {}
+            }
         }
     }
     match openFrontend(input: input, sources: sources) {
@@ -30,10 +45,47 @@ fn checkOperandRefusal(path: String, kind: OperandRefusalKind) {
     }
 }
 
+fn checkValueTryRefusal() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/fixtures/reject/try_non_result_return.pw" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val text = "fn legacyTry(result: Result[I64, Bool]) {{ try result }}"
+    mut val offset = 0U64
+    while offset + text.bytes().count() <= compiler.arena.bytes.count() {
+        if rangeEquals(bytes: compiler.arena.bytes, start: offset, len: text.bytes().count(), kw: text) { break }
+        offset += 1U64
+    }
+    if offset + text.bytes().count() > compiler.arena.bytes.count() { panic("Value AST try setup missing") }
+    val declaration = match parseItem(source: text, start: offset, end: offset + text.bytes().count()) {
+        TopItemAst.Decl(d: val declaration) => declaration,
+        _ => { panic("Value AST try input did not parse") },
+    }
+    compiler.lowerFuncDecl(d: declaration).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "legacyTry").nameId)
+    mut val retained: Optional[U64] = <Optional.None />
+    for attempt in 0U64..<2U64 {
+        val failure = match compiler.prepareLexicalBody(fnIdx: function) {
+            Result.Err(error: val diagnostic) => diagnostic,
+            Result.Ok(value: _) => { panic("Value AST admitted try in a non-Result body") },
+        }
+        val refusal = failure.operand().unwrap()
+        if failure.isSourceRejection() || !refusal.kind().same(other: <OperandRefusalKind.TryReturnNotResult />) || !compiler.sourceFailureHasOwner(diagnostic: failure) { panic("Value AST lost owned try evidence") }
+        if retained.isSome() && retained.unwrap() != refusal.event() { panic("try retry changed the refusal event") }
+        retained = <Optional.Some v=refusal.event() />
+        compiler.pendingDiagnostics.append(failure)
+        val drained = compiler.takeDiagnostics()
+        if drained.count() != 1U64 || drained[0U64].operand().unwrap().event() != refusal.event() || !compiler.sourceFailureHasOwner(diagnostic: drained[0U64]) { panic("try drain lost the refusal evidence") }
+    }
+}
+
 fn checkOperandRefusals() {
     checkOperandRefusal(path: "abstract_provided_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableTraitMember />)
     checkOperandRefusal(path: "direct_method_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableMethod />)
     checkOperandRefusal(path: "direct_projected_operand_wrong_type", kind: <OperandRefusalKind.IncompleteCallArguments />)
     checkOperandRefusal(path: "deferred_branch_call_context_wrong_type", kind: <OperandRefusalKind.IncompatibleConversion />)
+    checkOperandRefusal(path: "try_non_result_return", kind: <OperandRefusalKind.TryReturnNotResult />)
+    checkOperandRefusal(path: "try_on_optional", kind: <OperandRefusalKind.TryOperandNotResult />)
+    checkOperandRefusal(path: "try_from_generic_arg_mismatch", kind: <OperandRefusalKind.TryMissingFrom />)
+    checkValueTryRefusal()
     print("operand-refusal-source-authority")
 }

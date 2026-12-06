@@ -1,0 +1,1 @@
+`try` is only valid in a function that returns a Result

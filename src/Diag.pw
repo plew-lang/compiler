@@ -609,7 +609,15 @@ pub impl ArrayContextRefusal {
     fn location() -> DiagnosticLocation { return self.location }
 }
 
-pub enum OperandRefusalKind { IncompleteCallArguments InapplicableMethod InapplicableTraitMember IncompatibleConversion }
+pub enum OperandRefusalKind {
+    IncompleteCallArguments
+    InapplicableMethod
+    InapplicableTraitMember
+    IncompatibleConversion
+    TryReturnNotResult
+    TryOperandNotResult
+    TryMissingFrom
+}
 pub impl OperandRefusalKind {
     fn same(other: OperandRefusalKind) -> Bool {
         return self.code() == other.code()
@@ -620,6 +628,9 @@ pub impl OperandRefusalKind {
             OperandRefusalKind.InapplicableMethod => "no matching method for this argument list",
             OperandRefusalKind.InapplicableTraitMember => "type mismatch: no trait member matches these arguments",
             OperandRefusalKind.IncompatibleConversion => "source value does not satisfy the required conversion",
+            OperandRefusalKind.TryReturnNotResult => "`try` is only valid in a function that returns a Result (spec/13)",
+            OperandRefusalKind.TryOperandNotResult => "`try` works only on a Result; for an Optional use `unwrapOr` / `?.` / `match` (spec/13)",
+            OperandRefusalKind.TryMissingFrom => "`try` error type does not match the function's Result error type, and the function's error type has no `from` factory that accepts it (spec/13)",
         }
     }
 }
@@ -631,6 +642,9 @@ impl OperandRefusalKind {
             OperandRefusalKind.InapplicableMethod => 2U8,
             OperandRefusalKind.InapplicableTraitMember => 3U8,
             OperandRefusalKind.IncompatibleConversion => 4U8,
+            OperandRefusalKind.TryReturnNotResult => 5U8,
+            OperandRefusalKind.TryOperandNotResult => 6U8,
+            OperandRefusalKind.TryMissingFrom => 7U8,
         }
     }
 }

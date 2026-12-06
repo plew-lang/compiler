@@ -67,7 +67,8 @@ if profile == 'provided-source-endpoints':
 elif profile == 'call-inference':
     support_paths.add(root / 'tests/fixtures/run/associated_output_expected_result_view.pw')
     for fixture in ('abstract_provided_projected_operand_wrong_type', 'direct_method_projected_operand_wrong_type',
-                    'direct_projected_operand_wrong_type', 'deferred_branch_call_context_wrong_type'):
+                    'direct_projected_operand_wrong_type', 'deferred_branch_call_context_wrong_type', 'try_non_result_return',
+                    'try_on_optional', 'try_from_generic_arg_mismatch'):
         support_paths.add(root / 'tests/fixtures/reject' / (fixture + '.pw'))
 elif profile == 'obligation-evidence':
     support_paths.add(test_dir / 'fixtures/interface_final_evidence.pw')

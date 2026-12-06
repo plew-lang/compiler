@@ -161,6 +161,7 @@ impl SourceConversionReceipt { factory }
 enum OperandRefusalEvidence {
     Call(expression: U64, args: ArgRange, operation: SourceCallOperation, written: Array[Arg], factoryReceiver: U64)
     Conversion(index: U64)
+    Try(expression: U64, operation: AuthoredTryExpression, owner: SemanticCompletionOwner)
 }
 struct SourceOperandFailure {
     val refusal: OperandRefusal
@@ -1573,6 +1574,13 @@ struct AuthoredBinaryExpression {
 }
 impl AuthoredBinaryExpression { factory }
 
+struct AuthoredTryExpression {
+    val serial: U64
+    val operand: U64
+    val operandSerial: U64
+}
+impl AuthoredTryExpression { factory }
+
 enum SourceConstructionContext { Producer Outer IndependentFields Reused }
 struct SourceFieldContract {
     val term: U64
@@ -1825,6 +1833,7 @@ pub struct Comp {
     mut val memberDeclarationAdmissions: Array[MemberDeclarationAdmission] = []
     mut val failedNamedDeclarations: Array[SourceNamedDeclarationFailure] = []
     mut val authoredBinaryExpressions: Dictionary[U64, AuthoredBinaryExpression] = [:]
+    mut val authoredTryExpressions: Dictionary[U64, AuthoredTryExpression] = [:]
     mut val authoredValuePatterns: Dictionary[U64, (value: U64, offset: U64)] = [:]
     mut val authoredMethodExpressions: Set[U64] = Set.new()
     mut val authoredIndexWrites: Dictionary[U64, AuthoredIndexWrite] = [:]

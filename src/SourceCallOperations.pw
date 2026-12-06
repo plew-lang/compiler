@@ -34,6 +34,28 @@ impl Comp {
         return <CompileDiagnostic.operand refusal=refusal />
     }
 
+    inout fn writtenTryRefusal(kind: OperandRefusalKind, request: SourceRecordOrigin, expression: U64, operand: U64) -> CompileDiagnostic {
+        val location = self.diagnosticLocationAt(offset: self.exprOffset(id: operand))
+        val raw = <CompileDiagnostic location=location message=kind.message() />
+        val owner = self.sourceRecordOwner(request: request)
+        if owner.isNone() { return raw }
+        val authored = self.authoredTryExpressions.get(key: expression)
+        if authored.isNone() || authored.unwrap().operand != operand || !self.sourceTryOperationMatches(expression: expression, operation: authored.unwrap(), owner: owner.unwrap()) { return raw }
+        return self.retainOperandRefusal(kind: kind, location: location, evidence: <OperandRefusalEvidence.Try expression=expression operation=authored.unwrap() owner=owner.unwrap() />)
+    }
+
+    fn sourceTryOperationMatches(expression: U64, operation: AuthoredTryExpression, owner: SemanticCompletionOwner) -> Bool {
+        if expression >= self.arena.exprs.count() || expression >= self.arena.exprOriginSerial.count() || operation.operand >= self.arena.exprs.count() || operation.operand >= self.arena.exprOriginSerial.count() { return false }
+        val saved = self.authoredTryExpressions.get(key: expression)
+        if saved.isNone() || saved.unwrap().serial != operation.serial || saved.unwrap().operand != operation.operand || saved.unwrap().operandSerial != operation.operandSerial || self.arena.exprOriginSerial[expression] != operation.serial || self.arena.exprOriginSerial[operation.operand] != operation.operandSerial { return false }
+        val operandOwner = self.sourceFacts.expressionOwners.get(key: operation.operand)
+        if operandOwner.isNone() || !semanticCompletionOwnersEqual(recorded: operandOwner.unwrap(), prepared: owner) { return false }
+        return match self.arena.exprs[expression] {
+            Expr.Try(expr: val operand) => operand == operation.operand,
+            _ => false,
+        }
+    }
+
     fn sourceOperandFailureHasOwner(refusal: OperandRefusal) -> Bool {
         if refusal.session() != self.sourceFactSession() || refusal.event() >= self.sourceOperandFailures.count() { return false }
         val saved = self.sourceOperandFailures[refusal.event()]
@@ -41,6 +63,9 @@ impl Comp {
             !saved.refusal.kind().same(other: refusal.kind()) { return false }
         match saved.evidence {
             OperandRefusalEvidence.Conversion(val index) => { return self.hasSourceConversionReceipt(index: index) }
+            OperandRefusalEvidence.Try(val expression, val operation, val owner) => {
+                return self.sourceTryOperationMatches(expression: expression, operation: operation, owner: owner)
+            }
             OperandRefusalEvidence.Call(val expression, val args, val operation, val written, val factoryReceiver) => {
                 val current = self.sourceCallOperation(exprId: expression, args: args, factoryReceiver: factoryReceiver)
                 if current.isNone() || !operation.same(other: current.unwrap()) || args.len != written.count() { return false }

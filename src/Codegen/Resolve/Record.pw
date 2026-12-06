@@ -3333,7 +3333,7 @@ impl Comp {
             }
             Expr.Try(val expr) => {
                 try self.recordExprWithOrigin(exprId: expr, chainHoleRef: chainHoleRef, origin: origin, expectedOrigin: <SourceExpectedContext.None />)
-                try self.recordTryExpression(exprId: exprId, operand: expr)
+                try self.recordTryExpressionWithOrigin(exprId: exprId, operand: expr, request: origin.request)
                 try self.recordValueOperandCall(exprId: expr)
             }
             Expr.Arrow(val base, val nameStart, val nameLen) => {

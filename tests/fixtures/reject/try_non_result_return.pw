@@ -1,0 +1,6 @@
+fn main() {
+    val result: Result[I64, Bool] = <Result.Ok value=42I64 />
+    val value = try result
+}
+
+// fn legacyTry(result: Result[I64, Bool]) { try result }

@@ -1617,14 +1617,20 @@ impl Comp {
 
 pub impl Comp {
     inout fn recordTryExpression(exprId: U64, operand: U64) -> Result[(), CompileDiagnostic] {
+        return self.recordTryExpressionWithOrigin(exprId: exprId, operand: operand, request: <SourceRecordOrigin.Raw />)
+    }
+}
+
+impl Comp {
+    inout fn recordTryExpressionWithOrigin(exprId: U64, operand: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
         val returnTerm = try self.normalizedValueType(ref: (try self.semanticBodyReturnContext(fnIdx: self.cur.checkFn)))
         if self.resultEnumIndex(ref: returnTerm) >= self.arena.enumCount() {
-            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: operand), msg: "`try` is only valid in a function that returns a Result (spec/13)") />
+            return <Result.Err error=self.writtenTryRefusal(kind: <OperandRefusalKind.TryReturnNotResult />, request: request, expression: exprId, operand: operand) />
         }
         val operandTerm = try self.normalizedValueType(ref: self.parametricExprTerm(exprId: operand))
         val enumIndex = self.resultEnumIndex(ref: operandTerm)
         if enumIndex >= self.arena.enumCount() {
-            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: operand), msg: "`try` works only on a Result; for an Optional use `unwrapOr` / `?.` / `match` (spec/13)") />
+            return <Result.Err error=self.writtenTryRefusal(kind: <OperandRefusalKind.TryOperandNotResult />, request: request, expression: exprId, operand: operand) />
         }
         val okName = self.kwSpan(kw: "Ok", kwLen: 2U64)
         val errName = self.kwSpan(kw: "Err", kwLen: 3U64)
@@ -1634,11 +1640,18 @@ pub impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: Lang Result is missing its variants") />
         }
         val success = self.arena.typeArgumentAt(index: self.arena.typeTermAt(index: operandTerm).args.start)
-        self.recordSemanticExprTerm(exprId: exprId, term: success)
         val source = self.arena.typeArgumentAt(index: self.arena.typeTermAt(index: operandTerm).args.start + 1U64)
         val target = self.arena.typeArgumentAt(index: self.arena.typeTermAt(index: returnTerm).args.start + 1U64)
-        try self.putSemanticTry(fact: <SemanticTry resultEnumIndex=enumIndex okVariantIndex=okVariant errVariantIndex=errVariant ownerFnIdx=(try self.semanticBodyOwner(fnIdx: self.cur.checkFn)) exprId=exprId operandTerm=operandTerm returnTerm=returnTerm successTerm=success sourceErrorTerm=source targetErrorTerm=target />)
-        if self.typeRefEq(a: source, b: target) { return <Result.Ok value=() /> }
+        val owner = try self.semanticBodyOwner(fnIdx: self.cur.checkFn)
+        if !self.typeRefEq(a: source, b: target) {
+            try self.recordTryErrorConversion(exprId: exprId, operand: operand, source: source, target: target, request: request)
+        }
+        try self.putSemanticTry(fact: <SemanticTry resultEnumIndex=enumIndex okVariantIndex=okVariant errVariantIndex=errVariant ownerFnIdx=owner exprId=exprId operandTerm=operandTerm returnTerm=returnTerm successTerm=success sourceErrorTerm=source targetErrorTerm=target />)
+        self.recordSemanticExprTerm(exprId: exprId, term: success)
+        return <Result.Ok value=() />
+    }
+
+    inout fn recordTryErrorConversion(exprId: U64, operand: U64, source: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
         val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId, slot: 1U64)
         if self.callTemplateIndex(siteKey: site) < self.callTemplateLocations.count() { return <Result.Ok value=() /> }
         val owner = self.coreTraitOwner(name: "From", arity: 1U64)
@@ -1649,7 +1662,7 @@ pub impl Comp {
         val trait = self.decls.traitAt(index: traitIndex)
         val proof = try self.staticTraitPatternProof(receiverRef: target, traitId: trait.nameId, traitOwner: owner, traitArgs: [source], patternParams: <PatternBindInput.Values values=[] />)
         if self.proofIsMissing(proof: proof) {
-            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: operand), msg: "`try` error type does not match the function's Result error type, and the function's error type has no `from` factory that accepts it (spec/13)") />
+            return <Result.Err error=self.writtenTryRefusal(kind: <OperandRefusalKind.TryMissingFrom />, request: request, expression: exprId, operand: operand) />
         }
         mut val index = 0U64
         while index < trait.reqs.count() {
