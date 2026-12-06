@@ -1025,6 +1025,12 @@ pub impl Comp {
     }
 
     inout fn checkFuncRegistration(f: Func, sourceModule: U64, before: U64) -> Result[(), CompileDiagnostic] {
+        return self.checkFuncRegistrationForAdmission(f: f, sourceModule: sourceModule, before: before, origin: <FrontendDeclarationOrigin.Raw />)
+    }
+}
+
+impl Comp {
+    inout fn checkFuncRegistrationForAdmission(f: Func, sourceModule: U64, before: U64, origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val i: U64 = self.decls.firstCallableNamed(nameId: f.nameId)
         while i < self.decls.callableCount() {
             val priorEntry: Callable = self.decls.callableAt(index: i)
@@ -1042,7 +1048,8 @@ pub impl Comp {
                             return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "duplicate function name: extern declarations and ordinary functions share one top-level namespace in a module") />
                         }
                         if try self.callableDeclarationConflict(a: prior, b: f) {
-                            return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "duplicate or overlapping callable form in one declaration namespace: no provably distinct argument type (spec/04,07,09)", failureDomain: <FailureDomain.Source />) />
+                            val domain = match origin { FrontendDeclarationOrigin.SourceAdmission => <FailureDomain.Source />, FrontendDeclarationOrigin.Raw => <FailureDomain.Unclassified /> }
+                            return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "duplicate or overlapping callable form in one declaration namespace: no provably distinct argument type (spec/04,07,09)", failureDomain: domain) />
                         }
                     }
                 }
@@ -1051,7 +1058,9 @@ pub impl Comp {
         }
         return <Result.Ok value=() />
     }
+}
 
+pub impl Comp {
     // A trait-provided method is copied to each concrete conformer after source
     // declarations have been registered.  In a named extension that copy shares the
     // bundle's callable surface with direct members, whereas on the bare surface an
@@ -1195,7 +1204,7 @@ impl Comp {
             val candidate = self.decls.callableAt(index: index)
             val function = self.arena.functionAt(index: candidate.funcIdx)
             if candidate.requiresDeclarationAdmission {
-                try self.checkFuncRegistration(f: function, sourceModule: candidate.sourceModule, before: candidate.funcIdx)
+                try self.checkFuncRegistrationForAdmission(f: function, sourceModule: candidate.sourceModule, before: candidate.funcIdx, origin: origin)
             }
             try self.checkProvidedExtensionSurfaceCollision(f: function)
             index += 1U64

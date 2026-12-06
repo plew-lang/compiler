@@ -3,6 +3,7 @@ fn main() {
     checkCallTypeArgumentConstraints()
     checkOperandRefusals()
     checkFactoryCollisionOrigins()
+    checkOrdinaryCollisionOrigins()
     checkImplicitCallConstraintHandoff()
     checkSyntheticForwardingReceiverOrigins()
     checkAuthoredTraitSubjectForwardingReceiver()

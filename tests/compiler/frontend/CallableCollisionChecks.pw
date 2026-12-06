@@ -1,0 +1,80 @@
+fn checkFactoryCollisionDiagnostic(diagnostic: CompileDiagnostic, expectedPath: String, source: Bool) {
+    if diagnostic.message() != "anonymous factory overlaps the implicit memberwise factory (spec/05,07)" { panic(diagnostic.message()) }
+    match diagnostic.failureDomain() {
+        FailureDomain.Source => { if !source { panic("Raw factory collision acquired source authority") } }
+        FailureDomain.Unclassified => { if source { panic("owned factory collision lost source authority") } }
+        _ => { panic("factory collision acquired an unrelated domain") }
+    }
+    match diagnostic.location() {
+        DiagnosticLocation.File(path: val path, line: val line) => { if path != expectedPath || line != 2I64 { panic("factory collision changed its source site") } }
+        _ => { panic("factory collision lost its file location") }
+    }
+}
+
+fn checkFactoryCollisionOrigins() {
+    val path = "tests/fixtures/reject/factory_memberwise_collision.pw"
+    val input = <FrontendInput.File path=path />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    mut val compiler = <Comp />
+    match analyzeFrontendForRequests(c: inout compiler, input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: false) }
+        Result.Ok(value: _) => { panic("Raw frontend admitted colliding factories") }
+    }
+    match compiler.checkMemberwiseFactoryCollisions() {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: false) }
+        Result.Ok(value: _) => { panic("direct checker admitted colliding factories") }
+    }
+    match openFrontendForRequests(input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: true) }
+        Result.Ok(value: _) => { panic("lazy frontend admitted colliding factories") }
+    }
+    match openFrontend(input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: true) }
+        Result.Ok(value: _) => { panic("eager frontend admitted colliding factories") }
+    }
+}
+
+fn checkOrdinaryCollisionDiagnostic(diagnostic: CompileDiagnostic, source: Bool) {
+    if diagnostic.message() != "duplicate or overlapping callable form in one declaration namespace: no provably distinct argument type (spec/04,07,09)" { panic(diagnostic.message()) }
+    match diagnostic.failureDomain() {
+        FailureDomain.Source => { if !source { panic("Raw callable overlap acquired source authority") } }
+        FailureDomain.Unclassified => { if source { panic("owned callable overlap lost source authority") } }
+        _ => { panic("callable overlap acquired an unrelated domain") }
+    }
+    match diagnostic.location() {
+        DiagnosticLocation.File(path: val path, line: val line) => { if path != "ordinary-conflict.pw" || line != 2I64 { panic("callable overlap changed its source site") } }
+        _ => { panic("callable overlap lost its file location") }
+    }
+}
+
+fn checkOrdinaryCollisionOrigins() {
+    val input = <FrontendInput.Text path="ordinary-conflict.pw" text="fn collide(value: I64) {{}}\nfn collide(value: I64) {{}}\nfn main() {{}}" />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    mut val compiler = <Comp />
+    match analyzeFrontendForRequests(c: inout compiler, input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkOrdinaryCollisionDiagnostic(diagnostic: diagnostic, source: false) }
+        Result.Ok(value: _) => { panic("Raw frontend admitted overlapping callables") }
+    }
+    match compiler.checkCallableDeclarationAdmission() {
+        Result.Err(error: val diagnostic) => { checkOrdinaryCollisionDiagnostic(diagnostic: diagnostic, source: false) }
+        Result.Ok(value: _) => { panic("Raw recheck admitted overlapping callables") }
+    }
+    val name = compiler.internBytes(s: "collide").nameId
+    val first = compiler.decls.firstCallableNamed(nameId: name)
+    val next = compiler.decls.nextCallableNamed(index: first)
+    val a = compiler.decls.callableAt(index: first).funcIdx
+    val b = compiler.decls.callableAt(index: next).funcIdx
+    val later = if a > b { give a } else { give b }
+    match compiler.registerCallable(funcIdx: later, checkCollisions: true) {
+        Result.Err(error: val diagnostic) => { checkOrdinaryCollisionDiagnostic(diagnostic: diagnostic, source: false) }
+        Result.Ok(value: _) => { panic("Raw registration admitted overlapping callables") }
+    }
+    match openFrontendForRequests(input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkOrdinaryCollisionDiagnostic(diagnostic: diagnostic, source: true) }
+        Result.Ok(value: _) => { panic("lazy frontend admitted overlapping callables") }
+    }
+    match openFrontend(input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkOrdinaryCollisionDiagnostic(diagnostic: diagnostic, source: true) }
+        Result.Ok(value: _) => { panic("eager frontend admitted overlapping callables") }
+    }
+}
