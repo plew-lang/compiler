@@ -1,0 +1,6 @@
+trait Required {}
+trait Marker {}
+struct Token {}
+impl Token as Required {}
+impl Token as Marker where Self: Required {}
+fn main() {}

@@ -111,7 +111,7 @@ impl Comp {
         val context = self.activeProjectionBounds.unwrap()
         match saved.state {
             ProjectionBoundState.Ready(bound: val bound) => { return <Result.Ok value=bound /> }
-            ProjectionBoundState.ReceiverOperand(bound: val bound) => {
+            ProjectionBoundState.ReceiverOperand(bound: val bound, dependent: _) => {
                 if context.awaitingNominalReceiver { return <Result.Ok value=bound /> }
                 return self.finishProjectionBound(id: id, result: self.admitPreparedProjectionBound(bound: bound, parameters: saved.parameters, nominalSelf: context.nominalSelf))
             }
@@ -136,10 +136,11 @@ impl Comp {
             Result.Ok(value: val bound) => {
                 if context.awaitingNominalReceiver && self.hasProjectionBoundParameter(parameters: clause.parameters) &&
                     self.wherePredicateHasTypeDependency(bound: bound, parameters: [], pendingSelf: true) {
-                    // The receiver recipe can use this predicate's namespace.
-                    // It is not an admitted premise until Self is bound.
+                    // A predicate whose dependence does not need Self can
+                    // also lend its written equations to the receiver recipe.
+                    val dependent = self.wherePredicateHasTypeDependency(bound: bound, parameters: clause.parameters)
                     val completed = self.projectionBoundClauses[id - 1U64]
-                    self.projectionBoundClauses[id - 1U64] = <ProjectionBoundClause scope=completed.scope parameters=completed.parameters syntax=completed.syntax syntheticSubject=completed.syntheticSubject subject=completed.subject head=completed.head state=<ProjectionBoundState.ReceiverOperand bound=bound /> />
+                    self.projectionBoundClauses[id - 1U64] = <ProjectionBoundClause scope=completed.scope parameters=completed.parameters syntax=completed.syntax syntheticSubject=completed.syntheticSubject subject=completed.subject head=completed.head state=<ProjectionBoundState.ReceiverOperand bound=bound dependent=dependent /> />
                     return lowered
                 }
                 return self.finishProjectionBound(id: id, result: self.admitPreparedProjectionBound(bound: bound, parameters: clause.parameters, nominalSelf: context.nominalSelf))
@@ -159,9 +160,9 @@ impl Comp {
         return result
     }
 
-    fn isProjectionReceiverOperand(id: U64) -> Bool {
+    fn isNamespaceOnlyReceiverOperand(id: U64) -> Bool {
         return match self.projectionBoundClauses[id - 1U64].state {
-            ProjectionBoundState.ReceiverOperand(bound: _) => true,
+            ProjectionBoundState.ReceiverOperand(bound: _, dependent: val dependent) => !dependent,
             _ => false,
         }
     }
@@ -375,7 +376,7 @@ impl Comp {
                 mut val normalization = <AssociatedMemberQueryWork context=equations nominalSelf=context.nominalSelf />
                 if !(try self.associatedSelectionReceiversEqual(subject: subject.term, receiver: receiver, site: site, work: inout normalization)) { continue }
                 val bound = try self.preparedProjectionBound(id: id, requestSite: <Optional.Some v=site />)
-                val constraint = if self.isProjectionReceiverOperand(id: id) {
+                val constraint = if self.isNamespaceOnlyReceiverOperand(id: id) {
                     // Only the selector is available while forming Self.
                     give <TraitConstraint key=bound.source.traitInstance positionalArgsOpen=bound.constraint.positionalArgsOpen assocPredicates=[] />
                 } else { give bound.authoredConstraint() }
@@ -513,7 +514,7 @@ impl Comp {
                 }
                 if !needed { continue }
                 val bound = if ready.isSome() { give ready.unwrap() } else { give try self.preparedProjectionBound(id: id, requestSite: <Optional.Some v=site />) }
-                if self.isProjectionReceiverOperand(id: id) { continue }
+                if self.isNamespaceOnlyReceiverOperand(id: id) { expanded.insert(id) continue }
                 val equation = <TraitBound subject=bound.authoredSubject constraint=bound.authoredConstraint() offset=site />
                 if !included.contains(id) { equations.append(equation) clauses.append(id) included.insert(id) }
                 expanded.insert(id)

@@ -1,0 +1,7 @@
+trait Required {}
+trait Marker {}
+struct Token[Value] {}
+impl Token[I64] as Required {}
+impl[Value] Token[Value] as Marker where Self: Required {}
+fn accept[Value](value: Value) where Value: Marker {}
+fn main() { accept(value: <Token[Bool] />) }

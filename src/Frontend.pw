@@ -544,7 +544,7 @@ impl PreparedProjectionBound {
 enum ProjectionBoundState {
     Unlowered
     Lowering
-    ReceiverOperand(bound: PreparedProjectionBound)
+    ReceiverOperand(bound: PreparedProjectionBound, dependent: Bool)
     Ready(bound: PreparedProjectionBound)
     Failed(diagnostic: CompileDiagnostic)
 }
