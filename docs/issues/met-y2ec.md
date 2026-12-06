@@ -1,7 +1,7 @@
 ---
 id: met-y2ec
 status: in_progress
-deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9, com-k6io, com-npmq, com-hqnc, com-xnbi, com-ozft, com-5joh, com-ozen, com-ezrk, com-lyhi, com-fctp]
+deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9, com-k6io, com-npmq, com-hqnc, com-xnbi, com-ozft, com-5joh, com-ozen, com-ezrk, com-lyhi, com-fctp, met-d7cm]
 links: []
 created: 2026-11-28T00:18:18Z
 type: bug
@@ -700,3 +700,22 @@ conversion receipt change. [com-fctp](com-fctp.md) owns the standalone
 capture-limit registration probe whose temporary tree lacks the newly
 required sibling profile. Both must pass before the final suite comparison.
 The final product also needs a fresh generation gate.
+
+## Final comparison and remaining result-view repair
+
+The tested source `97c4f753e` has an input-locked generation-2 fixed point at
+8.390490 s. The historical delta did not reproduce in a six-block same-source
+comparison. [Gate evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/nominal-self-selection-formal.json)
+includes normal and gen comparisons, and the only new failure against the
+latest suite is corrected by fixture-only `db41818af`. The exact formal
+candidate passes both recursive Provided controls (Check and ORC) and the
+native `RequirementClosureRankMain` case. com-lyhi and com-fctp are closed.
+The remaining `source_derived_assumption_evidence` control belongs to com-fd9p.
+
+Independent review compared the older adopted suite and found a previously
+certified case, `associated_output_expected_result_view`, losing the outer
+result selector's type argument inference with a projected head. The latest
+exact controls distinguish this from ordinary view formation and from
+argument inference. [met-d7cm](met-d7cm.md) owns the same result-pattern
+handoff and is required before this parent can close. [com-f18l](com-f18l.md)
+records the original contract and its accepted baseline.

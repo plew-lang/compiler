@@ -2064,7 +2064,7 @@ impl Comp {
     inout fn tryCallResultArguments(parameters: FuncBindRange, current: Array[U64], pattern: U64, expected: U64, boundaries: Optional[CallPatternBoundaries]) -> Optional[(arguments: Array[U64], deferred: Bool)] {
         mut val completed = current
         while completed.count() < parameters.count() { completed.append(0U64) }
-        val matched = self.matchTypeArgumentConstraints(pattern: pattern, argument: expected, params: <PatternBindInput.Function range=parameters />, values: inout completed, rigidPatternTerms: boundaries)
+        val matched = self.matchTypeArgumentConstraints(pattern: pattern, argument: expected, params: <PatternBindInput.Function range=parameters />, values: inout completed, rigidPatternTerms: boundaries, inferProjectionViewArguments: true)
         if !self.fnArgsAllResolved(args: completed) { return <Optional.None /> }
         match matched {
             TypeArgumentMatch.Matched => { return <Optional.Some v=(arguments: completed, deferred: false) /> }
@@ -2212,16 +2212,22 @@ impl Comp {
                 Optional.None => {}
             }
         }
+        mut val firstChild = 0U64
         if node.assocNameId != 0U64 {
             // A projection still depending on an unknown callee slot is an
             // obligation for later operands, not a fixed receiver replacement.
-            if deferProjections || self.callArgumentHasInferenceHole(expected: ref, parameters: parameters, values: values) { return <Result.Ok value=() /> }
-            val substituted = self.groundTermInEnvironment(ref: ref, params: environment.params, values: environment.args, selfRef: environment.receiverRef)
-            val closed = try self.closeBodyProjectionTerms(ref: substituted, environment: environment, selfRef: environment.receiverRef, itemRef: 0U64, assumptions: self.functionBoundAssumptions(fnIdx: self.cur.checkFn))
-            rigidPatternTerms[ref] = closed
-            return <Result.Ok value=() />
+            if deferProjections || self.callArgumentHasInferenceHole(expected: ref, parameters: parameters, values: values) {
+                // Outer view arguments still participate in result matching.
+                // Keep their caller-owned replacements rigid.
+                firstChild = 1U64 + node.assocTraitArgs.len
+            } else {
+                val substituted = self.groundTermInEnvironment(ref: ref, params: environment.params, values: environment.args, selfRef: environment.receiverRef)
+                val closed = try self.closeBodyProjectionTerms(ref: substituted, environment: environment, selfRef: environment.receiverRef, itemRef: 0U64, assumptions: self.functionBoundAssumptions(fnIdx: self.cur.checkFn))
+                rigidPatternTerms[ref] = closed
+                return <Result.Ok value=() />
+            }
         }
-        for index in 0U64..<self.typeTermRefChildCount(ref: ref) {
+        for index in firstChild..<self.typeTermRefChildCount(ref: ref) {
             try self.prepareCallPatternBoundaries(ref: self.typeTermRefChildRef(ref: ref, index: index), environment: environment, parameters: parameters, values: values, rigidPatternTerms: inout rigidPatternTerms, deferProjections: deferProjections)
         }
         return <Result.Ok value=() />
@@ -2238,7 +2244,7 @@ impl Comp {
         val recipe = if pattern.boundaries.isSome() { give pattern.boundaries.unwrap().resultRecipe } else { give 0U64 }
         mut val completed = current
         while completed.count() < function.typeParams.count() { completed.append(0U64) }
-        val matchResult = self.matchTypeArgumentConstraints(pattern: pattern.term, argument: expectedTerm, params: <PatternBindInput.Function range=function.typeParams />, values: inout completed, rigidPatternTerms: pattern.boundaries, recipe: recipe)
+        val matchResult = self.matchTypeArgumentConstraints(pattern: pattern.term, argument: expectedTerm, params: <PatternBindInput.Function range=function.typeParams />, values: inout completed, rigidPatternTerms: pattern.boundaries, recipe: recipe, inferProjectionViewArguments: true)
         if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
         match matchResult {
             TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
@@ -2608,7 +2614,7 @@ impl Comp {
 }
 
 impl Comp {
-    inout fn matchTypeArgumentConstraints(pattern: U64, argument: U64, params: PatternBindInput, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64) -> TypeArgumentMatch {
+    inout fn matchTypeArgumentConstraints(pattern: U64, argument: U64, params: PatternBindInput, values: inout Array[U64], rigidPatternTerms: Optional[CallPatternBoundaries] = <Optional.None />, recipe: U64 = 0U64, inferProjectionViewArguments: Bool = false) -> TypeArgumentMatch {
         if pattern == 0U64 || argument == 0U64 || pattern >= self.arena.typeTermCount() || argument >= self.arena.typeTermCount() { return <TypeArgumentMatch.Deferred /> }
         match rigidPatternTerms {
             Optional.Some(v: val boundaries) => {
@@ -2623,11 +2629,12 @@ impl Comp {
             Optional.None => {}
         }
         val term = self.arena.typeTermAt(index: pattern)
-        if term.assocNameId != 0U64 {
+        val deferredProjection = term.assocNameId != 0U64
+        if deferredProjection {
             if self.typeRefEq(a: pattern, b: argument) { return <TypeArgumentMatch.Matched /> }
-            return <TypeArgumentMatch.Deferred />
+            if !inferProjectionViewArguments { return <TypeArgumentMatch.Deferred /> }
         }
-        if self.bareInferenceParamId(ref: pattern) != 0U64 {
+        if !deferredProjection && self.bareInferenceParamId(ref: pattern) != 0U64 {
             mut val index = 0U64
             while index < params.count() && index < values.count() {
                 if params.at(index: index, declarations: self.decls, functions: self.arena).paramId == term.paramId {
@@ -2642,20 +2649,34 @@ impl Comp {
                 index += 1U64
             }
         }
-        if !self.typeTermRefSameHead(a: pattern, b: argument) { return <TypeArgumentMatch.Mismatch /> }
+        if !deferredProjection && !self.typeTermRefSameHead(a: pattern, b: argument) { return <TypeArgumentMatch.Mismatch /> }
         val count = self.typeTermRefChildCount(ref: pattern)
-        if count != self.typeTermRefChildCount(ref: argument) { return <TypeArgumentMatch.Mismatch /> }
-        mut val deferred = false
+        val argumentCount = self.typeTermRefChildCount(ref: argument)
+        mut val deferred = deferredProjection
         mut val index = 0U64
+        mut val argumentIndex = 0U64
+        if deferredProjection {
+            // The projection head remains a proof obligation. A result
+            // proposal can still collect bindings from an exact outer view.
+            val viewCount = self.arena.typeViewArgumentCount(sources: term.viewSources)
+            if viewCount == 0U64 || viewCount != self.arena.typeViewArgumentCount(ref: argument) || !self.arena.typeViewSourceHeadsEqual(a: pattern, b: argument) {
+                return <TypeArgumentMatch.Deferred />
+            }
+            index = count - viewCount
+            argumentIndex = argumentCount - viewCount
+        } else if count != argumentCount {
+            return <TypeArgumentMatch.Mismatch />
+        }
         while index < count {
-            if self.typeTermRefIdentityChildLabel(ref: pattern, index: index) != self.typeTermRefIdentityChildLabel(ref: argument, index: index) { return <TypeArgumentMatch.Mismatch /> }
-            match self.matchTypeArgumentConstraints(pattern: self.typeTermRefChildRef(ref: pattern, index: index), argument: self.typeTermRefChildRef(ref: argument, index: index), params: params, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: index)) {
+            if self.typeTermRefIdentityChildLabel(ref: pattern, index: index) != self.typeTermRefIdentityChildLabel(ref: argument, index: argumentIndex) { return <TypeArgumentMatch.Mismatch /> }
+            match self.matchTypeArgumentConstraints(pattern: self.typeTermRefChildRef(ref: pattern, index: index), argument: self.typeTermRefChildRef(ref: argument, index: argumentIndex), params: params, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: index), inferProjectionViewArguments: inferProjectionViewArguments) {
                 TypeArgumentMatch.Matched => {}
                 TypeArgumentMatch.Deferred => { deferred = true }
                 TypeArgumentMatch.Mismatch => { return <TypeArgumentMatch.Mismatch /> }
                 TypeArgumentMatch.Conflict => { return <TypeArgumentMatch.Conflict /> }
             }
             index += 1U64
+            argumentIndex += 1U64
         }
         if deferred { return <TypeArgumentMatch.Deferred /> }
         return <TypeArgumentMatch.Matched />
