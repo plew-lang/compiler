@@ -1,6 +1,6 @@
 ---
 id: met-d7cm
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T06:08:01Z
@@ -57,3 +57,23 @@ matcher. Keep the final replay and occurrence owner authoritative.
   consumer, and performance/independent review gates. No new inference
   rule, no duplicate resolver, and no fallback matching across inconsistent
   owner or evidence.
+
+
+## Resolution
+
+`d201a8804` keeps a projected head deferred and reads the unique trait
+selector on each side of the result proposal before matching its arguments.
+The fixed boundaries cover the outer children that can contain caller
+binders. The ordinary matcher and Requirement path retain their existing
+admission behavior. The completed callable signature must still agree with
+the expected result and supply its exact clause proofs before Record
+publishes the term, arguments, or selector.
+
+The [verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/projected-result-view-inference.json)
+uses fixture revision `c24dc1046`. Both original call kinds and the added
+nested fixed-binder controls pass. The private profile reads the actual
+Bool substitution and the callee's exact authored selector in both call
+expressions. The formally measured `7280c183112e` carrier reached generation-2
+fixed point at 8.191929 s and passed the targeted native suite and gen.
+Independent final review approved closure. The integrated normal suite
+remains part of the parent gate.
