@@ -1,0 +1,56 @@
+fn checkProjectedResultSelector(compiler: inout Comp, ownerName: String, statementIndex: U64, expectedStatic: Bool) {
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: ownerName).nameId)
+    val owner = <SemanticCompletionOwner.Function index=function />
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: function).body, index: statementIndex)
+    val expression = match compiler.arena.stmts[statement] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: val expression, annotationOccurrence: _) => expression,
+        _ => { panic("expected the selected call initializer") }
+    }
+    if !compiler.sourceFacts.begin(owner: owner) { panic("call body already recorded") }
+    val request = <SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() root=owner />
+    match compiler.recordParametricFunctionWithOrigin(fnIdx: function, recordCallTemplates: true, origin: <SourceRecordingScope request=request returnContext=<SourceExpectedContext.None /> />, expectedOrigin: <SourceExpectedContext.None />) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
+    }
+    compiler.sourceFacts.activate(owner: owner)
+    compiler.cur.checkFn = function
+    val site = compiler.templateCallSiteKey(fnIdx: function, exprId: expression).unwrap()
+    val index = compiler.callTemplateIndex(siteKey: site)
+    if index >= compiler.callTemplateLocations.count() { panic("result selector has no call template") }
+    val template = compiler.callTemplateAt(index: index)
+    val selected = match template.kind {
+        CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: val arguments, proofId: _) => {
+            if expectedStatic { panic("abstract route selected a direct call template") }
+            give (callee: callee, arguments: compiler.callTemplateTypeArgs(range: arguments))
+        }
+        CallTemplateKind.StaticMethod(receiver: _, args: _, resolution: val resolution, methodTypeArgs: val arguments, resultTerm: _) => {
+            if !expectedStatic { panic("concrete route selected a static call template") }
+            give match resolution {
+                StaticMemberResolution.Provided(proof: _, traitIdx: _, callee: val callee) => {
+                    give (callee: callee, arguments: compiler.callTemplateTypeArgs(range: arguments))
+                }
+                _ => { panic("expected a Provided method") }
+            }
+        }
+        _ => { panic("expected a completed Provided call") }
+    }
+    val boolName = compiler.internBytes(s: "Bool").nameId
+    val arguments = selected.arguments
+    if arguments.count() != 1U64 || compiler.arena.typeTermAt(index: arguments[0U64]).nameId != boolName { panic("missing completed Bool argument") }
+    val selector = compiler.recordedTraitSelector(exprId: expression, receiver: compiler.semanticExprTerm(exprId: expression)).unwrap()
+    if selector.traitInstance.positionalArgs.count() != 1U64 || !compiler.typeRefEq(a: selector.traitInstance.positionalArgs[0U64], b: arguments[0U64]) {
+        panic("authored result and retained selector use different arguments")
+    }
+    val result = compiler.admittedSourceSignature(function: selected.callee).unwrap().signature.result
+    val authored = compiler.authoredTraitSelectors.get(key: result).unwrap()
+    if selector.writtenStart != authored.writtenStart || selector.traitInstance.owner != authored.traitInstance.owner {
+        panic("outer selector lost the authored result span")
+    }
+}
+
+fn checkProjectedResultSelectors() {
+    mut val compiler = <Comp />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/run/associated_output_expected_result_view.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    checkProjectedResultSelector(compiler: inout compiler, ownerName: "read", statementIndex: 0U64, expectedStatic: true)
+    checkProjectedResultSelector(compiler: inout compiler, ownerName: "main", statementIndex: 2U64, expectedStatic: false)
+}

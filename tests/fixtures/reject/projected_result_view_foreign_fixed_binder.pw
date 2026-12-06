@@ -1,0 +1,30 @@
+use @Std/Io only { print }
+
+struct Pair[First, Second] {}
+trait Mark[Tag] {}
+struct Value {}
+impl Value as Mark[Pair[I64, Bool]] {}
+impl Value as Mark[Pair[String, Bool]] {}
+
+trait Source[Tag] {
+    type Item
+    fn value() -> Item
+}
+pub impl[Tag] Source[Tag] {
+    fn select[Method]() -> Item#Mark[Pair[Tag, Method]] where Item: Mark[Pair[Tag, Method]] {
+        return self.value()#Mark[Pair[Tag, Method]]
+    }
+}
+struct Provider {}
+impl Provider as Source[I64] {
+    type Item = Value
+    fn value() -> Value { return <Value /> }
+}
+fn read[Receiver](receiver: Receiver) where Receiver: Source[I64, Item=Value] {
+    val selected: Value#Mark[Pair[String, Bool]] = receiver.select()
+}
+fn main() {
+    read(receiver: <Provider />)
+    val selected: Value#Mark[Pair[String, Bool]] = <Provider />.select()
+    print(42I64)
+}
