@@ -66,6 +66,39 @@ not applied to the compiler source. [Probe evidence](../../../evidence/rejection
    source contract through Check, linked AOT, and ORC, and obtain independent
    review of the contracts, implementation, and evidence.
 
+## Contract decisions before implementation
+
+The independent contract review confirms that ordinary Plew names already
+follow shared overload admission, including distinguishable calls to an
+`extern(c)` and an ordinary function. The ABI chapter requires collision
+checking for resolved external names in the selected artifact. Two `expose`
+definitions of the same external name are prohibited by Spec 15. Full static
+checking in Check and Build includes unused declarations once the collision
+rule is part of declaration admission.
+
+[Executed probes](../../../evidence/rejection-domains/diagnostic-domain-implementation/external-symbol-contract-probes.json)
+show that the current compiler accepts cross-module `I32`/`I64` imports in
+Check and rejects the conflict only during AOT emission when both are used.
+It accepts `I32`/`U32` in Check and AOT on the tested target. Matching imports
+and a matching import/`expose` pair pass in all three demanded modes tested.
+The implementation currently detects some conflicts in a per-LLVM-module
+cache populated by calls, and separately checks `expose` during registration
+and emission. These results do not define the accepted source contract.
+
+Confirm the external declaration compatibility rule and the Run admission
+set before editing the canonical documents. Recommended contract: within the
+selected artifact, allow matching `extern(c)` declarations in different Plew
+scopes and allow one compatible `expose` definition to satisfy them. Compare
+normalized C declaration types, preserving signedness, passing modes and
+target ABI attributes. Reject conflicts when the relevant declarations are
+admitted, including unused functions in already discovered modules. Check and
+Build cover the entire selected target. Run checks the declarations of the
+modules it admits while continuing to demand-check function bodies. Require
+one target/session-level authority and have emitters consume its approved
+symbol and signature. Rust's [foreign-declaration lint](https://doc.rust-lang.org/rustc/lints/listing/warn-by-default.html#clashing-extern-declarations)
+provides a precedent for checking unused incompatible declarations in the same
+compilation unit, with a warning in Rust.
+
 ## Completion
 
 - Preserve valid mixed-family selection, private and exported scopes, true
