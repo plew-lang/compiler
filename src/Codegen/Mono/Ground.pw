@@ -1262,6 +1262,11 @@ pub impl Comp {
 }
 
 impl Comp {
+    fn isUnboundNominalSelf(type: TypeTerm) -> Bool {
+        return !type.hasDecl && type.paramId == 0U64 && type.args.len == 0U64 && !type.isProjection() &&
+            rangeEquals(bytes: self.arena.bytes, start: type.nameStart, len: type.nameLen, kw: "Self")
+    }
+
     inout fn immediateAssociatedOutputInProof(proof: StaticConformanceProof, traitOwner: U64, assocId: U64) -> Result[SelectedProjectionOutput, CompileDiagnostic] {
         val selection = try self.selectedAssociatedBinding(proof: proof, traitOwner: traitOwner, assocId: assocId)
         if selection.isNone() {
@@ -1823,8 +1828,8 @@ impl Comp {
     fn typeTermHeadReplacement(ref: U64, params: Array[Bind], values: Array[U64], selfRef: U64, itemRef: U64) -> Optional[U64] {
         val type = self.arena.typeTermAt(index: ref)
         if type.assocNameId != 0U64 { return <Optional.None /> }
+        if selfRef != 0U64 && self.isUnboundNominalSelf(type: type) { return <Optional.Some v=selfRef /> }
         if !type.hasDecl && type.paramId == 0U64 && type.args.len == 0U64 {
-            if selfRef != 0U64 && rangeEquals(bytes: self.arena.bytes, start: type.nameStart, len: type.nameLen, kw: "Self") { return <Optional.Some v=selfRef /> }
             if itemRef != 0U64 && rangeEquals(bytes: self.arena.bytes, start: type.nameStart, len: type.nameLen, kw: "Item") { return <Optional.Some v=itemRef /> }
         }
         if type.paramId != 0U64 {

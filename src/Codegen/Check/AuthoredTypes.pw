@@ -345,7 +345,7 @@ impl Comp {
                 try self.indexImplementationBoundOperand(recipe: bound.arguments[index], term: bound.source.traitInstance.positionalArgs[index], clause: clause, scope: scope, recipes: inout recipes)
             }
             for index in 0U64..<bound.predicateRecipes.count() {
-                try self.indexImplementationBoundOperand(recipe: bound.predicateRecipes[index], term: bound.constraint.assocPredicates[index].value, clause: clause, scope: scope, recipes: inout recipes)
+                try self.indexImplementationBoundOperand(recipe: bound.predicateRecipes[index], term: bound.authoredPredicate(index: index).value, clause: clause, scope: scope, recipes: inout recipes)
             }
         }
         if recipes.count() != 0U64 { self.implementationBoundOperandRecipes[scope] = recipes }
@@ -2869,7 +2869,7 @@ impl Comp {
             val clause = self.projectionBoundClauses[id-1U64]
             val prepared = try self.retainedSignatureClause(scope: clause.scope, id: id, offset: draft.site)
             val expected = graph.equationContext[prefix+index]
-            if !self.typeRefEq(a: expected.subject, b: prepared.subject, sourceTerms: true) || !self.sameTraitConstraint(a: expected.constraint, b: prepared.constraint) { return <Result.Err error=self.associatedMemberInputFailure(message: "associated selection equation changed its prepared source clause") /> }
+            if !self.typeRefEq(a: expected.subject, b: prepared.authoredSubject, sourceTerms: true) || !self.sameTraitConstraint(a: expected.constraint, b: prepared.authoredConstraint()) { return <Result.Err error=self.associatedMemberInputFailure(message: "associated selection equation changed its prepared source clause") /> }
             mut val found: Optional[DeclarationBoundRef] = <Optional.None />
             for assumption in assumptions {
                 if !self.declarationBoundOwnsSourceClause(source: assumption, clause: id) { continue }

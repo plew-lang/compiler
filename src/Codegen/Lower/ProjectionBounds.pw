@@ -7,7 +7,7 @@ impl Comp {
         return parameters
     }
 
-    inout fn reserveValueProjectionBounds(parameters: Array[String], traits: Array[String], subjects: Array[TypeAst], traitTypes: Array[TypeAst], anchor: U64, inherited: SourceBoundRange = <SourceBoundRange />, nominalSelf: U64 = 0U64) -> Result[(), CompileDiagnostic] {
+    inout fn reserveValueProjectionBounds(parameters: Array[String], traits: Array[String], subjects: Array[TypeAst], traitTypes: Array[TypeAst], anchor: U64, inherited: SourceBoundRange = <SourceBoundRange />, nominalSelf: U64 = 0U64, awaitingNominalReceiver: Bool = false) -> Result[(), CompileDiagnostic] {
         val first = self.projectionBoundClauses.count() + 1U64
         val binders = self.projectionBoundParameterIds()
         mut val index = 0U64
@@ -19,7 +19,7 @@ impl Comp {
             self.projectionBoundClauses.append(<ProjectionBoundClause scope=self.sourceTypeUses.currentScope() parameters=binders syntax=<ProjectionBoundSyntax.Value subject=subject traitType=traitType parameter=name /> syntheticSubject=index >= subjects.count() />)
             index += 1U64
         }
-        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />, inherited: inherited, nominalSelf: nominalSelf)
+        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />, inherited: inherited, nominalSelf: nominalSelf, awaitingNominalReceiver: awaitingNominalReceiver)
     }
 
     inout fn reserveSyntaxProjectionBounds(declaration: SyntaxDecl) -> Result[(), CompileDiagnostic] {
@@ -30,24 +30,65 @@ impl Comp {
             self.reserveSyntaxProjectionClause(subject: syntaxDeclWhereType(file: self.syntax, decl: declaration, index: index), traitType: syntaxDeclWhereTraitType(file: self.syntax, decl: declaration, index: index), parameter: syntaxDeclWhereParamSpan(file: self.syntax, decl: declaration, index: index), parameters: parameters)
             index += 1U64
         }
-        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />)
+        try self.useProjectionBounds(own: <SourceBoundRange first=first count=index />)
+        return self.requirePreparedProjectionBounds()
     }
 
     inout fn reserveSyntaxProjectionClause(subject: TypeId, traitType: TypeId, parameter: Span, parameters: Array[U64]) {
         self.projectionBoundClauses.append(<ProjectionBoundClause scope=self.sourceTypeUses.currentScope() parameters=parameters syntax=<ProjectionBoundSyntax.Syntax subject=subject traitType=traitType parameter=parameter /> />)
     }
 
-    inout fn useProjectionBounds(own: SourceBoundRange, inherited: SourceBoundRange = <SourceBoundRange />, nominalSelf: U64 = 0U64) -> Result[(), CompileDiagnostic] {
+    inout fn useProjectionBounds(own: SourceBoundRange, inherited: SourceBoundRange = <SourceBoundRange />, nominalSelf: U64 = 0U64, awaitingNominalReceiver: Bool = false) -> Result[(), CompileDiagnostic] {
         if !self.sourceTypeUses.bindBounds(range: own) {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "invalid source bound declaration owner", failureDomain: <FailureDomain.Internal />) />
         }
-        self.activeProjectionBounds = <Optional.Some v=<ProjectionBoundContext own=own inherited=inherited nominalSelf=nominalSelf /> />
+        self.activeProjectionBounds = <Optional.Some v=<ProjectionBoundContext own=own inherited=inherited nominalSelf=nominalSelf awaitingNominalReceiver=awaitingNominalReceiver /> />
+        return <Result.Ok value=() />
+    }
+
+    // A nominal impl's receiver can use short projections from its clauses.
+    // Finish their admission once the receiver term is available, before any
+    // member or conformance consumes their proofs.
+    inout fn requirePreparedProjectionBounds(receiver: U64 = 0U64) -> Result[(), CompileDiagnostic] {
+        val context = self.activeProjectionBounds.unwrap()
+        if context.awaitingNominalReceiver {
+            self.activeProjectionBounds = <Optional.Some v=<ProjectionBoundContext own=context.own inherited=context.inherited nominalSelf=receiver /> />
+        }
         mut val index = 0U64
-        while index < own.count {
-            try self.preparedProjectionBound(id: own.first + index)
+        while index < context.own.count {
+            try self.preparedProjectionBound(id: context.own.first + index)
             index += 1U64
         }
         return <Result.Ok value=() />
+    }
+
+    inout fn wherePredicateHasTypeDependency(bound: PreparedProjectionBound, parameters: Array[U64], pendingSelf: Bool = false) -> Bool {
+        if self.whereTermHasTypeDependency(ref: bound.subject, parameters: parameters, pendingSelf: pendingSelf) { return true }
+        for argument in bound.constraint.key.positionalArgs {
+            if self.whereTermHasTypeDependency(ref: argument, parameters: parameters, pendingSelf: pendingSelf) { return true }
+        }
+        for predicate in bound.constraint.assocPredicates {
+            if self.whereTermHasTypeDependency(ref: predicate.value, parameters: parameters, pendingSelf: pendingSelf) { return true }
+        }
+        return false
+    }
+
+    fn hasProjectionBoundParameter(parameters: Array[U64]) -> Bool {
+        for parameter in parameters { if parameter != 0U64 { return true } }
+        return false
+    }
+
+    inout fn whereTermHasTypeDependency(ref: U64, parameters: Array[U64], pendingSelf: Bool) -> Bool {
+        if ref >= self.arena.typeTermCount() || self.arena.typeIsClosed(ref: ref) { return false }
+        val term = self.arena.typeTermAt(index: ref)
+        if !term.isProjection() && term.paramId != 0U64 {
+            for parameter in parameters { if parameter == term.paramId { return true } }
+        }
+        if pendingSelf && self.isUnboundNominalSelf(type: term) { return true }
+        for index in 0U64..<self.typeTermRefChildCount(ref: ref) {
+            if self.whereTermHasTypeDependency(ref: self.typeTermRefChildRef(ref: ref, index: index), parameters: parameters, pendingSelf: pendingSelf) { return true }
+        }
+        return false
     }
 
     inout fn preparedProjectionBound(id: U64, requestSite: Optional[U64] = <Optional.None />) -> Result[PreparedProjectionBound, CompileDiagnostic] {
@@ -67,8 +108,13 @@ impl Comp {
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "parent source bound was not prepared", failureDomain: <FailureDomain.Internal />) /> }
             }
         }
+        val context = self.activeProjectionBounds.unwrap()
         match saved.state {
             ProjectionBoundState.Ready(bound: val bound) => { return <Result.Ok value=bound /> }
+            ProjectionBoundState.ReceiverOperand(bound: val bound) => {
+                if context.awaitingNominalReceiver { return <Result.Ok value=bound /> }
+                return self.finishProjectionBound(id: id, result: self.admitPreparedProjectionBound(bound: bound, parameters: saved.parameters, nominalSelf: context.nominalSelf))
+            }
             ProjectionBoundState.Failed(diagnostic: val diagnostic) => { return <Result.Err error=diagnostic /> }
             ProjectionBoundState.Lowering => { return <Result.Err error=self.diagnosticAt(offset: requestSite.unwrapOr(fallback: self.sourceTypeUses.scopeAt(token: saved.scope).unwrap().anchor), msg: "associated-type short projection analysis limit exceeded", failureDomain: <FailureDomain.Limit />) /> }
             ProjectionBoundState.Unlowered => {}
@@ -85,15 +131,39 @@ impl Comp {
             _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "source bound must be prepared before parameter defaults and bodies", failureDomain: <FailureDomain.Internal />) /> }
         }
         self.projectionBoundClauses[id - 1U64] = <ProjectionBoundClause scope=clause.scope parameters=clause.parameters syntax=clause.syntax syntheticSubject=clause.syntheticSubject subject=clause.subject head=clause.head state=<ProjectionBoundState.Lowering /> />
-        val result = self.lowerProjectionBoundClause(id: id, clause: clause, nominalSelf: self.projectionNominalSelf())
+        val lowered = self.lowerProjectionBoundClause(id: id, clause: clause)
+        match lowered {
+            Result.Ok(value: val bound) => {
+                if context.awaitingNominalReceiver && self.hasProjectionBoundParameter(parameters: clause.parameters) &&
+                    self.wherePredicateHasTypeDependency(bound: bound, parameters: [], pendingSelf: true) {
+                    // The receiver recipe can use this predicate's namespace.
+                    // It is not an admitted premise until Self is bound.
+                    val completed = self.projectionBoundClauses[id - 1U64]
+                    self.projectionBoundClauses[id - 1U64] = <ProjectionBoundClause scope=completed.scope parameters=completed.parameters syntax=completed.syntax syntheticSubject=completed.syntheticSubject subject=completed.subject head=completed.head state=<ProjectionBoundState.ReceiverOperand bound=bound /> />
+                    return lowered
+                }
+                return self.finishProjectionBound(id: id, result: self.admitPreparedProjectionBound(bound: bound, parameters: clause.parameters, nominalSelf: context.nominalSelf))
+            }
+            Result.Err(error: _) => { return self.finishProjectionBound(id: id, result: lowered) }
+        }
+    }
+
+    inout fn finishProjectionBound(id: U64, result: Result[PreparedProjectionBound, CompileDiagnostic]) -> Result[PreparedProjectionBound, CompileDiagnostic] {
         val state = match result {
             Result.Ok(value: val bound) => <ProjectionBoundState.Ready bound=bound />,
             Result.Err(error: val diagnostic) => <ProjectionBoundState.Failed diagnostic=diagnostic />,
         }
         val completed = self.projectionBoundClauses[id - 1U64]
-        self.projectionBoundClauses[id - 1U64] = <ProjectionBoundClause scope=clause.scope parameters=clause.parameters syntax=clause.syntax syntheticSubject=clause.syntheticSubject subject=completed.subject head=completed.head state=state />
+        self.projectionBoundClauses[id - 1U64] = <ProjectionBoundClause scope=completed.scope parameters=completed.parameters syntax=completed.syntax syntheticSubject=completed.syntheticSubject subject=completed.subject head=completed.head state=state />
         if result.isOk() { self.recordBoundTypeDeclarationRoots(clause: id) }
         return result
+    }
+
+    fn isProjectionReceiverOperand(id: U64) -> Bool {
+        return match self.projectionBoundClauses[id - 1U64].state {
+            ProjectionBoundState.ReceiverOperand(bound: _) => true,
+            _ => false,
+        }
     }
 
     // Subject identity is a separate prerequisite of the constraint RHS.
@@ -136,10 +206,9 @@ impl Comp {
             ProjectionBoundSyntax.Syntax(subject: val subject, traitType: _, parameter: _) => (try self.lowerSyntaxType(id: subject))
         }
         val recipe = if clause.syntheticSubject { give 0U64 } else { give try self.authoredChildRecipe(type: lowered) }
-        val term = self.interpretNominalRecipeTerm(ref: lowered.ref, recipe: recipe, receiver: self.projectionNominalSelf())
-        return <Result.Ok value=<PreparedProjectionSubject term=term authoredTerm=lowered.ref recipe=recipe /> />
+        return <Result.Ok value=<PreparedProjectionSubject term=lowered.ref recipe=recipe /> />
     }
-    inout fn lowerProjectionBoundClause(id: U64, clause: ProjectionBoundClause, nominalSelf: U64) -> Result[PreparedProjectionBound, CompileDiagnostic] {
+    inout fn lowerProjectionBoundClause(id: U64, clause: ProjectionBoundClause) -> Result[PreparedProjectionBound, CompileDiagnostic] {
         val loweredSubject = try self.preparedProjectionSubject(id: id)
         val authored = match clause.syntax {
             ProjectionBoundSyntax.Value(subject: _, traitType: val traitType, parameter: val parameter) => {
@@ -158,21 +227,35 @@ impl Comp {
         }
         val lowered = authored.lowered
         val written = lowered.constraint
-        val interpreted = self.interpretNominalPredicates(predicates: written.assocPredicates, recipes: lowered.predicateRecipes, receiver: nominalSelf)
+        return <Result.Ok value=<PreparedProjectionBound source=authored.head.withArguments(arguments: written.key.positionalArgs)
+            subject=loweredSubject.term authoredSubject=loweredSubject.term constraint=written arguments=lowered.arguments
+            subjectRecipe=loweredSubject.recipe predicateRecipes=lowered.predicateRecipes parameter=authored.parameter /> />
+    }
+
+    inout fn interpretPreparedProjectionBound(bound: PreparedProjectionBound, nominalSelf: U64) -> PreparedProjectionBound {
+        if nominalSelf == 0U64 { return bound }
+        val written = bound.constraint
+        val interpretedSubject = self.interpretNominalRecipeTerm(ref: bound.authoredSubject, recipe: bound.subjectRecipe, receiver: nominalSelf)
+        val interpreted = self.interpretNominalPredicates(predicates: written.assocPredicates, recipes: bound.predicateRecipes, receiver: nominalSelf)
         mut val arguments = written.key.positionalArgs
-        if nominalSelf != 0U64 {
-            for index in 0U64..<arguments.count() {
-                val argument = arguments[index]
-                val term = self.interpretNominalRecipeTerm(ref: argument, recipe: lowered.arguments[index], receiver: nominalSelf)
-                if term != argument { arguments[index] = term }
-            }
+        for index in 0U64..<arguments.count() {
+            val argument = arguments[index]
+            val term = self.interpretNominalRecipeTerm(ref: argument, recipe: bound.arguments[index], receiver: nominalSelf)
+            if term != argument { arguments[index] = term }
         }
         val authoredPredicates = if interpreted.isSome() { give <Optional.Some v=written.assocPredicates /> } else { give <Optional.None /> }
-        return <Result.Ok value=<PreparedProjectionBound source=authored.head.withArguments(arguments: written.key.positionalArgs)
-            subject=loweredSubject.term authoredSubject=loweredSubject.authoredTerm
+        return <PreparedProjectionBound source=bound.source subject=interpretedSubject authoredSubject=bound.authoredSubject
             constraint=<TraitConstraint key=<TraitInstanceKey owner=written.key.owner positionalArgs=arguments /> positionalArgsOpen=written.positionalArgsOpen assocPredicates=interpreted.unwrapOr(fallback: written.assocPredicates) />
-            authoredPredicates=authoredPredicates arguments=lowered.arguments
-            subjectRecipe=loweredSubject.recipe predicateRecipes=lowered.predicateRecipes parameter=authored.parameter /> />
+            authoredPredicates=authoredPredicates arguments=bound.arguments
+            subjectRecipe=bound.subjectRecipe predicateRecipes=bound.predicateRecipes parameter=bound.parameter />
+    }
+
+    inout fn admitPreparedProjectionBound(bound: PreparedProjectionBound, parameters: Array[U64], nominalSelf: U64) -> Result[PreparedProjectionBound, CompileDiagnostic] {
+        val bound = self.interpretPreparedProjectionBound(bound: bound, nominalSelf: nominalSelf)
+        if !self.wherePredicateHasTypeDependency(bound: bound, parameters: parameters) {
+            return <Result.Err error=self.diagnosticAt(offset: bound.source.writtenStart, msg: "where predicate must depend on a type parameter (spec/06)", failureDomain: <FailureDomain.Source />) />
+        }
+        return <Result.Ok value=bound />
     }
 
     // The exact nominal receiver owns the meaning of Self in this clause.
@@ -292,8 +375,11 @@ impl Comp {
                 mut val normalization = <AssociatedMemberQueryWork context=equations nominalSelf=context.nominalSelf />
                 if !(try self.associatedSelectionReceiversEqual(subject: subject.term, receiver: receiver, site: site, work: inout normalization)) { continue }
                 val bound = try self.preparedProjectionBound(id: id, requestSite: <Optional.Some v=site />)
-                val root = <TraitConstraint key=bound.source.traitInstance positionalArgsOpen=bound.constraint.positionalArgsOpen assocPredicates=bound.authoredPredicates.unwrapOr(fallback: bound.constraint.assocPredicates) />
-                roots.append(<TraitBound subject=bound.authoredSubject constraint=root offset=site />)
+                val constraint = if self.isProjectionReceiverOperand(id: id) {
+                    // Only the selector is available while forming Self.
+                    give <TraitConstraint key=bound.source.traitInstance positionalArgsOpen=bound.constraint.positionalArgsOpen assocPredicates=[] />
+                } else { give bound.authoredConstraint() }
+                roots.append(<TraitBound subject=bound.authoredSubject constraint=constraint offset=site />)
                 sources.append(<LoweredTypeViewRecipe source=bound.source arguments=bound.arguments />)
             }
         }
@@ -402,7 +488,7 @@ impl Comp {
                 val ready = match clause.state { ProjectionBoundState.Ready(bound: val bound) => <Optional.Some v=bound /> _ => <Optional.None /> }
                 if ready.isSome() && !included.contains(id) {
                     val bound = ready.unwrap()
-                    equations.append(<TraitBound subject=bound.subject constraint=bound.constraint offset=site />)
+                    equations.append(<TraitBound subject=bound.authoredSubject constraint=bound.authoredConstraint() offset=site />)
                     clauses.append(id)
                     included.insert(id)
                 }
@@ -427,7 +513,8 @@ impl Comp {
                 }
                 if !needed { continue }
                 val bound = if ready.isSome() { give ready.unwrap() } else { give try self.preparedProjectionBound(id: id, requestSite: <Optional.Some v=site />) }
-                val equation = <TraitBound subject=bound.subject constraint=bound.constraint offset=site />
+                if self.isProjectionReceiverOperand(id: id) { continue }
+                val equation = <TraitBound subject=bound.authoredSubject constraint=bound.authoredConstraint() offset=site />
                 if !included.contains(id) { equations.append(equation) clauses.append(id) included.insert(id) }
                 expanded.insert(id)
                 try self.appendAssociatedSelectionDependencies(root: equation, dependencies: inout dependencies, site: site)

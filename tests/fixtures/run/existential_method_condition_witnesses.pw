@@ -1,12 +1,12 @@
 use @Std/Io only { print }
 trait Marker { fn number() -> I64 }
 trait Flag { fn flag(number: I64) -> I64 }
-struct Value {}
-impl Value as Marker { fn number() -> I64 { return 42I64 } }
+struct Value[Tag] {}
+impl[Tag] Value[Tag] as Marker { fn number() -> I64 { return 42I64 } }
 struct Enabled {}
 impl Enabled as Flag { fn flag(number: I64) -> I64 { return number } }
 trait Service: Marker { fn get() -> I64 where Self: Marker }
-impl Value as Service { fn get() -> I64 where Self: Marker { return self.number() } }
+impl[Tag] Value[Tag] as Service { fn get() -> I64 where Self: Marker { return self.number() } }
 trait Absent {}
 trait Unavailable { fn get() -> I64 where Self: Absent }
 struct Other {}
@@ -29,13 +29,13 @@ impl[L,R] Pair[L,R] as PairService {
     fn get(left: L, right: R) -> I64 where R: Flag, L: Marker { return right.flag(number: left.number()) }
 }
 fn service(value: any Service) -> I64 { return value.get() }
-fn item(value: any Items[Item=Value]) -> I64 { return value.get(item: <Value />) }
-fn pair(value: any PairService[Left=Value,Right=Enabled]) -> I64 { return value.get(left: <Value />, right: <Enabled />) }
+fn item(value: any Items[Item=Value[I64]]) -> I64 { return value.get(item: <Value[I64] />) }
+fn pair(value: any PairService[Left=Value[I64],Right=Enabled]) -> I64 { return value.get(left: <Value[I64] />, right: <Enabled />) }
 fn main() {
     val unavailable: any Unavailable = <Other />
-    val first = service(value: <Value />)
-    val second = item(value: <Storage[Value] />)
-    val third = pair(value: <Pair[Value,Enabled] />)
+    val first = service(value: <Value[I64] />)
+    val second = item(value: <Storage[Value[I64]] />)
+    val third = pair(value: <Pair[Value[I64],Enabled] />)
     print(first)
     print(second)
     print(third)

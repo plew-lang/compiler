@@ -545,6 +545,7 @@ impl Comp {
         val savedTP: Array[Bind] = self.cur.typeParams
         self.cur.typeParams = typeParams
         try self.reserveValueProjectionBounds(parameters: d.whereParams, traits: d.whereTraits, subjects: d.whereTypes, traitTypes: d.whereTraitTypes, anchor: nameStart)
+        try self.requirePreparedProjectionBounds()
         val normParams: Array[ParamAst] = (try self.normalizeParams(params: d.params))
         val params: Array[Param] = (try self.lowerParams(params: normParams))
         mut val retStart: U64 = 0

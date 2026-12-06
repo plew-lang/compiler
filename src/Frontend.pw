@@ -535,10 +535,16 @@ impl PreparedProjectionBound {
             Optional.None => self.constraint.assocPredicates[index],
         }
     }
+
+    fn authoredConstraint() -> TraitConstraint {
+        return <TraitConstraint key=self.source.traitInstance positionalArgsOpen=self.constraint.positionalArgsOpen
+            assocPredicates=self.authoredPredicates.unwrapOr(fallback: self.constraint.assocPredicates) />
+    }
 }
 enum ProjectionBoundState {
     Unlowered
     Lowering
+    ReceiverOperand(bound: PreparedProjectionBound)
     Ready(bound: PreparedProjectionBound)
     Failed(diagnostic: CompileDiagnostic)
 }
@@ -903,6 +909,7 @@ struct ProjectionBoundContext {
     val inherited: SourceBoundRange
     // Lexical receiver of a nominal method. Trait Self remains a binder.
     val nominalSelf: U64
+    val awaitingNominalReceiver: Bool = false
 }
 impl ProjectionBoundContext {
     factory
@@ -916,7 +923,6 @@ impl ProjectionBoundContext {
 
 struct PreparedProjectionSubject {
     val term: U64
-    val authoredTerm: U64
     val recipe: U64
 }
 impl PreparedProjectionSubject { factory }

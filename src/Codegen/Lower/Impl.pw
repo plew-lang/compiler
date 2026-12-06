@@ -502,10 +502,11 @@ pub impl Comp {
             self.reserveSyntaxProjectionClause(subject: syntaxMemberWhereType(file: self.syntax, member: member, index: index), traitType: syntaxMemberWhereTraitType(file: self.syntax, member: member, index: index), parameter: syntaxMemberWhereParamSpan(file: self.syntax, member: member, index: index), parameters: parameters)
             index += 1U64
         }
-        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />, inherited: inherited, nominalSelf: nominalSelf)
+        try self.useProjectionBounds(own: <SourceBoundRange first=first count=index />, inherited: inherited, nominalSelf: nominalSelf)
+        return self.requirePreparedProjectionBounds()
     }
 
-    inout fn prepareSyntaxImplProjectionBounds(implementation: SyntaxImpl) -> Result[(), CompileDiagnostic] {
+    inout fn reserveSyntaxImplProjectionBounds(implementation: SyntaxImpl, awaitingNominalReceiver: Bool) -> Result[(), CompileDiagnostic] {
         val first = self.projectionBoundClauses.count() + 1U64
         val parameters = self.projectionBoundParameterIds()
         mut val index = 0U64
@@ -513,7 +514,7 @@ pub impl Comp {
             self.reserveSyntaxProjectionClause(subject: syntaxImplWhereType(file: self.syntax, impl: implementation, index: index), traitType: syntaxImplWhereTraitType(file: self.syntax, impl: implementation, index: index), parameter: syntaxImplWhereParamSpan(file: self.syntax, impl: implementation, index: index), parameters: parameters)
             index += 1U64
         }
-        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />)
+        return self.useProjectionBounds(own: <SourceBoundRange first=first count=index />, awaitingNominalReceiver: awaitingNominalReceiver)
     }
 
     inout fn collectPreparedBounds() -> Result[Array[ConformBound], CompileDiagnostic] {
@@ -968,6 +969,7 @@ impl Comp {
         self.cur.typeParams = skipScope
         val nominalSelf = if recvTraitOwner == 0U64 { give recvTy } else { give 0U64 }
         try self.reserveValueProjectionBounds(parameters: m.whereParams, traits: m.whereTraits, subjects: m.whereTypes, traitTypes: m.whereTraitTypes, anchor: m.nameSpan.start, inherited: self.activeProjectionBounds.unwrap().own, nominalSelf: nominalSelf)
+        try self.requirePreparedProjectionBounds()
         val normParams: Array[ParamAst] = (try self.normalizeParams(params: m.params))
         val params: Array[Param] = (try self.lowerParams(params: normParams))
         mut val retStart: U64 = 0
@@ -1152,12 +1154,13 @@ impl Comp {
         }
         val savedTP: Array[Bind] = self.cur.typeParams
         self.cur.typeParams = implScope
-        try self.reserveValueProjectionBounds(parameters: normalizedImpl.whereParams, traits: normalizedImpl.whereTraits, subjects: normalizedImpl.whereTypes, traitTypes: normalizedImpl.whereTraitTypes, anchor: normalizedImpl.span.start)
+        try self.reserveValueProjectionBounds(parameters: normalizedImpl.whereParams, traits: normalizedImpl.whereTraits, subjects: normalizedImpl.whereTypes, traitTypes: normalizedImpl.whereTraitTypes, anchor: normalizedImpl.span.start, awaitingNominalReceiver: recvTraitOwner == 0U64)
         // Trait subjects are not value TypeRefs; concrete impl receivers are.
         // Keep the receiver pattern for callable-surface matching.
         val nominalReceiver = if recvTraitOwner == 0U64 { give try self.lowerType(t: receiverType) } else { give <PType start=0U64 len=0U64 isArray=false ref=0U64 /> }
         val recvTy = nominalReceiver.ref
         try self.checkRecordImplementationSubject(receiver: recvTy, offset: receiverType.span.start)
+        try self.requirePreparedProjectionBounds(receiver: recvTy)
         mut val subjectArgs: Array[U64] = []
         self.lowerMethodReceiverRecipes = []
         mut val subjectArgIdx: U64 = 0
@@ -1316,10 +1319,11 @@ impl Comp {
         }
         val savedTP: Array[Bind] = self.cur.typeParams
         self.cur.typeParams = implScope
-        try self.prepareSyntaxImplProjectionBounds(implementation: normalizedImpl)
+        try self.reserveSyntaxImplProjectionBounds(implementation: normalizedImpl, awaitingNominalReceiver: recvTraitOwner == 0U64)
         val nominalReceiver = if recvTraitOwner == 0U64 { give try self.lowerSyntaxType(id: normalizedImpl.recvType) } else { give <PType start=0U64 len=0U64 isArray=false ref=0U64 /> }
         val recvTy = nominalReceiver.ref
         try self.checkRecordImplementationSubject(receiver: recvTy, offset: recvSyntax.span.start)
+        try self.requirePreparedProjectionBounds(receiver: recvTy)
         mut val subjectArgs: Array[U64] = []
         self.lowerMethodReceiverRecipes = []
         i = 0U64
@@ -1442,6 +1446,7 @@ impl Comp {
         }
         self.cur.typeParams = scopeTP
         try self.reserveValueProjectionBounds(parameters: sig.whereParams, traits: sig.whereTraits, subjects: sig.whereTypes, traitTypes: sig.whereTraitTypes, anchor: nameStart)
+        try self.requirePreparedProjectionBounds()
         val params: Array[Param] = (try self.lowerParams(params: sig.params))
         mut val retStart: U64 = 0
         mut val retLen: U64 = 0
@@ -1537,6 +1542,7 @@ impl Comp {
             boundIndex += 1U64
         }
         try self.useProjectionBounds(own: <SourceBoundRange first=first count=boundIndex />)
+        try self.requirePreparedProjectionBounds()
         mut val params: Array[Param] = []
         i = 0U64
         while i < syntaxSigParamCount(file: self.syntax, sig: sig) {

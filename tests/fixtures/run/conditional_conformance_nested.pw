@@ -1,8 +1,12 @@
-trait Required {}
+trait Required[Element] {}
 trait Marker {}
 struct Box[T] { val value: T }
-impl I64 as Marker where I64: Required {}
+struct Item[Element] {}
+impl[Element] Item[Element] as Marker where I64: Required[Element] {}
 impl[T] Box[T] as Marker where T: Marker {}
 fn accept[T](value: T) where T: Marker {}
-fn main() { accept(value: <Box[Box[I64]] value=<Box[I64] value=1I64 /> />) }
-impl I64 as Required {}
+fn main() {
+    val item = <Item[I64] />
+    accept(value: <Box[Box[Item[I64]]] value=<Box[Item[I64]] value=item /> />)
+}
+impl I64 as Required[I64] {}
