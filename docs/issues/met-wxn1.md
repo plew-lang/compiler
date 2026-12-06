@@ -1,7 +1,7 @@
 ---
 id: met-wxn1
 status: in_progress
-deps: [met-4dxy, met-y2ec, met-k93s, met-6qyz, com-vbzz, com-wr60, com-ssla, com-8v8j, com-yakp, com-wqb7, com-fd9p]
+deps: [met-4dxy, met-y2ec, met-k93s, met-6qyz, com-vbzz, com-wr60, com-ssla, com-8v8j, com-yakp, com-wqb7, com-fd9p, met-es6t, met-cp7p]
 links: []
 created: 2026-11-27T15:58:48Z
 type: task
@@ -506,3 +506,20 @@ gate. [com-fd9p](com-fd9p.md) owns the four repeated Query admissions.
 Both sets fail on the final `01087470f` product under direct AOT emission,
 with unchanged fixture sources relative to the adopted baseline.
 Dependent receiver identity remains with [com-3jtd](com-3jtd.md).
+
+## Final normal reconciliation and remaining positive obligations
+
+The [integrated gate](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/forwarding-and-callable-premise-verification.json)
+on `55bc7cd87` passed gen and reached a generation-2 fixed point at
+8.249764 s. The ordinary suite ran 3,338 fixture cases, with three
+improvements and no new failures against the preceding suite. Existing
+failure classifications and the 252 comparable error messages are
+unchanged. The independent final review distinguished two remaining
+older positive obligations from ordinary baseline noise.
+
+[met-es6t](met-es6t.md) owns the false refusal in the inherited
+requirement header's associated RHS equation.
+[met-cp7p](met-cp7p.md) isolates the existential result refusal after
+the same conformance and the direct call pass. Both require a resolved
+ownership boundary before closure. Missing/Ambiguous diagnostics and
+their publication still belong to [met-2yhf](met-2yhf.md).

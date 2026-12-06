@@ -1,6 +1,6 @@
 ---
 id: met-y2ec
-status: in_progress
+status: closed
 deps: [com-dkto, com-otou, com-crlm, com-a3xs, com-33v7, com-3ll9, com-k6io, com-npmq, com-hqnc, com-xnbi, com-ozft, com-5joh, com-ozen, com-ezrk, com-lyhi, com-fctp, met-d7cm]
 links: []
 created: 2026-11-28T00:18:18Z
@@ -719,3 +719,18 @@ exact controls distinguish this from ordinary view formation and from
 argument inference. [met-d7cm](met-d7cm.md) owns the same result-pattern
 handoff and is required before this parent can close. [com-f18l](com-f18l.md)
 records the original contract and its accepted baseline.
+
+
+## Resolution
+
+The integrated `55bc7cd87` source restores the projected result-view
+control through both observed call routes. All 17 required repairs are
+closed. Native Requirement closure ranking and both recursive Provided
+controls passed on the exact measured carrier. The 3,338-case normal
+comparison has three improvements and zero new failures relative to the
+recent suite, and gen passed. The generation-2 fixed point measured
+8.249764 s and the warmed same-input pairs do not show a slowdown.
+[Final evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/forwarding-and-callable-premise-verification.json)
+and independent final review certify this result-pattern contract.
+Remaining inherited-associated declaration and existential consumers
+are reconciled under [met-wxn1](met-wxn1.md).

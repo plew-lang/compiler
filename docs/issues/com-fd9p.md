@@ -1,6 +1,6 @@
 ---
 id: com-fd9p
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-03T10:27:26Z
@@ -195,3 +195,19 @@ specific errors for missing or inconsistent identity. The lookup returns
 only the verified callable row index, and retains the owner, exact source
 clause, bound, and duplicate checks. Confirm both lexical-body and
 whole-target refusal, plus the previously repaired genuine method cases.
+
+
+## Resolution
+
+`55bc7cd87` confirms the unchanged two-entry lexical proof test and the
+private owning/foreign/free callable cases. The receiver-preparation
+diagnostic for a malformed non-method request now identifies a missing
+callable clause at the bound site. The final reader and real-method
+foreign proof diagnostics keep their original contract.
+
+The [integrated evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/forwarding-and-callable-premise-verification.json)
+covers all four original and six dependent controls, exact normal/gen,
+and the generation-2 fixed point at 8.249764 s. The earlier performance
+difference did not recur in eight warmed, same-input pairs. The full
+normal run resolves the former failure with no new regressions versus
+the recent baseline. Independent final review confirmed closure.
