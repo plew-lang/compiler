@@ -1,7 +1,12 @@
 // Append to a frozen Frontend root. Exercise actual type-use ownership.
 fn main() {
-    for file in ["Main", "NamesMain"] {
-    val inputPath = "tests/compiler/frontend/fixtures/ProjectionMembers/"+file+".pw"
+    for file in ["Main", "NamesMain", "QualifiedAmbiguity"] {
+    val ambiguous = file == "QualifiedAmbiguity"
+    val inputPath = if ambiguous {
+        give "tests/fixtures/reject/inherited_associated_qualified_ambiguity.pw"
+    } else {
+        give "tests/compiler/frontend/fixtures/ProjectionMembers/"+file+".pw"
+    }
     for owned in [false, true] {
         mut val compiler = <Comp />
         val origin = if owned { give <FrontendDeclarationOrigin.SourceAdmission /> } else { give <FrontendDeclarationOrigin.Raw /> }
@@ -9,9 +14,15 @@ fn main() {
             Result.Err(error: val diagnostic) => diagnostic
             Result.Ok(value: _) => { panic("declaration admitted missing associated member") }
         }
-        if failure.isSourceRejection() || compiler.sourceFailureHasOwner(diagnostic: failure) != owned || failure.notes().count() != 0U64 { panic("projection member declaration ownership missing: "+failure.message()) }
+        val message = if ambiguous {
+            give "associated-type projection is ambiguous in the selected trait sources (spec/08)"
+        } else {
+            give "associated-type projection names an associated type that is not bound by the selected conformance (spec/08)"
+        }
+        if failure.message() != message || failure.isSourceRejection() || compiler.sourceFailureHasOwner(diagnostic: failure) != owned || failure.notes().count() != 0U64 { panic("projection member declaration ownership missing: "+failure.message()) }
         if owned {
-        match failure.location() { DiagnosticLocation.File(path: val path, line: val line) => { if line != 4I64 || path != inputPath { panic("projection location is not the authored occurrence") } } _ => { panic("projection location missing") } }
+        val expectedLine = if ambiguous { give 5I64 } else { give 4I64 }
+        match failure.location() { DiagnosticLocation.File(path: val path, line: val line) => { if line != expectedLine || path != inputPath { panic("projection location is not the authored occurrence") } } _ => { panic("projection location missing") } }
 
             val refusal = failure.projectionMember().unwrap()
             for changed in ["session", "event", "occurrence", "location", "message", "notes"] {
@@ -29,6 +40,13 @@ fn main() {
             if compiler.sourceFailureHasOwner(diagnostic: failure) { panic("changed projection query reused proof") }
             compiler.arena.changeProjectionProbeDeclaration(index: term, hasDecl: type.hasDecl, declOffset: type.declOffset, hasAssocTraitDecl: type.hasAssocTraitDecl, assocTraitDeclOffset: type.assocTraitDeclOffset)
             if !compiler.sourceFailureHasOwner(diagnostic: failure) || compiler.checkedTypeUses.contains(term) { panic("failed projection entered success cache") }
+            compiler.checkedTypeUses.insert(term)
+            match compiler.checkSourceTypeUses(occurrences: [refusal.occurrence()]) {
+                Result.Ok(value: _) => { panic("cached term masked an authored projection refusal") }
+                Result.Err(error: val diagnostic) => {
+                    if diagnostic.message() != message || diagnostic.isSourceRejection() || compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("cached term changed the Raw refusal") }
+                }
+            }
             // Both source-owner spellings query the same selected declaration.
             for explicit in [false, true] {
                 val rawRef = compiler.pushType(t: <TypeRef nameStart=type.nameStart nameLen=type.nameLen nameId=type.nameId args=[] assocTraitStart=proof.traitOwner assocTraitId=proof.traitId assocNameId=proof.memberId hasAssocTraitDecl=explicit assocTraitDeclOffset=proof.traitOwner siteOffset=type.siteOffset />)

@@ -89,10 +89,15 @@ impl Comp {
     inout fn checkSourceTypeUsesWithOrigin(occurrences: Array[U64], origin: SourceTypeUseOrigin) -> Result[(), CompileDiagnostic] {
         for id in occurrences {
             val ref = (try self.signatureOccurrence(id: id)).term
-            if !self.checkedTypeUses.contains(ref) {
+            val checkTerm = !self.checkedTypeUses.contains(ref)
+            if checkTerm {
                 try self.checkFunctionTypeSignature(ref: ref, occurrence: id, origin: origin)
                 try self.checkAnyTypeFormation(ref: ref)
+            }
+            if checkTerm || self.associatedSelectionOccurrences.contains(key: id) {
                 try self.checkProjectionMemberWithOrigin(ref: ref, occurrence: id, origin: origin)
+            }
+            if checkTerm {
                 try self.checkTypeUseVisibilityWithOrigin(ref: ref, occurrence: id, origin: origin)
                 self.checkedTypeUses.insert(ref)
             }

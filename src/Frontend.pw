@@ -1406,6 +1406,9 @@ struct SourceProjectionMemberFailure {
     val traitId: U64
     val memberId: U64
     val site: U64
+    val selection: U64
+    val roots: Array[TraitBound]
+    val outcome: AssociatedMemberOutcome
 }
 impl SourceProjectionMemberFailure { factory }
 struct SourceTypeSignatureFailure {

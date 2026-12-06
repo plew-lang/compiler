@@ -44,4 +44,17 @@ Preserve the failed operation and exact query with its source
 boundary; do not invent a declaring trait, project an unselected output, or
 shape the semantic result around whichever diagnostic text is already used.
 
+## Qualified-path checkpoint
+
+The `46737a6b0b0a` RED and the qualified development candidate exercise
+the same public ambiguity fixture. The development candidate reports
+ambiguity in Check and ORC while the genuinely missing member still gets
+its existing diagnostic. The explicit parent selection succeeds, and
+unrequested qualified body annotations remain dormant in ORC.
+The private native harness verifies the Source/Raw split, aliases, owned
+retry, foreign/forged diagnostics, and that a checked shared term cannot
+mask the captured ambiguous occurrence. The declaration-local Boolean
+no longer makes the Source decision. Short and lexical Lower refusals
+still require the same saved-output ownership through body demand.
+
 
