@@ -1,6 +1,6 @@
 ---
 id: com-wqb7
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-03T10:27:26Z
@@ -66,8 +66,7 @@ The private call-inference profile matched the expanded golden, including
 individual forged target, role, receiver, serial and owner controls.
 The later exact fixed-point carrier for `6973b554c` passed check, linked AOT,
 and ORC on the four original failures. Its ordinary suite
-`20261203T234343-test-fe087c` also serves `com-fd9p`. Reconciliation and
-final closure remain pending.
+`20261203T234343-test-fe087c` also serves `com-fd9p`. The final integrated reconciliation is recorded below.
 
 
 ## Authored associated forwarding across trait subjects
@@ -85,3 +84,21 @@ origin's receiver from the registered declaration. Verify both concrete
 and generic invocation of the conferred associated witness, plus the
 previous four via, valid factory, and invalid-origin controls. Keep ABI
 receiver-free and preserve exact published selected operation.
+
+## Resolution
+
+The final `55bc7cd87` product fixes the producer in both Lower adapters.
+The witness and synthetic qualifier share the canonical lexical receiver.
+The ABI probe checks the term and owner across all three saved records
+and confirms that the associated function takes no value receiver.
+The new public fixture outputs 42 through both concrete and generic calls.
+A direct Value AST probe also lowers the conformance and prepares its
+forwarding body successfully.
+
+The [integrated verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/forwarding-and-callable-premise-verification.json)
+records the independent final review, generation-2 fixed point at 8.249764 s,
+the warm same-input comparison, the existing forwarding controls, and
+optimized AOT of the new fixture and `callable_form_source_identity`.
+The unchanged dependent receiver refusal in `trait_via_projected_receiver`
+belongs to the receiver-admission work in [com-3jtd](com-3jtd.md).
+The parent's whole-suite reconciliation remains required.
