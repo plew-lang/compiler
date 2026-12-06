@@ -1,0 +1,8 @@
+trait Required[Element] {}
+trait Marker {}
+struct Token {}
+impl Token as Marker {}
+
+fn unused[Item](item: Item) where Token: Required[Item] + Marker {}
+
+fn main() {}

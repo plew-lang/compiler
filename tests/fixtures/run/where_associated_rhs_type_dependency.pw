@@ -1,0 +1,5 @@
+trait Project { type Item }
+struct Plain {}
+impl Plain as Project { type Item = I64 }
+fn require[Value](value: Value) where Plain: Project[Item=Value] {}
+fn main() { require(value: 42I64) }
