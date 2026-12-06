@@ -1,6 +1,6 @@
 ---
 id: com-6ipq
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T03:50:49Z
@@ -25,3 +25,22 @@ Source conformance selection, callable projection and layout replay remain owned
 - Audit and migrate existing fixed-subject fixtures whose original assertion is still needed, including conditional conformance and its nested controls. Keep the coverage of their original applicability and evidence claims.
 - Run focused Check, AOT, and ORC controls and the affected existing tests. Record the producer-to-consumer evidence and obtain independent review before closure. The parent owns integrated self-host and the callable layout gate.
 
+## Resolution
+
+Resolved in product `7b9ea2410`, with tracked fixtures through `97c4f753e`.
+Both existing lowerer entry families validate the predicate while preparing
+its authored operands. Before a nominal impl receiver is fully formed, a
+clause whose dependency is undetermined supplies only a name selector, with
+no equality or conformance proof. A separate proved dependency retains its
+authored equalities. The finished receiver is substituted before all clauses
+are admitted. The existing struct/enum-header where syntax gap was already
+recorded in [com-0n6g](com-0n6g.md) and is outside these lowerer entry routes.
+
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/fixed-where-admission-verification.json)
+records RED on `2d6f25ebd`, Check/AOT/ORC for 10 accepts and nine Source
+refusals, and linked Value AST controls that inspect publication counts.
+The optimized normal suite ran the migrated internal boxing fixture
+successfully. The independent review reconciled early proof publication,
+stale nominal Self and independently dependent receiver equations. It found
+no outstanding mandatory correction. [met-k93s](met-k93s.md) retains the
+integrated layout, performance and suite reconciliation.
