@@ -1,6 +1,6 @@
 ---
 id: com-6ipq
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-06T03:50:49Z

@@ -1,0 +1,7 @@
+trait Required {}
+struct Token {}
+impl Token as Required {}
+
+fn unused() where Token: Required {}
+
+fn main() {}
