@@ -4,5 +4,6 @@ fn main() {
     checkOperandRefusals()
     checkImplicitCallConstraintHandoff()
     checkSyntheticForwardingReceiverOrigins()
+    checkAuthoredTraitSubjectForwardingReceiver()
     checkProjectedResultSelectors()
 }
