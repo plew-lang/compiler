@@ -1,6 +1,6 @@
 use @Plew/Syntax only { parseItem }
 
-fn checkOperandRefusal(path: String, kind: OperandRefusalKind) {
+fn checkOperandRefusal(path: String, kind: OperandRefusalKind, expectsTry: Bool = false) {
     mut val compiler = <Comp />
     val sources = <SourceAccess stdRoot="std/".bytes() />
     val filePath = "tests/fixtures/reject/" + path + ".pw"
@@ -19,17 +19,16 @@ fn checkOperandRefusal(path: String, kind: OperandRefusalKind) {
             val forged = <CompileDiagnostic.operand refusal=<OperandRefusal session=refusal.session() event=refusal.event() + 1U64 location=refusal.location() kind=kind /> />
             if compiler.sourceFailureHasOwner(diagnostic: forged) { panic("unissued operand event obtained source authority") }
             match compiler.sourceOperandFailures[refusal.event()].evidence {
-                OperandRefusalEvidence.Try(expression: val expression, operation: val operation, owner: _) => {
+                OperandRefusalEvidence.Try(expression: val expression, operation: _, owner: _) => {
+                    if !expectsTry { panic("call refusal acquired a try operation") }
                     if compiler.sourceFacts.expressionOwners.contains(key: expression) { panic("failed try published a successful expression") }
-                    val raw = compiler.writtenTryRefusal(kind: kind, request: <SourceRecordOrigin.Raw />, expression: expression, operand: operation.operand)
-                    if raw.operand().isSome() || raw.message() != diagnostic.message() { panic("Raw try produced an owned refusal") }
                     val original = compiler.arena.exprs[expression]
                     compiler.arena.exprs.set(i: expression, value: <Expr.Try expr=expression />)
                     if compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("changed try operation retained source authority") }
                     compiler.arena.exprs.set(i: expression, value: original)
                     if !compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("restored try operation lost source authority") }
                 }
-                _ => {}
+                _ => { if expectsTry { panic("try refusal lost its authored operation") } }
             }
         }
     }
@@ -43,6 +42,49 @@ fn checkOperandRefusal(path: String, kind: OperandRefusalKind) {
             if diagnostic.message() != kind.message() { panic("owned frontend changed the operand diagnostic") }
         }
     }
+}
+
+fn checkActiveTryRefusal() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.Text path="try-request.pw" text="fn sample() -> Result[I64, Bool] {{ val value = try 1I64 }}\nfn other() {{}}" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)
+    val other = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "other").nameId)
+    val owner = <SemanticCompletionOwner.Function index=function />
+    val foreign = <SemanticCompletionOwner.Function index=other />
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: function).body, index: 0U64)
+    val expression = match compiler.arena.stmts[statement] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: val expression, annotationOccurrence: _) => expression,
+        _ => { panic("active try setup lost the binding") },
+    }
+    val operand = compiler.authoredTryExpressions.get(key: expression).unwrap().operand
+    compiler.cur.checkFn = function
+    compiler.cur.recordCallTemplates = true
+    if !compiler.sourceFacts.begin(owner: owner) { panic("active try setup was already requested") }
+    compiler.recordExpr(exprId: operand).unwrap()
+    val request = <SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() root=owner />
+    val before = compiler.sourceOperandFailures.count()
+    val expected = (<OperandRefusalKind.TryOperandNotResult />).message()
+    val raw = match compiler.recordTryExpression(exprId: expression, operand: operand) {
+        Result.Err(error: val failure) => failure,
+        Result.Ok(value: _) => { panic("active Raw try accepted an invalid operand") },
+    }
+    if raw.operand().isSome() || raw.message() != expected { panic("active cursor granted Raw try authority") }
+    for rejected in [<SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() + 1U64 root=owner />, <SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() root=foreign />] {
+        match compiler.recordTryExpressionWithOrigin(exprId: expression, operand: operand, request: rejected) {
+            Result.Err(error: val failure) => { if failure.operand().isSome() || failure.message() != expected { panic("foreign try acquired a refusal event") } }
+            Result.Ok(value: _) => { panic("foreign request swallowed an invalid try") }
+        }
+    }
+    if compiler.sourceOperandFailures.count() != before { panic("invalid requests published try receipts") }
+    val owned = match compiler.recordTryExpressionWithOrigin(exprId: expression, operand: operand, request: request) {
+        Result.Err(error: val failure) => failure,
+        Result.Ok(value: _) => { panic("active owned try accepted an invalid operand") },
+    }
+    if owned.operand().isNone() || !compiler.sourceFailureHasOwner(diagnostic: owned) { panic("active owner lost its authored try") }
+    if compiler.sourceFacts.activeBuilder.data.tryKeys.contains(key: expression) || compiler.sourceFacts.expressionOwners.contains(key: expression) { panic("invalid try published a successful plan") }
+    compiler.sourceFacts.expressionOwners[operand] = foreign
+    if compiler.sourceFailureHasOwner(diagnostic: owned) { panic("foreign operand retained try authority") }
 }
 
 fn checkValueTryRefusal() {
@@ -83,9 +125,10 @@ fn checkOperandRefusals() {
     checkOperandRefusal(path: "direct_method_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableMethod />)
     checkOperandRefusal(path: "direct_projected_operand_wrong_type", kind: <OperandRefusalKind.IncompleteCallArguments />)
     checkOperandRefusal(path: "deferred_branch_call_context_wrong_type", kind: <OperandRefusalKind.IncompatibleConversion />)
-    checkOperandRefusal(path: "try_non_result_return", kind: <OperandRefusalKind.TryReturnNotResult />)
-    checkOperandRefusal(path: "try_on_optional", kind: <OperandRefusalKind.TryOperandNotResult />)
-    checkOperandRefusal(path: "try_from_generic_arg_mismatch", kind: <OperandRefusalKind.TryMissingFrom />)
+    checkOperandRefusal(path: "try_non_result_return", kind: <OperandRefusalKind.TryReturnNotResult />, expectsTry: true)
+    checkOperandRefusal(path: "try_on_optional", kind: <OperandRefusalKind.TryOperandNotResult />, expectsTry: true)
+    checkOperandRefusal(path: "try_from_generic_arg_mismatch", kind: <OperandRefusalKind.TryMissingFrom />, expectsTry: true)
+    checkActiveTryRefusal()
     checkValueTryRefusal()
     print("operand-refusal-source-authority")
 }
