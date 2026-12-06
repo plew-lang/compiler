@@ -178,3 +178,20 @@ original fixtures, the same-implementation dependency cases above,
 and targeted controls for distinct occurrences and invalid second publication.
 Finish with independent review and ordinary-suite reconciliation under [met-wxn1](met-wxn1.md). Keep authored terms, the
 trait selection rules, and backend behavior outside the repair.
+
+## Callable premise scope
+
+The optimized `97c4f753e` normal suite reproduced the
+`source_derived_assumption_evidence` runtime failure at exit 134 with
+`receiver proof belongs to another implementation`. All four original
+duplicate-publication fixtures pass on the same carrier. The failing
+control is still the original unmodified fixture.
+
+Common callable clause lookup distinguishes the absence of an
+implementation method from invalid evidence for a known implementation.
+The lexical checker refuses an unavailable premise itself. Receiver
+preparation and concrete replay require an implementation row and keep their
+specific errors for missing or inconsistent identity. The lookup returns
+only the verified callable row index, and retains the owner, exact source
+clause, bound, and duplicate checks. Confirm both lexical-body and
+whole-target refusal, plus the previously repaired genuine method cases.

@@ -4401,7 +4401,11 @@ impl Comp {
         val retainedSource = match source {
             DeclarationBoundRef.Implementation | DeclarationBoundRef.Conformance => {
                 give if implementation == 0U64 {
-                    give try self.retainedImplementationCallableClause(function: function, source: source)
+                    val clause = try self.retainedImplementationCallableClause(function: function, source: source)
+                    if clause.isNone() {
+                        return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "receiver proof belongs to another implementation", failureDomain: <FailureDomain.Internal />) />
+                    }
+                    give <DeclarationBoundRef.Function index=clause.unwrap() />
                 } else { give source }
             }
             _ => source,
@@ -4449,13 +4453,15 @@ impl Comp {
 
     // An impl recipe refers to its lexical clause. The call plan stores the
     // callable row for that same clause, including on a synthesized callable.
-    inout fn retainedImplementationCallableClause(function: U64, source: DeclarationBoundRef) -> Result[DeclarationBoundRef, CompileDiagnostic] {
+    // A callable outside an implementation has no such row to read.
+    inout fn retainedImplementationCallableClause(function: U64, source: DeclarationBoundRef) -> Result[Optional[U64], CompileDiagnostic] {
         if !self.declarationBoundIsValid(source: source) || function >= self.arena.functionCount() {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "receiver proof has an invalid implementation clause", failureDomain: <FailureDomain.Internal />) />
         }
         val owner = self.arena.functionLexicalOwner(index: function)
         val method = self.sourceTypeUses.methodScopeFor(function: owner)
-        if method.isNone() || self.sourceTypeUses.completedMethodImplementation(method: method.unwrap()).isNone() {
+        if method.isNone() { return <Result.Ok value=<Optional.None /> /> }
+        if self.sourceTypeUses.completedMethodImplementation(method: method.unwrap()).isNone() {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "receiver proof belongs to another implementation", failureDomain: <FailureDomain.Internal />) />
         }
         val parent = method.unwrap().parent
@@ -4476,7 +4482,7 @@ impl Comp {
         if selected == self.decls.funcBounds.count() {
             return <Result.Err error=self.diagnosticAt(offset: method.unwrap().anchor, msg: "implementation clause has no lexical callable row", failureDomain: <FailureDomain.Internal />) />
         }
-        return <Result.Ok value=<DeclarationBoundRef.Function index=selected /> />
+        return <Result.Ok value=<Optional.Some v=selected /> />
     }
 
     inout fn instantiateConcreteConstraintProof(proof: StaticConformanceProof, receiverRef: U64, environment: InstanceEnvironment, selfRef: U64, itemRef: U64, normalizations: Array[ProjectionNormalizationStep] = []) -> Result[StaticProofInstantiation, CompileDiagnostic] {

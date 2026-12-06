@@ -2218,13 +2218,13 @@ impl Comp {
             try self.recordBoundPredicateEquations(bound: expected, proof: proof, assumptions: assumptions, normalizations: inout normalizations)
             try self.compareValidatedWitnessClause(expected: expected, proof: proof, normalizations: normalizations, offset: bound.offset)
             if callable != 0U64 {
-                match (try self.retainedImplementationCallableClause(function: callable - 1U64, source: source)) {
-                    DeclarationBoundRef.Function(index: val row) => {
-                        indices.append(row)
-                        sources.append(<DeclarationBoundRef.Function index=row />)
-                    }
-                    _ => { return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "receiver premise has no callable clause", failureDomain: <FailureDomain.Internal />) /> }
+                val clause = try self.retainedImplementationCallableClause(function: callable - 1U64, source: source)
+                if clause.isNone() {
+                    return <Result.Err error=self.diagnosticAt(offset: bound.offset, msg: "receiver premise has no callable clause", failureDomain: <FailureDomain.Internal />) />
                 }
+                val row = clause.unwrap()
+                indices.append(row)
+                sources.append(<DeclarationBoundRef.Function index=row />)
             } else {
                 sources.append(source)
             }
