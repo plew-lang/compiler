@@ -20,4 +20,28 @@ Preserve actual authored location (including aliases), failed-builder provenance
 
 Fresh focused positives/refusals/Raw/native/session controls and gen plus current same-source cost assessment precede parent independent certification. Parent met-o5z0 reconciles all child guarantees and required aggregate gates; this child does not certify com-yeua or stage3.
 
+## Entry checks
+
+Start at the qualified projection path, which already saves its query before
+registration. On the frozen `8e40eff8c335` carrier, `T#Child.Item` in a
+diamond reaching `Parent[I64]` and `Parent[Bool]` gets the same missing
+diagnostic as `T#Child.Unknown`. The corresponding `T.Item` gives an
+ambiguity diagnostic and `T#Parent[I64].Item` accepts. Keep these four
+outcomes distinct in public and Raw controls. Take the qualified refusal
+from that saved outcome, through the occurrence and failed event to the
+eager and session consumers. A previously checked shared term cannot serve
+as acceptance for an unchecked authored occurrence.
+
+The short and lexical Lower adapters also need an ownership check. They
+currently turn failed selection into a diagnostic before publishing a type
+use, so a source mark made there does not prove a completed declaration or
+a requested body owns it. The frozen carrier rejects the short spelling
+in an unrequested generic body even in ORC with an empty `main`; the
+qualified spelling in the otherwise identical body rejects in Check and
+allows the empty `main` in ORC. Exercise this timing in Syntax and Value,
+and confirm that a demanded body rejects the same recorded outcome.
+Preserve the failed operation and exact query with its source
+boundary; do not invent a declaring trait, project an unselected output, or
+shape the semantic result around whichever diagnostic text is already used.
+
 
