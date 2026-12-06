@@ -1,6 +1,6 @@
 ---
 id: met-mfx2
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T13:28:45Z
@@ -24,4 +24,14 @@ On carrier `6f7a5ab4747d`, the four existing `reject/factory_memberwise_*collisi
 - Keep the public caller-owned check Raw. Confirm the eager and lazy owned frontend entries, Raw frontend analysis and direct Raw check, while preserving the diagnostic and source site.
 - Verify the four negative shapes including empty, generic, and default-argument signatures across all three modes. Verify neighboring custom and implicit constructions with disjoint signatures. Obtain independent review.
 - No changes to source rules, callable compatibility or diagnostics presentation. [com-kb6f](com-kb6f.md) owns the separate broad API narrowing. The parent owns the aggregate gate.
+
+## Closure evidence
+
+Resolved at `535f02239`. [Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/memberwise-factory-conflict-verification.json)
+records 12 corrected domain rows, two accepted Check/linked AOT/ORC controls and a
+native probe for both owning and both Raw entries. The independent reviewer
+reran the probe and confirmed that an unresolved associated-type comparison
+keeps the same Unclassified result across all three modes. The shared
+comparison and successful hot path keep their existing work. Product-wide
+verification runs on the parent candidate.
 
