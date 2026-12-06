@@ -46,17 +46,33 @@ passed Check, linked AOT, and ORC with matching output. The LLVM calls used
 of the four existing external duplicate fixtures in all three modes. It was
 not applied to the compiler source. [Probe evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/mixed-extern-overload-probe.json).
 
-## Completion after scope confirmation
+## Work order
 
-- Confirm the contract for coexistence of a nonexposed Plew free function and
-  an extern with distinguishable call forms. Apply the common declared
-  identity/overlap rule at the source boundary and preserve genuinely
-  duplicate native external names at their owning ABI boundary.
-- Preserve valid mixed-family selection, private vs exported scopes, true
+1. Design the complete correction before changing compiler code. Trace declaration
+   admission and native symbol validation for ordinary Plew functions,
+   `extern(c)`, `extern(plewIntrinsic)`, and `expose fn`. Determine which stage
+   owns each collision decision, what identity and signature it compares, and
+   what the Check, AOT, and ORC paths consume. Use the scratch experiment as
+   reproduction evidence only. The existing guard must be resolved as part of
+   the responsibility change.
+2. Compare the proposed rules with Spec 15 and the name-lookup and ABI design
+   chapters. Check whether the current text fully determines the permitted
+   declaration pairs, the scope of native name conflicts, and the checking
+   stage. Record which documents need updates and why. Resolve any open
+   language-level decision before implementation. Update the normative spec
+   and design chapters where needed before changing compiler code.
+3. Establish regression tests against the agreed contracts, then implement
+   the source and ABI decisions at their owning boundaries. Verify the same
+   source contract through Check, linked AOT, and ORC, and obtain independent
+   review of the contracts, implementation, and evidence.
+
+## Completion
+
+- Preserve valid mixed-family selection, private and exported scopes, true
   source overlap, two incompatible declarations of an external symbol,
   intrinsic identity, exposed external name collisions, target decoration,
-  and Raw/Source authority. Verify shared Check, linked AOT and ORC decisions.
-- No new ABI syntax, symbol aliases, general interop expansion, or assumption
-  that the scratch guard is the final implementation. Independently review
-  the naming and diagnostic contracts.
+  and Raw/Source authority. Check overlapping and distinguishable call forms
+  and verify the native identity used by successful calls.
+- Keep this work scoped to declaration and symbol collision rules. New ABI
+  syntax, symbol aliases, and broader interop facilities are outside this task.
 
