@@ -1,6 +1,6 @@
 ---
 id: met-3qrc
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T12:54:04Z
@@ -48,3 +48,14 @@ transport scope.
 - Verify the fixed matrix and neighboring accepted cases through Check,
   linked AOT and ORC, then obtain independent review. Parent owns the
   aggregate gate.
+
+## Closure evidence
+
+Resolved at `51795e066` with native controls through `c20693897`.
+[Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/try-refusal-verification.json)
+records 27 agreeing matrix rows, five accepted Check/linked AOT/ORC controls,
+generation, and G2 with a median of 8.170960 seconds. The independent reviewer
+accepted the revision after the native tests exercised the real active Raw
+producer, denied foreign root/session/operand authority, and verified that a
+failed `try` publishes no successful plan. The compiler-internal prepared-owner
+program passed Check and linked AOT. The aggregate suite belongs to `com-yeua`.
