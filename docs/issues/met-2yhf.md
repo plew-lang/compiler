@@ -1,6 +1,6 @@
 ---
 id: met-2yhf
-status: in_progress
+status: closed
 deps: [met-wxn1]
 links: []
 created: 2026-11-27T15:58:48Z
@@ -73,5 +73,19 @@ The native tests cover the Value AST body via `lowerFuncDecl`, the Source
 session through its terminal consumer, and exact owner validation. The
 qualified ambiguity receipt rejects a modified positional root, candidate
 identity or outcome under the same diagnostic token.
+
+## Resolution
+
+Resolved in `771a4e25f`. The uninstrumented fixed-point candidate passes
+all 69 rows with linked AOT, both native ownership/session profiles, and
+gen. The final independent reviewer checked the frozen inputs and
+reran nine exact CLI controls and both native probes. Demanded short
+projection rejects at its authored site. Unrequested short, nested,
+lexical and missing projections remain dormant in ORC.
+
+Formal median 8.222688 s (preceding 8.247156 s); eight balanced warm
+same-source pairs show a median difference of -0.037662 s with
+byte-identical LLVM. No measured regression. [Verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/projection-refusal-verification.json).
+The parent reconciles the complete ordinary suite.
 
 

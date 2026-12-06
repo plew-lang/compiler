@@ -125,6 +125,17 @@ query's returned actual owner must not erase the authored Child's view obligatio
 - publication: [met-wxn1](met-wxn1.md)
 - failure: [met-2yhf](met-2yhf.md)
 
+The final refusal candidate is `771a4e25f`. The earlier integrated
+positive product resolved the inherited RHS and refined existential fixtures
+with no new ordinary failures. The final candidate adds the missing
+refusal authority: all 69 matrix rows now pass and source-owned session
+and Raw probes preserve their original failure boundaries. Gen, fixed
+point and same-source comparison are recorded in
+[projection-refusal verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/projection-refusal-verification.json).
+The remaining parent gate is the fixed-input ordinary-suite
+`20261206T112827-test-de3c6f` and independent reconciliation with the
+positive product and earlier adoption evidence.
+
 Neutral split review found no mandatory correction: A->B->C covers the adopted
 contract without narrowing it. B is the largest unit but intentionally closes
 producer through final consumption; a further split must preserve that owner
