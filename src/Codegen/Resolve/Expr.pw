@@ -2198,7 +2198,7 @@ impl Comp {
     // A known replacement belongs to the caller. Match it as a whole,
     // never re-enter its children as inference variables of this declaration.
     // The map is private to one proposal and keyed by the original pattern node.
-    inout fn prepareCallPatternBoundaries(ref: U64, environment: InstanceEnvironment, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: inout Dictionary[U64, U64], deferProjections: Bool = false) -> Result[(), CompileDiagnostic] {
+    inout fn prepareCallPatternBoundaries(ref: U64, environment: InstanceEnvironment, parameters: FuncBindRange, values: Array[U64], rigidPatternTerms: inout Dictionary[U64, U64], deferProjections: Bool = false, inferProjectionViewArguments: Bool = false) -> Result[(), CompileDiagnostic] {
         if ref == 0U64 || rigidPatternTerms.contains(key: ref) { return <Result.Ok value=() /> }
         val node = self.arena.typeTermAt(index: ref)
         if node.assocNameId == 0U64 {
@@ -2217,6 +2217,7 @@ impl Comp {
             // A projection still depending on an unknown callee slot is an
             // obligation for later operands, not a fixed receiver replacement.
             if deferProjections || self.callArgumentHasInferenceHole(expected: ref, parameters: parameters, values: values) {
+                if !inferProjectionViewArguments { return <Result.Ok value=() /> }
                 // Outer view arguments still participate in result matching.
                 // Keep their caller-owned replacements rigid.
                 firstChild = 1U64 + node.assocTraitArgs.len
@@ -2228,7 +2229,7 @@ impl Comp {
             }
         }
         for index in firstChild..<self.typeTermRefChildCount(ref: ref) {
-            try self.prepareCallPatternBoundaries(ref: self.typeTermRefChildRef(ref: ref, index: index), environment: environment, parameters: parameters, values: values, rigidPatternTerms: inout rigidPatternTerms, deferProjections: deferProjections)
+            try self.prepareCallPatternBoundaries(ref: self.typeTermRefChildRef(ref: ref, index: index), environment: environment, parameters: parameters, values: values, rigidPatternTerms: inout rigidPatternTerms, deferProjections: deferProjections, inferProjectionViewArguments: inferProjectionViewArguments)
         }
         return <Result.Ok value=() />
     }
@@ -2244,7 +2245,7 @@ impl Comp {
         val recipe = if pattern.boundaries.isSome() { give pattern.boundaries.unwrap().resultRecipe } else { give 0U64 }
         mut val completed = current
         while completed.count() < function.typeParams.count() { completed.append(0U64) }
-        val matchResult = self.matchTypeArgumentConstraints(pattern: pattern.term, argument: expectedTerm, params: <PatternBindInput.Function range=function.typeParams />, values: inout completed, rigidPatternTerms: pattern.boundaries, recipe: recipe, inferProjectionViewArguments: true)
+        val matchResult = self.matchTypeArgumentConstraints(pattern: pattern.term, argument: expectedTerm, params: <PatternBindInput.Function range=function.typeParams />, values: inout completed, rigidPatternTerms: pattern.boundaries, recipe: recipe)
         if completed.count() != function.typeParams.count() || !self.fnArgsAllResolved(args: completed) { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
         match matchResult {
             TypeArgumentMatch.Mismatch | TypeArgumentMatch.Conflict => { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
@@ -2307,7 +2308,7 @@ impl Comp {
                 val selectedPatternReceiver = self.selectedCallableReceiver(function: function, receiver: receiver, receiverTerm: receiverTerm, params: self.copyFuncBinds(binds: function.typeParams), typeArgs: current)
                 val partialPatternEnvironment = try self.recordedDirectCallEnvironment(function: function, receiverTerm: selectedPatternReceiver, typeArgs: current, proof: proof)
                 val patternEnvironment = try self.knownMethodSignatureEnvironment(f: function, environment: partialPatternEnvironment)
-                try self.prepareCallPatternBoundaries(ref: resultPattern, environment: patternEnvironment, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms, deferProjections: true)
+                try self.prepareCallPatternBoundaries(ref: resultPattern, environment: patternEnvironment, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms, deferProjections: true, inferProjectionViewArguments: true)
                 val boundaries: Optional[CallPatternBoundaries] = if rigidPatternTerms.count() == 0U64 { give <Optional.None /> } else { give <Optional.Some v=<CallPatternBoundaries fixed=rigidPatternTerms /> /> }
                 val trial = self.tryCallResultArguments(parameters: function.typeParams, current: current, pattern: resultPattern, expected: expectedTerm, boundaries: boundaries)
                 if trial.isNone() { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
@@ -2361,7 +2362,7 @@ impl Comp {
                         }
                         val partial = try self.recordedDirectCallEnvironment(function: function, receiverTerm: receiverTerm, typeArgs: current, proof: selectedProof)
                         val known = try self.knownMethodSignatureEnvironment(f: function, environment: partial)
-                        try self.prepareCallPatternBoundaries(ref: pattern, environment: known, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms, deferProjections: true)
+                        try self.prepareCallPatternBoundaries(ref: pattern, environment: known, parameters: function.typeParams, values: current, rigidPatternTerms: inout rigidPatternTerms, deferProjections: true, inferProjectionViewArguments: true)
                         proof = selectedProof
                     }
                     StaticMemberResolution.Missing => { return <Result.Ok value=<ContextualCallResultPreparation.Incompatible /> /> }
@@ -2629,12 +2630,28 @@ impl Comp {
             Optional.None => {}
         }
         val term = self.arena.typeTermAt(index: pattern)
-        val deferredProjection = term.assocNameId != 0U64
-        if deferredProjection {
+        if term.assocNameId != 0U64 {
             if self.typeRefEq(a: pattern, b: argument) { return <TypeArgumentMatch.Matched /> }
             if !inferProjectionViewArguments { return <TypeArgumentMatch.Deferred /> }
+            val selector = self.callPatternTraitView(ref: pattern)
+            val expected = self.callPatternTraitView(ref: argument)
+            if selector.isNone() || expected.isNone() { return <TypeArgumentMatch.Deferred /> }
+            val written = selector.unwrap()
+            val contextual = expected.unwrap()
+            if written.owner != contextual.owner || written.positionalArgs.count() != contextual.positionalArgs.count() { return <TypeArgumentMatch.Deferred /> }
+            // Only arguments belonging to this trait selector can constrain
+            // the proposal. The projected head still needs a proof.
+            val first = 1U64 + term.assocTraitArgs.len
+            for index in 0U64..<written.positionalArgs.count() {
+                match self.matchTypeArgumentConstraints(pattern: written.positionalArgs[index], argument: contextual.positionalArgs[index], params: params, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: first + index), inferProjectionViewArguments: true) {
+                    TypeArgumentMatch.Mismatch => { return <TypeArgumentMatch.Mismatch /> }
+                    TypeArgumentMatch.Conflict => { return <TypeArgumentMatch.Conflict /> }
+                    TypeArgumentMatch.Matched | TypeArgumentMatch.Deferred => {}
+                }
+            }
+            return <TypeArgumentMatch.Deferred />
         }
-        if !deferredProjection && self.bareInferenceParamId(ref: pattern) != 0U64 {
+        if self.bareInferenceParamId(ref: pattern) != 0U64 {
             mut val index = 0U64
             while index < params.count() && index < values.count() {
                 if params.at(index: index, declarations: self.decls, functions: self.arena).paramId == term.paramId {
@@ -2649,37 +2666,39 @@ impl Comp {
                 index += 1U64
             }
         }
-        if !deferredProjection && !self.typeTermRefSameHead(a: pattern, b: argument) { return <TypeArgumentMatch.Mismatch /> }
+        if !self.typeTermRefSameHead(a: pattern, b: argument) { return <TypeArgumentMatch.Mismatch /> }
         val count = self.typeTermRefChildCount(ref: pattern)
-        val argumentCount = self.typeTermRefChildCount(ref: argument)
-        mut val deferred = deferredProjection
+        if count != self.typeTermRefChildCount(ref: argument) { return <TypeArgumentMatch.Mismatch /> }
+        mut val deferred = false
         mut val index = 0U64
-        mut val argumentIndex = 0U64
-        if deferredProjection {
-            // The projection head remains a proof obligation. A result
-            // proposal can still collect bindings from an exact outer view.
-            val viewCount = self.arena.typeViewArgumentCount(sources: term.viewSources)
-            if viewCount == 0U64 || viewCount != self.arena.typeViewArgumentCount(ref: argument) || !self.arena.typeViewSourceHeadsEqual(a: pattern, b: argument) {
-                return <TypeArgumentMatch.Deferred />
-            }
-            index = count - viewCount
-            argumentIndex = argumentCount - viewCount
-        } else if count != argumentCount {
-            return <TypeArgumentMatch.Mismatch />
-        }
         while index < count {
-            if self.typeTermRefIdentityChildLabel(ref: pattern, index: index) != self.typeTermRefIdentityChildLabel(ref: argument, index: argumentIndex) { return <TypeArgumentMatch.Mismatch /> }
-            match self.matchTypeArgumentConstraints(pattern: self.typeTermRefChildRef(ref: pattern, index: index), argument: self.typeTermRefChildRef(ref: argument, index: argumentIndex), params: params, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: index), inferProjectionViewArguments: inferProjectionViewArguments) {
+            if self.typeTermRefIdentityChildLabel(ref: pattern, index: index) != self.typeTermRefIdentityChildLabel(ref: argument, index: index) { return <TypeArgumentMatch.Mismatch /> }
+            match self.matchTypeArgumentConstraints(pattern: self.typeTermRefChildRef(ref: pattern, index: index), argument: self.typeTermRefChildRef(ref: argument, index: index), params: params, values: inout values, rigidPatternTerms: rigidPatternTerms, recipe: self.callPatternChildRecipe(recipe: recipe, index: index), inferProjectionViewArguments: inferProjectionViewArguments) {
                 TypeArgumentMatch.Matched => {}
                 TypeArgumentMatch.Deferred => { deferred = true }
                 TypeArgumentMatch.Mismatch => { return <TypeArgumentMatch.Mismatch /> }
                 TypeArgumentMatch.Conflict => { return <TypeArgumentMatch.Conflict /> }
             }
             index += 1U64
-            argumentIndex += 1U64
         }
         if deferred { return <TypeArgumentMatch.Deferred /> }
         return <TypeArgumentMatch.Matched />
+    }
+
+    // A well-formed view has at most one trait selector. Extension members
+    // contribute no positional arguments to the selector's recipe children.
+    fn callPatternTraitView(ref: U64) -> Optional[TraitInstanceKey] {
+        mut val selector: Optional[TraitInstanceKey] = <Optional.None />
+        for index in 0U64..<self.arena.typeViewSourceCount(ref: ref) {
+            val key = self.arena.typeViewSourceAt(ref: ref, index: index).traitInstance
+            if key.owner != 0U64 {
+                if selector.isSome() { return <Optional.None /> }
+                selector = <Optional.Some v=key />
+            } else if key.positionalArgs.count() != 0U64 {
+                return <Optional.None />
+            }
+        }
+        return selector
     }
 }
 
