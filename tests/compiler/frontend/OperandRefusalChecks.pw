@@ -46,7 +46,7 @@ fn checkOperandRefusal(path: String, kind: OperandRefusalKind, expectsTry: Bool 
 
 fn checkActiveTryRefusal() {
     mut val compiler = <Comp />
-    val input = <FrontendInput.Text path="try-request.pw" text="fn sample() -> Result[I64, Bool] {{ val value = try 1I64 }}\nfn other() {{}}" />
+    val input = <FrontendInput.Text path="try-request.pw" text="fn sample() {{ val value = try 1I64 }}\nfn other() {{}}" />
     analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)
     val other = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "other").nameId)
@@ -64,12 +64,13 @@ fn checkActiveTryRefusal() {
     compiler.recordExpr(exprId: operand).unwrap()
     val request = <SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() root=owner />
     val before = compiler.sourceOperandFailures.count()
-    val expected = (<OperandRefusalKind.TryOperandNotResult />).message()
+    val expected = (<OperandRefusalKind.TryReturnNotResult />).message()
     val raw = match compiler.recordTryExpression(exprId: expression, operand: operand) {
         Result.Err(error: val failure) => failure,
         Result.Ok(value: _) => { panic("active Raw try accepted an invalid operand") },
     }
-    if raw.operand().isSome() || raw.message() != expected { panic("active cursor granted Raw try authority") }
+    if raw.operand().isSome() { panic("active cursor granted Raw try authority") }
+    if raw.message() != expected { panic("active Raw try returned a different diagnostic: " + raw.message()) }
     for rejected in [<SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() + 1U64 root=owner />, <SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() root=foreign />] {
         match compiler.recordTryExpressionWithOrigin(exprId: expression, operand: operand, request: rejected) {
             Result.Err(error: val failure) => { if failure.operand().isSome() || failure.message() != expected { panic("foreign try acquired a refusal event") } }
