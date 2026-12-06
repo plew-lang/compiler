@@ -57,4 +57,21 @@ mask the captured ambiguous occurrence. The declaration-local Boolean
 no longer makes the Source decision. Short and lexical Lower refusals
 still require the same saved-output ownership through body demand.
 
+## Short and lexical checkpoint
+
+Lower retains a failed short or lexical query with the authored receiver,
+member and recipes, with no selected trait instance. Declaration and body
+admission consume that retained outcome at their valid check frontiers.
+The old carrier rejects the short fixture while opening an empty-main
+session. The development candidate opens the session and runs the empty
+main. Whole checking and an actual ORC call requesting the generic body
+reject the original projection. Missing, ambiguous, nested and lexical
+body controls preserve the demand boundary. Declaration controls
+including projected where subjects and output conditions still reject.
+
+The native tests cover the Value AST body via `lowerFuncDecl`, the Source
+session through its terminal consumer, and exact owner validation. The
+qualified ambiguity receipt rejects a modified positional root, candidate
+identity or outcome under the same diagnostic token.
+
 

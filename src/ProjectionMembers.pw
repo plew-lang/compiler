@@ -24,18 +24,36 @@ impl Comp {
         return self.diagnosticAt(offset: site, msg: "associated-type projection names an associated type that is not bound by the selected conformance (spec/08)")
     }
 
-    fn checkProjectionMemberOutcome(outcome: AssociatedMemberOutcome, site: U64) -> Result[(), CompileDiagnostic] {
+    fn checkProjectionMemberOutcome(outcome: AssociatedMemberOutcome, site: U64, representation: AssociatedSelectionRepresentation = <AssociatedSelectionRepresentation.Root />) -> Result[(), CompileDiagnostic] {
         return match outcome {
             AssociatedMemberOutcome.Unique(candidate: _) => <Result.Ok value=() />
-            AssociatedMemberOutcome.Missing => <Result.Err error=self.missingProjectionMember(site: site) />
-            AssociatedMemberOutcome.Ambiguous(candidates: _) => <Result.Err error=self.diagnosticAt(offset: site, msg: "associated-type projection is ambiguous in the selected trait sources (spec/08)") />
+            AssociatedMemberOutcome.Missing => {
+                val short = match representation {
+                    AssociatedSelectionRepresentation.Unselected(spelling: val spelling) => match spelling { UnselectedProjectionSpelling.Short => true _ => false },
+                    _ => false,
+                }
+                val diagnostic = if short {
+                    give self.diagnosticAt(offset: site, msg: "associated-type short projection has no unique trait source — write `T#Trait.Item` or add an appropriate `where T: Trait` bound (spec/08)")
+                } else { give self.missingProjectionMember(site: site) }
+                give <Result.Err error=diagnostic />
+            },
+            AssociatedMemberOutcome.Ambiguous(candidates: _) => {
+                val message = match representation {
+                    AssociatedSelectionRepresentation.Unselected(spelling: val spelling) => match spelling {
+                        UnselectedProjectionSpelling.Short => "associated-type short projection is ambiguous — write the canonical `T#Trait.Item` form (spec/08)",
+                        UnselectedProjectionSpelling.Lexical => "inherited associated type is ambiguous — write its explicit trait projection (spec/08)",
+                    },
+                    _ => "associated-type projection is ambiguous in the selected trait sources (spec/08)",
+                }
+                give <Result.Err error=self.diagnosticAt(offset: site, msg: message) />
+            },
         }
     }
 
     inout fn checkProjectionMemberWithOrigin(ref: U64, occurrence: U64, origin: SourceTypeUseOrigin) -> Result[(), CompileDiagnostic] {
         if ref >= self.arena.typeTermCount() { return <Result.Err error=<CompileDiagnostic failureDomain=<FailureDomain.Internal /> location=<DiagnosticLocation.Unpositioned /> message="projection-member query has an unknown type term" /> /> }
+        if self.arena.typeTermAt(index: ref).assocNameId == 0U64 { return <Result.Ok value=() /> }
         val type = self.arena.typeAt(index: ref)
-        if type.assocNameId == 0U64 { return <Result.Ok value=() /> }
         val draft = try self.retainedLoweredAssociatedSelection(occurrence: occurrence, ref: ref)
         if draft.isNone() {
             if self.authoredTypeUseReceipt(id: occurrence).isSome() {
@@ -47,7 +65,7 @@ impl Comp {
             LoweredAssociatedResolution.Declaration(binding: _) => { return <Result.Ok value=() /> },
             LoweredAssociatedResolution.Query(result: val result) => result,
         }
-        val raw = match self.checkProjectionMemberOutcome(outcome: selection.outcome, site: type.siteOffset) {
+        val raw = match self.checkProjectionMemberOutcome(outcome: selection.outcome, site: type.siteOffset, representation: draft.unwrap().representation) {
             Result.Ok(value: _) => { return <Result.Ok value=() /> },
             Result.Err(error: val diagnostic) => diagnostic,
         }

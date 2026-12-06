@@ -94,7 +94,9 @@ impl Comp {
                 try self.checkFunctionTypeSignature(ref: ref, occurrence: id, origin: origin)
                 try self.checkAnyTypeFormation(ref: ref)
             }
-            if checkTerm || self.associatedSelectionOccurrences.contains(key: id) {
+            // The cache stores structural success for a term, not the
+            // selection made for this specific authored projection.
+            if checkTerm || (ref < self.arena.typeTermCount() && self.arena.typeTermAt(index: ref).assocNameId != 0U64) {
                 try self.checkProjectionMemberWithOrigin(ref: ref, occurrence: id, origin: origin)
             }
             if checkTerm {

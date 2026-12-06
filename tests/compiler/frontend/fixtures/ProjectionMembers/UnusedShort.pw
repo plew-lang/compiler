@@ -1,0 +1,9 @@
+trait Parent[Argument] { type Item }
+trait Left: Parent[I64] {}
+trait Right: Parent[Bool] {}
+trait Child: Left + Right {}
+fn focus[T](value: T) where T: Child {
+    val selected: T.Item = 1I64
+}
+fn main() {}
+// fn legacyFocus[T](value: T) where T: Child { val selected: T.Item = 1I64 }

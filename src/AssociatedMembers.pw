@@ -330,6 +330,23 @@ impl Comp {
         val receiver = self.typeTermProjectionReceiver(t: type)
         val owner = self.associatedProjectionTraitOwner(projection: type)
         val published = <TraitInstanceKey owner=owner positionalArgs=type.assocTraitArgs />
+        if prepared.isSome() {
+            val saved = prepared.unwrap()
+            match saved.representation {
+                AssociatedSelectionRepresentation.Unselected(spelling: _) => {
+                    if authoredSource.isSome() || owner != 0U64 || type.assocTraitArgs.count() != 0U64 || children.count() == 0U64 || saved.site != site || saved.session != self.sourceFactSession() || saved.scope != self.sourceTypeUses.currentScope() || saved.member != type.assocNameId || !self.typeRefEq(a: saved.receiver, b: receiver, sourceTerms: true) {
+                        return <Result.Err error=self.associatedMemberInputFailure(message: "unselected projection changed its lowering input") />
+                    }
+                    match saved.result.outcome {
+                        AssociatedMemberOutcome.Unique(candidate: _) => { return <Result.Err error=self.associatedMemberInputFailure(message: "unselected projection carries a selected member") /> }
+                        _ => {}
+                    }
+                    self.loweredAssociatedSelections.append(<LoweredAssociatedSelection receiver=receiver representationRoot=0U64 representation=saved.representation termInstance=published authoredSource=<Optional.None /> equationClauses=saved.equationClauses authoredArguments=[] session=saved.session member=saved.member term=ref site=site scope=saved.scope termArguments=[] resolution=<LoweredAssociatedResolution.Query result=saved.result /> />)
+                    return <Result.Ok value=self.loweredAssociatedSelections.count() />
+                }
+                _ => {}
+            }
+        }
         val root = if prepared.isSome() {
             val saved = prepared.unwrap()
             if saved.representationRoot >= saved.result.graph.roots.count() { return <Result.Err error=self.associatedMemberInputFailure(message: "prepared associated selection changed its lowering input") /> }
@@ -345,6 +362,7 @@ impl Comp {
                     val represented = match saved.representation {
                         AssociatedSelectionRepresentation.Root => saved.result.graph.roots[saved.representationRoot].constraint.key,
                         AssociatedSelectionRepresentation.Declaring => candidate.instance,
+                        AssociatedSelectionRepresentation.Unselected(spelling: _) => { return <Result.Err error=self.associatedMemberInputFailure(message: "unselected projection carries a selected member") /> },
                     }
                     if !self.sameAssociatedMemberInstance(first: represented, second: published) { return <Result.Err error=self.associatedMemberInputFailure(message: "prepared associated selection changed its representation") /> }
                 }
@@ -391,6 +409,10 @@ impl Comp {
         }
         if prepared.isNone() { return <Result.Err error=self.associatedMemberInputFailure(message: "lexical selection lost its prepared result") /> }
         val saved = prepared.unwrap()
+        match saved.representation {
+            AssociatedSelectionRepresentation.Unselected(spelling: _) => { return self.captureLoweredAssociatedSelection(ref: ref, site: site, children: children, prepared: prepared) }
+            _ => {}
+        }
         match saved.representation { AssociatedSelectionRepresentation.Declaring => {} _ => { return <Result.Err error=self.associatedMemberInputFailure(message: "lexical selection lost its declaring representation") /> } }
         if authoredArguments.isNone() || saved.representationRoot >= saved.result.graph.roots.count() { return <Result.Err error=self.associatedMemberInputFailure(message: "lexical selection lost its root recipe") /> }
         try self.checkAssociatedRootRecipes(recipes: authoredArguments.unwrap(), arguments: saved.result.graph.roots[saved.representationRoot].constraint.key.positionalArgs)
@@ -424,10 +446,22 @@ impl Comp {
         val draft = self.loweredAssociatedSelections[saved.selection - 1U64]
         match draft.resolution {
             LoweredAssociatedResolution.Query(result: val result) => {
-                if draft.representationRoot >= result.graph.roots.count() { return <Result.Err error=self.associatedMemberInputFailure(message: "associated selection lost its representation root") /> }
+                match draft.representation {
+                    AssociatedSelectionRepresentation.Unselected(spelling: _) => {}
+                    _ => {
+                        if draft.representationRoot >= result.graph.roots.count() { return <Result.Err error=self.associatedMemberInputFailure(message: "associated selection lost its representation root") /> }
+                    }
+                }
                 val represented = match draft.representation {
                     AssociatedSelectionRepresentation.Root => result.graph.roots[draft.representationRoot].constraint.key,
                     AssociatedSelectionRepresentation.Declaring => match result.outcome { AssociatedMemberOutcome.Unique(candidate: val candidate) => candidate.instance _ => { return <Result.Err error=self.associatedMemberInputFailure(message: "associated selection lost its declaring outcome") /> } },
+                    AssociatedSelectionRepresentation.Unselected(spelling: _) => {
+                        match result.outcome {
+                            AssociatedMemberOutcome.Unique(candidate: _) => { return <Result.Err error=self.associatedMemberInputFailure(message: "unselected projection carries a selected member") /> }
+                            _ => {}
+                        }
+                        give <TraitInstanceKey owner=0U64 positionalArgs=[] />
+                    },
                 }
                 if !self.sameAssociatedMemberInstance(first: represented, second: draft.termInstance) { return <Result.Err error=self.associatedMemberInputFailure(message: "associated selection changed its retained representation") /> }
             }

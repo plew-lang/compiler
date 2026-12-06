@@ -393,10 +393,11 @@ impl Comp {
                 val root = try result.representationRoot()
                 if root >= sources.count() { return <Result.Err error=self.associatedMemberInputFailure(message: "short projection lost its representation recipes") /> }
                 val source = sources[root]
-                return <Result.Ok value=<LoweredShortProjection source=source.source arguments=source.arguments selection=<PreparedAssociatedMemberSelection site=site receiver=receiver member=member session=self.sourceFactSession() scope=self.sourceTypeUses.currentScope() representationRoot=root equationClauses=clauses result=result /> /> />
+                return <Result.Ok value=<LoweredShortProjection.Selected source=source.source arguments=source.arguments selection=<PreparedAssociatedMemberSelection site=site receiver=receiver member=member session=self.sourceFactSession() scope=self.sourceTypeUses.currentScope() representationRoot=root equationClauses=clauses result=result /> /> />
             }
-            AssociatedMemberOutcome.Missing => { return <Result.Err error=self.diagnosticAt(offset: site, msg: "associated-type short projection has no unique trait source — write `T#Trait.Item` or add an appropriate `where T: Trait` bound (spec/08)", failureDomain: <FailureDomain.Source />) /> }
-            AssociatedMemberOutcome.Ambiguous(candidates: _) => { return <Result.Err error=self.diagnosticAt(offset: site, msg: "associated-type short projection is ambiguous — write the canonical `T#Trait.Item` form (spec/08)", failureDomain: <FailureDomain.Source />) /> }
+            AssociatedMemberOutcome.Missing | AssociatedMemberOutcome.Ambiguous(candidates: _) => {
+                return <Result.Ok value=<LoweredShortProjection.Unselected selection=<PreparedAssociatedMemberSelection site=site receiver=receiver member=member session=self.sourceFactSession() scope=self.sourceTypeUses.currentScope() representationRoot=0U64 representation=<AssociatedSelectionRepresentation.Unselected spelling=<UnselectedProjectionSpelling.Short /> /> equationClauses=clauses result=result /> /> />
+            }
         }
     }
 

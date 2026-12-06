@@ -251,13 +251,32 @@ impl Comp {
         val selection = try self.queryAssociatedMember(subject: receiver, roots: [bound], equationContext: equations.bounds, member: name, site: nameStart)
         match selection.outcome {
             AssociatedMemberOutcome.Missing => { return <Result.Ok value=<Optional.None /> /> }
-            AssociatedMemberOutcome.Ambiguous(candidates: _) => { return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "inherited associated type is ambiguous — write its explicit trait projection (spec/08)", failureDomain: <FailureDomain.Source />) /> }
+            AssociatedMemberOutcome.Ambiguous(candidates: _) => {
+                val ref = self.unselectedProjectionTerm(receiver: receiver, member: <Bind nameStart=nameStart nameLen=nameLen nameId=name fieldStart=0U64 fieldLen=0U64 />, site: nameStart)
+                val prepared = <PreparedAssociatedMemberSelection site=nameStart receiver=receiver member=name session=self.sourceFactSession() scope=self.sourceTypeUses.currentScope() representationRoot=0U64 representation=<AssociatedSelectionRepresentation.Unselected spelling=<UnselectedProjectionSpelling.Lexical /> /> equationClauses=equations.clauses result=selection />
+                return <Result.Ok value=<Optional.Some v=<LoweredLexicalProjection ref=ref arguments=[] prepared=<Optional.Some v=prepared /> /> /> />
+            }
             AssociatedMemberOutcome.Unique(candidate: val candidate) => {
                 val selfType = self.arena.typeTermAt(index: receiver)
                 val ref = self.pushType(t: <TypeRef nameStart=selfType.nameStart nameLen=selfType.nameLen nameId=selfType.nameId paramId=root.selfParamId args=[] assocTraitStart=candidate.instance.owner assocTraitLen=self.traitNameLenByOwner(owner: candidate.instance.owner) assocTraitId=intern(c: inout self, start: candidate.instance.owner, len: self.traitNameLenByOwner(owner: candidate.instance.owner)) assocTraitArgs=candidate.instance.positionalArgs assocNameStart=candidate.declaration assocNameLen=nameLen assocNameId=name projectionReceiver=receiver hasAssocTraitDecl=true assocTraitDeclOffset=candidate.instance.owner />)
                 return <Result.Ok value=<Optional.Some v=<LoweredLexicalProjection ref=ref arguments=self.lexicalAssociatedArgumentRecipes() prepared=<Optional.Some v=<PreparedAssociatedMemberSelection site=nameStart receiver=receiver member=name session=self.sourceFactSession() scope=self.sourceTypeUses.currentScope() representationRoot=(try selection.representationRoot()) representation=<AssociatedSelectionRepresentation.Declaring /> equationClauses=equations.clauses result=selection /> /> /> /> />
             }
         }
+    }
+
+    // An unsuccessful lookup still has an authored receiver and member. Its
+    // term carries these operands without inventing a declaring instance.
+    inout fn unselectedProjectionTerm(receiver: U64, member: Bind, site: U64) -> U64 {
+        val head = self.arena.typeTermAt(index: receiver)
+        return self.pushType(t: <TypeRef nameStart=head.nameStart nameLen=head.nameLen nameId=head.nameId paramId=head.paramId args=[] assocNameStart=member.nameStart assocNameLen=member.nameLen assocNameId=member.nameId projectionReceiver=receiver siteOffset=site />)
+    }
+
+    inout fn lowerUnselectedShortProjection(selection: PreparedAssociatedMemberSelection, member: Bind, receiverRecipe: U64) -> Result[PType, CompileDiagnostic] {
+        val ref = self.unselectedProjectionTerm(receiver: selection.receiver, member: member, site: selection.site)
+        val head = self.arena.typeTermAt(index: ref)
+        val children = [receiverRecipe]
+        val draft = try self.captureLoweredAssociatedSelection(ref: ref, site: selection.site, children: children, prepared: <Optional.Some v=selection />)
+        return <Result.Ok value=<PType start=head.nameStart len=head.nameLen isArray=false ref=ref authoredChildren=children associatedSelection=draft /> />
     }
 
     inout fn lowerAuthoredConstructionType(nameStart: U64, nameLen: U64, arguments: Array[PType], site: U64) -> Result[PType, CompileDiagnostic] {
@@ -782,8 +801,18 @@ pub impl Comp {
             give self.pushType(t: <TypeRef nameStart=nm.nameStart nameLen=nm.nameLen paramId=paramId args=args isRecord=false recordFieldLabels=[] recordFieldTerms=[] viewExtId=viewExtId viewIds=viewIds viewSources=viewSources isAny=t.isAny argLabels=argLabels isSendable=t.isSendable isDiverging=t.isDiverging siteOffset=site />)
         } else { give 0U64 }
         if shortProjection {
-            val source = try self.lowerShortProjectionSelection(receiver: projectionReceiver, member: self.internBytes(s: t.projectionAssoc).nameId, site: t.span.start)
-            projection = <Optional.Some v=<LoweredTypeProjection source=source.source member=self.lowerTypeName(name: t.projectionAssoc, span: t.projectionAssocSpan) arguments=source.arguments selection=<Optional.Some v=source.selection /> /> />
+            val member = self.lowerTypeName(name: t.projectionAssoc, span: t.projectionAssocSpan)
+            val id = intern(c: inout self, start: member.nameStart, len: member.nameLen)
+            match (try self.lowerShortProjectionSelection(receiver: projectionReceiver, member: id, site: t.span.start)) {
+                LoweredShortProjection.Selected(source: val source, arguments: val arguments, selection: val selection) => {
+                    projection = <Optional.Some v=<LoweredTypeProjection source=source member=member arguments=arguments selection=<Optional.Some v=selection /> /> />
+                }
+                LoweredShortProjection.Unselected(selection: val selection) => {
+                    val children = try self.loweredArgumentRecipes(types: argPtys, terms: args)
+                    val recipe = try self.loweredProjectionReceiverRecipe(ref: projectionReceiver, site: nm.nameStart, lexical: lexicalReceiver, arguments: children, sources: viewRecipes)
+                    return self.lowerUnselectedShortProjection(selection: selection, member: <Bind nameStart=member.nameStart nameLen=member.nameLen nameId=id fieldStart=0U64 fieldLen=0U64 />, receiverRecipe: recipe)
+                }
+            }
         }
         mut val assocTraitStart: U64 = 0U64
         mut val assocTraitLen: U64 = 0U64
@@ -1029,8 +1058,18 @@ pub impl Comp {
             give self.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen paramId=paramId args=args isRecord=false recordFieldLabels=[] recordFieldTerms=[] viewExtId=viewExtId viewIds=viewIds viewSources=viewSources isAny=t.isAny argLabels=argLabels isSendable=t.isSendable isDiverging=t.isDiverging siteOffset=site />)
         } else { give 0U64 }
         if shortProjection {
-            val source = try self.lowerShortProjectionSelection(receiver: projectionReceiver, member: intern(c: inout self, start: t.projectionAssoc.start, len: t.projectionAssoc.end-t.projectionAssoc.start), site: t.span.start)
-            projection = <Optional.Some v=<LoweredTypeProjection source=source.source member=<Bind nameStart=t.projectionAssoc.start nameLen=t.projectionAssoc.end - t.projectionAssoc.start fieldStart=0U64 fieldLen=0U64 /> arguments=source.arguments selection=<Optional.Some v=source.selection /> /> />
+            val id = intern(c: inout self, start: t.projectionAssoc.start, len: t.projectionAssoc.end-t.projectionAssoc.start)
+            val member = <Bind nameStart=t.projectionAssoc.start nameLen=t.projectionAssoc.end-t.projectionAssoc.start nameId=id fieldStart=0U64 fieldLen=0U64 />
+            match (try self.lowerShortProjectionSelection(receiver: projectionReceiver, member: id, site: t.span.start)) {
+                LoweredShortProjection.Selected(source: val source, arguments: val arguments, selection: val selection) => {
+                    projection = <Optional.Some v=<LoweredTypeProjection source=source member=member arguments=arguments selection=<Optional.Some v=selection /> /> />
+                }
+                LoweredShortProjection.Unselected(selection: val selection) => {
+                    val children = try self.loweredArgumentRecipes(types: argPtys, terms: args)
+                    val recipe = try self.loweredProjectionReceiverRecipe(ref: projectionReceiver, site: name.nameStart, lexical: lexicalReceiver, arguments: children, sources: viewRecipes)
+                    return self.lowerUnselectedShortProjection(selection: selection, member: member, receiverRecipe: recipe)
+                }
+            }
         }
         mut val assocTraitStart = 0U64
         mut val assocTraitLen = 0U64

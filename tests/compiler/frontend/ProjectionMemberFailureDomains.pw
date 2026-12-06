@@ -60,4 +60,16 @@ fn main() {
     }
     match checkCompilerSession(session: move owned) { ProgramCheckResult.Failure(diagnostic: val diagnostic) => { projectionFailure(diagnostic: diagnostic) } ProgramCheckResult.Success(program: _) => { panic("refused session became checked") } }
     match openFrontend(input: input, sources: <SourceAccess stdRoot="std/".bytes() />) { Result.Err(error: val diagnostic) => { projectionFailure(diagnostic: diagnostic) } Result.Ok(value: _) => { panic("eager check admitted projection member") } }
+
+    // Opening a session admits declarations. Whole checking then requests
+    // the generic body and consumes the original short-projection refusal.
+    val shortInput = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/UnusedShort.pw" />
+    val shortSession = projectionSession(input: shortInput)
+    match checkCompilerSession(session: move shortSession) {
+        ProgramCheckResult.Failure(diagnostic: val diagnostic) => {
+            if !diagnostic.isSourceRejection() || diagnostic.message() != "associated-type short projection is ambiguous — write the canonical `T#Trait.Item` form (spec/08)" { panic("owned short projection lost its ambiguity") }
+            sameLocation(actual: diagnostic.location(), expected: <DiagnosticLocation.File path="tests/compiler/frontend/fixtures/ProjectionMembers/UnusedShort.pw" line=6I64 />)
+        }
+        ProgramCheckResult.Success(program: _) => { panic("whole checking skipped a short projection refusal") }
+    }
 }

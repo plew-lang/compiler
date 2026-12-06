@@ -980,7 +980,8 @@ struct PreparedAssociatedSelectionContext {
     val clauses: Array[U64]
 }
 impl PreparedAssociatedSelectionContext { factory }
-enum AssociatedSelectionRepresentation { Root Declaring }
+enum UnselectedProjectionSpelling { Short Lexical }
+enum AssociatedSelectionRepresentation { Root Declaring Unselected(spelling: UnselectedProjectionSpelling) }
 
 // Explicit lowering handoff: query inputs/results are not recovered from terms.
 struct PreparedAssociatedMemberSelection {
@@ -995,12 +996,10 @@ struct PreparedAssociatedMemberSelection {
     val result: AssociatedMemberResult
 }
 impl PreparedAssociatedMemberSelection { factory }
-struct LoweredShortProjection {
-    val source: ResolvedViewSource
-    val arguments: Array[U64]
-    val selection: PreparedAssociatedMemberSelection
+enum LoweredShortProjection {
+    Selected(source: ResolvedViewSource, arguments: Array[U64], selection: PreparedAssociatedMemberSelection)
+    Unselected(selection: PreparedAssociatedMemberSelection)
 }
-impl LoweredShortProjection { factory }
 struct LexicalAssociatedDeclaration {
     val owner: U64
     val declaration: U64

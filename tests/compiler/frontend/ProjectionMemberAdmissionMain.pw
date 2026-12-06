@@ -1,3 +1,5 @@
+use @Plew/Syntax only { parseItem }
+
 // Append to a frozen Frontend root. Exercise actual type-use ownership.
 fn main() {
     for file in ["Main", "NamesMain", "QualifiedAmbiguity"] {
@@ -40,6 +42,7 @@ fn main() {
             if compiler.sourceFailureHasOwner(diagnostic: failure) { panic("changed projection query reused proof") }
             compiler.arena.changeProjectionProbeDeclaration(index: term, hasDecl: type.hasDecl, declOffset: type.declOffset, hasAssocTraitDecl: type.hasAssocTraitDecl, assocTraitDeclOffset: type.assocTraitDeclOffset)
             if !compiler.sourceFailureHasOwner(diagnostic: failure) || compiler.checkedTypeUses.contains(term) { panic("failed projection entered success cache") }
+            if ambiguous { checkProjectionRefusalDerivation(compiler: inout compiler, failure: failure, proof: proof) }
             compiler.checkedTypeUses.insert(term)
             match compiler.checkSourceTypeUses(occurrences: [refusal.occurrence()]) {
                 Result.Ok(value: _) => { panic("cached term masked an authored projection refusal") }
@@ -91,4 +94,54 @@ fn main() {
     }
     val eager = openFrontend(input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/Body.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />)
     match eager { Result.Err(error: val diagnostic) => { if !diagnostic.isSourceRejection() || diagnostic.notes().count() != 0U64 { panic("owned body signature lost Source or notes") } } Result.Ok(value: _) => { panic("eager source admitted missing associated member") } }
+    checkValueShortProjectionRefusal()
+}
+
+fn checkProjectionRefusalDerivation(compiler: inout Comp, failure: CompileDiagnostic, proof: SourceProjectionMemberFailure) {
+    val root = proof.roots[0U64]
+    val changedRoot = <TraitBound subject=root.subject constraint=<TraitConstraint key=<TraitInstanceKey owner=root.constraint.key.owner positionalArgs=[root.subject] /> assocPredicates=root.constraint.assocPredicates /> offset=root.offset />
+    val candidates = match proof.outcome {
+        AssociatedMemberOutcome.Ambiguous(candidates: val candidates) => candidates,
+        _ => { panic("ambiguous projection lost its retained candidates") },
+    }
+    val first = candidates[0U64]
+    mut val changed = candidates
+    changed[0U64] = <AssociatedMemberCandidate instance=first.instance member=first.member declaration=first.declaration+1U64 nodes=first.nodes />
+    val probes = [
+        (roots: [changedRoot], outcome: proof.outcome),
+        (roots: proof.roots, outcome: <AssociatedMemberOutcome.Missing />),
+        (roots: proof.roots, outcome: <AssociatedMemberOutcome.Ambiguous candidates=changed />),
+    ]
+    for probe in probes {
+        val event = proof.refusal.event()
+        compiler.failedProjectionMembers[event] = <SourceProjectionMemberFailure refusal=proof.refusal evidence=proof.evidence traitOwner=proof.traitOwner traitId=proof.traitId memberId=proof.memberId site=proof.site selection=proof.selection roots=probe.roots outcome=probe.outcome />
+        if compiler.sourceFailureHasOwner(diagnostic: failure) { panic("changed query gained source authority") }
+        compiler.failedProjectionMembers[event] = proof
+    }
+    if !compiler.sourceFailureHasOwner(diagnostic: failure) { panic("original query lost source authority") }
+}
+
+fn checkValueShortProjectionRefusal() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/UnusedShort.pw" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val text = "fn legacyFocus[T](value: T) where T: Child {{ val selected: T.Item = 1I64 }}"
+    mut val offset = 0U64
+    while offset + text.bytes().count() <= compiler.arena.bytes.count() {
+        if rangeEquals(bytes: compiler.arena.bytes, start: offset, len: text.bytes().count(), kw: text) { break }
+        offset += 1U64
+    }
+    if offset + text.bytes().count() > compiler.arena.bytes.count() { panic("Value AST short refusal setup missing") }
+    val declaration = match parseItem(source: text, start: offset, end: offset+text.bytes().count()) {
+        TopItemAst.Decl(d: val declaration) => declaration,
+        _ => { panic("Value AST short refusal input did not parse") },
+    }
+    compiler.lowerFuncDecl(d: declaration).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "legacyFocus").nameId)
+    match compiler.prepareLexicalBody(fnIdx: function) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.isSourceRejection() || diagnostic.projectionMember().isNone() || diagnostic.message() != "associated-type short projection is ambiguous — write the canonical `T#Trait.Item` form (spec/08)" { panic("Value AST did not retain the short refusal") }
+        }
+        Result.Ok(value: _) => { panic("Value AST admitted a demanded ambiguous projection") }
+    }
 }
