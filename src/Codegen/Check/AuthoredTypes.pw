@@ -3032,17 +3032,28 @@ impl Comp {
             }
             if !advanced { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member derivation has unreachable edges") /> }
         }
-        mut val selected: Optional[U64] = <Optional.None />
+        mut val first: Optional[U64] = <Optional.None />
+        mut val outputProof: Optional[U64] = <Optional.None />
         for node in candidate.nodes {
             if node >= graph.nodes.count() || !self.sameAssociatedMemberInstance(first: graph.nodes[node].constraint.key, second: candidate.instance) { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member candidate changed its declaring instance") /> }
-            val proof = match saved.get(key: node) { Optional.Some(v: val record) => record.proof Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member candidate has no incoming evidence") /> } }
-            if selected.isSome() {
-                try self.requireAssociatedMemberProofAgreement(previous: selected.unwrap(), proof: self.thawStaticConformanceProof(id: proof), normalizations: normalizations, offset: offset)
+            val record = match saved.get(key: node) { Optional.Some(v: val record) => record Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "associated-member candidate has no incoming evidence") /> } }
+            if first.isSome() {
+                try self.requireAssociatedMemberProofAgreement(previous: first.unwrap(), proof: self.thawStaticConformanceProof(id: record.proof), normalizations: normalizations, offset: offset)
             } else {
-                selected = <Optional.Some v=proof />
+                first = <Optional.Some v=record.proof />
+            }
+            // Equivalent paths can add facts about this same instance. Keep
+            // the admitted path that establishes this member's output.
+            if candidate.nodes.count() > 1U64 && outputProof.isNone() {
+                for predicate in record.bound.expected.constraint.assocPredicates {
+                    if predicate.member == candidate.member {
+                        outputProof = <Optional.Some v=record.proof />
+                        break
+                    }
+                }
             }
         }
-        return <Result.Ok value=<AssociatedSelectionReplay roots=frozen declaring=self.thawStaticConformanceProof(id: selected.unwrap()) /> />
+        return <Result.Ok value=<AssociatedSelectionReplay roots=frozen declaring=self.thawStaticConformanceProof(id: outputProof.unwrapOr(fallback: first.unwrap())) /> />
     }
 
     inout fn prepareAssociatedSelectionEdge(proof: StaticConformanceProof, step: SupertraitRef, offset: U64) -> Result[(), CompileDiagnostic] {

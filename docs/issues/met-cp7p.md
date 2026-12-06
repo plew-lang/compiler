@@ -1,6 +1,6 @@
 ---
 id: met-cp7p
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-06T08:44:54Z
@@ -35,3 +35,23 @@ verification boundary, and independent review. If the first divergence
 belongs to this parent, implement the fix or assign a required repair.
 If the proof is transferred correctly and a separate owner is responsible,
 link its finite repair and classify the parent closure evidence.
+
+## Diagnosis and repair boundary
+
+The same `any Service` call succeeds with `Fixed + Loose`. Declaration
+admission validated both edges but retained the first Parent proof even
+when it supplied no equation for the selected member. The existential
+result plan received a symbolic declaration term and a distinct symbolic
+public term. The divergence starts at the projection proof producer,
+before conversion. Preserve the first proof as the path-agreement baseline
+and retain the compatible admitted path that supplies the member's equation.
+
+The frozen `8e40eff8c335` rejects the unchanged original and the new
+`inherited_associated_member_evidence`: Key and Value get their equations
+from different paths, and both names are unqualified. The development
+candidate prints the required outputs for both, as well as the reversed,
+explicit Parent projection and direct concrete controls. Explicitly
+adding a binding to the existential type itself is a separate box
+formation path: it fails even in a program that never projects or calls
+the member. The present cases use the equations already guaranteed by
+the interface's supertraits.

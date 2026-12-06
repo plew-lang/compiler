@@ -49,3 +49,20 @@ the original fixture and its exact output through Check, linked AOT and
 ORC, and verify the admitted original clause and selected proof are
 consumed downstream. No new language rule. Obtain independent review
 and reconcile the final candidate with the parent's gates.
+
+## Result before formal validation
+
+At `b850a7c7f` the query normalizes the receiver and positional trait
+arguments for candidate identity. Admission checks the original predicate
+RHS against the verified inherited proof. The old query put `Key = I64`
+in the graph although its proof still supplied `Key = Self#Other.Value`.
+The signature recipe still interprets the latter using the admitted
+lexical equations.
+
+The frozen `8e40eff8c335` rejects the declaration-only fixture added
+here at the expected Check site. The development candidate passes the
+new fixture and original `rhs_equations` in Check, linked AOT and ORC.
+The independent reviewer ran reversed inheritance, an explicit Parent
+projection, convergent paths and conflict/distinct-instance controls.
+No required implementation changes were found. Close after the
+uninstrumented combined candidate and parent checks.
