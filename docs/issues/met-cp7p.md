@@ -1,6 +1,6 @@
 ---
 id: met-cp7p
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T08:44:54Z
@@ -55,3 +55,14 @@ adding a binding to the existential type itself is a separate box
 formation path: it fails even in a program that never projects or calls
 the member. The present cases use the equations already guaranteed by
 the interface's supertraits.
+
+## Resolution
+
+Resolved at `a2eca3a01`. The measured fixed-point candidate passes
+both public existential fixtures in Check, linked AOT, ORC and the
+ordinary suite. The independent reviewer also verified reversed
+inheritance, explicit Parent syntax and the conflict rejection with the
+same carrier. The saved per-member proof reaches the public and payload
+signature readers. The unchanged lazy control leaves conflicts in an
+unrequested body dormant.
+[Gate record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/inherited-equation-proof-verification.json).

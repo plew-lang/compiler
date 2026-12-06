@@ -1,6 +1,6 @@
 ---
 id: met-wxn1
-status: in_progress
+status: closed
 deps: [met-4dxy, met-y2ec, met-k93s, met-6qyz, com-vbzz, com-wr60, com-ssla, com-8v8j, com-yakp, com-wqb7, com-fd9p, met-es6t, met-cp7p]
 links: []
 created: 2026-11-27T15:58:48Z
@@ -523,3 +523,24 @@ requirement header's associated RHS equation.
 the same conformance and the direct call pass. Both require a resolved
 ownership boundary before closure. Missing/Ambiguous diagnostics and
 their publication still belong to [met-2yhf](met-2yhf.md).
+
+## Resolution
+
+Resolved at `a2eca3a01` after the two required positives and their
+independent reviews. Both repaired fixtures and their two added controls
+pass. The measured candidate reached generation 2 at 8.247156 s,
+passed gen, and completed 3,340 normal fixtures. The same 252 cases
+remain after the two fixes, including unchanged diagnostic classifications
+and all 250 comparable diagnostic messages. Private provided, inference,
+obligation and existential witness profiles pass.
+
+The frozen, extended original matrix runs 69 Check, linked AOT and ORC
+rows with invariant inputs. All 18 positive inputs succeed in all three
+modes and the necessary Child conformance and short/direct-root refusals
+remain. The six rows with an incorrect Missing diagnosis are the same
+two qualified inputs in three modes, assigned to [met-2yhf](met-2yhf.md).
+The independent final reviewer compared the raw gate hashes, all common
+normal case receipts and the native matrix and found no remaining
+contract gaps in this task. The parent [met-o5z0](met-o5z0.md) still
+requires owned refusal transport and its own verification.
+[Gate and matrix record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/inherited-equation-proof-verification.json).

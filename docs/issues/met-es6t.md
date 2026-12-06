@@ -1,6 +1,6 @@
 ---
 id: met-es6t
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T08:44:53Z
@@ -64,5 +64,14 @@ here at the expected Check site. The development candidate passes the
 new fixture and original `rhs_equations` in Check, linked AOT and ORC.
 The independent reviewer ran reversed inheritance, an explicit Parent
 projection, convergent paths and conflict/distinct-instance controls.
-No required implementation changes were found. Close after the
-uninstrumented combined candidate and parent checks.
+No required implementation changes were found.
+
+## Resolution
+
+Resolved at `b850a7c7f`, verified in uninstrumented `a2eca3a01`.
+The exact fixed-point candidate passed both fixtures in Check, linked
+AOT and ORC and the ordinary suite. The original prints 42 and 43; the
+declaration-only fixture has empty output. Independent final review
+confirmed the raw clause, all-edge admission and downstream recipe
+responsibilities and the reconciled gates.
+[Gate record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/inherited-equation-proof-verification.json).
