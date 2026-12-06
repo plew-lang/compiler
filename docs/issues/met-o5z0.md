@@ -1,6 +1,6 @@
 ---
 id: met-o5z0
-status: in_progress
+status: closed
 deps: [met-ldvd, met-oxch, met-4dxy, met-wxn1, met-2yhf]
 links: []
 created: 2026-11-27T13:29:11Z
@@ -132,9 +132,25 @@ refusal authority: all 69 matrix rows now pass and source-owned session
 and Raw probes preserve their original failure boundaries. Gen, fixed
 point and same-source comparison are recorded in
 [projection-refusal verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/projection-refusal-verification.json).
-The remaining parent gate is the fixed-input ordinary-suite
-`20261206T112827-test-de3c6f` and independent reconciliation with the
-positive product and earlier adoption evidence.
+
+## Resolution
+
+Resolved at product `771a4e25f` with all five dependencies closed.
+The shared query, admitted declaring selection and owned refusal consume
+one semantic outcome and retain separate conformance proof and source
+ownership. The checked signature rejects an absent exact conformance
+while the downstream Raw resolver keeps its non-Source refusal.
+
+The final candidate reached generation 2 at 8.222688 s. All 69 source
+matrix rows, linked AOT, gen and the native occurrence/session controls
+pass. Ordinary gate `20261206T112827-test-de3c6f` adds one passing qualified-ambiguity fixture
+for 3,341 cases. All 252 remaining failures match the preceding candidate
+by classification and the 250 comparable diagnostics, with fixed
+inputs and no new failure. Independent review verified the raw hashes
+and receipts, the original exact conformance controls, and the producer
+through terminal outcome. The remaining suite failures and the wider
+diagnostic parent are outside this closure.
+[Final gate record](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/projection-refusal-verification.json).
 
 Neutral split review found no mandatory correction: A->B->C covers the adopted
 contract without narrowing it. B is the largest unit but intentionally closes
