@@ -1,0 +1,27 @@
+---
+id: com-6ipq
+status: open
+deps: []
+links: []
+created: 2026-12-06T03:50:49Z
+type: task
+priority: 1
+assignee: Koji Murata
+parent: met-k93s
+tags: [frontend, generics, diagnostics, verification]
+---
+# Reject fixed where predicates at declaration admission
+
+## Contract and scope
+
+Implement the [fixed where predicate decision](../../../spec/decisions/reject-fixed-where-predicates.md) at [declaration admission](../design/generics.md#declaration-bound-evidence-transport). Classify every authored trait predicate, including each predicate joined by `+`, against its own lexical type environment. Use the resolved subject, positional trait arguments, and associated-type binding values. Interpret nominal Self through that environment and retain authored operands for source diagnostics. Refuse a fixed predicate before publishing any premise for it, without asking the conformance solver whether it holds. Apply the same rule across authored declaration forms and in the Syntax and value-AST paths. Later substitution of an already admitted predicate can produce a concrete obligation.
+
+Source conformance selection, callable projection and layout replay remain owned by [met-k93s](met-k93s.md). Do not change generic inference or the semantics of dependent conformance conditions.
+
+## Acceptance
+
+- Start with a projection-free case accepted under the old rule. Require a Source error on the fixed predicate at declaration admission. Cover satisfied and unsatisfied conditions, unused declarations, explicit nominal names, fixed nominal Self, and a fixed predicate mixed with dependent predicates in comma and plus forms.
+- Preserve abstract Self and generic nominal Self, fixed subjects with a parameter in positional arguments or associated-type bindings, and premises that become concrete after declaration checking. Check that accepted obligations reach final use and rejected predicates cannot authorize a type view or proof.
+- Audit and migrate existing fixed-subject fixtures whose original assertion is still needed, including conditional conformance and its nested controls. Keep the coverage of their original applicability and evidence claims.
+- Run focused Check, AOT, and ORC controls and the affected existing tests. Record the producer-to-consumer evidence and obtain independent review before closure. The parent owns integrated self-host and the callable layout gate.
+

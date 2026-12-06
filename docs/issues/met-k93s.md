@@ -1,7 +1,7 @@
 ---
 id: met-k93s
 status: in_progress
-deps: [com-yo50]
+deps: [com-yo50, com-6ipq]
 links: []
 created: 2026-11-28T00:58:13Z
 type: task
@@ -93,16 +93,8 @@ exists. The lexical proof query also treats a fully concrete exact clause as
 opaque, hiding the independently known conformance. Closed subject plus open
 instance (`Plain: P[T]`) is independently useful and must retain its premise.
 
-Apply the [fixed where predicate decision](../../../spec/decisions/reject-fixed-where-predicates.md)
-at declaration admission. A fully fixed source predicate is a Source error
-whether or not a matching conformance exists. Scan the resolved predicate for
-lexical type dependencies before publishing it as evidence. Check plain and
-nominal Self subjects, mixed predicates, a fixed subject with an open trait
-argument or associated binding, and abstract Self. Preserve declaration
-premises that become concrete through later substitution. Audit existing
-fixed-subject fixtures and migrate useful proof and applicability controls to
-dependent forms. Include a fixed-predicate negative with no associated
-projection, so the diagnostic does not depend on signature layout.
+[com-6ipq](com-6ipq.md) owns fixed where predicate admission and its fixture
+migration. Its closure is required before the integrated projection gate.
 
 A lexical projection on a concrete type still requires a visible exact
 conformance. Check both Self and explicit type spellings with and without an
