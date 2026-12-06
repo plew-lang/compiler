@@ -1,6 +1,6 @@
 ---
 id: met-k93s
-status: in_progress
+status: closed
 deps: [com-yo50, com-6ipq]
 links: []
 created: 2026-11-28T00:58:13Z
@@ -118,3 +118,24 @@ integrated formal and normal gates, and reconcile the results with the
 independent review.
 
 See the [paired carrier evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/nominal-self-selection-checkpoint.json).
+
+## Resolution
+
+The exact source `97c4f753e` reached generation-2 fixed point with
+unchanged inputs at 8.390490 s. Six balanced comparisons against
+`a574a35a5` gave paired compiler differences of +10.9 ms on the older
+input and -2.8 ms on the new input, with identical LLVM per input.
+The formal increase of 290.5 ms did not reproduce in that experiment.
+
+The [final verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/nominal-self-selection-formal.json)
+records the eight direct layout controls, the passing authored callable layout
+cases, and the generation and normal gates. Relative to the latest suite,
+the 3,335 cases had 16 new passes and one newly refusing embedded program.
+The fixture-only change `db41818af` restored the latter using the same
+formal carrier and unchanged product inputs. The 256 pre-existing failures
+keep the same result categories and 254 comparable diagnostics are unchanged.
+
+The independent reviewer checked the saved authored root and per-edge evidence,
+reconciled the fixed where child and the scoped layout controls, and found the
+scope complete. Distinct-instance classification and pre-existing dependent
+receiver construction remain with the linked issues above.

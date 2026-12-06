@@ -1,6 +1,6 @@
 ---
 id: com-6ipq
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T03:50:49Z
@@ -25,7 +25,7 @@ Source conformance selection, callable projection and layout replay remain owned
 - Audit and migrate existing fixed-subject fixtures whose original assertion is still needed, including conditional conformance and its nested controls. Keep the coverage of their original applicability and evidence claims.
 - Run focused Check, AOT, and ORC controls and the affected existing tests. Record the producer-to-consumer evidence and obtain independent review before closure. The parent owns integrated self-host and the callable layout gate.
 
-## Implementation verification
+## Resolution
 
 Resolved in product `7b9ea2410`, with tracked fixtures through `97c4f753e`.
 Both existing lowerer entry families validate the predicate while preparing
@@ -45,13 +45,14 @@ stale nominal Self and independently dependent receiver equations. It found
 no outstanding mandatory correction. [met-k93s](met-k93s.md) retains the
 integrated layout, performance and suite reconciliation.
 
-## Remaining fixture migration
+## Final embedded fixture migration
 
 The optimized normal suite exposed another embedded source in
 `retained_supertrait_evidence`. Its fixed `Foreign: Parent[I64]`
 predicate now causes analysis to refuse before the test can compare
-proofs. Give `Foreign` a type parameter and retain `Parent[I64]` in both
-implementations. This preserves an unrelated receiver's condition with
-the same trait instance. Check that the linked test reaches every
-original assertion, including refusal of the foreign declaration bound,
-before closing.
+proofs. In `db41818af`, `Foreign` has a type parameter and both implementations
+retain `Parent[I64]`. Independent review confirmed that the adjacent
+foreign declaration is still the referenced condition. The frozen formal
+carrier rejects the original embedded program at the fixed predicate and
+passes both Check of the migrated program and the linked internal fixture.
+This was the only new failure relative to the previous normal suite.
