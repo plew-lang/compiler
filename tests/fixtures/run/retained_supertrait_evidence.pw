@@ -48,7 +48,7 @@ fn main() {
     checkPreferredInheritedPath()
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler,
-        input: <FrontendInput.Text text="trait Parent[A] {{}} trait Child[A]: Parent[A] {{}} struct Box[V] {{}} impl[V] Box[V] as Parent[V] {{}} impl[V] Box[V] as Child[V] where Box[V]: Parent[V] {{}} struct Foreign {{}} impl Foreign as Parent[I64] {{}} impl Foreign as Child[I64] where Foreign: Parent[I64] {{}} fn accept[V](value: V) where V: Parent[I64] {{}} fn forward[V](value: V) where V: Child[I64] {{ accept(value: value) }} fn context(value: Box[I64]) {{}}" path="retained-supertraits.pw" />,
+        input: <FrontendInput.Text text="trait Parent[A] {{}} trait Child[A]: Parent[A] {{}} struct Box[V] {{}} impl[V] Box[V] as Parent[V] {{}} impl[V] Box[V] as Child[V] where Box[V]: Parent[V] {{}} struct Foreign[V] {{}} impl[V] Foreign[V] as Parent[I64] {{}} impl[V] Foreign[V] as Child[I64] where Foreign[V]: Parent[I64] {{}} fn accept[V](value: V) where V: Parent[I64] {{}} fn forward[V](value: V) where V: Child[I64] {{ accept(value: value) }} fn context(value: Box[I64]) {{}}" path="retained-supertraits.pw" />,
         sources: <SourceAccess stdRoot=[] />).unwrap()
     val forward = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "forward").nameId)
     val context = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "context").nameId)
