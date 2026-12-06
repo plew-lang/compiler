@@ -1201,7 +1201,7 @@ impl Comp {
             index += 1U64
         }
         try self.checkDuplicateTraitReqsForAdmission(origin: origin)
-        try self.checkMemberwiseFactoryCollisions()
+        try self.checkMemberwiseFactoryCollisionsForAdmission(origin: origin)
         return <Result.Ok value=() />
     }
 

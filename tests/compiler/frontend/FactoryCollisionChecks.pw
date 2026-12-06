@@ -1,0 +1,35 @@
+fn checkFactoryCollisionDiagnostic(diagnostic: CompileDiagnostic, expectedPath: String, source: Bool) {
+    if diagnostic.message() != "anonymous factory overlaps the implicit memberwise factory (spec/05,07)" { panic(diagnostic.message()) }
+    match diagnostic.failureDomain() {
+        FailureDomain.Source => { if !source { panic("Raw factory collision acquired source authority") } }
+        FailureDomain.Unclassified => { if source { panic("owned factory collision lost source authority") } }
+        _ => { panic("factory collision acquired an unrelated domain") }
+    }
+    match diagnostic.location() {
+        DiagnosticLocation.File(path: val path, line: val line) => { if path != expectedPath || line != 2I64 { panic("factory collision changed its source site") } }
+        _ => { panic("factory collision lost its file location") }
+    }
+}
+
+fn checkFactoryCollisionOrigins() {
+    val path = "tests/fixtures/reject/factory_memberwise_collision.pw"
+    val input = <FrontendInput.File path=path />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    mut val compiler = <Comp />
+    match analyzeFrontendForRequests(c: inout compiler, input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: false) }
+        Result.Ok(value: _) => { panic("Raw frontend admitted colliding factories") }
+    }
+    match compiler.checkMemberwiseFactoryCollisions() {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: false) }
+        Result.Ok(value: _) => { panic("direct checker admitted colliding factories") }
+    }
+    match openFrontendForRequests(input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: true) }
+        Result.Ok(value: _) => { panic("lazy frontend admitted colliding factories") }
+    }
+    match openFrontend(input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => { checkFactoryCollisionDiagnostic(diagnostic: diagnostic, expectedPath: path, source: true) }
+        Result.Ok(value: _) => { panic("eager frontend admitted colliding factories") }
+    }
+}

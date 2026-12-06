@@ -2,10 +2,20 @@
 // collision detection.
 
 pub impl Comp {
+    inout fn checkMemberwiseFactoryCollisions() -> Result[(), CompileDiagnostic] {
+        return self.checkMemberwiseFactoryCollisionsForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
+    }
+
+    inout fn checkDuplicateTraitReqs() -> Result[(), CompileDiagnostic] {
+        return self.checkDuplicateTraitReqsForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
+    }
+}
+
+impl Comp {
     // Memberwise constructors have no executable Func, but expose an ordinary
     // callable signature. Compare that signature with custom anonymous factories
     // through the same complete admission decision as ordinary registration.
-    inout fn checkMemberwiseFactoryCollisions() -> Result[(), CompileDiagnostic] {
+    inout fn checkMemberwiseFactoryCollisionsForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val index = 0U64
         while index < self.arena.functionCount() {
             val function = self.arena.functionAt(index: index)
@@ -22,7 +32,8 @@ pub impl Comp {
                         }
                         val memberwise = <Func nameStart=function.nameStart nameLen=function.nameLen nameId=function.nameId recvTy=function.recvTy typeParams=function.typeParams params=self.pushFuncParams(params: parameters) hasRet=true retStart=structure.nameStart retLen=structure.nameLen retIsArray=false retTy=function.recvTy body=0U64 hasRecv=false recvStart=function.recvStart recvLen=function.recvLen selfInout=false selfMove=false isAssoc=true isAsync=false isExtern=false />
                         if try self.callableDeclarationConflict(a: function, b: memberwise) {
-                            return <Result.Err error=self.diagnosticAt(offset: function.defOffset, msg: "anonymous factory overlaps the implicit memberwise factory (spec/05,07)") />
+                            val domain = match origin { FrontendDeclarationOrigin.SourceAdmission => <FailureDomain.Source />, FrontendDeclarationOrigin.Raw => <FailureDomain.Unclassified /> }
+                            return <Result.Err error=self.diagnosticAt(offset: function.defOffset, msg: "anonymous factory overlaps the implicit memberwise factory (spec/05,07)", failureDomain: domain) />
                         }
                     }
                 }
@@ -32,12 +43,6 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkDuplicateTraitReqs() -> Result[(), CompileDiagnostic] {
-        return self.checkDuplicateTraitReqsForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
-    }
-}
-
-impl Comp {
     inout fn checkDuplicateTraitReqsForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val ti: U64 = 0
         while ti < self.decls.traitCount() {
