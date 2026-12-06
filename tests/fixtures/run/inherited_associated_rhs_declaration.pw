@@ -1,0 +1,8 @@
+trait ValueSource { type Value }
+trait KeySource { type Key }
+trait Intermediate: KeySource[Key=Self#ValueSource.Value] + ValueSource {}
+trait Service: ValueSource[Value=I64] + Intermediate {
+    fn get() -> Key
+    fn validate(key: Self#KeySource.Key)
+}
+fn main() {}

@@ -242,12 +242,6 @@ impl Comp {
         for argument in bound.constraint.key.positionalArgs { arguments.append(try self.normalizeAssociatedMemberTerm(ref: argument, site: site, depth: depth+1U64, active: active, work: inout work)) }
         return <Result.Ok value=<TraitBound subject=subject constraint=<TraitConstraint key=<TraitInstanceKey owner=shape.nameStart positionalArgs=arguments /> positionalArgsOpen=false assocPredicates=bound.constraint.assocPredicates /> offset=bound.offset /> />
     }
-    inout fn normalizeAssociatedMemberBound(bound: TraitBound, site: U64, work: inout AssociatedMemberQueryWork) -> Result[TraitBound, CompileDiagnostic] {
-        val normalized = try self.normalizeAssociatedMemberHead(bound: bound, site: site, depth: 0U64, active: [], work: inout work)
-        mut val predicates: Array[TraitAssocPredicate] = []
-        for predicate in normalized.constraint.assocPredicates { predicates.append(<TraitAssocPredicate member=predicate.member value=(try self.normalizeAssociatedMemberTerm(ref: predicate.value, site: site, depth: 0U64, active: [], work: inout work)) span=predicate.span />) }
-        return <Result.Ok value=<TraitBound subject=normalized.subject constraint=<TraitConstraint key=normalized.constraint.key positionalArgsOpen=false assocPredicates=predicates /> offset=normalized.offset /> />
-    }
     inout fn associatedMemberNode(bound: TraitBound, nodes: inout Array[TraitBound], site: U64) -> Result[U64, CompileDiagnostic] {
         for index in 0U64..<nodes.count() { if self.sameAssociatedMemberBound(first: nodes[index], second: bound) { return <Result.Ok value=index /> } }
         if nodes.count() >= 128U64 { return <Result.Err error=self.associatedMemberLimit(site: site) /> }
@@ -283,7 +277,9 @@ impl Comp {
         mut val nodes: Array[TraitBound] = []
         for rootIndex in 0U64..<roots.count() {
             val root = self.interpretAssociatedMemberQueryBound(bound: roots[rootIndex], nominalSelf: nominalSelf)
-            val normalized = try self.normalizeAssociatedMemberBound(bound: root, site: site, work: inout work)
+            // Normalize the instance identity. Keep the bound's stated predicates
+            // for admission to check under its independently verified evidence.
+            val normalized = try self.normalizeAssociatedMemberHead(bound: root, site: site, depth: 0U64, active: [], work: inout work)
             if !self.typeRefEq(a: receiver, b: normalized.subject, sourceTerms: true) { continue }
             rootNodes.append(<AssociatedMemberRoot root=rootIndex node=(try self.associatedMemberNode(bound: normalized, nodes: inout nodes, site: site)) />)
         }
@@ -312,7 +308,7 @@ impl Comp {
             for edge in 0U64..<shape.supertraits.len {
                 val written = try self.associatedMemberEdgeConstraint(shape: shape, index: edge, site: site)
                 val parent = self.traitConstraintInShape(constraint: written, bound: bound, shape: shape, includeInherited: false)
-                val normalized = try self.normalizeAssociatedMemberBound(bound: <TraitBound subject=bound.subject constraint=parent offset=bound.offset />, site: site, work: inout work)
+                val normalized = try self.normalizeAssociatedMemberHead(bound: <TraitBound subject=bound.subject constraint=parent offset=bound.offset />, site: site, depth: 0U64, active: [], work: inout work)
                 val target = try self.associatedMemberNode(bound: normalized, nodes: inout nodes, site: site)
                 edges.append(<AssociatedMemberEdge source=cursor target=target ordinal=edge />)
             }
