@@ -4,6 +4,7 @@ use @Std/Core only { assert }
 fn main() {
     checkInternalAssociatedConditionNormalizationChain()
     checkInternalDeclarationObligationScope()
+    checkInternalImplementationCallableClauseScope()
     checkInternalDeclarationObligationStates()
     checkInternalExistentialDeclarationPlan()
     checkInternalExistentialInheritedDeclarationPlan()

@@ -1,0 +1,27 @@
+fn checkInternalImplementationCallableClauseScope() {
+    mut val compiler = <Comp />
+    val source = "trait Marker {{}} struct First[T] {{}} struct Second[T] {{}}\nimpl[T] First[T] where T: Marker {{ fn first() {{}} }}\nimpl[T] Second[T] where T: Marker {{ fn second() {{}} }}\nfn ordinary() {{}}"
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="implementation-premises.pw" />, sources: <SourceAccess />).unwrap()
+    val first = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "first").nameId)
+    val second = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "second").nameId)
+    val ordinary = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "ordinary").nameId)
+    val firstScope = compiler.sourceTypeUses.methodScopeFor(function: first).unwrap()
+    val secondScope = compiler.sourceTypeUses.methodScopeFor(function: second).unwrap()
+    val firstClause = compiler.sourceTypeUses.scopeAt(token: firstScope.parent).unwrap().bounds.unwrap().first
+    val secondClause = compiler.sourceTypeUses.scopeAt(token: secondScope.parent).unwrap().bounds.unwrap().first
+    val owned = <DeclarationBoundRef.Implementation index=firstClause - 1U64 />
+    val foreign = <DeclarationBoundRef.Implementation index=secondClause - 1U64 />
+    val row = compiler.retainedImplementationCallableClause(function: first, source: owned).unwrap().unwrap()
+    if compiler.decls.funcBounds.at(index: row).fnIdx != first || compiler.decls.funcBounds.at(index: row).sourceClause != firstClause {
+        panic("implementation clause did not resolve to its callable row")
+    }
+    match compiler.retainedImplementationCallableClause(function: first, source: foreign) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != "implementation clause has no lexical callable row" { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("method accepted another implementation's clause") }
+    }
+    if compiler.retainedImplementationCallableClause(function: ordinary, source: owned).unwrap().isSome() {
+        panic("ordinary function acquired an implementation clause")
+    }
+}
