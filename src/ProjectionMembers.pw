@@ -52,14 +52,14 @@ impl Comp {
 
     inout fn checkProjectionMemberWithOrigin(ref: U64, occurrence: U64, origin: SourceTypeUseOrigin) -> Result[(), CompileDiagnostic] {
         if ref >= self.arena.typeTermCount() { return <Result.Err error=<CompileDiagnostic failureDomain=<FailureDomain.Internal /> location=<DiagnosticLocation.Unpositioned /> message="projection-member query has an unknown type term" /> /> }
-        if self.arena.typeTermAt(index: ref).assocNameId == 0U64 { return <Result.Ok value=() /> }
-        val type = self.arena.typeAt(index: ref)
+        val type = self.arena.typeTermAt(index: ref)
+        if type.assocNameId == 0U64 { return <Result.Ok value=() /> }
         val draft = try self.retainedLoweredAssociatedSelection(occurrence: occurrence, ref: ref)
         if draft.isNone() {
             if self.authoredTypeUseReceipt(id: occurrence).isSome() {
                 return <Result.Err error=self.associatedMemberInputFailure(message: "authored projection has no retained member selection") />
             }
-            return self.checkProjectionMember(type: type)
+            return self.checkProjectionMember(ref: ref)
         }
         val selection = match draft.unwrap().resolution {
             LoweredAssociatedResolution.Declaration(binding: _) => { return <Result.Ok value=() /> },
@@ -73,7 +73,7 @@ impl Comp {
         if evidence.receipt.term != ref { return <Result.Err error=raw /> }
         val refusal = <ProjectionMemberRefusal session=self.sourceFactSession() occurrence=occurrence event=self.failedProjectionMembers.count() location=self.diagnosticLocationAt(offset: evidence.receipt.site) message=raw.message() notes=raw.notes() />
         val binding = self.associatedSelectionOccurrences[occurrence]
-        self.failedProjectionMembers.append(<SourceProjectionMemberFailure refusal=refusal evidence=evidence traitOwner=self.associatedProjectionTraitOwner(projection: type) traitId=type.assocTraitId memberId=type.assocNameId site=type.siteOffset selection=binding.selection roots=selection.graph.roots outcome=selection.outcome />)
+        self.failedProjectionMembers.append(<SourceProjectionMemberFailure refusal=refusal evidence=evidence traitOwner=draft.unwrap().termInstance.owner traitId=type.assocTraitId memberId=type.assocNameId site=type.siteOffset selection=binding.selection roots=selection.graph.roots outcome=selection.outcome />)
         return <Result.Err error=<CompileDiagnostic.projectionMember refusal=refusal /> />
     }
 
