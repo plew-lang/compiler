@@ -68,3 +68,20 @@ The later exact fixed-point carrier for `6973b554c` passed check, linked AOT,
 and ORC on the four original failures. Its ordinary suite
 `20261203T234343-test-fe087c` also serves `com-fd9p`. Reconciliation and
 final closure remain pending.
+
+
+## Authored associated forwarding across trait subjects
+
+The independent review of the previously verified family found a missing
+authored route. The exact `c24dc1046` formal carrier rejects
+`trait_subject_associated_via` during receiver recording, in both Check
+and ORC. The same lowering adapters supplied the canonical Self term
+to the declaration and a raw zero term to the synthesized type qualifier.
+The terminal Record validation is correct to refuse inconsistent origin.
+
+Compute the canonical lexical receiver once in both Lower adapters.
+Use it for declaration and synthetic body, and derive the forwarding
+origin's receiver from the registered declaration. Verify both concrete
+and generic invocation of the conferred associated witness, plus the
+previous four via, valid factory, and invalid-origin controls. Keep ABI
+receiver-free and preserve exact published selected operation.
