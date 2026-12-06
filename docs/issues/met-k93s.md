@@ -80,7 +80,7 @@ the existing missing-conformance rejection, and private replay with a
 changed authored root, missing evidence and a broken incoming edge.
 Confirm Check, AOT and ORC, then formal self-host and independent closure.
 
-### Decision boundary: a closed conditional projection before a call
+### Fixed where predicates and callable projections
 
 Candidate `2d6f25ebd` passes the new nominal Self convergence and generic
 where-premise controls. The independent review found a remaining distinction:
@@ -93,16 +93,22 @@ exists. The lexical proof query also treats a fully concrete exact clause as
 opaque, hiding the independently known conformance. Closed subject plus open
 instance (`Plain: P[T]`) is independently useful and must retain its premise.
 
-Without any actual conformance, an unused declaration that only forwards its
-`Plain#P.Item` argument under `where Plain: P` also fails internally on both
-revisions. Its projection-free counterpart checks successfully. The spec and
-existing constant-subject tests establish ordinary where applicability, but
-do not settle whether the conditional signature may mention this projection
-when no actual conformance is available. Decide that boundary before changing
-acceptance. Read declaration recipes during discovery and preserve exact call
-proof requirements at executable use. Do not select a witness as a fallback
-in the concrete reader. Recheck the fixed and missing conformance, open key,
-authored associated equalities and the normal callable layout receipts before
-formal self-host and closure.
+Apply the [fixed where predicate decision](../../../spec/decisions/reject-fixed-where-predicates.md)
+at declaration admission. A fully fixed source predicate is a Source error
+whether or not a matching conformance exists. Scan the resolved predicate for
+lexical type dependencies before publishing it as evidence. Check plain and
+nominal Self subjects, mixed predicates, a fixed subject with an open trait
+argument or associated binding, and abstract Self. Preserve declaration
+premises that become concrete through later substitution. Audit existing
+fixed-subject fixtures and migrate useful proof and applicability controls to
+dependent forms. Include a fixed-predicate negative with no associated
+projection, so the diagnostic does not depend on signature layout.
+
+A lexical projection on a concrete type still requires a visible exact
+conformance. Check both Self and explicit type spellings with and without an
+actual conformance, with no where predicate. Read declaration recipes during
+layout discovery and preserve exact call proof requirements at executable
+use. Also recheck authored associated equalities and the normal callable
+layout receipts before formal self-host and closure.
 
 See the [paired carrier evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/nominal-self-selection-checkpoint.json).

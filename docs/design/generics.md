@@ -81,6 +81,16 @@ Matching distinguishes success, deferred obligations, structural mismatch, and c
 
 ### Declaration-bound Evidence Transport
 
+Declaration checking classifies each authored where predicate using the subject,
+positional trait arguments and associated-type binding values in the lexical
+type environment. Interpret Self through that environment and preserve the
+authored operand recipes for source diagnostics. Reject a predicate with no
+lexical type-parameter dependency before admitting it as a proof premise.
+Classification uses the resolved type structure, including the inputs of an
+associated projection. It does not consult conformance selection to decide
+whether a fixed predicate is acceptable. Later substitution of an admitted
+predicate is ordinary proof instantiation.
+
 Callee environments retain evidence by declaration-bound identity, not only type
 arguments and one receiver/provided proof. Environment rebuilding and equality
 must preserve those bindings; a legitimate empty set differs from missing or
