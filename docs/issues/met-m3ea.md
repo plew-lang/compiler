@@ -1,6 +1,6 @@
 ---
 id: met-m3ea
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T13:34:40Z
@@ -36,4 +36,15 @@ overlap reason and Source. Caller-owned Raw must report Unclassified.
 - Exclude the independent ABI symbol-collision and trait-provided projection
   decisions. No change to overload semantics, input fields, or the common
   conflict solver. The parent owns the aggregate gate.
+
+## Closure evidence
+
+Resolved at `9d16680e9` with [verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/ordinary-callable-overlap-verification.json).
+The independent review confirmed owning eager/lazy and all three Raw entries,
+15 rejection comparisons, linked AOT and ORC output, and no extra successful-path
+traversal or allocation. The standard-stack signal for the structural-analysis
+limit reproduces in both same-flag O0 candidates. Both report the same limit at
+32 MiB across Check/AOT/ORC. The parent retains the formal compiler's
+default-stack check. The separate source-versus-external name mismatch is
+[met-vdv1](met-vdv1.md).
 
