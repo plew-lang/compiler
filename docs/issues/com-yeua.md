@@ -24,6 +24,13 @@ Use the [worklog](../../../agents/worklog.md) for current carrier and retention.
 com-ntm8 retains older masked-oracle work, and met-wuzv owns public verifier and
 foreign-corpus coherence.
 
+The two residual part rejects without an error diagnostic are
+`extension_bundle_crossmodule` and `trait_subject_cycle_extension_crossmodule`.
+Both ran with only the same standard-library warning. Their expected rejection
+depends on combining distinct extension declarations and is already tracked in
+[met-bejv](met-bejv.md). The receiver-signature failures include the previously
+reproduced symbolic-argument and binder cases tracked in [com-3jtd](com-3jtd.md).
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
