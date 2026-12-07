@@ -32,6 +32,23 @@ depends on combining distinct extension declarations and is already tracked in
 [met-bejv](met-bejv.md). The receiver-signature failures include the previously
 reproduced symbolic-argument and binder cases tracked in [com-3jtd](com-3jtd.md).
 
+The prior 229 failed fixture receipts contain 35 run, 172 reject and 22
+part-reject cases. At the newer `fcf526b9d` fixed-point carrier, the four
+arithmetic-result overflow fixtures remain status 1 / complete Unclassified
+in check, AOT and ORC. These exact expectations already belong to [com-xew4](com-xew4.md).
+A classification change here would preserve the wrong oracle.
+
+The four exhaustiveness controls are `empty_match_bool`, `empty_match_unit`,
+`match_literal_no_wildcard` and `nonexhaustive_match`. The same carrier
+preserves ten status 1 / complete Unclassified results with the coverage
+diagnostic. ORC succeeds on the two unused functions in the empty-match
+fixtures. Follow the actual coverage decisions from declaration recording,
+statement verification and expression verification before selecting the
+diagnostic handoff. [com-lujr](com-lujr.md) owns the related exhaustiveness
+query's input authority, while [com-ysl5](com-ysl5.md) owns the coverage
+warning's input authority. These two groups are scoped observations, not a
+rerun of the whole suite.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
