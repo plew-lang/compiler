@@ -13,11 +13,12 @@ tags: [diagnostics, frontend, driver, verification]
 
 ## Current boundary
 
-The latest whole reconciliation ran 3,345 cases with 235 existing failures,
-17 resolved failures and no new failures. The return-target increment
-subsequently verified its own producer through native tests and Check/AOT/ORC.
-Refresh the whole reconciliation with this increment before closing the parent.
-[Whole evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/whole-after-module-c-import-admission.json).
+The latest whole reconciliation ran 3,345 cases with 232 residual failures,
+three resolved global-initializer return refusals and no new failures. All
+comparable residual diagnostics and classifications match the previous suite.
+Reconcile residual ownership against the current producer and consumer before
+closing the parent.
+[Whole evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/whole-after-return-target-refusal.json).
 [Return evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/return-target-refusal-verification.json).
 Use the [worklog](../../../agents/worklog.md) for current carrier and retention.
 com-ntm8 retains older masked-oracle work, and met-wuzv owns public verifier and
