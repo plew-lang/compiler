@@ -49,6 +49,15 @@ query's input authority, while [com-ysl5](com-ysl5.md) owns the coverage
 warning's input authority. These two groups are scoped observations, not a
 rerun of the whole suite.
 
+The recording path and both verification paths construct a general
+`diagnosticAt` report after the shared Boolean coverage query rejects. The
+terminal channel faithfully reports Unclassified. Separately, the coverage
+query discards which cases were uncovered before constructing that report.
+The spec requires this detail. The existing `nonexhaustive_match` statement
+and a demand-tested expression control both omit `Color.Blue` without
+naming it in any of the three modes. [com-1fq7](com-1fq7.md) tracks the
+coverage detail; this ticket retains the source-ownership handoff.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.

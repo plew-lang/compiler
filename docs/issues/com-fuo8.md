@@ -1,7 +1,7 @@
 ---
 id: com-fuo8
 status: open
-deps: [com-2suv, com-0ssn, com-9tau, com-gnj9, com-ugee, com-jzdz, com-nr7y, com-l8m1, com-sby0, com-l9yo, com-wrjh, com-100o, com-6u4o, com-q6pv, com-sk71, com-g5lm, com-lujr, com-dsfy, com-ge01, com-n5lu, com-xc6h, com-iri8, com-3vq7, com-rs2x, com-017t, com-e6zm, com-ge39, com-hux9, com-qrmt, com-jciu, com-q51y, com-ysl5, com-zefb, com-bfvd, com-ntm8, com-s922]
+deps: [com-2suv, com-0ssn, com-9tau, com-gnj9, com-ugee, com-jzdz, com-nr7y, com-l8m1, com-sby0, com-l9yo, com-wrjh, com-100o, com-6u4o, com-q6pv, com-sk71, com-g5lm, com-lujr, com-dsfy, com-ge01, com-n5lu, com-xc6h, com-iri8, com-3vq7, com-rs2x, com-017t, com-e6zm, com-ge39, com-hux9, com-qrmt, com-jciu, com-q51y, com-ysl5, com-zefb, com-bfvd, com-ntm8, com-s922, com-1fq7]
 links: []
 created: 2026-10-21T15:16:01Z
 type: epic
