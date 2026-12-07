@@ -100,6 +100,14 @@ existing async payload boundary. Source result checking consumes the lexical
 result type. Record retains the result contract in the body signature and
 Mid uses that admission for return storage and fallthrough.
 
+The independent review reproduced a generic closure whose `T` result
+becomes Unit in a concrete instance. Its parametric Mid still returns a
+value, while the finalized closure ABI returns void. Keep evaluation and
+the checked return operand in Mid. At emission, the physical void ABI
+accepts that return only for the verified Unit result. The execution
+control covers both Unit and I64 instantiations and observes the closure
+body's side effects in both.
+
 Close producer -> saved/publication -> explicit instance -> actual final reader, and remove the superseded semantic decision/writer rather than add a late verifier-only patch. Preserve existing positive and rejecting contracts. Verify decisive new controls and affected modes, then independently review this task and affected area. Final G2a/G2b/G3 remain mandatory, separately owned; no gate, verifier, existing expected output or [approved formal-performance condition](../../../agents/validation.md#自己コンパイル性能基準) may be weakened. No new language meaning is required or authorized by this finding.
 
 ## Shared Candidate Matching Interaction

@@ -4,3 +4,7 @@ explicit fallthrough
 explicit bare
 closure local
 explicit closure fallthrough
+generic closure unit
+generic closure body
+generic closure body
+7

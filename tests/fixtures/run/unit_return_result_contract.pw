@@ -24,6 +24,14 @@ fn explicitBare() -> () {
     return
 }
 
+fn invoke[T](value: T) -> T {
+    val closure = fn(input: T) -> T {
+        action(message: "generic closure body")
+        return input
+    }
+    return closure(input: value)
+}
+
 fn main() {
     omittedCall()
     explicitBlock()
@@ -38,4 +46,6 @@ fn main() {
         action(message: "explicit closure fallthrough")
     }
     explicitClosure()
+    invoke(value: action(message: "generic closure unit"))
+    print(invoke(value: 7I64))
 }

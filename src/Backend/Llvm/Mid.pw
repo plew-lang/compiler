@@ -2506,7 +2506,18 @@ pub impl LlvmCtx {
             return <Result.Ok value=true />
         }
         if term.tag == 6U64 {
-            if self.curIsMain || self.curRetVoid { return <Result.Ok value=false /> }
+            if self.curIsMain { return <Result.Ok value=false /> }
+            if self.curRetVoid {
+                // A generic return can retain a Mid operand after T becomes
+                // Unit. Its evaluation has already happened. The selected
+                // void entry has no physical result to receive it.
+                val signature = c.arena.bodySignature(bodyId: body.bodyInstance)
+                if !signature.ready || !c.arena.callableResultIsUnit(ref: signature.bodyResultType) {
+                    return <Result.Ok value=false />
+                }
+                LLVMBuildRetVoid(self.b)
+                return <Result.Ok value=true />
+            }
             LLVMBuildRet(self.b, (try self.midCanonicalEmitOperand(c: inout c, body: body, operandId: term.value)))
             return <Result.Ok value=true />
         }
