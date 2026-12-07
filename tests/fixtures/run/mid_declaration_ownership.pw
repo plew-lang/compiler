@@ -2,14 +2,45 @@
 // The stricter instantiated/executable verifiers retain their stage contracts.
 use /Frontend only { Comp, FrontendInput, analyzeFrontendDeclarations }
 use /SourceAccess only { SourceAccess }
-use /Ir only { StructDef, TypeRef, AccessCandidate, CallSiteKey }
-use /Mid/Ir only { MidRange, MidCallTarget, MidCallReceiver, MidScope, MidBody, MidBlock, MidLocalDecl, MidPlace, MidOperand, MidRvalue, MidStatement, MidTerminator }
+use /Ir only { StructDef, TypeRef, AccessCandidate, CallSiteKey, Func, MatchSource }
+use /Diag only { DiagnosticLocation }
+use /Mid/Ir only { MidRange, MidCallTarget, MidCallReceiver, MidScope, MidBody, MidBodyNode, MidCanonicalBody, MidBlock, MidLocalDecl, MidPlace, MidOperand, MidRvalue, MidStatement, MidTerminator }
 use /Mid/Build only { MidFunctionTemplates, MidBuildError }
 use /Mid/Drop only { elaborateCanonicalMidDrops }
 use /Mid/Prepare only { MidParametricBody }
 use /Mid/OwnershipAnalysis only { MidOwnershipRequests }
 use /Mid/Verify only { verifyDeclarationMidOwnership, verifyCanonicalMidBody, verifyExecutableCanonicalMidBody, MidVerifyError }
+use /Mid/Diagnostics only { midVerificationDiagnostic }
 use @Std/Io only { print }
+
+fn checkFailedMatchQuery(c: Comp, valid: MidCanonicalBody) {
+    mut val probe = c
+    val function = probe.arena.functionCount()
+    val name = probe.internBytes(s: "badMatchOwner")
+    val node = probe.mid.bodies[valid.body - 1U64]
+    val anchor = probe.arena.functionAt(index: node.sourceFunction).defOffset
+    probe.arena.registerFunction(<Func nameStart=name.nameStart nameLen=name.nameLen nameId=name.nameId
+        hasRet=false retStart=0U64 retLen=0U64 retIsArray=false retTy=0U64 body=0U64
+        hasRecv=false recvStart=0U64 recvLen=0U64 selfInout=false selfMove=false
+        isAssoc=false isAsync=false isExtern=false isProvided=true defOffset=anchor />, registerSurface: false)
+    val expected = match probe.preparedDeclarationMatch(sourceFunction: function, matchSource: <MatchSource.Statement stmtId=0U64 />) {
+        Result.Err(error: val diagnostic) => diagnostic
+        Result.Ok(value: _) => { panic("fixture did not reject the malformed match owner") }
+    }
+    probe.mid.bodies.append(<MidBodyNode sourceFunction=function locals=node.locals scopes=node.scopes blocks=node.blocks entry=node.entry />)
+    val input = <MidParametricBody.input canonical=<MidCanonicalBody body=probe.mid.bodies.count() /> />
+    mut val requests = <MidOwnershipRequests />
+    for attempt in [0U64, 1U64] {
+        val verification = match requests.request(c: inout probe, body: input) {
+            Result.Err(error: val error) => error
+            Result.Ok(value: _) => { panic("malformed match source was verified") }
+        }
+        val diagnostic = midVerificationDiagnostic(location: <DiagnosticLocation.Unpositioned />, stage: "declaration ownership", verification: verification)
+        if diagnostic.message() != expected.message() || !diagnostic.location().same(other: expected.location()) {
+            panic("declaration match verification replaced the original query failure")
+        }
+    }
+}
 
 fn checkSource() {
     mut val c = <Comp />
@@ -67,6 +98,7 @@ fn checkSource() {
         MidVerifyError.MoveUnavailable => {}
         _ => { panic("enum transfer admitted without semantic pattern evidence") }
     }
+    checkFailedMatchQuery(c: c, valid: checked)
     if strictRejections < 3U64 { panic("instantiated stage admitted declaration boundaries") }
     if c.arena.bodyInstanceCount() != instances || c.arena.finalDestructions.count() != destructions { panic("declaration verification discovered executable instances") }
 }

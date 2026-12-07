@@ -4,6 +4,7 @@ use ./AccessScopes only { canonicalMidAccessScopesValid, guardedAppendReadOperan
 // dataflow, never source AST or LLVM state. Every backend entry calls it before lowering executable canonical bodies.
 
 use ../Frontend only { Comp, PreparedSemanticFacts }
+use ../Diag only { CompileDiagnostic }
 use ../Ir only { Global, MatchSource, SemanticMatchKind, SemanticMatchPayload, TypeHeadReader }
 use ./Ir only { MidCanonicalArena, canonicalMidPlaceIsWhole, MidBodyNode, MidBlockNode, MidPlaceNode, MidProjectionNode, MidOperandNode, MidRvalueNode, MidClosureCaptureNode, MidStatementNode, MidTerminatorNode, MidCanonicalBody, MidBody, MidOwnership, MidLocalDecl }
 use ./Types only { canonicalMidStatementTypesMatch, canonicalMidTerminatorTypesMatch, canonicalMidBodyParameterTypesMatch }
@@ -42,6 +43,7 @@ pub enum MidVerifyError {
     UninstantiatedReturnBoundary
     UninstantiatedStorageBoundary
     UninstantiatedCastBoundary
+    Frontend(diagnostic: CompileDiagnostic)
 }
 
 pub struct MidVerification {
@@ -528,7 +530,9 @@ fn verifyCanonicalEnumDestructure(c: inout Comp, body: MidBodyNode, statement: M
             Result.Ok(value: val result) => {
                 give match result { Optional.Some(v: val fact) => fact Optional.None => { return invalid } }
             }
-            Result.Err(error: _) => { return invalid }
+            Result.Err(error: val diagnostic) => {
+                return <MidVerification error=<MidVerifyError.Frontend diagnostic=diagnostic /> block=block local=source.local />
+            }
         }
         if !fact.isConsuming || !c.typeRefEq(a: fact.scrutineeTerm, b: source.typeTerm) { return invalid }
         match fact.kind { SemanticMatchKind.Enum(enumIndex: val selected) => { if selected != statement.enumIndex { return invalid } } _ => { return invalid } }
