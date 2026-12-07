@@ -1,8 +1,35 @@
 use @Std/Io only { write }
 use /Frontend only { Comp }
+use /Ir only { BodyInstance, CallResolution, CallTarget, InstanceEnvironment }
 use /Mid only { emptyMidBody, MidBuildError, MidInstantiateError, buildParametricMidBody, instantiateCanonicalMidBody }
+use /Mid/Ir only { MidCallTargetNode, MidRange, MidTerminatorNode }
+use /Mid/Instantiate only { materializeCanonicalMidCall }
+
+fn closureEvidenceFailure() {
+    mut val c = <Comp />
+    val instance = <BodyInstance fnIdx=0U64 environment=<InstanceEnvironment /> />
+    val body = c.arena.registerBodyInstance(instance)
+    val published = c.arena.publishFinalCallee(row: <CallResolution bodyId=body exprId=0U64 callee=0U64
+        target=<CallTarget.ClosureLocal bindingDeclStart=1U64 fnTypeRef=0U64 /> />)
+    if !published { panic("call failure control did not register its final selection") }
+    c.mid.callTargets.append(<MidCallTargetNode tag=2U64 resolution=0U64 />)
+    mut val nextLocal = 0U64
+    mut val secondary = <MidInstantiateError.None />
+    val result = materializeCanonicalMidCall(c: inout c, term: <MidTerminatorNode tag=4U64 callTarget=1U64 />,
+        locals: <MidRange start=0U64 len=0U64 />, bodyId: body, environment: instance,
+        continuation: 0U64, cleanupTarget: 0U64, nextLocal: inout nextLocal, error: inout secondary)
+    match result.error {
+        MidInstantiateError.Frontend(diagnostic: val diagnostic) => {
+            if diagnostic.isSourceRejection() || diagnostic.message() != "internal error: dynamic closure call has no source operation" {
+                panic("closure evidence failure changed its original diagnostic")
+            }
+        }
+        _ => { panic("closure evidence failure lost its original diagnostic") }
+    }
+}
 
 fn main() {
+    closureEvidenceFailure()
     mut val c: Comp = <Comp />
     val result = instantiateCanonicalMidBody(c: inout c, body: c.mid.store(body: emptyMidBody(sourceFunction: 0U64)), bodyId: 1U64)
     match result.error {

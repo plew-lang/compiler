@@ -1185,6 +1185,10 @@ pub fn materializeCanonicalMidCall(c: inout Comp, term: MidTerminatorNode, local
         return <MidCanonicalCallMaterialization error=<MidInstantiateError.CallResolutionArity /> />
     }
     val signature: MidSelectedSignature = midSelectedSignature(c: inout c, selected: selected)
+    match signature {
+        MidSelectedSignature.Invalid(error: val error) => { return <MidCanonicalCallMaterialization error=error /> }
+        _ => {}
+    }
     if !midSignatureMatches(signature: signature, count: term.args.len, passing: selected.receiverPassing) {
         if c.traceCodegen {
             eprint(text: "[trace-codegen] Mid instantiate-passing-reject stage=callee resolution=")
@@ -1409,13 +1413,16 @@ pub fn instantiateCanonicalMidBody(c: inout Comp, body: MidCanonicalBody, bodyId
 
 enum MidSelectedSignature {
     Interface(signature: ExistentialRequirementSignature)
-    Invalid
+    Invalid(error: MidInstantiateError)
     Declaration(function: Func, hasReceiver: Bool)
     Closure(functionType: TypeRef, hasReceiver: Bool)
 }
 
 fn midSelectedSignature(c: inout Comp, selected: CallResolution) -> MidSelectedSignature {
-    if c.checkFinalClosureCallEvidence(resolution: selected).isErr() { return <MidSelectedSignature.Invalid /> }
+    match c.checkFinalClosureCallEvidence(resolution: selected) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val diagnostic) => { return <MidSelectedSignature.Invalid error=<MidInstantiateError.Frontend diagnostic=diagnostic /> /> }
+    }
     mut val functionType: U64 = 0U64
     mut val hasReceiver: Bool = false
     match selected.target {
@@ -1431,17 +1438,18 @@ fn midSelectedSignature(c: inout Comp, selected: CallResolution) -> MidSelectedS
         CallTarget.ExistentialRequirement(traitIdx: val traitIndex, slot: val slot) => {
             return match c.finalInterfaceCallSignature(resolution: selected) {
                 Result.Ok(value: val signature) => <MidSelectedSignature.Interface signature=signature />,
-                Result.Err(error: _) => <MidSelectedSignature.Invalid />,
+                Result.Err(error: val diagnostic) => <MidSelectedSignature.Invalid error=<MidInstantiateError.Frontend diagnostic=diagnostic /> />,
             }
         }
         _ => {
-            if selected.callee >= c.arena.functionCount() { return <MidSelectedSignature.Invalid /> }
-            return <MidSelectedSignature.Declaration function=c.arena.functionAt(index: selected.callee) hasReceiver=c.arena.functionAt(index: selected.callee).hasRecv />
+            if selected.callee >= c.arena.functionCount() { return <MidSelectedSignature.Invalid error=<MidInstantiateError.CallResolutionPassing /> /> }
+            val declaration = c.arena.functionAt(index: selected.callee)
+            return <MidSelectedSignature.Declaration function=declaration hasReceiver=declaration.hasRecv />
         }
     }
-    if functionType == 0U64 || functionType >= c.arena.typeCount() { return <MidSelectedSignature.Invalid /> }
+    if functionType == 0U64 || functionType >= c.arena.typeCount() { return <MidSelectedSignature.Invalid error=<MidInstantiateError.CallResolutionPassing /> /> }
     val signature: TypeRef = c.arena.typeAt(index: functionType)
-    if !c.isFnType(ref: functionType) || signature.args.count() == 0U64 { return <MidSelectedSignature.Invalid /> }
+    if !c.isFnType(ref: functionType) || signature.args.count() == 0U64 { return <MidSelectedSignature.Invalid error=<MidInstantiateError.CallResolutionPassing /> /> }
     return <MidSelectedSignature.Closure functionType=signature hasReceiver=hasReceiver />
 }
 
@@ -1456,7 +1464,7 @@ fn midSignatureMatches(signature: MidSelectedSignature, count: U64, passing: Cal
                 CallReceiverPassing.None => false,
             }
         }
-        MidSelectedSignature.Invalid => { return false }
+        MidSelectedSignature.Invalid(error: _) => { return false }
         MidSelectedSignature.Declaration(function: val function, hasReceiver: val hasReceiver) => {
             return function.params.count() == count && midReceiverPassingMatches(callee: function, passing: passing, hasReceiver: hasReceiver)
         }
@@ -1478,7 +1486,7 @@ fn midSignatureArgumentMatches(c: Comp, signature: MidSelectedSignature, index: 
                 CallArgumentPassing.Move => match passing { CallArgumentPassing.Move => true _ => false },
             }
         }
-        MidSelectedSignature.Invalid => { return false }
+        MidSelectedSignature.Invalid(error: _) => { return false }
         MidSelectedSignature.Declaration(function: val function, hasReceiver: _) => {
             return index < function.params.count() && midArgumentPassingMatches(parameter: c.funcParamAt(params: function.params, index: index), passing: passing)
         }
