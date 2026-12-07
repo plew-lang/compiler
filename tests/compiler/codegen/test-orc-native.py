@@ -70,6 +70,23 @@ for label in ['absent', 'matching', 'incompatible']:
     assert 'declaration module contains executable code' not in case, (label, case)
 assert 'AddressSanitizer' not in errors and 'LeakSanitizer' not in errors
 assert not (evidence / 'stdout').read_bytes()
+callback_cases = {}
+for mode in ['failure-without-output', 'failure-with-output', 'success-without-output']:
+    completed = subprocess.run([str(binary), str(evidence / 'layout.o'), mode],
+                               env=environment, capture_output=True, timeout=60)
+    (evidence / (mode + '.stderr')).write_bytes(completed.stderr)
+    assert completed.returncode == 1 and not completed.stdout, (mode, completed)
+    assert b'plew: lazy compilation failed\n' in completed.stderr, (mode, completed.stderr)
+    assert b'Sanitizer' not in completed.stderr, (mode, completed.stderr)
+    if mode.startswith('failure-'):
+        assert b'test compiler callback: body rejected\n' in completed.stderr, (mode, completed.stderr)
+        assert b'source body preparation failed' in completed.stderr, (mode, completed.stderr)
+        assert b'missing module/context pair' not in completed.stderr, (mode, completed.stderr)
+        assert b'module verification failed' not in completed.stderr, (mode, completed.stderr)
+    else:
+        assert b'missing module/context pair' in completed.stderr, (mode, completed.stderr)
+        assert b'test compiler callback: body rejected\n' not in completed.stderr, (mode, completed.stderr)
+    callback_cases[mode] = completed.returncode
 (evidence / 'summary.txt').write_text('status=passed\nllvm=' + query('--version') + '\n')
 (evidence / 'summary.json').write_text(json.dumps({
     'status': 'passed', 'llvm': query('--version'),
@@ -82,5 +99,6 @@ assert not (evidence / 'stdout').read_bytes()
     'paths': ['borrowed object output', 'consuming ORC add', 'signature-only ORC declarations with body metadata and lookup'],
     'declaration_layout_diagnostic_checked_per_case': True,
     'object_failure_preserves_output': True, 'failed_sessions_are_terminal': True,
+    'callback_status_cases': callback_cases,
 }, indent=2) + '\n')
 print('PASS native ORC: layout admission, modules, shared storage, host callbacks, terminal failures, disposal')

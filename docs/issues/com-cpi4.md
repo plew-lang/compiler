@@ -1,6 +1,6 @@
 ---
 id: com-cpi4
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-11-02T21:39:10Z
@@ -24,7 +24,20 @@ Finding aliases: CALLBACK-CAUSE-SHADOW.
 
 ## Scenarios and completion
 
+Register and invoke a genuinely deferred body. Check successful preparation,
+nonzero callback status with no output and with a transferred pair, and
+malformed successful output. A failed callback enters the terminal failure
+path after adopting any transferred handles, before validation or publication.
+Check the real Plew run diagnostic and native ownership controls separately.
+
 Use meaningful lower-API RED for the named cause-reduction branch with valid success, intended source refusal, non-source/internal/limit refusal where the entry contract admits it, and malformed raw validator input separately. Test conversion, retained failure/re-request and final consumer; native scope additionally requires owned-output cleanup controls. Preserve diagnostic precedence and original provenance when available; do not fabricate source precision. Reconcile all applicable cases, run affected checks and obtain independent review. Saved static evidence is not execution/GREEN.
+
+Native RED on the pre-fix backend displayed `missing module/context pair` after
+the refused callback. The repaired callback tests pass with LLVM20 and with
+LLVM22 ASan/LSan. They cover success with a valid pair, failure with no output,
+failure with an owned pair containing invalid IR, and success with missing
+output. The true source-run refusal retains the authored diagnostic and ends
+with the callback failure rather than a success-payload validation error.
 
 ## Excluded
 

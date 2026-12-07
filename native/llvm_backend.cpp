@@ -478,13 +478,21 @@ extern "C" int plew_llvm_jit_define(PlewLlvmJit *jit, const char *name,
 }
 
 namespace {
+struct OwnedModulePair {
+  // Member destruction releases the module before its context.
+  std::unique_ptr<llvm::LLVMContext> context;
+  std::unique_ptr<llvm::Module> module;
+
+  OwnedModulePair(LLVMModuleRef module, LLVMContextRef context)
+      : context(llvm::unwrap(context)), module(llvm::unwrap(module)) {}
+};
+
 llvm::Expected<llvm::orc::ThreadSafeModule>
-consumeModule(PlewLlvmJit *jit, LLVMModuleRef module, LLVMContextRef context) {
-  auto ownedContext = std::unique_ptr<llvm::LLVMContext>(llvm::unwrap(context));
-  auto ownedModule = std::unique_ptr<llvm::Module>(llvm::unwrap(module));
-  if (!module || !context)
+consumeModule(PlewLlvmJit *jit, OwnedModulePair pair) {
+  if (!pair.module || !pair.context)
     return llvm::createStringError("missing module/context pair");
-  llvm::orc::ThreadSafeModule owned(std::move(ownedModule), std::move(ownedContext));
+  auto module = llvm::wrap(pair.module.get());
+  llvm::orc::ThreadSafeModule owned(std::move(pair.module), std::move(pair.context));
   if (!jit || jit->failed)
     return llvm::createStringError("terminal JIT session");
   if (!verify(module))
@@ -673,14 +681,15 @@ private:
     LLVMContextRef context = nullptr;
     int status = prepare(session, body, &module, &context);
     jit.preparing = false;
-    auto owned = consumeModule(&jit, module, context);
-    if (!owned) {
-      jit.failed = true;
-      return owned.takeError();
-    }
+    OwnedModulePair output(module, context);
     if (status != 0) {
       jit.failed = true;
       return llvm::createStringError("source body preparation failed");
+    }
+    auto owned = consumeModule(&jit, std::move(output));
+    if (!owned) {
+      jit.failed = true;
+      return owned.takeError();
     }
     auto error = owned->withModuleDo([&](llvm::Module &value) -> llvm::Error {
       auto *function = value.getFunction(name);
@@ -804,7 +813,7 @@ static llvm::Error registerSourceEntry(PlewLlvmJit &jit, llvm::Function &functio
 
 extern "C" int plew_llvm_jit_add(PlewLlvmJit *jit, LLVMModuleRef module,
                                  LLVMContextRef context) {
-  auto owned = consumeModule(jit, module, context);
+  auto owned = consumeModule(jit, OwnedModulePair(module, context));
   if (!owned)
     return jitError(jit, owned.takeError());
 #ifdef PLEW_JIT_LSAN
@@ -881,7 +890,7 @@ extern "C" int plew_llvm_jit_defer(PlewLlvmJit *jit, const char *name,
 extern "C" int plew_llvm_jit_declarations(PlewLlvmJit *jit, LLVMModuleRef module,
                                           LLVMContextRef context,
                                           PlewLlvmPrepareBody prepare, uint64_t session) {
-  auto owned = consumeModule(jit, module, context);
+  auto owned = consumeModule(jit, OwnedModulePair(module, context));
   if (!owned)
     return jitError(jit, owned.takeError());
   auto error = owned->withModuleDo([&](llvm::Module &value) -> llvm::Error {

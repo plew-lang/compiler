@@ -238,11 +238,64 @@ static void checkMemoryIntrinsics() {
   plew_llvm_jit_destroy(jit);
 }
 
+enum class PreparationCase : uint64_t {
+  Success,
+  FailureWithoutOutput,
+  FailureWithOutput,
+  SuccessWithoutOutput,
+};
+
+static int prepareDeferred(uint64_t session, uint64_t, LLVMModuleRef *module,
+                           LLVMContextRef *context) {
+  auto scenario = static_cast<PreparationCase>(session);
+  if (scenario == PreparationCase::Success || scenario == PreparationCase::FailureWithOutput) {
+    *context = LLVMContextCreate();
+    *module = layoutModule(*context, nullptr);
+  }
+  if (scenario == PreparationCase::FailureWithOutput) {
+    auto function = LLVMGetNamedFunction(*module, "layoutValue");
+    LLVMAppendBasicBlockInContext(*context, function, "incomplete");
+  }
+  if (scenario == PreparationCase::FailureWithoutOutput ||
+      scenario == PreparationCase::FailureWithOutput) {
+    std::fputs("test compiler callback: body rejected\n", stderr);
+    return 1;
+  }
+  return 0;
+}
+
+static void checkDeferred(PreparationCase scenario) {
+  auto jit = plew_llvm_jit_create();
+  assert(jit);
+  assert(plew_llvm_jit_defer(jit, "layoutValue", 1, prepareDeferred,
+                            static_cast<uint64_t>(scenario)) == 0);
+  auto address = plew_llvm_jit_lookup(jit, "layoutValue");
+  assert(address);
+  auto execute = reinterpret_cast<int64_t (*)()>(static_cast<uintptr_t>(address));
+  auto result = execute();
+  assert(scenario == PreparationCase::Success && result == 7);
+  assert(!plew_llvm_jit_failed(jit));
+  plew_llvm_jit_destroy(jit);
+}
+
 int main(int argc, char **argv) {
+  if (argc == 3) {
+    const std::string mode(argv[2]);
+    if (mode == "failure-without-output")
+      checkDeferred(PreparationCase::FailureWithoutOutput);
+    else if (mode == "failure-with-output")
+      checkDeferred(PreparationCase::FailureWithOutput);
+    else if (mode == "success-without-output")
+      checkDeferred(PreparationCase::SuccessWithoutOutput);
+    else
+      assert(false && "unknown callback test mode");
+    return 0;
+  }
   assert(argc == 2);
   checkLayouts(argv[1]);
   checkTargetDescriptions(argv[1]);
   checkMemoryIntrinsics();
+  checkDeferred(PreparationCase::Success);
   auto jit = plew_llvm_jit_create();
   assert(jit);
   assert(plew_llvm_jit_define(jit, "hostBump", reinterpret_cast<uintptr_t>(&hostBump), 1) == 0);
