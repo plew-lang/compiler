@@ -721,18 +721,21 @@ fn midPreparedAccessOwner(state: MidBuildState, start: U64, exprId: U64) -> MidP
     return <MidPlaceLookup />
 }
 
-fn midAccessOwner(c: inout Comp, state: MidBuildState, start: U64, exprId: U64) -> MidPlaceLookup {
-    if exprId >= c.arena.exprs.count() { return <MidPlaceLookup /> }
+fn midAccessOwner(c: inout Comp, state: MidBuildState, start: U64, exprId: U64) -> Result[MidPlaceLookup, MidBuildError] {
+    if exprId >= c.arena.exprs.count() { return <Result.Ok value=<MidPlaceLookup /> /> }
     val candidate = c.decls.accessCandidateForExpr(exprId: exprId)
     val source = if candidate < c.decls.accessCandidateCount() { give c.decls.accessCandidateAt(index: candidate).placeExpr } else { give exprId }
     match c.arena.exprs[source] {
         Expr.ExtView(recv: val base, source: _, strip: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
         Expr.Index(base: val base, index: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
         Expr.Field(base: val base, nameStart: _, nameLen: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
-        Expr.Arrow(base: val base, nameStart: _, nameLen: _) => { return midPreparedAccessOwner(state: state, start: start, exprId: base) }
-        Expr.Deref(base: val base) => { return midPreparedAccessOwner(state: state, start: start, exprId: base) }
-        Expr.Ident(start: _, len: _) => { return midPlaceForRecordedIdent(c: inout c, state: state, exprId: source, typeTerm: (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: source) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidPlaceLookup /> } })) }
-        _ => { return midPreparedAccessOwner(state: state, start: start, exprId: source) }
+        Expr.Arrow(base: val base, nameStart: _, nameLen: _) => { return <Result.Ok value=midPreparedAccessOwner(state: state, start: start, exprId: base) /> }
+        Expr.Deref(base: val base) => { return <Result.Ok value=midPreparedAccessOwner(state: state, start: start, exprId: base) /> }
+        Expr.Ident(start: _, len: _) => {
+            val term = try midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: source)
+            return <Result.Ok value=midPlaceForRecordedIdent(c: inout c, state: state, exprId: source, typeTerm: term) />
+        }
+        _ => { return <Result.Ok value=midPreparedAccessOwner(state: state, start: start, exprId: source) /> }
     }
 }
 
@@ -741,7 +744,10 @@ fn midPrepareAccess(c: inout Comp, state: inout MidBuildState, candidate: U64) -
     val error = midPrepareAccessPlace(c: inout c, state: inout state, exprId: c.decls.accessCandidateAt(index: candidate).placeExpr)
     match error { MidBuildError.None => {} _ => { return <MidOperandBuild.Error error=error /> } }
     if !midCurrentBlockIsOpen(state: state) { return <MidOperandBuild.NoContinuation /> }
-    val owner = midAccessOwner(c: inout c, state: state, start: start, exprId: c.decls.accessCandidateAt(index: candidate).placeExpr)
+    val owner = match midAccessOwner(c: inout c, state: state, start: start, exprId: c.decls.accessCandidateAt(index: candidate).placeExpr) {
+        Result.Ok(value: val owner) => owner
+        Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> }
+    }
     if !owner.found { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
     return <MidOperandBuild.Value operand=<MidOperand.Access candidate=candidate inputs=<MidRange start=start len=state.locals.count() - start /> owner=owner.place /> />
 }
@@ -3042,29 +3048,28 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
         match result { MidBuildError.None => {} _ => { i = length } }
         i += 1U64
     }
-    match blockResult {
-        MidBlockResult.Value(destination: _) => {
-            match state.sourceFacts {
-                Optional.Some(v: val facts) => {
-                    match facts.valueBlock(blockId: blockId) {
-                        Optional.Some(v: val fact) => {
-                            if !fact.completion.execution.normal() && midCurrentBlockIsOpen(state: state) { result = <MidBuildError.MissingSemanticType /> }
-                        }
-                        Optional.None => { result = <MidBuildError.MissingSemanticType /> }
-                    }
-                }
-                Optional.None => { result = <MidBuildError.MissingSemanticType /> }
-            }
-        }
-        _ => {}
-    }
     if !expressionSequence {
         if midTerminatorIsOpen(terminator: state.blocks[state.currentBlock].terminator) {
             midEmitScopeExit(state: inout state, scope: scope)
         }
         midCloseScope(state: inout state, scope: scope)
     }
-    return result
+    match result { MidBuildError.None => {} _ => { return result } }
+    match blockResult {
+        MidBlockResult.Value(destination: _) => {
+            val facts = match state.sourceFacts {
+                Optional.Some(v: val facts) => facts
+                Optional.None => { return <MidBuildError.MissingSemanticType /> }
+            }
+            val fact = match facts.valueBlock(blockId: blockId) {
+                Optional.Some(v: val fact) => fact
+                Optional.None => { return <MidBuildError.MissingSemanticType /> }
+            }
+            if !fact.completion.execution.normal() && midCurrentBlockIsOpen(state: state) { return <MidBuildError.MissingSemanticType /> }
+        }
+        MidBlockResult.Forbidden => {}
+    }
+    return <MidBuildError.None />
 }
 
 pub fn buildMidBlock(c: inout Comp, state: inout MidBuildState, blockId: U64) -> MidBuildError {

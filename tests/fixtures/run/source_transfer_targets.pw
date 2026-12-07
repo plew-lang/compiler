@@ -2,6 +2,7 @@
 use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
 use /SourceAccess only { SourceAccess, SourceResource }
 use /SourceCompletion only { CompletionTransfer }
+use /Diag only { FailureDomain }
 use /Ir only { Expr, Stmt, SourceExitTarget, SourceTransferFact, SemanticCompletionOwner }
 use /Mid only { prepareMidSourceState, buildMidBlock, buildMidReturn, MidBuildError, MidBlock, MidTerminator }
 use @Std/Core only { assert }
@@ -12,7 +13,7 @@ fn initialized() -> Comp {
     val resources = [
         <SourceResource path="plew:std/Lang.pw".bytes() text="pub use ./Core only {{ I64, Bool }}" />,
         <SourceResource path="plew:std/Core.pw".bytes() text="pub extern(plewIntrinsic) {{ struct I64 struct Bool }}" />,
-        <SourceResource path="plew:std/TransferProbe.pw".bytes() text="fn regions() -> I64 {{ val outer = {{ val inner = {{ give 1I64 }}\n give inner }}\n return outer }}\nfn loops(flag: Bool) {{ while flag {{ while flag {{ break }}\n break }}\n while flag {{ continue }}\n return }}\nfn closureOwner() {{ val callback: fn() -> () = fn() {{ return }}\n return }}\nfn other() {{ return }}" />,
+        <SourceResource path="plew:std/TransferProbe.pw".bytes() text="fn regions() -> I64 {{ val outer = {{ val inner = {{ give 1I64 }}\n give inner }}\n return outer }}\nfn loops(flag: Bool) {{ while flag {{ while flag {{ break }}\n break }}\n while flag {{ continue }}\n return }}\nfn closureOwner() {{ val callback: fn() -> () = fn() {{ return }}\n return }}\nfn other() {{ return }}\nfn valueBlock() {{ val value = if true {{ give 1I64 }} else {{ return }} }}" />,
     ]
     analyzeFrontendForRequests(c: inout compiler,
         input: <FrontendInput.File path="plew:std/TransferProbe.pw" />,
@@ -24,6 +25,43 @@ fn function(compiler: inout Comp, name: String) -> U64 {
     val index = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: name).nameId)
     assert(index < compiler.arena.functionCount())
     return index
+}
+
+fn checkValueBlockFailure(compiler: inout Comp) {
+    val owner = function(compiler: inout compiler, name: "valueBlock")
+    val body = compiler.arena.functionAt(index: owner).body
+    val expression = initializer(compiler: compiler, statement: compiler.blockStmtAt(blkId: body, index: 0U64))
+    val returning = match compiler.arena.exprs[expression] {
+        Expr.IfExpr(cond: _, thenBlk: _, elseBlk: val block) => block
+        _ => { panic("missing value if") }
+    }
+    val statement = compiler.blockStmtAt(blkId: returning, index: 0U64)
+    compiler.prepareLexicalBody(fnIdx: owner).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: owner).unwrap()
+    assert(!facts.valueBlock(blockId: returning).unwrap().completion.execution.normal())
+    mut val control = prepareMidSourceState(c: inout compiler, sourceFunction: owner, facts: facts).unwrap()
+    succeeded(error: buildMidBlock(c: inout compiler, state: inout control, blockId: body))
+
+    val original = compiler.arena.stmts[statement]
+    val offset = compiler.stmtPrincipalOffset(sid: statement)
+    compiler.arena.stmts.set(i: statement, value: <Stmt.Break offset=offset />)
+    val expected = match compiler.sourceTransferFact(facts: facts, stmtId: statement, transfer: <CompletionTransfer.Break />) {
+        Result.Err(error: val diagnostic) => diagnostic
+        Result.Ok(value: _) => { panic("fixture did not invalidate the child transfer") }
+    }
+    mut val state = prepareMidSourceState(c: inout compiler, sourceFunction: owner, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout state, blockId: body) {
+        MidBuildError.Frontend(diagnostic: val actual) => {
+            match actual.failureDomain() {
+                FailureDomain.Unclassified => {}
+                _ => { panic("invalid raw transfer acquired the wrong failure domain") }
+            }
+            assert(actual.message() == expected.message())
+            assert(actual.location().same(other: expected.location()))
+        }
+        _ => { panic("value-block completion replaced the child failure") }
+    }
+    compiler.arena.stmts.set(i: statement, value: original)
 }
 
 fn initializer(compiler: Comp, statement: U64) -> U64 {
@@ -162,5 +200,6 @@ fn main() {
     continuation.pushLoopTarget(statementId: siblingLoop, breakTarget: 1U64, continueTarget: 2U64, enclosingScope: 0U64)
     succeeded(error: buildMidBlock(c: inout compiler, state: inout continuation, blockId: siblingBody))
     match continuation.blocks[0U64].terminator { MidTerminator.Goto(target: val target) => { assert(target == 2U64) } _ => { panic("continue did not use its saved mapping") } }
+    checkValueBlockFailure(compiler: inout compiler)
     print("source-transfer-targets")
 }
