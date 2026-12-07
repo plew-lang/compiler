@@ -1,6 +1,6 @@
 ---
 id: met-pbzn
-status: in_progress
+status: closed
 deps: [met-274w]
 links: []
 created: 2026-12-07T01:26:41Z
@@ -40,13 +40,17 @@ diverging-body returns currently create Source before testing the origin.
   covered/nested returns, established Check/AOT/ORC and unrequested body
   behavior. Independently review. Aggregate testing remains with com-yeua.
 
-## Validation checkpoint
+## Verification
 
-The development candidate passed all 15 terminal comparisons on the three
-global and two diverging fixtures. Both positive return-owner programs matched
-their goldens through linked AOT and ORC. The native authority probe reached
-and passed the active Raw, forgery and owner assertions. The Value probe stops
-at `@Plew/Syntax.parseItem` before compiler lowering. The separate valid-input
-materialization defect is a prerequisite, [met-274w](met-274w.md). Rerun the
-registered native profile and candidate comparisons after updating the Syntax
-pin, then obtain independent completion review.
+The fixed `4b4508d2f` source passed the registered native `call-inference`
+profile with the Value adapter from [met-274w](met-274w.md), including repeated
+requests and drain. Independent review found gaps when an authored return was
+reshaped or transplanted before a refusal could be issued. Lower now retains
+the original shape and invocation, and the producer also verifies the
+closure's declaration scope against the active request root. The negative
+controls fail on the older candidates and pass on the fixed source.
+
+The development CLI matched all 15 Check/AOT/ORC comparisons, including
+14 Source refusals and one unrequested ORC body. Both positive programs
+matched their goldens through linked AOT and ORC.
+[Verification evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/return-target-refusal-verification.json).

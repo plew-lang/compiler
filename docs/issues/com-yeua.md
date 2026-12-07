@@ -13,13 +13,12 @@ tags: [diagnostics, frontend, driver, verification]
 
 ## Current boundary
 
-This parent remains open. The latest whole reconciliation ran 3,341 cases on
-the associated-member candidate and matched all 252 pre-existing failures.
-[Whole evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/projection-refusal-verification.json).
-The subsequent `try` increment verifies its finite producer boundary on the
-8.170960-second G2 candidate. Its independently reviewed matrix covers 23
-authored Source refusals and four unrequested ORC bodies.
-[Try evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/try-refusal-verification.json).
+The latest whole reconciliation ran 3,345 cases with 235 existing failures,
+17 resolved failures and no new failures. The return-target increment
+subsequently verified its own producer through native tests and Check/AOT/ORC.
+Refresh the whole reconciliation with this increment before closing the parent.
+[Whole evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/whole-after-module-c-import-admission.json).
+[Return evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/return-target-refusal-verification.json).
 Use the [worklog](../../../agents/worklog.md) for current carrier and retention.
 com-ntm8 retains older masked-oracle work, and met-wuzv owns public verifier and
 foreign-corpus coherence.
