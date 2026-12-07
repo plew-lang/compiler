@@ -1,6 +1,6 @@
 ---
 id: com-sozp
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-11-02T21:30:20Z
@@ -42,3 +42,22 @@ Finding references: MID-INSTANTIATION-EMPTY-HANDLE-NONE-ERROR, MID-EXECUTABLE-OP
 Inspect the pinned finding and current owner preconditions before implementation. Establish meaningful RED for the exact defect and preserved positive/boundary controls, then repair producer through final consumer and remove competing interpretation. Verify all returned exits/publication obligations in scope, run affected gates, obtain independent review, and record revisions/results. Do not close from added checks or audit assignment. No mass panic conversion, surviving-host recovery, changed public CLI code/format or unspecified syntax policy is authorized by this ticket; request any required decision before adoption.
 
 Actual accepted admission connections are recorded in [dependency adoption](../../../evidence/compiler-failure-audit/dependency-adoption.json), after scope/cycle review. Product repair and gates remain outstanding.
+
+## Fixed-carrier RED
+
+At compiler revision `43fdaeeef`, the native probe in meta scratch
+`tmp/com-sozp-red.bUJmvc/tests/compiler/frontend/MidStageProbe.pw` used the
+carrier from `20261207T140959-self-host-cca3cb` with the pinned Syntax cache.
+The executable verification accepted a one-block, zero-local Open body.
+Both an unsupported statement and an unsupported non-call terminator
+published `Result.Ok` with canonical body ID zero through
+`MidInstantiatedBody.instantiate`. Valid Return Unit, Unreachable and Abort
+passed executable verification, valid instantiation succeeded, and the earlier
+verification of the Open body succeeded. The runtime assertions reached and
+reported all three defects before failing.
+
+Keep the probe through the final comparison. Place stage admission at the
+existing Mid boundary and reuse the terminator opcode policy. The successful
+instantiation result must be constructed only after body publication. Preserve
+the first specific cause when a rewrite supplies one and keep stage-specific
+rejections distinct from source diagnostics.
