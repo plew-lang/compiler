@@ -88,6 +88,17 @@ impl Comp {
         if active.isNone() || !semanticCompletionOwnersEqual(recorded: active.unwrap(), prepared: owner) || !self.sourceAuthoredReturnMatches(owner: owner, statement: statement, offset: offset) {
             return <CompileDiagnostic location=location message=kind.message() />
         }
+        // A closure's own body path does not establish where the closure was
+        // authored. Check its original declaration before issuing a refusal.
+        match owner {
+            SemanticCompletionOwner.Closure(expression: val expression) => {
+                val closure = self.authoredClosureSignatures.get(key: expression).unwrap()
+                if !self.closureSignatureHasLexicalOwner(written: closure, owner: self.lexicalSourceFactOwner(owner: owner)) {
+                    return <CompileDiagnostic location=location message=kind.message() />
+                }
+            }
+            _ => {}
+        }
         val path = match self.sourceControlNodePath(owner: owner, target: <SourceControlNode.Statement id=statement />) {
             Optional.Some(v: val path) => path
             Optional.None => { return <CompileDiagnostic location=location message=kind.message() /> }
@@ -126,7 +137,7 @@ impl Comp {
                     Optional.Some(v: val closure) => closure
                     Optional.None => { return false }
                 }
-                give written.closure != 0U64 && closure.returnOwner == written.closure && self.authoredClosureSignatureMatches(expression: expression, written: closure)
+                give written.closure != 0U64 && closure.returnOwner == written.closure && closure.scope == written.scope && self.authoredClosureSignatureMatches(expression: expression, written: closure)
             }
         }
     }

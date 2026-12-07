@@ -88,3 +88,43 @@ fn checkValueReturnTarget() {
     val drained = compiler.takeDiagnostics()
     if drained.count() != 1U64 || !compiler.sourceFailureHasOwner(diagnostic: drained[0U64]) || drained[0U64].returnTarget().unwrap().event() != first.returnTarget().unwrap().event() { panic("return diagnostic drain lost the refusal") }
 }
+
+fn checkClosureReturnAuthority() {
+    for transplanted in [false, true] {
+        mut val compiler = <Comp />
+        val input = <FrontendInput.Text path="closure-return-claim.pw" text="fn written() {{ val callback = diverge fn() {{ return }} }}\nfn other() {{ val n = 0I64 }}" />
+        analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+        val written = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "written").nameId)
+        val other = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "other").nameId)
+        val binding = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: written).body, index: 0U64)
+        val closure = match compiler.arena.stmts[binding] {
+            Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: val closure, annotationOccurrence: _) => closure
+            _ => { panic("return probe did not find closure initializer") }
+        }
+        val body = match compiler.arena.exprs[closure] {
+            Expr.Closure(params: _, hasRet: _, retStart: _, retLen: _, retIsArray: _, retTy: _, body: val body, isDiverging: _) => body
+            _ => { panic("return probe did not find closure body") }
+        }
+        val statement = compiler.blockStmtAt(blkId: body, index: 0U64)
+        val root = <SemanticCompletionOwner.Function index=(if transplanted { give other } else { give written }) />
+        if transplanted {
+            val foreignBody = compiler.arena.functionAt(index: other).body
+            compiler.arena.blockStmtPool[compiler.arena.blocks[foreignBody].stmtStart] = binding
+        }
+        if !compiler.sourceFacts.begin(owner: root) { panic("return probe closure root already checked") }
+        val owner = <SemanticCompletionOwner.Closure expression=closure />
+        compiler.registerClosureFactOwner(expression: closure, parent: root)
+        compiler.cur.checkFn = compiler.closureBodyKey(closureId: closure)
+        val origin = <SourceRecordOrigin.CheckingRequest session=compiler.sourceFactSession() root=root />
+        val refusal = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: statement, owner: owner, origin: origin))
+        if transplanted {
+            if refusal.returnTarget().isSome() || compiler.failedReturnTargets.count() != 0U64 {
+                panic("transplanted closure acquired source authority")
+            }
+        } else {
+            if refusal.returnTarget().isNone() || !compiler.sourceFailureHasOwner(diagnostic: refusal) {
+                panic("authored closure lost source authority")
+            }
+        }
+    }
+}

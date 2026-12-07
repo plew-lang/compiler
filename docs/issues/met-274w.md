@@ -1,6 +1,6 @@
 ---
 id: met-274w
-status: in_progress
+status: closed
 deps: []
 links: [com-ijru]
 created: 2026-12-07T01:33:24Z
@@ -43,3 +43,12 @@ unrelated expression to the unused payload without making it authoritative.
   gates. Obtain independent review.
 - Valid public input is the scope. com-ijru separately owns malformed-input
   recovery and the API failure contract.
+
+## Verification
+
+Syntax `0.1.11-dev.34` retains the operand-present flag and absolute spans.
+With compiler pin `25d16c979`, the registered native Value AST test and
+the standard build and generator gates passed. The generator suite ran
+25 positive and 5 rejection cases with unchanged inputs. Independent review
+confirmed the regression and dependency pin.
+[Verification evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/bare-return-value-ast-verification.json).
