@@ -2,6 +2,6 @@ version = 1
 
 [[package]]
 git = "https://github.com/plew-lang/syntax.git"
-version = "0.1.11-dev.33"
-commit = "2c84895121c1d3b72ab0a6c74d13bc5eed7fdd72"
+version = "0.1.11-dev.34"
+commit = "317605c17c9b6b2d0068014a5d555dea61ed8289"
 dependencies = []

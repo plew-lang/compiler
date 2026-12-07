@@ -1,6 +1,6 @@
 ---
 id: met-274w
-status: open
+status: in_progress
 deps: []
 links: [com-ijru]
 created: 2026-12-07T01:33:24Z
