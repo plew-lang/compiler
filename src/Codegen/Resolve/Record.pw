@@ -3450,7 +3450,10 @@ impl Comp {
                         parameterIndex += 1U64
                     }
                     self.sourceFacts.activate(owner: owner)
-                    val result = self.arena.typeAt(index: signature).args[0U64]
+                    val writtenResult = self.arena.typeAt(index: signature).args[0U64]
+                    val result = if writtenResult == 0U64 && !diverging {
+                        give self.knownUnitBodyResult()
+                    } else { give writtenResult }
                     self.sourceFacts.activeBuilder.data.signature = <Optional.Some v=<SourceBodySignature hasReceiver=false receiverTerm=0U64 selfInout=false selfMove=false isAsync=false hasReturnValue=!self.callableResultIsUnit(ref: result) resultTerm=result block=body parameters=inputs /> />
                 }
                 mut val pi: U64 = 0
@@ -3744,7 +3747,10 @@ impl Comp {
                 pi += 1
             }
             if recordCallTemplates {
-                try self.recordSourceBodySignature(fnIdx: fnIdx, signature: <SourceBodySignature hasReceiver=f.hasRecv receiverTerm=self.cur.selfRef selfInout=f.selfInout selfMove=f.selfMove isAsync=self.arena.requiresAsyncActivation(function: f) hasReturnValue=f.hasRet || self.arena.forwardsAsyncPromise(function: f) resultTerm=bodyResult block=f.body parameters=parameters />)
+                val requiresValue = if bodyResult == 0U64 {
+                    give f.hasRet || self.arena.forwardsAsyncPromise(function: f)
+                } else { give !self.callableResultIsUnit(ref: bodyResult) }
+                try self.recordSourceBodySignature(fnIdx: fnIdx, signature: <SourceBodySignature hasReceiver=f.hasRecv receiverTerm=self.cur.selfRef selfInout=f.selfInout selfMove=f.selfMove isAsync=self.arena.requiresAsyncActivation(function: f) hasReturnValue=requiresValue resultTerm=bodyResult block=f.body parameters=parameters />)
             }
             try self.recordBlockWithOrigin(blkId: f.body, origin: bodyOrigin, expectedOrigin: expectedOrigin)
             try self.checkDefaultGenerator(fnIdx: fnIdx)

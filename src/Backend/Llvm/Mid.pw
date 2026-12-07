@@ -2495,7 +2495,9 @@ pub impl LlvmCtx {
         if term.tag == 5U64 {
             if self.curIsMain { LLVMBuildRet(self.b, LLVMConstInt(self.i32ty, 0U64, 0I32)) }
             else if self.curRetVoid { LLVMBuildRetVoid(self.b) }
-            else { LLVMBuildUnreachable(self.b) }
+            // Mid has verified that this return delivers Unit. A value ABI
+            // retaining an empty result aggregate needs that physical value.
+            else { LLVMBuildRet(self.b, LLVMConstNull(self.curRetTy)) }
             return <Result.Ok value=true />
         }
         if term.tag == 6U64 && asyncBody {

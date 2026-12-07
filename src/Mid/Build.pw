@@ -3904,7 +3904,7 @@ fn buildParametricMidClosureBody(c: inout Comp, closure: SemanticClosure) -> Mid
         _ => { return <MidBodyBuild body=<MidBody sourceFunction=closure.bodyKey locals=state.locals scopes=state.scopes blocks=state.blocks entry=0U64 /> error=result /> }
     }
     if midTerminatorIsOpen(terminator: state.blocks[state.currentBlock].terminator) {
-        if closure.hasReturn { return <MidBodyBuild body=<MidBody sourceFunction=closure.bodyKey locals=state.locals scopes=state.scopes blocks=state.blocks entry=0U64 /> error=<MidBuildError.MissingTerminator /> /> }
+        if signature.hasReturnValue { return <MidBodyBuild body=<MidBody sourceFunction=closure.bodyKey locals=state.locals scopes=state.scopes blocks=state.blocks entry=0U64 /> error=<MidBuildError.MissingTerminator /> /> }
         midEmitScopeExit(state: inout state, scope: 0U64)
         midSetTerminator(state: inout state, terminator: <MidTerminator.Return />)
     }

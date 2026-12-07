@@ -3437,7 +3437,12 @@ pub impl Comp {
     inout fn finalizeCurrentBodyReturn(exprId: U64) -> Result[(), CompileDiagnostic] {
         val bodyId: U64 = self.currentBodyInstanceId()
         if bodyId == 0U64 { return <Result.Ok value=() /> }
-        val targetTerm: U64 = (try self.preparedBodyReturnTerm(fnIdx: self.cur.bodyFnIdx))
+        // Operand evaluation was scanned by the caller. A body whose
+        // checked result requires no return place has no ABI conversion.
+        val targetTerm = match (try self.preparedReturnStorageTerm(fnIdx: self.cur.bodyFnIdx)) {
+            Optional.Some(v: val term) => term
+            Optional.None => { return <Result.Ok value=() /> }
+        }
         val targetRef: U64 = (try self.groundAndRecordBodyType(ref: targetTerm, environment: self.cur.bodyEnvironment, selfRef: self.cur.bodySelfRef, itemRef: self.cur.bodyItemRef, bodyId: self.cur.bodyId))
         mut val sourceRef: U64 = (try self.groundRecordedValueTypeForBody(bodyId: self.currentBodyInstanceId(), exprId: exprId, globalInitializerTarget: self.cur.globalInitializerTarget, selfRef: self.cur.bodySelfRef, itemRef: self.cur.bodyItemRef))
         // A direct record aggregate in return position has one ABI authority:
@@ -7479,16 +7484,21 @@ pub impl Comp {
 }
 
 pub impl Comp {
-    inout fn preparedBodyReturnTerm(fnIdx: U64) -> Result[U64, CompileDiagnostic] {
-        if fnIdx < self.arena.functionCount() {
-            return <Result.Ok value=(try self.preparedFunctionBodySignature(fnIdx: fnIdx)).resultTerm />
+    inout fn preparedReturnStorageTerm(fnIdx: U64) -> Result[Optional[U64], CompileDiagnostic] {
+        val owner = if fnIdx < self.arena.functionCount() {
+            give <SemanticCompletionOwner.Function index=(try self.semanticBodyOwner(fnIdx: fnIdx)) />
+        } else if fnIdx >= 9223372036854775808U64 && fnIdx != 18446744073709551615U64 {
+            give <SemanticCompletionOwner.Closure expression=fnIdx - 9223372036854775808U64 />
+        } else {
+            return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "internal error: return boundary has no prepared source body") />
         }
-        if fnIdx >= 9223372036854775808U64 && fnIdx != 18446744073709551615U64 {
-            val facts = try self.preparedSemanticFacts(owner: <SemanticCompletionOwner.Closure expression=fnIdx - 9223372036854775808U64 />)
-            match facts.functionSignature() {
-                Optional.Some(v: val signature) => { return <Result.Ok value=signature.resultTerm /> }
-                Optional.None => {}
+        val facts = try self.preparedSemanticFacts(owner: owner)
+        match facts.functionSignature() {
+            Optional.Some(v: val signature) => {
+                if signature.hasReturnValue { return <Result.Ok value=<Optional.Some v=signature.resultTerm /> /> }
+                return <Result.Ok value=<Optional.None /> />
             }
+            Optional.None => {}
         }
         return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "internal error: return boundary has no prepared source body") />
     }

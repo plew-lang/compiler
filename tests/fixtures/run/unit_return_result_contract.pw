@@ -1,0 +1,41 @@
+use @Std/Io only { print }
+
+fn action(message: String) {
+    print(message)
+}
+
+fn omittedCall() {
+    return action(message: "omitted call")
+}
+
+fn explicitBlock() -> () {
+    return {
+        action(message: "explicit block")
+        give ()
+    }
+}
+
+fn explicitFallthrough() -> () {
+    action(message: "explicit fallthrough")
+}
+
+fn explicitBare() -> () {
+    action(message: "explicit bare")
+    return
+}
+
+fn main() {
+    omittedCall()
+    explicitBlock()
+    explicitFallthrough()
+    explicitBare()
+    val closure = fn() {
+        val completion = action(message: "closure local")
+        return completion
+    }
+    closure()
+    val explicitClosure = fn() -> () {
+        action(message: "explicit closure fallthrough")
+    }
+    explicitClosure()
+}

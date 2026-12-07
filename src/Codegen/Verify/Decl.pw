@@ -25,7 +25,6 @@ impl Comp {
         // and the stray element's bits were reinterpreted at run time (SIGSEGV). Each
         // Let adds itself as a local as it goes, so a later init reading an earlier
         // global resolves — same shape as the record pass's globals walk.
-        self.cur.retVoid = true
         self.cur.retStart = 0
         self.cur.retLen = 0
         self.cur.retIsArray = false

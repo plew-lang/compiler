@@ -1,6 +1,6 @@
 ---
 id: com-sby0
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-10-25T10:39:43Z
@@ -90,6 +90,15 @@ that invocation requires from the return.
 ## Required Finite End State
 
 Use one logical callable result contract for named/closure omitted/explicit Unit. Perform value compatibility by saved semantic types, normalize body signature and Mid return destination/fallthrough accordingly. Close F3 and F4 together; adding an AST exemption or only suppressing the first verifier error is insufficient.
+
+The regression scenarios cover literal, call, local and block Unit results,
+explicit bare returns, and fallthrough in named and closure bodies. Check,
+Build and Run must agree, with output confirming evaluation of returned Unit
+expressions. Preserve non-Unit return and fallthrough rejection, declared
+divergence, contextual closure results, generic return instantiation and the
+existing async payload boundary. Source result checking consumes the lexical
+result type. Record retains the result contract in the body signature and
+Mid uses that admission for return storage and fallthrough.
 
 Close producer -> saved/publication -> explicit instance -> actual final reader, and remove the superseded semantic decision/writer rather than add a late verifier-only patch. Preserve existing positive and rejecting contracts. Verify decisive new controls and affected modes, then independently review this task and affected area. Final G2a/G2b/G3 remain mandatory, separately owned; no gate, verifier, existing expected output or [approved formal-performance condition](../../../agents/validation.md#自己コンパイル性能基準) may be weakened. No new language meaning is required or authorized by this finding.
 

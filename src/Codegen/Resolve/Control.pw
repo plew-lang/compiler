@@ -153,8 +153,18 @@ impl Comp {
 
     inout fn recordSourceTransfer(stmtId: U64, owner: SemanticCompletionOwner, origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
         val fact = match self.arena.stmts[stmtId] {
-            Stmt.Return(value: _, hasValue: _, offset: val offset) => {
+            Stmt.Return(value: _, hasValue: val hasValue, offset: val offset) => {
                 val target = try self.sourceTransferReturnTarget(owner: owner, statement: stmtId, offset: offset, origin: origin)
+                if !hasValue && self.sourceFacts.isActive(owner: owner) {
+                    match self.sourceFacts.activeBuilder.data.signature {
+                        Optional.Some(v: val signature) => {
+                            if signature.hasReturnValue {
+                                return <Result.Err error=self.writtenReturnTargetRefusal(owner: owner, statement: stmtId, offset: offset, origin: origin, kind: <ReturnTargetRefusalKind.MissingResultValue />) />
+                            }
+                        }
+                        Optional.None => {}
+                    }
+                }
                 give <SourceTransferFact owner=owner statementId=stmtId transfer=<CompletionTransfer.Return /> target=target />
             }
             Stmt.Give(value: val value) => {

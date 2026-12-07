@@ -4340,7 +4340,6 @@ pub struct Cursor {
     pub mut val tmp: U64 = 0
     pub mut val loopMark: U64 = 0
     pub mut val isMain: Bool = false
-    pub mut val retVoid: Bool = false
     pub mut val retStart: U64 = 0
     pub mut val retLen: U64 = 0
     pub mut val retIsArray: Bool = false

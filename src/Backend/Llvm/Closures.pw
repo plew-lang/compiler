@@ -293,12 +293,14 @@ pub impl LlvmCtx {
             val closure: LlvmClosure = self.closures[slot]
             if !self.admitBody(bodyId: closure.bodyId) { slot += 1U64 continue }
             val fact: SemanticClosure = (try c.preparedSemanticClosureAt(index: closure.semanticIndex))
-            val signature: TypeRef = c.arena.typeAt(index: closure.functionTypeTerm)
+            val abiId = self.valueAbiFunctions.getOr(key: LLVMIsAFunction(closure.function), fallback: 0U64)
+            if abiId == 0U64 || abiId > self.valueAbis.count() {
+                return <Result.Err error=valueAbiFailure(message: "closure return requires its declared ABI") />
+            }
             self.curFn = closure.function
             self.curIsMain = false
-            self.curRetVoid = !fact.hasReturn
-            self.curRetTy = self.voidty
-            if fact.hasReturn { self.curRetTy = (try self.llvmTypeOfRef(c: inout c, ref: signature.args[0U64])) }
+            self.curRetTy = LLVMGetReturnType(self.valueAbis[abiId - 1U64].functionType)
+            self.curRetVoid = LLVMGetTypeKind(self.curRetTy) == 0U32
             val prepared: MidLlvmPrepared = (try self.prepareClosureMidBody(c: inout c, closure: closure))
             match prepared {
                 MidLlvmPrepared.None => {

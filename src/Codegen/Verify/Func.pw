@@ -24,16 +24,16 @@ pub impl Comp {
     // Caller supplies a registered/admitted declaration and its lexical environment.
     // This body verifier consumes that signature; it does not register a Raw one.
     inout fn verifyFunc(f: Func, abstract: Bool = false) -> Result[(), CompileDiagnostic] {
-        try self.checkFunctionReturns(f: f)
         val declarationReceiver = self.parametricSelfRef(f: f)
         val forwardsPromise = self.arena.forwardsAsyncPromise(function: f)
+        val resultTerm = try self.semanticBodyReturnContext(fnIdx: self.cur.checkFn)
+        try self.checkFunctionReturns(f: f, resultTerm: resultTerm)
         if f.hasRet || forwardsPromise {
-            self.cur.retVoid = false
             mut val rStart: U64 = f.retStart
             mut val rLen: U64 = f.retLen
             // Source recording and verification consume the same admitted
             // logical result; async callable wrapping is interpreted there.
-            val rTy = try self.semanticBodyReturnContext(fnIdx: self.cur.checkFn)
+            val rTy = resultTerm
             mut val rArr: Bool = f.retIsArray
             if rTy != 0U64 && rTy < self.arena.typeCount() {
                 val result = self.arena.typeTermAt(index: rTy)
@@ -63,11 +63,10 @@ pub impl Comp {
             self.cur.retIsArray = rArr
             self.cur.retTy = rTy
         } else {
-            self.cur.retVoid = true
             self.cur.retStart = 0
             self.cur.retLen = 0
             self.cur.retIsArray = false
-            self.cur.retTy = 0
+            self.cur.retTy = resultTerm
         }
         self.cur.hasRecv = f.hasRecv
         self.cur.recvStart = f.recvStart
@@ -214,17 +213,6 @@ pub impl Comp {
         val boolRef: U64 = self.langTypeRefAt(nameStart: bs.nameStart, nameLen: bs.nameLen, args: [])
         try self.tcCheckValue(expectedRef: boolRef, valueExpr: cond, pos: "condition")
         return <Result.Ok value=() />
-    }
-
-    inout fn exprIsUnit(id: U64) -> Bool {
-        match self.arena.exprs[id] {
-            Expr.Make(typeStart: _, val typeLen, variantStart: _, variantLen: _, isEnum: _, ty: _, val fields) => {
-                return typeLen == 0U64 && fields.len == 0U64
-            }
-            _ => {
-                return false
-            }
-        }
     }
 
     inout fn checkIndexKeyType(base: U64, index: U64) -> Result[(), CompileDiagnostic] {

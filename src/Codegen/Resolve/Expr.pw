@@ -802,9 +802,12 @@ pub impl Comp {
     // Signature Self remains abstract at the public boundary. Context inside
     // the declaration uses its lexical receiver, including its own binders.
     inout fn semanticBodyReturnContext(fnIdx: U64) -> Result[U64, CompileDiagnostic] {
-        mut val term = self.declaredBodyReturnTerm(fnIdx: fnIdx)
-        if fnIdx >= self.arena.functionCount() { return <Result.Ok value=term /> }
+        if fnIdx >= self.arena.functionCount() { return <Result.Ok value=self.declaredBodyReturnTerm(fnIdx: fnIdx) /> }
         val function = self.arena.functionAt(index: fnIdx)
+        if !function.hasRet && !function.isAsync && !function.isDiverging {
+            return <Result.Ok value=self.knownUnitBodyResult() />
+        }
+        mut val term = self.declaredBodyReturnTerm(fnIdx: fnIdx)
         val receiver = self.parametricSelfRef(f: function)
         if function.hasRet {
             term = try self.lexicalCallableResultType(function: fnIdx)
@@ -814,6 +817,13 @@ pub impl Comp {
             }
         }
         return <Result.Ok value=self.groundTermInEnvironment(ref: term, params: [], values: [], selfRef: receiver) />
+    }
+
+    inout fn knownUnitBodyResult() -> U64 {
+        if self.unitBodyResultTerm == 0U64 {
+            self.unitBodyResultTerm = self.semanticSourceResultTerm(ref: 0U64)
+        }
+        return self.unitBodyResultTerm
     }
 
     // A conferred callable executes an authored body under its own proof.

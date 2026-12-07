@@ -322,7 +322,7 @@ pub fn canonicalMidTerminatorTypesMatch(c: inout Comp, body: MidBodyNode, term: 
     if (term.tag == 5U64 || term.tag == 6U64) && body.bodyInstance != 0U64 {
         val signature = c.arena.bodySignature(bodyId: body.bodyInstance)
         if !signature.ready { return false }
-        if term.tag == 5U64 { return signature.bodyResultType == 0U64 }
+        if term.tag == 5U64 { return c.arena.callableResultIsUnit(ref: signature.bodyResultType) }
         if term.value == 0U64 { return false }
         return midTypesEqual(c: inout c, left: midOperandType(arena: c.mid, operandId: term.value), right: signature.bodyResultType)
     }

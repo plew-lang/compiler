@@ -262,15 +262,16 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkFunctionReturns(f: Func) -> Result[(), CompileDiagnostic] {
+    inout fn checkFunctionReturns(f: Func, resultTerm: U64) -> Result[(), CompileDiagnostic] {
         if f.isDiverging && !f.isExtern && f.body != 0U64 {
             return self.checkDivergingBody(blkId: f.body, offset: f.nameStart)
         }
-        // Preserve the existing exemptions: implicit Unit, extern/abstract,
+        // Preserve the existing exemptions: Unit, extern/abstract,
         // async state machines, and the special main entry convention.
         if !f.hasRet || f.isExtern || f.isAsync || f.body == 0U64 || self.nameIsMain(f: f) {
             return <Result.Ok value=() />
         }
+        if resultTerm != 0U64 && self.callableResultIsUnit(ref: resultTerm) { return <Result.Ok value=() /> }
         if self.blockCompletesNormally(blkId: f.body) {
             return <Result.Err error=self.diagnosticAt(offset: f.nameStart, msg: "this function has a return type but can reach the end of its body without returning a value; add a `return` (or `panic`) on every path (Plew does not implicitly return the last expression)", failureDomain: <FailureDomain.Source />) />
         }

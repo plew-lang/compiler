@@ -121,41 +121,30 @@ pub impl Comp {
                 try self.verifyExpr(id: expr)
             }
             Stmt.Return(val value, val hasValue, val offset) => {
+                val resultTerm = self.cur.retTy
+                val returnsUnit = self.callableResultIsUnit(ref: resultTerm)
                 if hasValue {
-                    // a function with no declared return type (`fn f() { … }`) returns `()` —
-                    // `return 5I64` from it is a type error (the value is silently dropped),
-                    // unless the value is itself the unit `()` (a bare-record construction).
-                    if self.cur.retVoid {
-                        if !(self.exprIsUnit(id: value)) {
-                            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: value), msg: "a function with no return type cannot return a value (spec/04)") />
+                    if returnsUnit {
+                        // Unit expressions are evaluated and checked like any
+                        // other return operand, including calls and blocks.
+                        if self.recordedExpressionHasUnitResult(exprId: value) {
+                            try self.requireExpressionValue(exprId: value)
+                        } else {
+                            val unit = self.semanticSourceResultTerm(ref: resultTerm)
+                            try self.tcCheckValue(expectedRef: unit, valueExpr: value, pos: "return")
                         }
-                    }
-                    try self.checkLitSpanCtx(id: value, tyStart: self.cur.retStart, tyLen: self.cur.retLen, isArray: self.cur.retIsArray, ctxRef: self.cur.retTy)
-                    // returning a non-array where the declared return type IS an array
-                    // (`return 5I64` from `-> Array[I64]`) reinterprets the scalar bits.
-                    if self.cur.retIsArray {
-                        if (try self.valueIsReliablyNonArray(value: value)) {
+                    } else {
+                        try self.checkLitSpanCtx(id: value, tyStart: self.cur.retStart, tyLen: self.cur.retLen, isArray: self.cur.retIsArray, ctxRef: resultTerm)
+                        if self.cur.retIsArray && (try self.valueIsReliablyNonArray(value: value)) {
                             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: value), msg: "this function returns an array, but the returned value is not an array (Plew has no implicit conversion — spec/12)") />
                         }
-                    }
-                    // a returned value whose category disagrees with the declared return <Result.Ok value=() />
-                    // type (`return "s"` / `return <A…/>` from `-> I64`). Same shared,
-                    // reliable-value discipline as bindings; curRetLen 0 = `()` return.
-                    if self.cur.retLen > 0U64 {
-                        try self.tcCheckValue(expectedRef: self.cur.retTy, valueExpr: value, pos: "return")
+                        try self.tcCheckValue(expectedRef: resultTerm, valueExpr: value, pos: "return")
                     }
                     try self.verifyExpr(id: value)
-                } else {
-                    // a bare `return` in a value-returning function leaves the result
-                    // uninitialized (spec/04: a non-`()` function must return a value on
-                    // every path). Valid only when the return type is `()` / absent.
-                    mut val retIsUnit: Bool = self.cur.retVoid || self.cur.retLen == 0U64
-                    if rangeEquals(bytes: self.arena.bytes, start: self.cur.retStart, len: self.cur.retLen, kw: "()") {
-                        retIsUnit = true
-                    }
-                    if !(retIsUnit) {
-                        return <Result.Err error=self.diagnosticAt(offset: offset, msg: "a bare `return` cannot appear in a function that returns a value — return a value (spec/04)") />
-                    }
+                } else if !returnsUnit {
+                    // The direct verifier has no checking request to attach.
+                    // Record refuses an authored transfer before publication.
+                    return <Result.Err error=self.diagnosticAt(offset: offset, msg: (<ReturnTargetRefusalKind.MissingResultValue />).message()) />
                 }
             }
             Stmt.IfChain(val conditions, val thenBlk, val elseBlk) => {

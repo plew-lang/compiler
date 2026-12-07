@@ -128,3 +128,33 @@ fn checkClosureReturnAuthority() {
         }
     }
 }
+
+fn checkMissingReturnResultAuthority() {
+    for owned in [false, true] {
+        mut val compiler = <Comp />
+        val input = <FrontendInput.Text path="missing-return-result.pw" text="fn missing() -> I64 {{ return }}" />
+        analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+        val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "missing").nameId)
+        val refusal = if owned {
+            give rejectedReturn(target: compiler.prepareLexicalBody(fnIdx: function))
+        } else {
+            val owner = <SemanticCompletionOwner.Function index=function />
+            if !compiler.sourceFacts.begin(owner: owner) { panic("return result probe body already checked") }
+            val origin = <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=<SourceExpectedContext.None /> />
+            give rejectedReturn(target: compiler.recordParametricFunctionWithOrigin(fnIdx: function, recordCallTemplates: true, origin: origin, expectedOrigin: <SourceExpectedContext.None />))
+        }
+        val expected = <ReturnTargetRefusalKind.MissingResultValue />
+        if refusal.message() != expected.message() || refusal.isSourceRejection() {
+            panic("missing return carried the wrong raw diagnostic")
+        }
+        if compiler.sourceFailureHasOwner(diagnostic: refusal) != owned {
+            panic("missing return claimed incorrect source authority")
+        }
+        if owned {
+            val retry = rejectedReturn(target: compiler.prepareLexicalBody(fnIdx: function))
+            if !compiler.sourceFailureHasOwner(diagnostic: retry) || retry.returnTarget().unwrap().event() != refusal.returnTarget().unwrap().event() {
+                panic("missing return lost the retained refusal")
+            }
+        }
+    }
+}

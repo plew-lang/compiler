@@ -249,7 +249,6 @@ pub impl Comp {
         self.cur.typeArgs = []
         self.cur.checkFn = 18446744073709551615U64
         self.cur.recordCallTemplates = false
-        self.cur.retVoid = true
         self.cur.retStart = 0U64
         self.cur.retLen = 0U64
         self.cur.retIsArray = false

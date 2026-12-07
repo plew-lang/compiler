@@ -94,31 +94,20 @@ pub impl Comp {
                     return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: id), msg: "internal error: missing semantic closure signature") />
                 }
                 val closure = self.semanticClosures[closureIndex]
-                val hasRet = closure.hasReturn
                 val retTy = closure.returnTypeTerm
                 val returnInfo = self.typeInfoOfRef(ref: retTy)
                 val retStart = returnInfo.nameStart
                 val retLen = returnInfo.nameLen
                 val retIsArray = returnInfo.kind == 3
                 val body = closure.bodyBlock
-                val sRV: Bool = self.cur.retVoid
                 val sRS: U64 = self.cur.retStart
                 val sRL: U64 = self.cur.retLen
                 val sRA: Bool = self.cur.retIsArray
                 val sRT: U64 = self.cur.retTy
-                if hasRet {
-                    self.cur.retVoid = false
-                    self.cur.retStart = retStart
-                    self.cur.retLen = retLen
-                    self.cur.retIsArray = retIsArray
-                    self.cur.retTy = retTy
-                } else {
-                    self.cur.retVoid = true
-                    self.cur.retStart = 0
-                    self.cur.retLen = 0
-                    self.cur.retIsArray = false
-                    self.cur.retTy = 0
-                }
+                self.cur.retStart = retStart
+                self.cur.retLen = retLen
+                self.cur.retIsArray = retIsArray
+                self.cur.retTy = retTy
                 // The body is checked under its own source owner, with the
                 // enclosing locals retained only as capture bindings.
                 val savedCheckFn = self.cur.checkFn
@@ -143,19 +132,10 @@ pub impl Comp {
                 // a closure with a declared NON-unit return type must return on every path,
                 // like a function (`fn()->I64 { }` is missing its return; `fn()->() { }` is
                 // void and exempt). spec/04.
-                if hasRet {
-                    mut val retIsUnit: Bool = retLen == 0U64
-                    if rangeEquals(bytes: self.arena.bytes, start: retStart, len: retLen, kw: "()") {
-                        retIsUnit = true
-                    }
-                    if !(retIsUnit) {
-                        if self.blockCompletesNormally(blkId: body) {
-                            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: id), msg: "this closure has a return type but can reach the end of its body without returning a value; add a `return` (or `panic`) on every path (spec/04)") />
-                        }
-                    }
+                if !self.callableResultIsUnit(ref: retTy) && self.blockCompletesNormally(blkId: body) {
+                    return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: id), msg: "this closure has a return type but can reach the end of its body without returning a value; add a `return` (or `panic`) on every path (spec/04)") />
                 }
                 self.popLocals(mark: cmark)
-                self.cur.retVoid = sRV
                 self.cur.retStart = sRS
                 self.cur.retLen = sRL
                 self.cur.retIsArray = sRA

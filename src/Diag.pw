@@ -511,12 +511,13 @@ pub impl LoopTargetRefusal {
     fn location() -> DiagnosticLocation { return self.location }
 }
 
-pub enum ReturnTargetRefusalKind { GlobalInitializer DivergingInvocation }
+pub enum ReturnTargetRefusalKind { GlobalInitializer DivergingInvocation MissingResultValue }
 pub impl ReturnTargetRefusalKind {
     fn message() -> String {
         return match self {
             ReturnTargetRefusalKind.GlobalInitializer => "`return` requires an enclosing source function; a global initializer is not a function (spec/11)"
             ReturnTargetRefusalKind.DivergingInvocation => "a diverging function cannot return to its caller (spec/04)"
+            ReturnTargetRefusalKind.MissingResultValue => "a bare `return` cannot appear in a function that returns a value — return a value (spec/04)"
         }
     }
 
@@ -524,6 +525,7 @@ pub impl ReturnTargetRefusalKind {
         return match self {
             ReturnTargetRefusalKind.GlobalInitializer => match other { ReturnTargetRefusalKind.GlobalInitializer => true _ => false }
             ReturnTargetRefusalKind.DivergingInvocation => match other { ReturnTargetRefusalKind.DivergingInvocation => true _ => false }
+            ReturnTargetRefusalKind.MissingResultValue => match other { ReturnTargetRefusalKind.MissingResultValue => true _ => false }
         }
     }
 }
