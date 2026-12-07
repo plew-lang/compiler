@@ -141,13 +141,15 @@ for path in Path('src').rglob('*.pw'):
 
 # Match each executable entry, not just a symbol somewhere in the file.
 analysis = Path('src/Mid/OwnershipAnalysis.pw').read_text()
-assert 'body: MidParametricBody' in analysis
-assert '-> Result[MidDeclarationOwnership, MidVerification]' in analysis
 assert 'pub impl MidDeclarationOwnership' not in analysis, 'ownership proof must not expose a constructor'
 request = analysis.split('inout fn request(', 1)[1].split('inout fn destructionBody(', 1)[0]
+signature = request.split(' {', 1)[0]
+assert 'body: MidParametricBody' in signature
+assert '-> Result[MidDeclarationOwnership, MidDeclarationVerificationFailure]' in signature
 assert request.index('verifyDeclarationMidOwnershipWithFlow(') < request.index('<MidDeclarationOwnership ')
 accepted = request.split('Result.Ok(value: val computed) =>', 1)[1].split('Result.Err(error:', 1)[0]
 assert '<MidDeclarationOwnership ' in accepted and 'computed=computed' in accepted
+assert 'Result.Err(error: val failure) => { give <Result.Err error=failure /> }' in request
 assert 'elaborateCanonicalMidDrops' not in request, 'local verification must not eagerly expand cleanup'
 assert analysis.count('elaborateCanonicalMidDropsWithOwnership(') == 1
 for stage in ['MidInstantiatedBody', 'MidAccessResolvedBody', 'MidDropElaboratedBody', 'MidExecutableBody']:
@@ -229,9 +231,13 @@ python3 - <<'PYVERIFY'
 from pathlib import Path
 source = Path('src/Mid/Verify.pw').read_text()
 body = source.split('pub fn verifyExecutableCanonicalMidBody(', 1)[1].split('pub fn verifyCanonicalMidBody(', 1)[0]
-assert 'verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />, retainFlow: false, retained: inout retained, templates: templates)' in body
-instantiated = source.split('pub fn verifyCanonicalMidBody(', 1)[1].split('pub fn verifyDeclarationMidOwnership(', 1)[0]
-assert 'stage: <MidVerificationStage.Instantiated />' in instantiated
+assert 'verifyResolvedCanonicalMidBody(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />, templates: templates)' in body
+instantiated = source.split('pub fn verifyCanonicalMidBody(', 1)[1].split('fn verifyResolvedCanonicalMidBody(', 1)[0]
+assert 'verifyResolvedCanonicalMidBody(c: inout c, canonical: canonical, stage: <MidVerificationStage.Instantiated />)' in instantiated
+resolved = source.split('fn verifyResolvedCanonicalMidBody(', 1)[1].split('fn checkDeclarationVerification(', 1)[0]
+assert resolved.count('verifyCanonicalMidBodyStage(') == 1
+assert 'verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: stage, retainFlow: false, retained: inout retained, templates: templates)' in resolved
+assert 'Result.Ok(value: val verification) => { return verification }' in resolved
 assert 'MissingOwnershipContract' in source
 for path in Path('src/Backend').rglob('*.pw'):
     assert 'verifyCanonicalMidBody(' not in path.read_text(), f'{path}: executable admission bypassed'
