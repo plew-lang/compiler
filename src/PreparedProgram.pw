@@ -82,11 +82,11 @@ fn midProgramDiagnostic(c: inout Comp, failure: MidProgramError) -> CompileDiagn
         MidProgramError.MissingClosure(bodyId: val bodyId) => {
             return <CompileDiagnostic location=<DiagnosticLocation.Unpositioned /> message="internal error: missing executable Mid closure (body {bodyId})" />
         }
-        MidProgramError.Build(bodyId: val bodyId, site: val site, error: val error) => {
-            return midBuildDiagnostic(c: inout c, site: site, stage: "executable body {bodyId}", error: error)
+        MidProgramError.Build(bodyId: val bodyId, failure: val failure) => {
+            return midBuildDiagnostic(c: inout c, site: failure.site(), stage: "executable body {bodyId}", error: failure.cause())
         }
-        MidProgramError.Preparation(bodyId: val bodyId, site: val site, error: val error) => {
-            return midPreparationDiagnostic(c: inout c, site: site, bodyId: bodyId, failure: error)
+        MidProgramError.Preparation(bodyId: val bodyId, failure: val failure) => {
+            return midPreparationDiagnostic(c: inout c, site: failure.site(), bodyId: bodyId, failure: failure.cause())
         }
     }
 }

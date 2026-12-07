@@ -50,6 +50,10 @@ owned diagnostic or site.
   reproduced a foreign ID acquiring a location and identified lost closure
   origins and verifier/call coordinates. A separate raw in-range body test
   reproduces the location error on that increment.
+- `681cf398f` fixed the origins. Its review found that inline origin storage
+  enlarged the lowered executable/declaration error alternatives to 112/104 B.
+  Failure-only storage reduces the same LLVM types to 24/40 B, compared with
+  56/56 B before inline origin storage. This is a layout comparison.
 - Follow-up validation must include actual cached declaration and executable
   failures, wrong-session presentation, affected final consumers and
   independent re-review. Native work also needs the failure artifact controls

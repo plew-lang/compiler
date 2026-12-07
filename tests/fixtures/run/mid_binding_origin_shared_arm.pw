@@ -131,7 +131,8 @@ fn scenario(corruption: U64) {
         Result.Err(error: val error) => {
             if corruption == 0U64 { panic("production admission rejected valid shared-arm bindings") }
             match error {
-                MidProgramError.Preparation(bodyId: _, site: _, error: val error) => {
+                MidProgramError.Preparation(bodyId: _, failure: val details) => {
+                    val error = details.cause()
                     match error {
                         MidPreparationError.VerificationFailed(stage: _, body: _, verification: val verification) => {
                             match verification.error { MidVerifyError.InvalidBindingOrigin => {} _ => { panic("wrong shared-arm verification reason") } }

@@ -3,14 +3,14 @@
 use ./Frontend only { Comp, tracePhase }
 use ./Diag only { CompileDiagnostic, DiagnosticLocation, DiagnosticNote, FailureDomain }
 use ./Mid/Build only { MidBuildError, MidBodyBuild, MidFunctionTemplates, ensureParametricMidClosureBody, replaySourceDeclarationCallAccess }
-use ./Mid/DeclarationAccess only { analyzeDeclarationGlobalAccessWithRequests, analyzeDeclarationGlobalAccessRoots, DeclarationAccessAnalysis, DeclarationAccessNode, DeclarationAccessError, declarationBuildFailure, declarationFailureSite }
-use ./Mid/Verify only { MidVerifyError }
+use ./Mid/DeclarationAccess only { analyzeDeclarationGlobalAccessWithRequests, analyzeDeclarationGlobalAccessRoots, DeclarationAccessAnalysis, DeclarationAccessNode, DeclarationAccessError, DeclarationLocalAccessFailure, declarationBuildFailure, declarationFailureSite }
+use ./Mid/Verify only { MidVerifyError, MidVerification }
 use ./Mid/DeclarationCallAccess only { DeclarationCallAccess, findDeclarationCallAccess }
 use ./Mid/OwnershipAnalysis only { MidOwnershipRequests }
 use ./Mid/Prepare only { MidParametricBody }
 use ./Mid/Ir only { MidCanonicalBody }
 use ./Ir only { SemanticClosure, CallSiteKey }
-use ./Mid/Diagnostics only { MidFailureSite, midBuildDiagnostic, midAuthoredFailureSite, midVerificationDescription, midVerificationDiagnostic, midVerificationNotes }
+use ./Mid/Diagnostics only { MidFailureSite, MidFailureDetail, midBuildDiagnostic, midAuthoredFailureSite, midVerificationDescription, midVerificationDiagnostic, midVerificationNotes }
 
 pub enum DeclarationProgramError {
     Analysis(error: DeclarationAccessError)
@@ -35,7 +35,7 @@ pub impl DeclarationBodyRequests {
     inout fn function(c: inout Comp, templates: inout MidFunctionTemplates, function: U64) -> Result[CheckedDeclarationBody, DeclarationAccessError] {
         val session = c.sourceFactSession()
         if !templates.usableInSession(session: session) || !self.acceptSession(session: session) {
-            return <Result.Err error=<DeclarationAccessError.Build body=<DeclarationAccessNode.Function function=function /> site=<MidFailureSite /> error=<MidBuildError.InvalidBlock /> /> />
+            return <Result.Err error=<DeclarationAccessError.Build body=<DeclarationAccessNode.Function function=function /> failure=<MidFailureDetail[MidBuildError] site=<MidFailureSite /> cause=<MidBuildError.InvalidBlock /> /> /> />
         }
         match c.prepareLexicalBody(fnIdx: function) {
             Result.Ok(value: _) => {}
@@ -48,7 +48,7 @@ pub impl DeclarationBodyRequests {
     inout fn closure(c: inout Comp, closure: SemanticClosure) -> Result[CheckedDeclarationBody, DeclarationAccessError] {
         val session = c.sourceFactSession()
         if !self.acceptSession(session: session) {
-            return <Result.Err error=<DeclarationAccessError.Build body=<DeclarationAccessNode.Closure bodyKey=closure.bodyKey /> site=<MidFailureSite /> error=<MidBuildError.InvalidBlock /> /> />
+            return <Result.Err error=<DeclarationAccessError.Build body=<DeclarationAccessNode.Closure bodyKey=closure.bodyKey /> failure=<MidFailureDetail[MidBuildError] site=<MidFailureSite /> cause=<MidBuildError.InvalidBlock /> /> /> />
         }
         val built = ensureParametricMidClosureBody(c: inout c, closure: closure)
         return self.body(c: inout c, owner: <DeclarationAccessNode.Closure bodyKey=closure.bodyKey />, built: built)
@@ -57,7 +57,7 @@ pub impl DeclarationBodyRequests {
     inout fn globalInitializer(c: inout Comp, templates: inout MidFunctionTemplates) -> Result[CheckedDeclarationBody, DeclarationAccessError] {
         val session = c.sourceFactSession()
         if !templates.usableInSession(session: session) || !self.acceptSession(session: session) {
-            return <Result.Err error=<DeclarationAccessError.Build body=<DeclarationAccessNode.GlobalInitializer /> site=<MidFailureSite /> error=<MidBuildError.InvalidBlock /> /> />
+            return <Result.Err error=<DeclarationAccessError.Build body=<DeclarationAccessNode.GlobalInitializer /> failure=<MidFailureDetail[MidBuildError] site=<MidFailureSite /> cause=<MidBuildError.InvalidBlock /> /> /> />
         }
         // A declaration request admits every source owner before Mid consumes
         // its immutable facts, just as an ordinary function request does.
@@ -97,7 +97,7 @@ impl DeclarationBodyRequests {
     inout fn checkBody(c: inout Comp, owner: DeclarationAccessNode, built: MidBodyBuild) -> Result[CheckedDeclarationBody, DeclarationAccessError] {
         match self.ownership.request(c: inout c, body: <MidParametricBody.input canonical=built.canonical />) {
             Result.Ok(value: _) => {}
-            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=owner site=declarationFailureSite(c: inout c, owner: owner) verification=verification /> /> }
+            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=owner failure=<MidFailureDetail[MidVerification] site=declarationFailureSite(c: inout c, owner: owner) cause=verification /> /> /> }
         }
         mut val needsAccess = true
         match owner {
@@ -126,7 +126,7 @@ impl DeclarationBodyRequests {
 fn checkRequestedDeclarationBodyAccess(c: inout Comp, owner: DeclarationAccessNode, built: MidBodyBuild) -> Result[(), DeclarationAccessError] {
     match findDeclarationCallAccess(c: inout c, canonical: built.canonical) {
         DeclarationCallAccess.None => { return <Result.Ok value=() /> }
-        DeclarationCallAccess.InvalidSelection(terminator: val terminator) => { return <Result.Err error=<DeclarationAccessError.CallSelection body=owner site=declarationFailureSite(c: inout c, owner: owner) terminator=terminator /> /> }
+        DeclarationCallAccess.InvalidSelection(terminator: val terminator) => { return <Result.Err error=<DeclarationAccessError.CallSelection body=owner failure=<MidFailureDetail[U64] site=declarationFailureSite(c: inout c, owner: owner) cause=terminator /> /> /> }
         DeclarationCallAccess.Conflict(error: val error, terminator: val terminator, site: val site) => {
             mut val domain = <FailureDomain.Unclassified />
             mut val origin = <MidFailureSite />
@@ -139,7 +139,7 @@ fn checkRequestedDeclarationBodyAccess(c: inout Comp, owner: DeclarationAccessNo
                 }
                 Optional.None => {}
             }
-            return <Result.Err error=<DeclarationAccessError.LocalAccess body=owner site=origin terminator=terminator error=error domain=domain /> />
+            return <Result.Err error=<DeclarationAccessError.LocalAccess body=owner failure=<MidFailureDetail[DeclarationLocalAccessFailure] site=origin cause=<DeclarationLocalAccessFailure terminator=terminator error=error domain=domain /> /> /> />
         }
     }
 }
@@ -298,6 +298,15 @@ fn declarationAccessOffset(c: inout Comp, owner: DeclarationAccessNode) -> Optio
     return <Optional.None />
 }
 
+fn declarationFailureSubject(owner: DeclarationAccessNode) -> String {
+    return match owner {
+        DeclarationAccessNode.Function(function: val function) => "function {function}"
+        DeclarationAccessNode.Closure(bodyKey: val key) => "closure {key}"
+        DeclarationAccessNode.GlobalInitializer => "global initializer"
+        DeclarationAccessNode.Destruction(typeTerm: val term) => "destruction of type term {term}"
+    }
+}
+
 pub fn declarationProgramDiagnostic(c: inout Comp, error: DeclarationProgramError) -> CompileDiagnostic {
     match error {
         DeclarationProgramError.GlobalAccess(offset: val offset) => {
@@ -306,27 +315,34 @@ pub fn declarationProgramDiagnostic(c: inout Comp, error: DeclarationProgramErro
         DeclarationProgramError.Analysis(error: val failure) => {
             match failure {
                 DeclarationAccessError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
-                DeclarationAccessError.Build(body: _, site: val site, error: val error) => {
-                    return midBuildDiagnostic(c: inout c, site: site, stage: "declaration", error: error)
+                DeclarationAccessError.Build(body: val owner, failure: val failure) => {
+                    return midBuildDiagnostic(c: inout c, site: failure.site(), stage: "declaration {declarationFailureSubject(owner: owner)}", error: failure.cause())
                 }
-                DeclarationAccessError.LocalAccess(body: _, site: val site, terminator: val terminator, error: val error, domain: val domain) => {
-                    val message = midVerificationDescription(error: error)
-                    val notes = [<DiagnosticNote location=<DiagnosticLocation.Unpositioned /> message="Mid call terminator {terminator}" />]
-                    match error {
-                        MidVerifyError.ConflictingBorrowAccess => { return <CompileDiagnostic failureDomain=domain location=site.location message=message notes=notes /> }
-                        MidVerifyError.ConflictingReceiverAccess => { return <CompileDiagnostic failureDomain=domain location=site.location message=message notes=notes /> }
+                DeclarationAccessError.LocalAccess(body: val owner, failure: val failure) => {
+                    val site = failure.site()
+                    val cause = failure.cause()
+                    val message = midVerificationDescription(error: cause.error)
+                    val notes = [<DiagnosticNote location=<DiagnosticLocation.Unpositioned /> message="declaration {declarationFailureSubject(owner: owner)}, Mid call terminator {cause.terminator}" />]
+                    match cause.error {
+                        MidVerifyError.ConflictingBorrowAccess => { return <CompileDiagnostic failureDomain=cause.domain location=site.location message=message notes=notes /> }
+                        MidVerifyError.ConflictingReceiverAccess => { return <CompileDiagnostic failureDomain=cause.domain location=site.location message=message notes=notes /> }
                         _ => { return <CompileDiagnostic location=site.location message="internal error: invalid declaration access result: {message}" notes=notes /> }
                     }
                 }
-                DeclarationAccessError.Ownership(body: _, site: val site, verification: val verification) => {
+                DeclarationAccessError.Ownership(body: val owner, failure: val failure) => {
+                    val site = failure.site()
+                    val verification = failure.cause()
+                    val stage = "declaration {declarationFailureSubject(owner: owner)} ownership"
                     match verification.error {
-                        MidVerifyError.UniqueCopy => { return <CompileDiagnostic location=site.location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(verification: verification) /> }
-                        MidVerifyError.MoveUnavailable => { return <CompileDiagnostic location=site.location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(verification: verification) /> }
-                        _ => { return midVerificationDiagnostic(location: site.location, stage: "declaration ownership", verification: verification) }
+                        MidVerifyError.UniqueCopy => { return <CompileDiagnostic location=site.location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(stage: stage, verification: verification) /> }
+                        MidVerifyError.MoveUnavailable => { return <CompileDiagnostic location=site.location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(stage: stage, verification: verification) /> }
+                        _ => { return midVerificationDiagnostic(location: site.location, stage: stage, verification: verification) }
                     }
                 }
-                DeclarationAccessError.CallSelection(body: _, site: val site, terminator: val terminator) => {
-                    return <CompileDiagnostic location=site.location message="internal error: declaration call selection is missing (terminator {terminator})" />
+                DeclarationAccessError.CallSelection(body: val owner, failure: val failure) => {
+                    val site = failure.site()
+                    val terminator = failure.cause()
+                    return <CompileDiagnostic location=site.location message="internal error: declaration {declarationFailureSubject(owner: owner)} call selection is missing (terminator {terminator})" />
                 }
             }
         }

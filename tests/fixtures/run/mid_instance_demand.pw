@@ -50,7 +50,8 @@ fn failure() {
             Result.Ok(value: _) => { panic "invalid function published an executable body" }
             Result.Err(error: val error) => {
                 match error {
-                    MidProgramError.Build(bodyId: val body, site: _, error: val error) => {
+                    MidProgramError.Build(bodyId: val body, failure: val details) => {
+                        val error = details.cause()
                         if body != instance { panic "failure lost instance" }
                         match error { MidBuildError.InvalidFunction => {} _ => { panic "wrong build failure" } }
                     }

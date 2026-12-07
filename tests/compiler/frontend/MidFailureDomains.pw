@@ -6,7 +6,7 @@ use ../../../src/Ir only { BodyInstance, ClosureSignature, InstanceEnvironment }
 use ../../../src/DeclarationProgram only { DeclarationProgramError, declarationProgramDiagnostic }
 use ../../../src/PreparedProgram only { ProgramPreparationError, programPreparationDiagnostic }
 use ../../../src/Mid/DeclarationAccess only { DeclarationAccessError, DeclarationAccessNode }
-use ../../../src/Mid/Diagnostics only { MidFailureSite }
+use ../../../src/Mid/Diagnostics only { MidFailureSite, MidFailureDetail }
 use ../../../src/Mid/Build only { MidBuildError, MidFunctionTemplates }
 use ../../../src/Mid/Program only { MidExecutableRequests, MidProgramError }
 use ../../../src/Mid/Prepare only { MidPreparationError, MidPreparationVerificationStage }
@@ -15,6 +15,14 @@ use ../../../src/Mid/Access only { MidAccessError }
 use ../../../src/Mid/Ir only { MidCanonicalBody }
 use ../../../src/Mid/Verify only { MidVerifyError, MidVerification }
 use @Std/Io only { print }
+
+fn rawBuild(cause: MidBuildError) -> MidFailureDetail[MidBuildError] {
+    return <MidFailureDetail[MidBuildError] site=<MidFailureSite /> cause=cause />
+}
+
+fn rawPreparation(cause: MidPreparationError) -> MidFailureDetail[MidPreparationError] {
+    return <MidFailureDetail[MidPreparationError] site=<MidFailureSite /> cause=cause />
+}
 
 fn requireRaw(diagnostic: CompileDiagnostic) {
     if diagnostic.isSourceRejection() { panic("raw Mid error acquired source authority") }
@@ -63,7 +71,7 @@ fn requireRawIdDoesNotSelectLocalSource() {
     finalizeFrontendExecutables(c: inout compiler).unwrap()
     val localBody = compiler.monoWork.bodyAt(index: 0U64)
     val unrelatedFailure = programPreparationDiagnostic(c: inout compiler,
-        error: <ProgramPreparationError.Mid error=<MidProgramError.Build bodyId=localBody site=<MidFailureSite /> error=<MidBuildError.InvalidBlock /> /> />)
+        error: <ProgramPreparationError.Mid error=<MidProgramError.Build bodyId=localBody failure=rawBuild(cause: <MidBuildError.InvalidBlock />) /> />)
     requireRaw(diagnostic: unrelatedFailure)
 }
 
@@ -71,23 +79,22 @@ fn main() {
     mut val compiler = <Comp />
     val owner = <DeclarationAccessNode.Function function=0U64 />
     val invalidBlock = declarationProgramDiagnostic(c: inout compiler,
-        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Build body=owner site=<MidFailureSite /> error=<MidBuildError.InvalidBlock /> /> />)
+        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Build body=owner failure=rawBuild(cause: <MidBuildError.InvalidBlock />) /> />)
     val invalidStatement = declarationProgramDiagnostic(c: inout compiler,
-        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Build body=owner site=<MidFailureSite /> error=<MidBuildError.InvalidStatement /> /> />)
+        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Build body=owner failure=rawBuild(cause: <MidBuildError.InvalidStatement />) /> />)
     if invalidBlock.message() == invalidStatement.message() { panic("declaration construction causes collapsed") }
     requireRaw(diagnostic: invalidBlock)
     requireRaw(diagnostic: invalidStatement)
     val missingLiteralAnchor = declarationProgramDiagnostic(c: inout compiler,
-        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Build body=owner site=<MidFailureSite />
-            error=<MidBuildError.StringLiteral offset=1U64 message="literal failure" /> /> />)
+        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Build body=owner failure=rawBuild(cause: <MidBuildError.StringLiteral offset=1U64 message="literal failure" />) /> />)
     requireRaw(diagnostic: missingLiteralAnchor)
     if missingLiteralAnchor.message() != "literal failure" { panic("missing anchor erased the literal failure") }
 
     val verification = <MidVerification error=<MidVerifyError.TypeMismatch /> block=3U64 local=7U64 />
     val ownership = declarationProgramDiagnostic(c: inout compiler,
-        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Ownership body=owner site=<MidFailureSite /> verification=verification /> />)
+        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Ownership body=owner failure=<MidFailureDetail[MidVerification] site=<MidFailureSite /> cause=verification /> /> />)
     requireRaw(diagnostic: ownership)
-    if ownership.message() != "internal error: declaration ownership verification failed: type mismatch (block 3, local 7)" {
+    if ownership.message() != "internal error: declaration function 0 ownership verification failed: type mismatch (block 3, local 7)" {
         panic("declaration verification lost its reason or coordinates")
     }
 
@@ -100,33 +107,37 @@ fn main() {
     requireRaw(diagnostic: closure)
 
     val build = programPreparationDiagnostic(c: inout compiler,
-        error: <ProgramPreparationError.Mid error=<MidProgramError.Build bodyId=0U64 site=<MidFailureSite /> error=<MidBuildError.InvalidBlock /> /> />)
+        error: <ProgramPreparationError.Mid error=<MidProgramError.Build bodyId=0U64 failure=rawBuild(cause: <MidBuildError.InvalidBlock />) /> />)
     val access = programPreparationDiagnostic(c: inout compiler,
-        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=1U64 site=<MidFailureSite />
-            error=<MidPreparationError.AccessFailed error=<MidAccessError.InvalidAccessChain /> /> /> />)
+        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=1U64 failure=rawPreparation(cause: <MidPreparationError.AccessFailed error=<MidAccessError.InvalidAccessChain /> />) /> />)
     requireRaw(diagnostic: build)
     requireRaw(diagnostic: access)
     if build.message() == access.message() { panic("executable preparation stages collapsed") }
 
     val instantiation = programPreparationDiagnostic(c: inout compiler,
-        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=0U64 site=<MidFailureSite />
-            error=<MidPreparationError.InstantiationFailed error=<MidInstantiateError.MissingSemanticClosure /> /> /> />)
+        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=0U64 failure=rawPreparation(cause: <MidPreparationError.InstantiationFailed error=<MidInstantiateError.MissingSemanticClosure /> />) /> />)
     val verified = programPreparationDiagnostic(c: inout compiler,
-        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=1U64 site=<MidFailureSite />
-            error=<MidPreparationError.VerificationFailed stage=<MidPreparationVerificationStage.Executable /> body=<MidCanonicalBody body=0U64 /> verification=verification /> /> />)
+        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=1U64 failure=rawPreparation(cause: <MidPreparationError.VerificationFailed stage=<MidPreparationVerificationStage.Executable /> body=<MidCanonicalBody body=0U64 /> verification=verification />) /> />)
     requireRaw(diagnostic: instantiation)
     requireRaw(diagnostic: verified)
     if instantiation.message() != "internal error: Mid instantiation failed: missing semantic closure (body 0)" ||
         verified.message() != "internal error: executable Mid body 1 verification failed: type mismatch (block 3, local 7)" {
         panic("executable preparation lost its reason or coordinates")
     }
+    val conflict = <MidVerification error=<MidVerifyError.ConflictingReceiverAccess /> block=3U64 local=7U64 />
+    val conflicted = programPreparationDiagnostic(c: inout compiler,
+        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=2U64 failure=rawPreparation(cause: <MidPreparationError.VerificationFailed stage=<MidPreparationVerificationStage.Executable />
+                body=<MidCanonicalBody body=0U64 /> verification=conflict />) /> />)
+    if conflicted.notes().count() != 1U64 ||
+        conflicted.notes()[0U64].message != "executable Mid body 2 verification block 3, local 7" {
+        panic("executable conflict lost its request coordinates")
+    }
 
     val original = <CompileDiagnostic severity=<DiagnosticSeverity.Error /> failureDomain=<FailureDomain.Limit />
         location=<DiagnosticLocation.File path="producer.pw" line=7I64 /> message="producer observation"
         notes=[<DiagnosticNote location=<DiagnosticLocation.Line line=4I64 /> message="producer note" />] />
     val forwarded = programPreparationDiagnostic(c: inout compiler,
-        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=0U64 site=<MidFailureSite />
-            error=<MidPreparationError.InstantiationFailed error=<MidInstantiateError.Frontend diagnostic=original /> /> /> />)
+        error: <ProgramPreparationError.Mid error=<MidProgramError.Preparation bodyId=0U64 failure=rawPreparation(cause: <MidPreparationError.InstantiationFailed error=<MidInstantiateError.Frontend diagnostic=original /> />) /> />)
     if !forwarded.location().same(other: original.location()) || forwarded.message() != original.message() { panic("embedded diagnostic was changed") }
     if forwarded.notes().count() != 1U64 || forwarded.notes()[0U64].message != "producer note" ||
         !forwarded.notes()[0U64].location.same(other: original.notes()[0U64].location) {

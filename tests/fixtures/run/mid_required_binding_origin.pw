@@ -68,7 +68,8 @@ fn scenario(removeOrigin: Bool, closureBody: Bool) {
         Result.Err(error: val failure) => {
             if !removeOrigin { panic("production request rejected intact authored origin") }
             match failure {
-                MidProgramError.Preparation(bodyId: val failed, site: _, error: val error) => {
+                MidProgramError.Preparation(bodyId: val failed, failure: val details) => {
+                    val error = details.cause()
                     if failed != instance { panic("origin failure lost body identity") }
                     match error {
                         MidPreparationError.VerificationFailed(stage: val stage, body: _, verification: val verification) => {

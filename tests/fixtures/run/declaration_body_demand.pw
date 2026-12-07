@@ -48,7 +48,7 @@ fn main() {
                     !diagnostic.location().same(other: <DiagnosticLocation.File path="body-demand.pw" line=2I64 />) ||
                     diagnostic.notes().count() != 1U64 { panic "retained call conflict lost its authored location or context" }
                 match error {
-                    DeclarationAccessError.LocalAccess(body: _, site: _, terminator: _, error: val error, domain: val domain) => {
+                    DeclarationAccessError.LocalAccess(body: _, failure: _, error: val error, domain: val domain) => {
                         match domain { FailureDomain.Source => {} _ => { panic "expected source access conflict" } }
                         match error { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong local access diagnostic" } }
                     }
@@ -64,7 +64,7 @@ fn main() {
         Result.Ok(value: _) => { panic "cached source conflict accepted" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.LocalAccess(body: _, site: _, terminator: _, error: val conflictError, domain: val domain) => {
+                DeclarationAccessError.LocalAccess(body: _, failure: _, error: val conflictError, domain: val domain) => {
                     match conflictError { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong cached conflict" } }
                     match domain { FailureDomain.Source => {} _ => { panic "missing cached source attribution" } }
                 }
@@ -123,7 +123,7 @@ fn checkCachedCallMutation(c: inout Comp, templates: inout MidFunctionTemplates,
         Result.Ok(value: _) => { panic "mutated call was accepted" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.LocalAccess(body: _, site: _, terminator: _, error: val conflict, domain: val domain) => {
+                DeclarationAccessError.LocalAccess(body: _, failure: _, error: val conflict, domain: val domain) => {
                     match conflict { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong conflict" } }
                     match domain {
                         FailureDomain.Unclassified => {}
@@ -141,7 +141,8 @@ fn expectWrongSession(result: Result[CheckedDeclarationBody, DeclarationAccessEr
         Result.Ok(value: _) => { panic "wrong-session request succeeded" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.Build(body: _, site: _, error: val failure) => {
+                DeclarationAccessError.Build(body: _, failure: val details) => {
+                    val failure = details.cause()
                     match failure { MidBuildError.InvalidBlock => {} _ => { panic "wrong session failure" } }
                 }
                 _ => { panic "wrong-session request returned a different failure" }

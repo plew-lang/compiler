@@ -192,7 +192,8 @@ requested = declarations.split('fn checkRequestedDeclarationBodyAccess(', 1)[1].
 assert 'findDeclarationCallAccess(c: inout c, canonical: built.canonical)' in requested
 assert 'hasSourceDeclarationCallConflict(c: inout c, owner: owner, built: built,' in requested
 assert 'origin = midAuthoredFailureSite(c: c, offset: written.originStart,' in requested
-assert 'return <Result.Err error=<DeclarationAccessError.LocalAccess body=owner site=origin terminator=terminator error=error domain=domain /> />' in requested
+assert 'DeclarationAccessError.LocalAccess body=owner failure=<MidFailureDetail[DeclarationLocalAccessFailure] site=origin' in requested
+assert 'cause=<DeclarationLocalAccessFailure terminator=terminator error=error domain=domain' in requested
 whole = declarations.split('pub fn prepareDeclarationProgram(', 1)[1]
 assert whole.index('checkDeclarationBodies(') < whole.index('analyzeDeclarationGlobalAccessWithRequests(')
 assert 'analyzeDeclarationGlobalAccessWithRequests(c: inout c, templates: inout templates, requests: inout requests.ownership)' in whole

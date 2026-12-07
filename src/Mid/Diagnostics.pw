@@ -120,14 +120,34 @@ fn traceMidBuildFailure(c: inout Comp, fnIdx: U64, detail: U64) {
     }
 }
 
-// Error sites own their display location. Session identity only authorizes
-// optional tracing against the live Mid arena.
+// The location survives presentation in a different session. A matching
+// session is still required for optional tracing through the live Mid arena.
 pub struct MidFailureSite {
     pub val location: DiagnosticLocation = <DiagnosticLocation.Unpositioned />
     pub val traceFunction: Optional[U64] = <Optional.None />
     pub val session: U64 = 0U64
 }
 pub impl MidFailureSite { factory }
+
+struct MidFailureDetailData[T] {
+    val site: MidFailureSite
+    val cause: T
+}
+impl[T] MidFailureDetailData[T] { factory }
+
+// Only a completed failure allocates its detail. The handle bounds the size
+// of the failure alternative in caches that predominantly store successes.
+pub struct MidFailureDetail[T] {
+    val data: Array[MidFailureDetailData[T]]
+}
+pub impl[T] MidFailureDetail[T] {
+    factory(site: MidFailureSite, cause: T) {
+        return <MidFailureDetail[T] data=[<MidFailureDetailData[T] site=site cause=cause />] />
+    }
+
+    fn site() -> MidFailureSite { return self.data[0U64].site }
+    fn cause() -> T { return self.data[0U64].cause }
+}
 
 pub fn midAuthoredFailureSite(c: Comp, offset: U64, traceFunction: Optional[U64]) -> MidFailureSite {
     val location = if offset != 0U64 && c.modules.sourceFileContaining(offset: offset).isSome() {
@@ -149,7 +169,7 @@ fn midTraceFunction(c: Comp, site: MidFailureSite) -> Optional[U64] {
 pub fn midBuildFailureSite(c: Comp, owner: MidFailureSite, error: MidBuildError) -> MidFailureSite {
     match error {
         MidBuildError.StringLiteral(offset: val offset, message: _) => {
-            return midAuthoredFailureSite(c: c, offset: offset, traceFunction: owner.traceFunction)
+            return midAuthoredFailureSite(c: c, offset: offset, traceFunction: midTraceFunction(c: c, site: owner))
         }
         _ => { return owner }
     }
@@ -213,8 +233,8 @@ pub fn midVerificationDescription(error: MidVerifyError) -> String {
     return midVerifyReason(reason: error).description
 }
 
-pub fn midVerificationNotes(verification: MidVerification) -> Array[DiagnosticNote] {
-    return [<DiagnosticNote location=<DiagnosticLocation.Unpositioned /> message="Mid verification block {verification.block}, local {verification.local}" />]
+pub fn midVerificationNotes(stage: String, verification: MidVerification) -> Array[DiagnosticNote] {
+    return [<DiagnosticNote location=<DiagnosticLocation.Unpositioned /> message="{stage} verification block {verification.block}, local {verification.local}" />]
 }
 
 pub fn midVerificationDiagnostic(location: DiagnosticLocation, stage: String, verification: MidVerification) -> CompileDiagnostic {
@@ -262,12 +282,19 @@ pub fn midPreparationDiagnostic(c: inout Comp, site: MidFailureSite, bodyId: U64
         }
         MidPreparationError.VerificationFailed(stage: val stage, body: val body, verification: val verification) => {
             val location = site.location
+            val phase = match stage {
+                MidPreparationVerificationStage.SourceBindings => "Mid source binding"
+                MidPreparationVerificationStage.DropElaboration => "Mid drop elaboration"
+                MidPreparationVerificationStage.Executable => "executable Mid"
+                MidPreparationVerificationStage.PreparedBindings => "prepared Mid binding"
+            }
+            val request = "{phase} body {bodyId}"
             match verification.error {
                 MidVerifyError.ConflictingBorrowAccess => {
-                    return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(verification: verification) />
+                    return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(stage: request, verification: verification) />
                 }
                 MidVerifyError.ConflictingReceiverAccess => {
-                    return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(verification: verification) />
+                    return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(stage: request, verification: verification) />
                 }
                 _ => {}
             }
@@ -277,13 +304,7 @@ pub fn midPreparationDiagnostic(c: inout Comp, site: MidFailureSite, bodyId: U64
                     Optional.None => {}
                 }
             }
-            val phase = match stage {
-                MidPreparationVerificationStage.SourceBindings => "Mid source binding"
-                MidPreparationVerificationStage.DropElaboration => "Mid drop elaboration"
-                MidPreparationVerificationStage.Executable => "executable Mid"
-                MidPreparationVerificationStage.PreparedBindings => "prepared Mid binding"
-            }
-            return midVerificationDiagnostic(location: location, stage: "{phase} body {bodyId}", verification: verification)
+            return midVerificationDiagnostic(location: location, stage: request, verification: verification)
         }
     }
 }
