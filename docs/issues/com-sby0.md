@@ -108,6 +108,18 @@ accepts that return only for the verified Unit result. The execution
 control covers both Unit and I64 instantiations and observes the closure
 body's side effects in both.
 
+### Candidate verification
+
+The independent reviewer accepted the scoped implementation at `eef08d434`.
+The exact development candidate passed Check, linked AOT and ORC for the
+combined Unit fixture and the independent generic closure controls. A private
+frontend profile also verifies that the missing-result refusal keeps its
+source authority across retry, while the direct raw request retains an
+unclassified diagnostic. The standard build of the fixed candidate awaits
+the running normal gate. Formal performance and the whole-suite comparison
+remain separate.
+[Candidate verification](../../../evidence/existing-feature-conformance/source-owner-facts/unit-return-increment-dec07.json).
+
 Close producer -> saved/publication -> explicit instance -> actual final reader, and remove the superseded semantic decision/writer rather than add a late verifier-only patch. Preserve existing positive and rejecting contracts. Verify decisive new controls and affected modes, then independently review this task and affected area. Final G2a/G2b/G3 remain mandatory, separately owned; no gate, verifier, existing expected output or [approved formal-performance condition](../../../agents/validation.md#自己コンパイル性能基準) may be weakened. No new language meaning is required or authorized by this finding.
 
 ## Shared Candidate Matching Interaction
