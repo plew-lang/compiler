@@ -1,15 +1,20 @@
 use @Std/Io only { write }
-use /Frontend only { Comp }
-use /Ir only { BodyInstance, CallResolution, CallTarget, FinalTryResolution, InstanceEnvironment }
+use /Diag only { DiagnosticLocation, DiagnosticSeverity, FailureDomain }
+use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use /SourceAccess only { SourceAccess }
+use /Ir only { BodyInstance, CallResolution, CallTarget, FinalTryResolution, InstanceEnvironment, TypeRef }
 use /Mid only { emptyMidBody, MidBuildError, MidInstantiateError, buildParametricMidBody, instantiateCanonicalMidBody }
-use /Mid/Ir only { MidCallTargetNode, MidRange, MidTerminatorNode }
+use /Mid/Diagnostics only { MidFailureSite, midPreparationDiagnostic }
+use /Mid/Ir only { MidCallReceiverNode, MidCallTargetNode, MidOperandNode, MidPlaceNode, MidProjectionNode, MidRange, MidTerminatorNode }
 use /Mid/Instantiate only { materializeCanonicalMidCall }
+use /Mid/Prepare only { MidPreparationError }
 
 fn selectedEvidenceFailure(target: CallTarget, expected: String) {
     mut val c = <Comp />
     val instance = <BodyInstance fnIdx=0U64 environment=<InstanceEnvironment /> />
     val body = c.arena.registerBodyInstance(instance)
-    val published = c.arena.publishFinalCallee(row: <CallResolution bodyId=body exprId=0U64 callee=0U64 target=target />)
+    val selected = <CallResolution bodyId=body exprId=0U64 callee=0U64 target=target />
+    val published = c.arena.publishFinalCallee(row: selected)
     if !published { panic("call failure control did not register its final selection") }
     c.mid.callTargets.append(<MidCallTargetNode tag=2U64 resolution=0U64 />)
     mut val nextLocal = 0U64
@@ -19,8 +24,36 @@ fn selectedEvidenceFailure(target: CallTarget, expected: String) {
         continuation: 0U64, cleanupTarget: 0U64, nextLocal: inout nextLocal, error: inout secondary)
     match result.error {
         MidInstantiateError.Frontend(diagnostic: val diagnostic) => {
-            if diagnostic.isSourceRejection() || diagnostic.message() != expected {
+            val producer = match target {
+                CallTarget.ExistentialRequirement => {
+                    give match c.finalInterfaceCallSignature(resolution: selected) {
+                        Result.Err(error: val original) => original
+                        Result.Ok(value: _) => { panic("invalid interface evidence control succeeded") }
+                    }
+                }
+                _ => {
+                    give match c.checkFinalClosureCallEvidence(resolution: selected) {
+                        Result.Err(error: val original) => original
+                        Result.Ok(value: _) => { panic("invalid closure evidence control succeeded") }
+                    }
+                }
+            }
+            val fallback = <MidFailureSite location=<DiagnosticLocation.Line line=103I64 /> />
+            val terminal = midPreparationDiagnostic(c: inout c, site: fallback, bodyId: body,
+                failure: <MidPreparationError.InstantiationFailed error=result.error />)
+            val sameMessage = producer.message() == expected && terminal.message() == expected && diagnostic.message() == expected
+            if !sameMessage || !terminal.location().same(other: producer.location()) || terminal.isSourceRejection() {
                 panic("selected call evidence changed its original diagnostic")
+            }
+            match terminal.severity() { DiagnosticSeverity.Error => {} _ => { panic("selected call failure changed severity") } }
+            match producer.failureDomain() {
+                FailureDomain.Internal => {
+                    match terminal.failureDomain() { FailureDomain.Internal => {} _ => { panic("internal call failure was reclassified") } }
+                }
+                FailureDomain.Unclassified => {
+                    match terminal.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("unclassified call failure was reclassified") } }
+                }
+                _ => { panic("unexpected failure domain in control") }
             }
         }
         _ => { panic("selected call evidence lost its original diagnostic") }
@@ -55,12 +88,72 @@ fn invalidTryConversion() {
     }
 }
 
+fn brokenCallArgument(openProjection: Bool) -> MidInstantiateError {
+    mut val c = <Comp />
+    c.arena.reserveTypeSentinel()
+    val base = c.internBytes(s: "Subject")
+    val member = c.internBytes(s: "Item")
+    val subject = c.pushType(t: <TypeRef nameStart=base.nameStart nameLen=base.nameLen args=[] />)
+    val projection = c.pushType(t: <TypeRef nameStart=base.nameStart nameLen=base.nameLen args=[] projectionReceiver=subject
+        assocNameStart=member.nameStart assocNameLen=member.nameLen assocNameId=member.nameId />)
+    val typeTerm = if openProjection { give projection } else { give 0U64 }
+    val instance = <BodyInstance fnIdx=0U64 environment=<InstanceEnvironment /> />
+    val body = c.arena.registerBodyInstance(instance)
+    c.putFinalTry(fact: <FinalTryResolution bodyId=body exprId=1U64 operandResultTypeRef=0U64
+        returnResultTypeRef=0U64 resultEnumIndex=0U64 okVariantIndex=0U64 errVariantIndex=1U64
+        okPayloadTypeRef=0U64 sourceErrorTypeRef=0U64 targetErrorTypeRef=0U64 />)
+    c.mid.callTargets.append(<MidCallTargetNode tag=3U64 exprId=1U64 />)
+    c.mid.projections.append(<MidProjectionNode tag=1U64 typeTerm=typeTerm />)
+    c.mid.places.append(<MidPlaceNode local=0U64 projections=<MidRange start=0U64 len=1U64 /> typeRecipe=1U64 />)
+    c.mid.operands.append(<MidOperandNode tag=1U64 place=1U64 />)
+    c.mid.callArguments.append(1U64)
+    mut val nextLocal = 0U64
+    mut val secondary = <MidInstantiateError.None />
+    val result = materializeCanonicalMidCall(c: inout c,
+        term: <MidTerminatorNode tag=4U64 callTarget=1U64 args=<MidRange start=0U64 len=1U64 /> />,
+        locals: <MidRange start=0U64 len=0U64 />, bodyId: body, environment: instance,
+        continuation: 0U64, cleanupTarget: 0U64, nextLocal: inout nextLocal, error: inout secondary)
+    return result.error
+}
+
+fn invalidReceiverPassing() {
+    mut val c = <Comp />
+    analyzeFrontendForRequests(c: inout c, input: <FrontendInput.Text path="passing.pw" text="fn probe() {{}}" />,
+        sources: <SourceAccess stdRoot=[] />).unwrap()
+    val owner = c.arena.firstFunctionNamed(nameId: c.internBytes(s: "probe").nameId)
+    val instance = <BodyInstance fnIdx=owner environment=<InstanceEnvironment /> />
+    val body = c.arena.registerBodyInstance(instance)
+    val published = c.arena.publishFinalCallee(row: <CallResolution bodyId=body exprId=0U64 callee=owner target=<CallTarget.Direct /> />)
+    if !published { panic("receiver passing control failed to select its callable") }
+    c.mid.callTargets.append(<MidCallTargetNode tag=2U64 resolution=0U64 />)
+    c.mid.callReceivers.append(<MidCallReceiverNode tag=2U64 operand=1U64 />)
+    c.mid.operands.append(<MidOperandNode tag=5U64 />)
+    mut val nextLocal = 0U64
+    mut val secondary = <MidInstantiateError.None />
+    val result = materializeCanonicalMidCall(c: inout c, term: <MidTerminatorNode tag=4U64 callTarget=1U64 callReceiver=1U64 />,
+        locals: <MidRange start=0U64 len=0U64 />, bodyId: body, environment: instance,
+        continuation: 0U64, cleanupTarget: 0U64, nextLocal: inout nextLocal, error: inout secondary)
+    match result.error {
+        MidInstantiateError.CallResolutionPassing => {}
+        _ => { panic("unexpected receiver was not distinguished from selected evidence failure") }
+    }
+}
+
 fn main() {
     selectedEvidenceFailure(target: <CallTarget.ExistentialRequirement traitIdx=0U64 slot=1U64 />,
         expected: "dynamic call has no interpreted interface evidence")
     selectedEvidenceFailure(target: <CallTarget.ClosureLocal bindingDeclStart=1U64 fnTypeRef=0U64 />,
         expected: "internal error: dynamic closure call has no source operation")
     invalidTryConversion()
+    invalidReceiverPassing()
+    match brokenCallArgument(openProjection: false) {
+        MidInstantiateError.InvalidLocalResultType => {}
+        _ => { panic("invalid enclosing recipe control did not reach type instantiation") }
+    }
+    match brokenCallArgument(openProjection: true) {
+        MidInstantiateError.MissingTypeResolution => {}
+        _ => { panic("enclosing recipe replaced the argument projection failure") }
+    }
     mut val c: Comp = <Comp />
     val result = instantiateCanonicalMidBody(c: inout c, body: c.mid.store(body: emptyMidBody(sourceFunction: 0U64)), bodyId: 1U64)
     match result.error {

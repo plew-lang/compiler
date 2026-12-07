@@ -65,6 +65,12 @@ fn midInstantiateHasError(error: MidInstantiateError) -> Bool {
     }
 }
 
+// The body rewrite shares one failure slot. Later checks can diagnose an
+// additional inconsistency without replacing the first failed operation.
+fn retainFirstMidInstantiationFailure(error: inout MidInstantiateError, failure: MidInstantiateError) {
+    if !midInstantiateHasError(error: error) { error = failure }
+}
+
 // A missing frontend fact is distinct from the closed Unit result (zero).
 // Pure substitution may close an ordinary term; it must never choose proof.
 fn instantiateMidTerm(c: inout Comp, typeTerm: U64, bodyId: U64, environment: BodyInstance, error: inout MidInstantiateError) -> U64 {
@@ -84,7 +90,7 @@ fn instantiateMidTerm(c: inout Comp, typeTerm: U64, bodyId: U64, environment: Bo
             eprintU64(n: result)
             eprint(text: "\n")
         }
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingTypeResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingTypeResolution />)
         return 0U64
     }
     return result
@@ -95,12 +101,12 @@ fn instantiateMidTerm(c: inout Comp, typeTerm: U64, bodyId: U64, environment: Bo
 fn instantiateMidType(c: inout Comp, typeTerm: U64, typeRecipe: U64, bodyId: U64, environment: BodyInstance, error: inout MidInstantiateError) -> U64 {
     if typeRecipe != 0U64 {
         if typeTerm != 0U64 || typeRecipe > c.arena.semanticTypeRecipes.count() {
-            error = <MidInstantiateError.InvalidLocalResultType />
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidLocalResultType />)
             return 0U64
         }
         val result = c.arena.bodyTypeResult(bodyId: bodyId, sourceKind: 1U64, sourceId: typeRecipe)
         if result.bodyId != bodyId || result.sourceId != typeRecipe {
-            error = <MidInstantiateError.InvalidLocalResultType />
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidLocalResultType />)
             return 0U64
         }
         // A published call result may be Unit (zero in callable slots).
@@ -108,12 +114,12 @@ fn instantiateMidType(c: inout Comp, typeTerm: U64, typeRecipe: U64, bodyId: U64
         if result.resultType == 0U64 {
             val recipe = c.arena.semanticTypeRecipes[typeRecipe - 1U64]
             if recipe.kind != 2U64 {
-                error = <MidInstantiateError.InvalidLocalResultType />
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidLocalResultType />)
                 return 0U64
             }
             val call = c.arena.finalCalleeIndexForKey(bodyId: bodyId, siteKey: recipe.callSite)
             if call >= c.arena.finalCalleeCount() || c.arena.finalCalleeAt(index: call).resultTypeRef != 0U64 {
-                error = <MidInstantiateError.InvalidLocalResultType />
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidLocalResultType />)
                 return 0U64
             }
         }
@@ -196,12 +202,12 @@ fn instantiateCanonicalStorageBoundary(c: inout Comp, rvalueId: U64, environment
     val source: MidRvalueNode = c.mid.rvalues[rvalueId - 1U64]
     val index: U64 = c.finalStorageIndex(bodyId: bodyId, stmtId: source.sourceStmt)
     if index >= c.arena.finalStorages.count() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return 0U64
     }
     val resolution: FinalStorageResolution = c.arena.finalStorages[index]
     if resolution.exprId != source.exprId {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return 0U64
     }
     val operand: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: source.operand, environment: environment, error: inout error)
@@ -223,18 +229,18 @@ fn instantiateCanonicalStorageBoundary(c: inout Comp, rvalueId: U64, environment
             else { eprint(text: "no") }
             eprint(text: "\n")
         }
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return 0U64
     }
     if c.conversionProofIsIdentity(id: resolution.conversion) {
         if !c.typeRefEq(a: resolution.sourceTypeRef, b: resolution.targetTypeRef) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
             return 0U64
         }
         c.mid.rvalues.append(<MidRvalueNode tag=10U64 operand=operand targetTerm=resolution.targetTypeRef />)
     } else {
         if !c.typeRefEq(a: resolution.sourceTypeRef, b: midConversionSourceRef(c: c, conversion: resolution.conversion)) || !c.typeRefEq(a: target, b: midConversionTargetRef(c: c, conversion: resolution.conversion)) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
             return 0U64
         }
         c.mid.rvalues.append(<MidRvalueNode tag=6U64 operand=operand conversion=resolution.conversion />)
@@ -264,21 +270,21 @@ fn instantiateCanonicalReturnBoundary(c: inout Comp, rvalueId: U64, environment:
     val operand: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: source.operand, environment: environment, error: inout error)
     val resolutionIndex: U64 = c.arena.finalReturnIndex(bodyId: bodyId, exprId: source.exprId)
     if resolutionIndex >= c.arena.finalReturns.count() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingReturnResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingReturnResolution />)
         return 0U64
     }
     val resolution: FinalReturnResolution = c.arena.finalReturns[resolutionIndex]
     val expectedTarget: U64 = instantiateMidTerm(c: inout c, typeTerm: source.targetTerm, bodyId: bodyId, environment: environment, error: inout error)
     if !(c.typeRefEq(a: resolution.targetTypeRef, b: expectedTarget)) {
         traceMidReturnBoundary(c: inout c, bodyId: bodyId, stage: 1U64, source: canonicalMidOperandTypeRef(c: c, operandId: operand), target: resolution.targetTypeRef, expected: expectedTarget)
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidReturnResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidReturnResolution />)
         return 0U64
     }
     val conversion: U64 = c.freezeValueConversionProof(proof: resolution.conversion)
     if c.conversionProofIsIdentity(id: conversion) {
         if !(c.typeRefEq(a: canonicalMidOperandTypeRef(c: c, operandId: operand), b: resolution.targetTypeRef)) {
             traceMidReturnBoundary(c: inout c, bodyId: bodyId, stage: 2U64, source: canonicalMidOperandTypeRef(c: c, operandId: operand), target: resolution.targetTypeRef, expected: expectedTarget)
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidReturnResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidReturnResolution />)
             return 0U64
         }
         c.mid.rvalues.append(<MidRvalueNode tag=2U64 operand=operand exprId=source.exprId targetTerm=resolution.targetTypeRef />)
@@ -286,11 +292,11 @@ fn instantiateCanonicalReturnBoundary(c: inout Comp, rvalueId: U64, environment:
     }
     if c.conversionProofIsMissing(id: conversion) {
         traceMidReturnBoundary(c: inout c, bodyId: bodyId, stage: 3U64, source: canonicalMidOperandTypeRef(c: c, operandId: operand), target: resolution.targetTypeRef, expected: expectedTarget)
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidReturnResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidReturnResolution />)
         return 0U64
     }
     if !(c.typeRefEq(a: canonicalMidOperandTypeRef(c: c, operandId: operand), b: midConversionSourceRef(c: c, conversion: conversion))) || !(c.typeRefEq(a: resolution.targetTypeRef, b: midConversionTargetRef(c: c, conversion: conversion))) {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidReturnResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidReturnResolution />)
         return 0U64
     }
     c.mid.rvalues.append(<MidRvalueNode tag=6U64 operand=operand conversion=conversion />)
@@ -303,12 +309,12 @@ fn instantiateCanonicalAggregate(c: inout Comp, rvalueId: U64, environment: Body
     if source.tag < 3U64 || source.tag > 5U64 { return 0U64 }
     val resolutionIndex: U64 = c.finalAggregateIndex(bodyId: bodyId, exprId: source.exprId)
     if resolutionIndex >= c.arena.finalAggregates.count() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingFinalResolution />)
         return 0U64
     }
     val resolution: FinalAggregateResolution = c.arena.finalAggregates[resolutionIndex]
     if source.elements.len != resolution.elementTargetRefs.count() || source.elements.len != resolution.elementConversions.count() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return 0U64
     }
     val start: U64 = c.mid.aggregateElements.count()
@@ -319,11 +325,11 @@ fn instantiateCanonicalAggregate(c: inout Comp, rvalueId: U64, environment: Body
         val targetTerm: U64 = resolution.elementTargetRefs[i]
         val conversion: U64 = c.freezeValueConversionProof(proof: resolution.elementConversions[i])
         if operand == 0U64 || targetTerm == 0U64 || conversion == 0U64 {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
             return 0U64
         }
         if c.conversionProofIsIdentity(id: conversion) && !(c.typeRefEq(a: canonicalMidOperandTypeRef(c: c, operandId: operand), b: targetTerm)) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
             return 0U64
         }
         c.mid.aggregateElements.append(<MidAggregateElementNode fieldIndex=element.fieldIndex operand=operand targetTerm=targetTerm isBoxed=element.isBoxed conversion=conversion />)
@@ -338,12 +344,12 @@ fn instantiateCanonicalViewBoundary(c: inout Comp, bodyId: U64, rvalueId: U64, e
     val operand: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: source.operand, environment: environment, error: inout error)
     val target: U64 = instantiateMidTerm(c: inout c, typeTerm: source.targetTerm, bodyId: bodyId, environment: environment, error: inout error)
     if operand == 0U64 || operand > c.mid.operands.count() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidCastResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidCastResolution />)
         return 0U64
     }
     val mode: U64 = c.mid.operands[operand - 1U64].tag
     if mode == 3U64 || mode == 4U64 || mode == 8U64 || !midViewTypesMatch(c: inout c, sourceTerm: canonicalMidOperandTypeRef(c: c, operandId: operand), targetTerm: target) {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidCastResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidCastResolution />)
         return 0U64
     }
     c.mid.rvalues.append(<MidRvalueNode tag=10U64 operand=operand targetTerm=target />)
@@ -358,7 +364,7 @@ fn instantiateCanonicalCastBoundary(c: inout Comp, bodyId: U64, rvalueId: U64, e
     val sourceRef: U64 = instantiateMidTerm(c: inout c, typeTerm: sourceNode.sourceTerm, bodyId: bodyId, environment: environment, error: inout error)
     val targetRef: U64 = instantiateMidTerm(c: inout c, typeTerm: sourceNode.targetTerm, bodyId: bodyId, environment: environment, error: inout error)
     if operand == 0U64 || sourceRef == 0U64 || targetRef == 0U64 || sourceRef >= c.arena.typeCount() || targetRef >= c.arena.typeCount() || !(c.typeRefEq(a: canonicalMidOperandTypeRef(c: c, operandId: operand), b: sourceRef)) {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidCastResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidCastResolution />)
         return 0U64
     }
     val source: TypeRef = c.arena.typeAt(index: sourceRef)
@@ -382,7 +388,7 @@ fn instantiateCanonicalCastBoundary(c: inout Comp, bodyId: U64, rvalueId: U64, e
         c.mid.rvalues.append(<MidRvalueNode tag=10U64 operand=operand targetTerm=targetRef />)
         return c.mid.rvalues.count()
     }
-    if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidCastResolution /> }
+    retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidCastResolution />)
     return 0U64
 }
 
@@ -429,24 +435,24 @@ fn instantiateCanonicalEnumMatchRvalue(c: inout Comp, rvalueId: U64, environment
     val source = c.mid.rvalues[rvalueId - 1U64]
     if source.tag < 11U64 || source.tag > 15U64 || source.place == 0U64 || source.place > c.mid.places.count() { return 0U64 }
     if source.sourceTag > 2U64 {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return 0U64
     }
     val sourcePlace = c.mid.places[source.place - 1U64]
     val matchIndex: U64 = c.finalMatchIndex(bodyId: bodyId, matchSource: canonicalMatchSource(sourceTag: source.sourceTag, sourceId: source.sourceStmt))
     if matchIndex >= c.arena.finalMatches.count() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingFinalResolution />)
         return 0U64
     }
     val scrutineeType: U64 = instantiateMidType(c: inout c, typeTerm: sourcePlace.typeTerm, typeRecipe: sourcePlace.typeRecipe, bodyId: bodyId, environment: environment, error: inout error)
     if !(midFinalMatchShapeMatches(c: inout c, matchIndex: matchIndex, enumIndex: source.enumIndex, scrutineeTypeRef: scrutineeType)) {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return 0U64
     }
     val resultTerm: U64 = instantiateMidTerm(c: inout c, typeTerm: source.resultTerm, bodyId: bodyId, environment: environment, error: inout error)
     if source.tag != 11U64 {
         if !(midFinalMatchPayloadMatches(c: inout c, matchIndex: matchIndex, variantIndex: source.variantIndex, bindTarget: source.bindTarget, fieldIndex: source.fieldIndex, fieldTypeRef: resultTerm)) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
             return 0U64
         }
     }
@@ -462,11 +468,11 @@ fn instantiateCanonicalEnumMatchRvalue(c: inout Comp, rvalueId: U64, environment
 fn instantiateCanonicalForRvalue(c: inout Comp, rvalueId: U64, environment: BodyInstance, bodyId: U64, error: inout MidInstantiateError) -> U64 {
     val source = c.mid.rvalues[rvalueId - 1U64]
     val index: U64 = c.arena.finalForIndex(bodyId: bodyId, stmtId: source.sourceStmt)
-    if index >= c.arena.finalFors.count() { error = <MidInstantiateError.MissingFinalResolution />
+    if index >= c.arena.finalFors.count() { retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingFinalResolution />)
             return 0U64 }
     val fact: FinalForResolution = c.arena.finalFors[index]
     val place: U64 = instantiateCanonicalPlace(c: inout c, bodyId: bodyId, placeId: source.place, environment: environment, error: inout error)
-    if place == 0U64 || !c.typeRefEq(a: c.mid.places[place - 1U64].typeTerm, b: fact.nextTypeRef) { error = <MidInstantiateError.InvalidFinalResolution />
+    if place == 0U64 || !c.typeRefEq(a: c.mid.places[place - 1U64].typeTerm, b: fact.nextTypeRef) { retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
             return 0U64 }
     if source.tag == 21U64 {
         c.mid.rvalues.append(<MidRvalueNode tag=11U64 place=place enumIndex=fact.optionalEnumIndex resultTerm=instantiateMidTerm(c: inout c, typeTerm: source.resultTerm, bodyId: bodyId, environment: environment, error: inout error) />)
@@ -481,13 +487,13 @@ fn instantiateCanonicalTryRvalue(c: inout Comp, rvalueId: U64, environment: Body
     val source = c.mid.rvalues[rvalueId - 1U64]
     val factIndex: U64 = c.arena.finalTryIndex(bodyId: bodyId, exprId: source.exprId)
     if factIndex >= c.arena.finalTries.count() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingTryResolution /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingTryResolution />)
         return 0U64
     }
     val fact: FinalTryResolution = c.arena.finalTries[factIndex]
     if source.tag == 16U64 || source.tag == 17U64 {
         if source.place == 0U64 || source.place > c.mid.places.count() || !(c.typeRefEq(a: instantiateMidType(c: inout c, typeTerm: c.mid.places[source.place - 1U64].typeTerm, typeRecipe: c.mid.places[source.place - 1U64].typeRecipe, bodyId: bodyId, environment: environment, error: inout error), b: fact.operandResultTypeRef)) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidTryResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidTryResolution />)
             return 0U64
         }
     }
@@ -502,11 +508,11 @@ fn instantiateCanonicalTryRvalue(c: inout Comp, rvalueId: U64, environment: Body
             payloadRef = fact.sourceErrorTypeRef
             variant = fact.errVariantIndex
         } else if source.variantIndex != 0U64 {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidTryResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidTryResolution />)
             return 0U64
         }
         if !(c.typeRefEq(a: instantiateMidTerm(c: inout c, typeTerm: source.resultTerm, bodyId: bodyId, environment: environment, error: inout error), b: payloadRef)) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidTryResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidTryResolution />)
             return 0U64
         }
         c.mid.rvalues.append(<MidRvalueNode tag=17U64 place=instantiateCanonicalPlace(c: inout c, bodyId: bodyId, placeId: source.place, environment: environment, error: inout error) exprId=source.exprId enumIndex=fact.resultEnumIndex variantIndex=variant resultTerm=payloadRef />)
@@ -515,7 +521,7 @@ fn instantiateCanonicalTryRvalue(c: inout Comp, rvalueId: U64, environment: Body
     if source.tag == 18U64 {
         val operand: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: source.operand, environment: environment, error: inout error)
         if operand == 0U64 || !(c.typeRefEq(a: instantiateMidTerm(c: inout c, typeTerm: source.resultTerm, bodyId: bodyId, environment: environment, error: inout error), b: fact.returnResultTypeRef)) || !(c.typeRefEq(a: canonicalMidOperandTypeRef(c: c, operandId: operand), b: fact.targetErrorTypeRef)) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidTryResolution /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidTryResolution />)
             return 0U64
         }
         c.mid.rvalues.append(<MidRvalueNode tag=18U64 operand=operand exprId=source.exprId enumIndex=fact.resultEnumIndex variantIndex=fact.errVariantIndex resultTerm=fact.returnResultTypeRef targetTerm=fact.targetErrorTypeRef />)
@@ -532,50 +538,50 @@ fn instantiateCanonicalMakeClosure(c: inout Comp, bodyId: U64, rvalueId: U64, en
     if rvalueId == 0U64 || rvalueId > c.mid.rvalues.count() { return 0U64 }
     val source: MidRvalueNode = c.mid.rvalues[rvalueId - 1U64]
     if source.tag != 19U64 {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidSemanticClosure /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidSemanticClosure />)
         return 0U64
     }
     val closureIndex: U64 = (match c.semanticClosureIndex(ownerFnIdx: sourceFunction, exprId: source.exprId) {
         Result.Ok(value: val index) => { give index }
         Result.Err(error: val diagnostic) => {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.Frontend diagnostic=diagnostic /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.Frontend diagnostic=diagnostic />)
             return 0U64
         }
     })
     if closureIndex >= c.semanticClosureCount() {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingSemanticClosure /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingSemanticClosure />)
         return 0U64
     }
     val closure: SemanticClosure = match c.preparedSemanticClosureAt(index: closureIndex) {
         Result.Ok(value: val closure) => { give closure }
         Result.Err(error: val diagnostic) => {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.Frontend diagnostic=diagnostic /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.Frontend diagnostic=diagnostic />)
             return 0U64
         }
     }
     val closureBodyId = c.findBodyInstance(fnIdx: closure.bodyKey, environment: environment.environment)
     if closureBodyId == 0U64 {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingSemanticClosure /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingSemanticClosure />)
         return 0U64
     }
     match c.requirePreparedClosureInstance(bodyId: closureBodyId) {
         Result.Ok(value: _) => {}
         Result.Err(error: val diagnostic) => {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.Frontend diagnostic=diagnostic /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.Frontend diagnostic=diagnostic />)
             return 0U64
         }
     }
     val signature = c.arena.closureSignature(bodyId: closureBodyId)
     val functionType: U64 = signature.functionTypeTerm
     if signature.declarationIndex != closureIndex + 1U64 || closure.bodyKey != source.closureBodyKey || source.elements.len != closure.captures.count() || signature.captures.count() != closure.captures.count() || functionType == 0U64 || !(c.typeRefEq(a: functionType, b: instantiateMidTerm(c: inout c, typeTerm: source.resultTerm, bodyId: bodyId, environment: environment, error: inout error))) {
-        if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidSemanticClosure /> }
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidSemanticClosure />)
         return 0U64
     }
     val captureStart: U64 = c.mid.closureCaptures.count()
     mut val captureI: U64 = 0U64
     while captureI < source.elements.len {
         if source.elements.start + captureI >= c.mid.closureCaptures.count() {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidSemanticClosure /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidSemanticClosure />)
             return 0U64
         }
         val raw: MidClosureCaptureNode = c.mid.closureCaptures[source.elements.start + captureI]
@@ -588,7 +594,7 @@ fn instantiateCanonicalMakeClosure(c: inout Comp, bodyId: U64, rvalueId: U64, en
         }
         val operand: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: raw.operand, environment: environment, error: inout error)
         if raw.bindingTarget != expected.bindingTarget || raw.mode != expectedMode || expectedType == 0U64 || operand == 0U64 || !(c.typeRefEq(a: canonicalMidOperandTypeRef(c: c, operandId: operand), b: expectedType)) {
-            if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidSemanticClosure /> }
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidSemanticClosure />)
             return 0U64
         }
         c.mid.closureCaptures.append(<MidClosureCaptureNode bindingTarget=raw.bindingTarget typeTerm=expectedType mode=raw.mode operand=operand />)
@@ -648,13 +654,13 @@ fn traceMidInstantiationRvalue(c: Comp, sourceFunction: U64, rvalueId: U64) {
 fn instantiateCanonicalEnumDestructure(c: inout Comp, source: MidStatementNode, environment: BodyInstance, bodyId: U64, error: inout MidInstantiateError) -> Bool {
     val matchIndex = c.finalMatchIndex(bodyId: bodyId, matchSource: canonicalMatchSource(sourceTag: source.sourceTag, sourceId: source.sourceStmt))
     if source.sourceTag > 2U64 || matchIndex >= c.arena.finalMatches.count() {
-        error = <MidInstantiateError.MissingFinalResolution />
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingFinalResolution />)
         return false
     }
     val fact = c.arena.finalMatches[matchIndex]
     val place = instantiateCanonicalPlace(c: inout c, bodyId: bodyId, placeId: source.source, environment: environment, error: inout error)
     if place == 0U64 || !fact.isConsuming || !midFinalMatchShapeMatches(c: inout c, matchIndex: matchIndex, enumIndex: source.enumIndex, scrutineeTypeRef: c.mid.places[place - 1U64].typeTerm) {
-        error = <MidInstantiateError.InvalidFinalResolution />
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return false
     }
     mut val armIndex: U64 = 0U64
@@ -664,12 +670,12 @@ fn instantiateCanonicalEnumDestructure(c: inout Comp, source: MidStatementNode, 
         armIndex += 1U64
     }
     if armIndex == fact.armCount {
-        error = <MidInstantiateError.InvalidFinalResolution />
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return false
     }
     val arm = c.arena.finalMatchArms[fact.armStart + armIndex]
     if arm.payloadCount != source.enumDestinations.len || source.enumDestinations.start > c.mid.enumDestinations.count() || source.enumDestinations.len > c.mid.enumDestinations.count() - source.enumDestinations.start {
-        error = <MidInstantiateError.InvalidFinalResolution />
+        retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
         return false
     }
     val start = c.mid.enumDestinations.count()
@@ -679,7 +685,7 @@ fn instantiateCanonicalEnumDestructure(c: inout Comp, source: MidStatementNode, 
         val target = c.mid.enumDestinations[source.enumDestinations.start + index]
         val destination = instantiateCanonicalPlace(c: inout c, bodyId: bodyId, placeId: target.place, environment: environment, error: inout error)
         if destination == 0U64 || field.fieldIndex != index || field.bindTarget != target.bindTarget || field.isDiscard != target.isDiscard || field.isBoxed != target.isBoxed || !c.typeRefEq(a: field.fieldTypeRef, b: c.mid.places[destination - 1U64].typeTerm) {
-            error = <MidInstantiateError.InvalidFinalResolution />
+            retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
             return false
         }
         c.mid.enumDestinations.append(<MidEnumDestinationNode place=destination bindTarget=target.bindTarget isDiscard=target.isDiscard isBoxed=target.isBoxed />)
@@ -1031,13 +1037,13 @@ fn instantiateCanonicalNonCallTerminatorRemapped(c: inout Comp, terminatorId: U6
         12U64 => {
             val forIndex: U64 = c.arena.finalForIndex(bodyId: bodyId, stmtId: term.exprId)
             if forIndex >= c.arena.finalFors.count() {
-                if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingFinalResolution /> }
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingFinalResolution />)
                 return false
             }
             val fact: FinalForResolution = c.arena.finalFors[forIndex]
             val discriminant: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: term.discriminant, environment: environment, error: inout error)
             if discriminant == 0U64 {
-                if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidFinalResolution /> }
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
                 return false
             }
             val caseStart: U64 = c.mid.switchCases.count()
@@ -1047,13 +1053,13 @@ fn instantiateCanonicalNonCallTerminatorRemapped(c: inout Comp, terminatorId: U6
         11U64 => {
             val tryIndex: U64 = c.arena.finalTryIndex(bodyId: bodyId, exprId: term.exprId)
             if tryIndex >= c.arena.finalTries.count() {
-                if !midInstantiateHasError(error: error) { error = <MidInstantiateError.MissingTryResolution /> }
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingTryResolution />)
                 return false
             }
             val fact: FinalTryResolution = c.arena.finalTries[tryIndex]
             val discriminant: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: term.discriminant, environment: environment, error: inout error)
             if discriminant == 0U64 {
-                if !midInstantiateHasError(error: error) { error = <MidInstantiateError.InvalidTryResolution /> }
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidTryResolution />)
                 return false
             }
             val caseStart: U64 = c.mid.switchCases.count()
@@ -1068,23 +1074,23 @@ fn instantiateCanonicalNonCallTerminatorRemapped(c: inout Comp, terminatorId: U6
         10U64 => {
             val awaitIndex: U64 = c.finalAwaitIndex(bodyId: bodyId, exprId: term.exprId)
             if awaitIndex >= c.arena.finalAwaits.count() {
-                error = <MidInstantiateError.MissingFinalResolution />
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.MissingFinalResolution />)
                 return false
             }
             val fact = c.arena.finalAwaits[awaitIndex]
             val promise: U64 = instantiateCanonicalOperand(c: inout c, bodyId: bodyId, operandId: term.value, environment: environment, error: inout error)
             val destination: U64 = instantiateCanonicalPlace(c: inout c, bodyId: bodyId, placeId: term.destination, environment: environment, error: inout error)
             if promise == 0U64 || destination == 0U64 {
-                error = <MidInstantiateError.InvalidFinalResolution />
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
                 return false
             }
             val operand = c.mid.operands[promise - 1U64]
             if operand.tag != 3U64 || operand.capability != 1U64 || operand.place == 0U64 {
-                error = <MidInstantiateError.InvalidFinalResolution />
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
                 return false
             }
             if !c.typeRefEq(a: c.mid.places[operand.place - 1U64].typeTerm, b: fact.promiseTypeRef) || !c.typeRefEq(a: c.mid.places[destination - 1U64].typeTerm, b: fact.resultTypeRef) {
-                error = <MidInstantiateError.InvalidFinalResolution />
+                retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidFinalResolution />)
                 return false
             }
             c.mid.terminators.append(<MidTerminatorNode tag=10U64 state=term.state resume=canonicalRemapTarget(targets: targets, target: term.resume) exprId=term.exprId value=promise destination=destination />)
