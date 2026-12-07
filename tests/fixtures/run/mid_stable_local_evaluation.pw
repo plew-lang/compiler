@@ -9,6 +9,7 @@ use /Mid/Ir only { MidOperand, MidRvalue, MidStatement, MidTerminator, MidCallTa
 use /Mid/OwnershipAnalysis only { MidOwnershipRequests }
 use /Mid/Prepare only { MidParametricBody }
 use /Mid/Verify only { MidVerifyError, MidDeclarationVerificationFailure }
+use /Mid/Diagnostics only { midVerificationDescription }
 
 fn failVerification(failure: MidDeclarationVerificationFailure) {
     val verification = match failure {
@@ -17,29 +18,7 @@ fn failVerification(failure: MidDeclarationVerificationFailure) {
     }
     print(verification.block)
     print(verification.local)
-    match verification.error {
-        MidVerifyError.None => { panic("ownership None") }
-        MidVerifyError.InvalidTarget => { panic("ownership InvalidTarget") }
-        MidVerifyError.InvalidBindingOrigin => { panic("ownership InvalidBindingOrigin") }
-        MidVerifyError.TypeMismatch => { panic("ownership TypeMismatch") }
-        MidVerifyError.ConflictingReceiverAccess => { panic("ownership ConflictingReceiverAccess") }
-        MidVerifyError.ConflictingBorrowAccess => { panic("ownership ConflictingBorrowAccess") }
-        MidVerifyError.PartialMove => { panic("ownership PartialMove") }
-        MidVerifyError.MoveUnavailable => { panic("ownership MoveUnavailable") }
-        MidVerifyError.DropUnavailable => { panic("ownership DropUnavailable") }
-        MidVerifyError.MissingOwnershipContract => { panic("ownership MissingOwnershipContract") }
-        MidVerifyError.UniqueCopy => { panic("ownership UniqueCopy") }
-        MidVerifyError.OutstandingOwnership => { panic("ownership OutstandingOwnership") }
-        MidVerifyError.LiveInitialization => { panic("ownership LiveInitialization") }
-        MidVerifyError.InvalidDropFlag => { panic("ownership InvalidDropFlag") }
-        MidVerifyError.UninitializedDropFlag => { panic("ownership UninitializedDropFlag") }
-        MidVerifyError.UnelaboratedScopeExit => { panic("ownership UnelaboratedScopeExit") }
-        MidVerifyError.UnelaboratedBindingEnd => { panic("ownership UnelaboratedBindingEnd") }
-        MidVerifyError.UnelaboratedAccess => { panic("ownership UnelaboratedAccess") }
-        MidVerifyError.UninstantiatedReturnBoundary => { panic("ownership UninstantiatedReturnBoundary") }
-        MidVerifyError.UninstantiatedStorageBoundary => { panic("ownership UninstantiatedStorageBoundary") }
-        MidVerifyError.UninstantiatedCastBoundary => { panic("ownership UninstantiatedCastBoundary") }
-    }
+    panic(midVerificationDescription(error: verification.error))
 }
 
 fn check(name: String, snapshot: Bool) {

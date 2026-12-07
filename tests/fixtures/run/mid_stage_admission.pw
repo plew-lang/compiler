@@ -5,12 +5,12 @@ use /Mid/Prepare only { MidInstantiatedBody, MidParametricBody, MidPreparationEr
 use @Std/Core only { assert }
 use @Std/Io only { print }
 
-fn storeBody(compiler: inout Comp, tag: U64, withUnsupportedStatement: Bool = false) -> MidCanonicalBody {
+fn storeBody(compiler: inout Comp, tag: U64, withUnsupportedStatement: Bool = false, terminatorId: U64 = 1U64) -> MidCanonicalBody {
     if withUnsupportedStatement {
         compiler.mid.statements.append(<MidStatementNode tag=11U64 />)
     }
     compiler.mid.terminators.append(<MidTerminatorNode tag=tag />)
-    compiler.mid.blocks.append(<MidBlockNode statements=<MidRange start=0U64 len=compiler.mid.statements.count() /> terminator=1U64 />)
+    compiler.mid.blocks.append(<MidBlockNode statements=<MidRange start=0U64 len=compiler.mid.statements.count() /> terminator=terminatorId />)
     compiler.mid.bodies.append(<MidBodyNode blocks=<MidRange start=0U64 len=1U64 /> />)
     return <MidCanonicalBody body=1U64 />
 }
@@ -40,15 +40,29 @@ fn rejectOpenTerminator() {
     }
 }
 
-fn checkInstantiation(tag: U64, withUnsupportedStatement: Bool = false) {
+fn rejectUnreachableOpenTerminator() {
+    mut val compiler = <Comp />
+    compiler.mid.terminators.append(<MidTerminatorNode tag=5U64 />)
+    compiler.mid.terminators.append(<MidTerminatorNode tag=1U64 />)
+    compiler.mid.blocks.append(<MidBlockNode terminator=1U64 />)
+    compiler.mid.blocks.append(<MidBlockNode terminator=2U64 />)
+    compiler.mid.bodies.append(<MidBodyNode blocks=<MidRange start=0U64 len=2U64 /> />)
+    val executable = verifyExecutableCanonicalMidBody(c: inout compiler, canonical: <MidCanonicalBody body=1U64 />)
+    match executable.error {
+        MidVerifyError.UninstantiatedTerminator => { assert(executable.block == 1U64) }
+        _ => { panic("executable verification accepted unreachable Open") }
+    }
+}
+
+fn checkInstantiation(tag: U64, withUnsupportedStatement: Bool = false, terminatorId: U64 = 1U64) {
     mut val compiler = <Comp />
     val bodyId = compiler.arena.registerBodyInstance(<BodyInstance fnIdx=0U64 environment=<InstanceEnvironment /> />)
-    val canonical = storeBody(compiler: inout compiler, tag: tag, withUnsupportedStatement: withUnsupportedStatement)
+    val canonical = storeBody(compiler: inout compiler, tag: tag, withUnsupportedStatement: withUnsupportedStatement, terminatorId: terminatorId)
     val parametric = <MidParametricBody.input canonical=canonical />
     val inputBodyCount = compiler.mid.bodies.count()
     match MidInstantiatedBody.instantiate(c: inout compiler, body: parametric, bodyId: bodyId) {
         Result.Ok(value: val instance) => {
-            assert(tag == 5U64 && !withUnsupportedStatement)
+            assert(tag == 5U64 && !withUnsupportedStatement && terminatorId == 1U64)
             assert(instance.canonical.body == inputBodyCount + 1U64)
             assert(compiler.mid.bodies.count() == instance.canonical.body)
         }
@@ -58,7 +72,7 @@ fn checkInstantiation(tag: U64, withUnsupportedStatement: Bool = false) {
                 MidPreparationError.InstantiationFailed(error: val error) => {
                     match error {
                         MidInstantiateError.InvalidStatement => { assert(withUnsupportedStatement) }
-                        MidInstantiateError.InvalidTerminator => { assert(tag == 0U64 && !withUnsupportedStatement) }
+                        MidInstantiateError.InvalidTerminator => { assert(!withUnsupportedStatement && (tag == 0U64 || terminatorId != 1U64)) }
                         MidInstantiateError.MissingTryResolution => { assert(tag == 11U64 && !withUnsupportedStatement) }
                         _ => { panic("instantiation lost the rewrite cause") }
                     }
@@ -74,9 +88,12 @@ fn main() {
     checkExecutable(tag: 8U64)
     checkExecutable(tag: 9U64)
     rejectOpenTerminator()
+    rejectUnreachableOpenTerminator()
     checkInstantiation(tag: 5U64)
     checkInstantiation(tag: 5U64, withUnsupportedStatement: true)
     checkInstantiation(tag: 0U64)
+    checkInstantiation(tag: 5U64, terminatorId: 0U64)
+    checkInstantiation(tag: 5U64, terminatorId: 2U64)
     checkInstantiation(tag: 11U64)
     print("mid-stage-admission-ok")
 }
