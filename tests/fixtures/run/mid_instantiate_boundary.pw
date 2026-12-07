@@ -1,6 +1,6 @@
 use @Std/Io only { write }
 use /Frontend only { Comp }
-use /Ir only { BodyInstance, CallResolution, CallTarget, InstanceEnvironment }
+use /Ir only { BodyInstance, CallResolution, CallTarget, FinalTryResolution, InstanceEnvironment }
 use /Mid only { emptyMidBody, MidBuildError, MidInstantiateError, buildParametricMidBody, instantiateCanonicalMidBody }
 use /Mid/Ir only { MidCallTargetNode, MidRange, MidTerminatorNode }
 use /Mid/Instantiate only { materializeCanonicalMidCall }
@@ -28,8 +28,37 @@ fn closureEvidenceFailure() {
     }
 }
 
+fn invalidTryConversion() {
+    mut val c = <Comp />
+    val instance = <BodyInstance fnIdx=0U64 environment=<InstanceEnvironment /> />
+    val body = c.arena.registerBodyInstance(instance)
+    c.putFinalTry(fact: <FinalTryResolution bodyId=body exprId=1U64 operandResultTypeRef=0U64
+        returnResultTypeRef=0U64 resultEnumIndex=0U64 okVariantIndex=0U64 errVariantIndex=1U64
+        okPayloadTypeRef=0U64 sourceErrorTypeRef=0U64 targetErrorTypeRef=0U64
+        hasErrorConversion=true errorConversionResolution=9U64 />)
+    c.mid.callTargets.append(<MidCallTargetNode tag=3U64 exprId=1U64 />)
+    mut val nextLocal = 0U64
+    mut val secondary = <MidInstantiateError.None />
+    val result = materializeCanonicalMidCall(c: inout c, term: <MidTerminatorNode tag=4U64 callTarget=1U64 />,
+        locals: <MidRange start=0U64 len=0U64 />, bodyId: body, environment: instance,
+        continuation: 0U64, cleanupTarget: 0U64, nextLocal: inout nextLocal, error: inout secondary)
+    match result.error {
+        MidInstantiateError.InvalidTryResolution => {}
+        _ => { panic("invalid try conversion lost its stage-specific cause") }
+    }
+    secondary = <MidInstantiateError.MissingTypeResolution />
+    val alreadyFailed = materializeCanonicalMidCall(c: inout c, term: <MidTerminatorNode tag=4U64 callTarget=1U64 />,
+        locals: <MidRange start=0U64 len=0U64 />, bodyId: body, environment: instance,
+        continuation: 0U64, cleanupTarget: 0U64, nextLocal: inout nextLocal, error: inout secondary)
+    match alreadyFailed.error {
+        MidInstantiateError.MissingTypeResolution => {}
+        _ => { panic("call reconstruction replaced the first instantiation failure") }
+    }
+}
+
 fn main() {
     closureEvidenceFailure()
+    invalidTryConversion()
     mut val c: Comp = <Comp />
     val result = instantiateCanonicalMidBody(c: inout c, body: c.mid.store(body: emptyMidBody(sourceFunction: 0U64)), bodyId: 1U64)
     match result.error {
