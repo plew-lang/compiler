@@ -29,7 +29,7 @@ Full minimal source and real outcomes are retained in meta evidence/existing-fea
 An omitted callable result uses one ordinary Unit term per source arena. Body
 verification, call recording, and synthesized result representations reuse it.
 Authored Unit terms retain their occurrence and structural compatibility checks.
-The internal result-mapping control verifies that repeated materialization
+The internal source-declaration control verifies that repeated materialization
 leaves the arena size unchanged after the first request.
 
 ## F3: Unit Return Values Must Use Semantic Compatibility

@@ -9,6 +9,15 @@ fn main() {
     compiler.arena.reserveTypeSentinel()
     val name = compiler.internBytes(s: "probe")
     val unit = compiler.semanticSourceResultTerm(ref: 0U64)
+    val typeCount = compiler.arena.typeCount()
+    if unit == 0U64 || !compiler.arena.typeTermAt(index: unit).isRecord {
+        panic("omitted result has no source Unit type")
+    }
+    for _ in 0U64..<10U64 {
+        if compiler.semanticSourceResultTerm(ref: 0U64) != unit || compiler.arena.typeCount() != typeCount {
+            panic("omitted result registered another source Unit type")
+        }
+    }
     // Block zero denotes a bodyless declaration, just as in the loaded AST.
     compiler.pushBlock(stmts: [])
     val statement = compiler.pushStmt(s: <Stmt.Return value=0U64 hasValue=false offset=name.nameStart />)
