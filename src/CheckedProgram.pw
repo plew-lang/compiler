@@ -1,3 +1,4 @@
+use ./Mid/Diagnostics only { midNamedFailureSite, midBuildFailureSite }
 // A whole-target static-check result owns the exact compiler snapshot it proves.
 // No public factory or mutable arena accessor can attach it to another input.
 use ./Frontend only { Comp, FrontendInput, FrontendOptions, openFrontendForRequests, completeFrontendDeclarations, traceFinalCallableStart, traceFinalCallableFinish, FinalBodyRequests, FinalDependencies, FinalizationPublication }
@@ -424,7 +425,13 @@ impl CompilerSession {
         val built = self.templates.body(c: inout self.compiler, function: function)
         match built.error {
             MidBuildError.None => {}
-            _ => { return <Result.Err error=programPreparationDiagnostic(c: inout self.compiler, error: <ProgramPreparationError.Mid error=<MidProgramError.Build bodyId=bodyId error=built.error /> />) /> }
+            MidBuildError.Frontend(diagnostic: val diagnostic) => { return <Result.Err error=diagnostic /> }
+            _ => {
+                val owner = midNamedFailureSite(c: self.compiler, function: function)
+                val site = midBuildFailureSite(c: self.compiler, owner: owner, error: built.error)
+                return <Result.Err error=programPreparationDiagnostic(c: inout self.compiler,
+                    error: <ProgramPreparationError.Mid error=<MidProgramError.Build bodyId=bodyId site=site error=built.error /> />) />
+            }
         }
         val body = self.compiler.mid.bodies[built.canonical.body - 1U64]
         val reached = canonicalMidReachable(arena: self.compiler.mid, body: body)

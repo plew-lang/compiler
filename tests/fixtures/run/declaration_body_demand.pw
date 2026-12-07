@@ -1,8 +1,8 @@
-use /Diag only { FailureDomain }
+use /Diag only { DiagnosticLocation, FailureDomain }
 use /Mid/Ir only { MidOperandNode, MidCallReceiverNode }
 use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, spansEqual }
 use /SourceAccess only { SourceAccess }
-use /DeclarationProgram only { DeclarationBodyRequests, CheckedDeclarationBody }
+use /DeclarationProgram only { DeclarationBodyRequests, CheckedDeclarationBody, DeclarationProgramError, declarationProgramDiagnostic }
 use /Mid/Build only { MidFunctionTemplates, MidBuildError }
 use /Mid/DeclarationAccess only { DeclarationAccessError }
 use /Mid/Verify only { MidVerifyError }
@@ -21,7 +21,7 @@ fn owner(c: inout Comp, name: String) -> U64 {
 
 fn main() {
     mut val c = <Comp />
-    val source = "struct Counter {{ mut val value: I64 }} impl Counter {{ fn read[T](other: inout Counter, token: T) -> I64 {{ other.value = 2I64 return self.value }} }} fn good[T](value: T) -> T {{ return value }} fn closure() -> I64 {{ val get = fn() -> I64 {{ return 1I64 }} return get() }} fn conflict() {{ mut val counter = <Counter value=1I64 /> counter.read(other: inout counter, token: 0I64) }} fn valid() {{ mut val first = <Counter value=1I64 /> mut val second = <Counter value=2I64 /> first.read(other: inout second, token: 0I64) }} fn stillConflict() {{ mut val first = <Counter value=1I64 /> mut val spare = <Counter value=2I64 /> mut val third = <Counter value=3I64 /> first.read(other: inout first, token: 0I64) spare.read(other: inout third, token: 0I64) }} fn broken() {{ missing() }} fn main() {{}}"
+    val source = "struct Counter {{ mut val value: I64 }} impl Counter {{ fn read[T](other: inout Counter, token: T) -> I64 {{ other.value = 2I64 return self.value }} }} fn good[T](value: T) -> T {{ return value }} fn closure() -> I64 {{ val get = fn() -> I64 {{ return 1I64 }} return get() }} fn conflict() {{ mut val counter = <Counter value=1I64 />\n counter.read(other: inout counter, token: 0I64) }} fn valid() {{ mut val first = <Counter value=1I64 /> mut val second = <Counter value=2I64 /> first.read(other: inout second, token: 0I64) }} fn stillConflict() {{ mut val first = <Counter value=1I64 /> mut val spare = <Counter value=2I64 /> mut val third = <Counter value=3I64 /> first.read(other: inout first, token: 0I64) spare.read(other: inout third, token: 0I64) }} fn broken() {{ missing() }} fn main() {{}}"
     analyzeFrontendForRequests(c: inout c, input: <FrontendInput.Text path="body-demand.pw" text=source />, sources: <SourceAccess stdRoot=[] />).unwrap()
     mut val templates = <MidFunctionTemplates />
     mut val requests = <DeclarationBodyRequests />
@@ -41,8 +41,14 @@ fn main() {
         match requests.function(c: inout c, templates: inout templates, function: conflict) {
             Result.Ok(value: _) => { panic "local access conflict accepted" }
             Result.Err(error: val error) => {
+                mut val presentationContext = <Comp />
+                val diagnostic = declarationProgramDiagnostic(c: inout presentationContext,
+                    error: <DeclarationProgramError.Analysis error=error />)
+                if !diagnostic.isSourceRejection() ||
+                    !diagnostic.location().same(other: <DiagnosticLocation.File path="body-demand.pw" line=2I64 />) ||
+                    diagnostic.notes().count() != 1U64 { panic "retained call conflict lost its authored location or context" }
                 match error {
-                    DeclarationAccessError.LocalAccess(body: _, error: val error, domain: val domain) => {
+                    DeclarationAccessError.LocalAccess(body: _, site: _, terminator: _, error: val error, domain: val domain) => {
                         match domain { FailureDomain.Source => {} _ => { panic "expected source access conflict" } }
                         match error { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong local access diagnostic" } }
                     }
@@ -58,7 +64,7 @@ fn main() {
         Result.Ok(value: _) => { panic "cached source conflict accepted" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.LocalAccess(body: _, error: val conflictError, domain: val domain) => {
+                DeclarationAccessError.LocalAccess(body: _, site: _, terminator: _, error: val conflictError, domain: val domain) => {
                     match conflictError { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong cached conflict" } }
                     match domain { FailureDomain.Source => {} _ => { panic "missing cached source attribution" } }
                 }
@@ -117,7 +123,7 @@ fn checkCachedCallMutation(c: inout Comp, templates: inout MidFunctionTemplates,
         Result.Ok(value: _) => { panic "mutated call was accepted" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.LocalAccess(body: _, error: val conflict, domain: val domain) => {
+                DeclarationAccessError.LocalAccess(body: _, site: _, terminator: _, error: val conflict, domain: val domain) => {
                     match conflict { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong conflict" } }
                     match domain {
                         FailureDomain.Unclassified => {}
@@ -135,7 +141,7 @@ fn expectWrongSession(result: Result[CheckedDeclarationBody, DeclarationAccessEr
         Result.Ok(value: _) => { panic "wrong-session request succeeded" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.Build(body: _, error: val failure) => {
+                DeclarationAccessError.Build(body: _, site: _, error: val failure) => {
                     match failure { MidBuildError.InvalidBlock => {} _ => { panic "wrong session failure" } }
                 }
                 _ => { panic "wrong-session request returned a different failure" }

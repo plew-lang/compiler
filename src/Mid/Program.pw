@@ -1,17 +1,18 @@
 use ./Verify only { MidVerifyError }
+use ./Diagnostics only { MidFailureSite, midAuthoredFailureSite, midNamedFailureSite, midBuildFailureSite }
 use ./Bindings only { MidSourceBindings }
 // Prepare the frontend's closed body worklist before any LLVM body exists.
 // BodyInstance identity, rather than emission order, indexes the result.
 use ../Frontend only { Comp, tracePhaseProgress }
 use ../Ir only { InstanceEnvironment }
 use ./Build only { MidFunctionTemplates, MidBodyBuild, MidBuildError, buildMidBodyForInstance, ensureParametricMidClosureBody }
-use ./Prepare only { MidParametricBody, MidExecutableBody, MidPreparationError }
+use ./Prepare only { MidParametricBody, MidExecutableBody, MidPreparationError, MidPreparationVerificationStage }
 
 pub enum MidProgramError {
     MissingSignature(bodyId: U64)
     MissingClosure(bodyId: U64)
-    Build(bodyId: U64, error: MidBuildError)
-    Preparation(bodyId: U64, error: MidPreparationError)
+    Build(bodyId: U64, site: MidFailureSite, error: MidBuildError)
+    Preparation(bodyId: U64, site: MidFailureSite, error: MidPreparationError)
 }
 
 // Keep with the owning Comp and its templates. A request consumes finalized
@@ -62,16 +63,24 @@ pub impl MidExecutableRequests {
     }
 }
 impl MidExecutableRequests {
+    fn failureSite(c: inout Comp, function: U64, closure: U64) -> MidFailureSite {
+        if closure == 0U64 { return midNamedFailureSite(c: c, function: function) }
+        val origin = c.semanticClosureAt(index: closure - 1U64)
+        if origin.exprId >= c.arena.exprSpanStart.count() { return <MidFailureSite /> }
+        return midAuthoredFailureSite(c: c, offset: c.arena.exprSpanStart[origin.exprId], traceFunction: <Optional.Some v=origin.bodyKey />)
+    }
+
     inout fn prepare(c: inout Comp, templates: inout MidFunctionTemplates, bodyId: U64) -> Result[MidExecutableBody, MidProgramError] {
         val instance = c.arena.bodyInstanceAt(index: bodyId - 1U64)
         val signature = c.arena.bodySignature(bodyId: bodyId)
+        mut val closure = 0U64
         val built: MidBodyBuild = if signature.closureSignatureId != 0U64 {
             // Lexical requests can append closure metadata. Index new rows only.
             while self.closureFrontier < c.semanticClosureCount() {
                 self.closureByKey[c.semanticClosureAt(index: self.closureFrontier).bodyKey] = self.closureFrontier + 1U64
                 self.closureFrontier += 1U64
             }
-            val closure = self.closureByKey.getOr(key: instance.fnIdx, fallback: 0U64)
+            closure = self.closureByKey.getOr(key: instance.fnIdx, fallback: 0U64)
             if closure == 0U64 { return <Result.Err error=<MidProgramError.MissingClosure bodyId=bodyId /> /> }
             give ensureParametricMidClosureBody(c: inout c, closure: c.semanticClosureAt(index: closure - 1U64))
         } else if instance.fnIdx == 18446744073709551615U64 {
@@ -81,26 +90,33 @@ impl MidExecutableRequests {
         }
         match built.error {
             MidBuildError.None => {}
-            _ => { return <Result.Err error=<MidProgramError.Build bodyId=bodyId error=built.error /> /> }
+            MidBuildError.Frontend(diagnostic: _) => {
+                return <Result.Err error=<MidProgramError.Build bodyId=bodyId site=<MidFailureSite /> error=built.error /> />
+            }
+            _ => {
+                val owner = self.failureSite(c: inout c, function: instance.fnIdx, closure: closure)
+                val site = midBuildFailureSite(c: c, owner: owner, error: built.error)
+                return <Result.Err error=<MidProgramError.Build bodyId=bodyId site=site error=built.error /> />
+            }
         }
         val sources = match MidSourceBindings.forAdmission(c: inout c, bodyId: bodyId, admission: built.sourceAdmission) {
             Result.Ok(value: val sources) => sources
-            Result.Err(error: val diagnostic) => { return <Result.Err error=<MidProgramError.Build bodyId=bodyId error=<MidBuildError.Frontend diagnostic=diagnostic /> /> /> }
+            Result.Err(error: val diagnostic) => { return <Result.Err error=<MidProgramError.Build bodyId=bodyId site=<MidFailureSite /> error=<MidBuildError.Frontend diagnostic=diagnostic /> /> /> }
         }
         val retained = match sources.checkBuilt(arena: c.mid, session: c.sourceFactSession(), body: built.canonical) {
             Result.Ok(value: val retained) => retained
-            Result.Err(error: val verification) => { return <Result.Err error=<MidProgramError.Preparation bodyId=bodyId error=<MidPreparationError.VerificationFailed body=built.canonical verification=verification /> /> /> }
+            Result.Err(error: val verification) => { return <Result.Err error=<MidProgramError.Preparation bodyId=bodyId site=self.failureSite(c: inout c, function: instance.fnIdx, closure: closure) error=<MidPreparationError.VerificationFailed stage=<MidPreparationVerificationStage.SourceBindings /> body=built.canonical verification=verification /> /> /> }
         }
         match MidExecutableBody.prepare(c: inout c, body: <MidParametricBody.input canonical=built.canonical />, bodyId: bodyId, templates: <Optional.Some v=templates />) {
             Result.Ok(value: val executable) => {
                 val verification = retained.checkOutput(arena: c.mid, session: c.sourceFactSession(), body: executable.canonical)
                 match verification.error {
                     MidVerifyError.None => {}
-                    _ => { return <Result.Err error=<MidProgramError.Preparation bodyId=bodyId error=<MidPreparationError.VerificationFailed body=executable.canonical verification=verification /> /> /> }
+                    _ => { return <Result.Err error=<MidProgramError.Preparation bodyId=bodyId site=self.failureSite(c: inout c, function: instance.fnIdx, closure: closure) error=<MidPreparationError.VerificationFailed stage=<MidPreparationVerificationStage.PreparedBindings /> body=executable.canonical verification=verification /> /> /> }
                 }
                 return <Result.Ok value=executable />
             }
-            Result.Err(error: val error) => { return <Result.Err error=<MidProgramError.Preparation bodyId=bodyId error=error /> /> }
+            Result.Err(error: val error) => { return <Result.Err error=<MidProgramError.Preparation bodyId=bodyId site=self.failureSite(c: inout c, function: instance.fnIdx, closure: closure) error=error /> /> }
         }
     }
 }

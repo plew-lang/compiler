@@ -3,13 +3,13 @@ use ./Mid/Build only { MidFunctionTemplates }
 // Includes declaration global effects; unresolved declaration obligations do
 // not yet constitute a whole-target checked-program token.
 use ./Frontend only { Comp }
-use ./Diag only { CompileDiagnostic, FailureDomain }
+use ./Diag only { CompileDiagnostic, DiagnosticLocation, FailureDomain }
 use ./Mid/Program only { MidExecutableProgram, MidExecutableRequests, MidProgramError }
 use ./Mid/Ambient only { MidAmbientProgram }
 use ./Mid/DeclarationAccess only { DeclarationAccessAnalysis }
 use ./DeclarationProgram only { prepareDeclarationProgram, DeclarationProgramError, declarationProgramDiagnostic }
 use ./Mid/GlobalAccess only { conflictingMidGlobalAccess }
-use ./Mid/Diagnostics only { midBuildDiagnostic, midDiagnosticLocation, midPreparationDiagnostic }
+use ./Mid/Diagnostics only { midBuildDiagnostic, midPreparationDiagnostic }
 
 pub enum ProgramPreparationError {
     Frontend(diagnostic: CompileDiagnostic)
@@ -74,41 +74,19 @@ pub impl PreparedProgram {
     }
 }
 
-// Body-instance IDs are one-based. A malformed or unavailable coordinate
-// cannot supply a source anchor for the failure it accompanies.
-fn midProgramFunction(c: inout Comp, bodyId: U64) -> Optional[U64] {
-    if bodyId == 0U64 || bodyId > c.arena.bodyInstanceCount() { return <Optional.None /> }
-    return <Optional.Some v=c.arena.bodyInstanceAt(index: bodyId - 1U64).fnIdx />
-}
-
-fn midProgramOffset(c: inout Comp, function: Optional[U64]) -> Optional[U64] {
-    match function {
-        Optional.Some(v: val fnIdx) => {
-            if fnIdx < c.arena.functionCount() { return <Optional.Some v=c.arena.functionAt(index: fnIdx).defOffset /> }
-        }
-        Optional.None => {}
-    }
-    return <Optional.None />
-}
-
 fn midProgramDiagnostic(c: inout Comp, failure: MidProgramError) -> CompileDiagnostic {
     match failure {
         MidProgramError.MissingSignature(bodyId: val bodyId) => {
-            val location = midDiagnosticLocation(c: inout c, offset: midProgramOffset(c: inout c, function: midProgramFunction(c: inout c, bodyId: bodyId)))
-            return <CompileDiagnostic location=location message="internal error: missing executable Mid signature (body {bodyId})" />
+            return <CompileDiagnostic location=<DiagnosticLocation.Unpositioned /> message="internal error: missing executable Mid signature (body {bodyId})" />
         }
         MidProgramError.MissingClosure(bodyId: val bodyId) => {
-            val location = midDiagnosticLocation(c: inout c, offset: midProgramOffset(c: inout c, function: midProgramFunction(c: inout c, bodyId: bodyId)))
-            return <CompileDiagnostic location=location message="internal error: missing executable Mid closure (body {bodyId})" />
+            return <CompileDiagnostic location=<DiagnosticLocation.Unpositioned /> message="internal error: missing executable Mid closure (body {bodyId})" />
         }
-        MidProgramError.Build(bodyId: val bodyId, error: val error) => {
-            val function = midProgramFunction(c: inout c, bodyId: bodyId)
-            return midBuildDiagnostic(c: inout c, function: function, offset: midProgramOffset(c: inout c, function: function),
-                stage: "executable", error: error)
+        MidProgramError.Build(bodyId: val bodyId, site: val site, error: val error) => {
+            return midBuildDiagnostic(c: inout c, site: site, stage: "executable body {bodyId}", error: error)
         }
-        MidProgramError.Preparation(bodyId: val bodyId, error: val error) => {
-            val function = midProgramFunction(c: inout c, bodyId: bodyId)
-            return midPreparationDiagnostic(c: inout c, function: function, offset: midProgramOffset(c: inout c, function: function), failure: error)
+        MidProgramError.Preparation(bodyId: val bodyId, site: val site, error: val error) => {
+            return midPreparationDiagnostic(c: inout c, site: site, bodyId: bodyId, failure: error)
         }
     }
 }

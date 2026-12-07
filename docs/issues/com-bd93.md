@@ -34,6 +34,27 @@ executable instance readiness, and each of instantiation, access, and final
 verification. Check foreign or unavailable instance coordinates at this
 conversion boundary, without guessing a source location.
 
+The producer attaches a source location to the failed request before it leaves
+its session. Numeric body IDs remain useful request context and are not source
+provenance. Closure failures use the selected closure's expression span.
+Verification failures retain their producing phase and block/local coordinates.
+An authorized declaration access conflict retains the authored call span and
+terminator. Raw failures have no source location unless they carry an already
+owned diagnostic or site.
+
+## Evidence and open checks
+
+- Base `42e698d94`: the returning API regression aborts with
+  `declaration construction causes collapsed`.
+- Increment `e12d8d30e`: scoped four-case suite passed. Independent review
+  reproduced a foreign ID acquiring a location and identified lost closure
+  origins and verifier/call coordinates. A separate raw in-range body test
+  reproduces the location error on that increment.
+- Follow-up validation must include actual cached declaration and executable
+  failures, wrong-session presentation, affected final consumers and
+  independent re-review. Native work also needs the failure artifact controls
+  listed above.
+
 ## Excluded
 
 No universal rich error object, new stable code taxonomy, wholesale panic conversion, CLI/ABI policy change, hidden semantic reselection, surviving-host recovery or unrelated diagnostic-family migration. Other met-k7ks work does not become a prerequisite of this finite increment.

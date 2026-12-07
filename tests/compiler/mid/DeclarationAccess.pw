@@ -41,7 +41,7 @@ fn main() {
                         match analyzeDeclarationGlobalAccess(c: inout broken, templates: inout templates) {
                             Result.Err(error: val error) => {
                                 match error {
-                                    DeclarationAccessError.CallSelection(body: _, terminator: _) => { testedSelection = true }
+                                    DeclarationAccessError.CallSelection(body: _, site: _, terminator: _) => { testedSelection = true }
                                     _ => { panic "wrong missing-selection diagnostic" }
                                 }
                             }
@@ -57,16 +57,16 @@ fn main() {
         }
         Result.Err(error: val failure) => {
             match failure {
-                DeclarationAccessError.Build(body: val body, error: val error) => {
+                DeclarationAccessError.Build(body: val body, site: _, error: val error) => {
                     compiler.traceCodegen = true
                     match body {
                         DeclarationAccessNode.Function(function: val function) => { reportMidBuildError(c: inout compiler, fnIdx: function, error: error) }
                         _ => { print("synthetic body build failed") }
                     }
                 }
-                DeclarationAccessError.CallSelection(body: _, terminator: _) => { print("missing call selection") }
-                DeclarationAccessError.LocalAccess(body: _, error: _, domain: _) => { print("local access conflict") }
-                DeclarationAccessError.Ownership(body: _, verification: _) => { print("ownership rewrite failed") }
+                DeclarationAccessError.CallSelection(body: _, site: _, terminator: _) => { print("missing call selection") }
+                DeclarationAccessError.LocalAccess(body: _, site: _, terminator: _, error: _, domain: _) => { print("local access conflict") }
+                DeclarationAccessError.Ownership(body: _, site: _, verification: _) => { print("ownership rewrite failed") }
                 DeclarationAccessError.Frontend(diagnostic: val diagnostic) => { print(diagnostic.message()) }
             }
             panic "declaration analysis failed"

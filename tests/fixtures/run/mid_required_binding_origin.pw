@@ -4,23 +4,41 @@ use @Std/Io only { print }
 use /Frontend only { Comp, FrontendInput, analyzeFrontendDeclarations, finalizeFrontendExecutables }
 use /SourceAccess only { SourceAccess }
 use /Ir only { SourceBindingOrigin }
-use /Mid/Build only { MidFunctionTemplates, MidBuildError }
+use /Mid/Build only { MidFunctionTemplates, MidBuildError, ensureParametricMidClosureBody }
 use /Mid/Program only { MidExecutableRequests, MidProgramError }
-use /Mid/Prepare only { MidPreparationError }
+use /Mid/Prepare only { MidPreparationError, MidPreparationVerificationStage }
 use /Mid/Verify only { MidVerifyError }
-use /Mid/Diagnostics only { midPreparationDiagnostic }
+use /Diag only { DiagnosticLocation }
+use /PreparedProgram only { ProgramPreparationError, programPreparationDiagnostic }
 use /Mid/Ir only { MidLocalDecl }
 
-fn scenario(removeOrigin: Bool) {
+fn scenario(removeOrigin: Bool, closureBody: Bool) {
     mut val compiler = <Comp />
+    val input = if closureBody { give "fn main() {{\n val get = fn() {{ val item = 1I64 }}\n get()\n}}" }
+        else { give "fn main() {{ val item = 1I64 }}" }
     analyzeFrontendDeclarations(c: inout compiler,
-        input: <FrontendInput.Text path="required-origin.pw" text="fn main() {{ val item = 1I64 }}" />,
+        input: <FrontendInput.Text path="required-origin.pw" text=input />,
         sources: <SourceAccess />).unwrap()
     finalizeFrontendExecutables(c: inout compiler).unwrap()
-    val instance = compiler.monoWork.bodyAt(index: 0U64)
-    val function = compiler.arena.bodyInstanceAt(index: instance - 1U64).fnIdx
+    mut val instance = compiler.monoWork.bodyAt(index: 0U64)
     mut val templates = <MidFunctionTemplates />
-    val built = templates.body(c: inout compiler, function: function)
+    val built = if closureBody {
+        if compiler.semanticClosureCount() != 1U64 { panic("required-origin fixture lacks its unique closure") }
+        val closure = compiler.semanticClosureAt(index: 0U64)
+        instance = 0U64
+        for candidate in 1U64..=compiler.arena.bodyInstanceCount() {
+            if compiler.arena.bodySignature(bodyId: candidate).closureSignatureId != 0U64 &&
+                compiler.arena.bodyInstanceAt(index: candidate - 1U64).fnIdx == closure.bodyKey {
+                instance = candidate
+                break
+            }
+        }
+        if instance == 0U64 { panic("closure did not have an executable instance") }
+        give ensureParametricMidClosureBody(c: inout compiler, closure: closure)
+    } else {
+        val function = compiler.arena.bodyInstanceAt(index: instance - 1U64).fnIdx
+        give templates.body(c: inout compiler, function: function)
+    }
     match built.error { MidBuildError.None => {} _ => { panic("required-origin source failed") } }
     val body = compiler.mid.bodies[built.canonical.body - 1U64]
     mut val index = 0U64
@@ -50,13 +68,23 @@ fn scenario(removeOrigin: Bool) {
         Result.Err(error: val failure) => {
             if !removeOrigin { panic("production request rejected intact authored origin") }
             match failure {
-                MidProgramError.Preparation(bodyId: val failed, error: val error) => {
+                MidProgramError.Preparation(bodyId: val failed, site: _, error: val error) => {
                     if failed != instance { panic("origin failure lost body identity") }
                     match error {
-                        MidPreparationError.VerificationFailed(body: _, verification: val verification) => {
+                        MidPreparationError.VerificationFailed(stage: val stage, body: _, verification: val verification) => {
+                            match stage {
+                                MidPreparationVerificationStage.SourceBindings => {}
+                                _ => { panic("missing origin failed at the wrong verification boundary") }
+                            }
                             match verification.error {
                                 MidVerifyError.InvalidBindingOrigin => {
-                                    if midPreparationDiagnostic(c: inout compiler, fnIdx: function, failure: error).isSome() { panic("binding-origin invariant became a source diagnostic") }
+                                    mut val presentationContext = <Comp />
+                                    val diagnostic = programPreparationDiagnostic(c: inout presentationContext, error: <ProgramPreparationError.Mid error=failure />)
+                                    if diagnostic.isSourceRejection() { panic("binding-origin invariant became a source rejection") }
+                                    val line: I64 = if closureBody { give 2I64 } else { give 1I64 }
+                                    if !diagnostic.location().same(other: <DiagnosticLocation.File path="required-origin.pw" line=line />) {
+                                        panic("producer lost its authored location")
+                                    }
                                 }
                                 _ => { panic("wrong missing-origin verification reason") }
                             }
@@ -71,8 +99,10 @@ fn scenario(removeOrigin: Bool) {
 }
 
 fn main() {
-    scenario(removeOrigin: false)
+    scenario(removeOrigin: false, closureBody: false)
+    scenario(removeOrigin: false, closureBody: true)
     print("valid-origin-ok")
-    scenario(removeOrigin: true)
+    scenario(removeOrigin: true, closureBody: false)
+    scenario(removeOrigin: true, closureBody: true)
     print("missing-origin-rejected")
 }

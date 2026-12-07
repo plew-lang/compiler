@@ -36,10 +36,17 @@ pub struct MidExecutableBody {
     pub val canonical: MidCanonicalBody
 }
 
+pub enum MidPreparationVerificationStage {
+    SourceBindings
+    DropElaboration
+    Executable
+    PreparedBindings
+}
+
 pub enum MidPreparationError {
     InstantiationFailed(error: MidInstantiateError)
     AccessFailed(error: MidAccessError)
-    VerificationFailed(body: MidCanonicalBody, verification: MidVerification)
+    VerificationFailed(stage: MidPreparationVerificationStage, body: MidCanonicalBody, verification: MidVerification)
 }
 
 pub impl MidInstantiatedBody {
@@ -75,7 +82,7 @@ pub impl MidDropElaboratedBody {
         // The low-level rewrite uses zero for an invalid output. Preserve
         // the existing InvalidTarget diagnostic without publishing a token.
         if dropped.body == 0U64 {
-            return <Result.Err error=<MidPreparationError.VerificationFailed body=dropped verification=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> />
+            return <Result.Err error=<MidPreparationError.VerificationFailed stage=<MidPreparationVerificationStage.DropElaboration /> body=dropped verification=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> />
         }
         return <Result.Ok value=<MidDropElaboratedBody canonical=dropped /> />
     }
@@ -89,7 +96,7 @@ pub impl MidExecutableBody {
                 registerMidGlobalAccessBody(c: inout c, canonical: body.canonical)
                 return <Result.Ok value=<MidExecutableBody canonical=body.canonical /> />
             }
-            _ => { return <Result.Err error=<MidPreparationError.VerificationFailed body=body.canonical verification=verification /> /> }
+            _ => { return <Result.Err error=<MidPreparationError.VerificationFailed stage=<MidPreparationVerificationStage.Executable /> body=body.canonical verification=verification /> /> }
         }
     }
 

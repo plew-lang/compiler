@@ -70,7 +70,7 @@ fn main() {
     match MidExecutableBody.prepare(c: inout compiler, body: <MidParametricBody.input canonical=invalid />, bodyId: instance) {
         Result.Err(error: val failure) => {
             match failure {
-                MidPreparationError.VerificationFailed(body: _, verification: val verification) => {
+                MidPreparationError.VerificationFailed(stage: _, body: _, verification: val verification) => {
                     match verification.error {
                         MidVerifyError.InvalidTarget => { print("invalid-target") }
                         _ => { assert(false) }

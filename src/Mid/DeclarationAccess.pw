@@ -10,6 +10,7 @@ use ./Prepare only { MidParametricBody }
 use ./OwnershipAnalysis only { MidOwnershipRequests }
 use ./GlobalAccessGraph only { GlobalAccessGraph }
 use ./Verify only { canonicalMidReachable, MidVerifyError, MidVerification }
+use ./Diagnostics only { MidFailureSite, midAuthoredFailureSite, midNamedFailureSite, midBuildFailureSite }
 use ./DeclarationCallAccess only { DeclarationCallAccess, findDeclarationCallAccess }
 
 pub enum DeclarationAccessNode {
@@ -28,12 +29,41 @@ pub enum DeclarationAccessObligation {
     Value(body: U64, value: U64)
 }
 pub enum DeclarationAccessError {
-    Build(body: DeclarationAccessNode, error: MidBuildError)
-    Ownership(body: DeclarationAccessNode, verification: MidVerification)
-    LocalAccess(body: DeclarationAccessNode, error: MidVerifyError, domain: FailureDomain)
-    CallSelection(body: DeclarationAccessNode, terminator: U64)
+    Build(body: DeclarationAccessNode, site: MidFailureSite, error: MidBuildError)
+    Ownership(body: DeclarationAccessNode, site: MidFailureSite, verification: MidVerification)
+    LocalAccess(body: DeclarationAccessNode, site: MidFailureSite, terminator: U64, error: MidVerifyError, domain: FailureDomain)
+    CallSelection(body: DeclarationAccessNode, site: MidFailureSite, terminator: U64)
     Frontend(diagnostic: CompileDiagnostic)
 }
+pub fn declarationFailureSite(c: inout Comp, owner: DeclarationAccessNode) -> MidFailureSite {
+    match owner {
+        DeclarationAccessNode.Function(function: val function) => { return midNamedFailureSite(c: c, function: function) }
+        DeclarationAccessNode.Closure(bodyKey: val key) => {
+            mut val index = 0U64
+            while index < c.semanticClosureCount() {
+                val closure = c.semanticClosureAt(index: index)
+                if closure.bodyKey == key {
+                    if closure.exprId >= c.arena.exprSpanStart.count() { return <MidFailureSite /> }
+                    return midAuthoredFailureSite(c: c, offset: c.arena.exprSpanStart[closure.exprId], traceFunction: <Optional.None />)
+                }
+                index += 1U64
+            }
+        }
+        _ => {}
+    }
+    return <MidFailureSite />
+}
+
+pub fn declarationBuildFailure(c: inout Comp, owner: DeclarationAccessNode, error: MidBuildError) -> DeclarationAccessError {
+    match error {
+        MidBuildError.Frontend(diagnostic: val diagnostic) => { return <DeclarationAccessError.Frontend diagnostic=diagnostic /> }
+        _ => {}
+    }
+    val ownerSite = declarationFailureSite(c: inout c, owner: owner)
+    val site = midBuildFailureSite(c: c, owner: ownerSite, error: error)
+    return <DeclarationAccessError.Build body=owner site=site error=error />
+}
+
 pub struct DeclarationAccessAnalysis {
     // One-based node identity, zero when no definite conflict exists.
     // Zero does NOT establish absence of effects represented by obligations.
@@ -77,15 +107,15 @@ impl DeclarationAccessState {
     inout fn body(c: inout Comp, index: U64, built: MidBodyBuild, requests: inout MidOwnershipRequests) -> Result[(), DeclarationAccessError] {
         match built.error {
             MidBuildError.None => {}
-            _ => { return <Result.Err error=<DeclarationAccessError.Build body=self.owners[index] error=built.error /> /> }
+            _ => { return <Result.Err error=declarationBuildFailure(c: inout c, owner: self.owners[index], error: built.error) /> }
         }
         val ownership = match requests.request(c: inout c, body: <MidParametricBody.input canonical=built.canonical />) {
             Result.Ok(value: val verified) => { give verified }
-            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] verification=verification /> /> }
+            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) verification=verification /> /> }
         }
         val destruction = match requests.destructionBody(c: inout c, body: ownership) {
             Result.Ok(value: val canonical) => { give canonical }
-            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] verification=verification /> /> }
+            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) verification=verification /> /> }
         }
         return self.scanBody(c: inout c, index: index, canonical: destruction)
     }
@@ -122,23 +152,23 @@ impl DeclarationAccessState {
                 if term.tag == 4U64 {
                     val target = c.mid.callTargets[term.callTarget - 1U64]
                     if target.tag == 3U64 {
-                        if target.exprId >= c.arena.exprs.count() { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
+                        if target.exprId >= c.arena.exprs.count() { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) terminator=block.terminator /> /> }
                         self.obligations.append(<DeclarationAccessObligation.TryConversion body=index terminator=block.terminator expression=target.exprId />)
                     } else if target.tag == 4U64 {
-                        if target.exprId >= c.arena.stmts.count() || (target.slot != 1U64 && target.slot != 2U64) { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
+                        if target.exprId >= c.arena.stmts.count() || (target.slot != 1U64 && target.slot != 2U64) { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) terminator=block.terminator /> /> }
                         self.obligations.append(<DeclarationAccessObligation.ForProtocol body=index terminator=block.terminator statement=target.exprId slot=target.slot />)
                     } else {
                         // A missing or unfinished selection is a broken frontend
                         // contract, not an unknown but valid runtime effect.
-                        if target.tag != 1U64 { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
+                        if target.tag != 1U64 { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) terminator=block.terminator /> /> }
                         val key = target.templateSite()
                         val template = c.callTemplateIndex(siteKey: key)
-                        if template >= c.callTemplateCount() { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
+                        if template >= c.callTemplateCount() { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) terminator=block.terminator /> /> }
                         match c.callTemplateAt(index: template).kind {
-                            CallTemplateKind.Pending => { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
-                            CallTemplateKind.ExpectedValue => { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
+                            CallTemplateKind.Pending => { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) terminator=block.terminator /> /> }
+                            CallTemplateKind.ExpectedValue => { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) terminator=block.terminator /> /> }
                             CallTemplateKind.Direct(callee: val callee, receiver: _, args: _, calleeTypeArgs: _, proofId: _) => {
-                                if callee >= c.arena.functionCount() { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] terminator=block.terminator /> /> }
+                                if callee >= c.arena.functionCount() { return <Result.Err error=<DeclarationAccessError.CallSelection body=self.owners[index] site=declarationFailureSite(c: inout c, owner: self.owners[index]) terminator=block.terminator /> /> }
                                 if !c.arena.requiresAsyncActivation(function: c.arena.functionAt(index: callee)) && !c.arena.functionAt(index: callee).isExtern {
                                     val function = c.arena.functionAt(index: callee)
                                     mut val receiverTag = 0U64
@@ -299,11 +329,11 @@ pub fn analyzeDeclarationGlobalAccessRoots(c: inout Comp, templates: inout MidFu
 // Function snapshots are shared with global analysis and executable preparation.
 // The raw-facing analysis never asserts source provenance.
 pub fn checkDeclarationBodyAccess(c: inout Comp, owner: DeclarationAccessNode, built: MidBodyBuild) -> Result[(), DeclarationAccessError] {
-    match built.error { MidBuildError.None => {} _ => { return <Result.Err error=<DeclarationAccessError.Build body=owner error=built.error /> /> } }
+    match built.error { MidBuildError.None => {} _ => { return <Result.Err error=<DeclarationAccessError.Build body=owner site=<MidFailureSite /> error=built.error /> /> } }
     match findDeclarationCallAccess(c: inout c, canonical: built.canonical) {
         DeclarationCallAccess.None => { return <Result.Ok value=() /> }
-        DeclarationCallAccess.InvalidSelection(terminator: val terminator) => { return <Result.Err error=<DeclarationAccessError.CallSelection body=owner terminator=terminator /> /> }
-        DeclarationCallAccess.Conflict(error: val error, terminator: _, site: _) => { return <Result.Err error=<DeclarationAccessError.LocalAccess body=owner error=error domain=<FailureDomain.Unclassified /> /> /> }
+        DeclarationCallAccess.InvalidSelection(terminator: val terminator) => { return <Result.Err error=<DeclarationAccessError.CallSelection body=owner site=<MidFailureSite /> terminator=terminator /> /> }
+        DeclarationCallAccess.Conflict(error: val error, terminator: val terminator, site: _) => { return <Result.Err error=<DeclarationAccessError.LocalAccess body=owner site=<MidFailureSite /> terminator=terminator error=error domain=<FailureDomain.Unclassified /> /> /> }
     }
 }
 
