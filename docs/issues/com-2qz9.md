@@ -33,6 +33,51 @@ The same selected-signature boundary must forward an interface signature
 diagnostic unchanged. Keep malformed raw receiver/argument passing distinct
 from those two lower-level queries.
 
+## Targeted verification
+
+Using the fixed-point carrier for `4cdb00a6f`, the linked internal controls
+reproduced the lost closure and interface evidence, invalid try conversion,
+value-block child transfer, and declaration pattern lookup diagnostics before
+their respective fixes. The latter control requests ownership twice and
+compares the original message and location through the diagnostic renderer.
+`source_transfer_targets` retains the prepared branch facts, replaces its
+raw return with a mismatched transfer, and compares the child diagnostic
+after running the shared value-block builder.
+
+The access owner uses the same fallible semantic-term read contract as other
+Mid consumers. Published source snapshots drop tentative expression rows,
+so the named identifier path was checked with ordinary and nested access
+controls. No reachable published identifier yielding a distinct frontend
+diagnostic was demonstrated. An absent owner remains a separate outcome.
+
+Exact call instantiation controls and positive `try`/`for` cases passed at
+`a5720ea1e`. Field-root, inout and nested-index accesses, source transfer
+targets, declaration ownership and valid enum destructuring passed with
+`743c27af9`'s production inputs. The added interface control passed with
+`3e3803bdb`'s selected call implementation. Independent review and
+standard fresh-candidate validation are still required.
+
+## Independent review and response
+
+Review of `3e3803bdb` confirmed the reachable repairs and found that a
+failed argument projection could still lose its cause inside Mid's rewrite.
+The same failure-slot overwrite could occur in type recipes, for payloads,
+enum destructuring and await. The public materialization RED exited 134 at
+the assertion for the lost projection failure. `30f62e10d` gives all writes to
+that slot one first-failure rule. The isolated bad recipe retains its distinct
+failure. Linked controls passed for body type results, await, for, try, enum
+destructuring and call instantiation. The call test also verifies a raw
+receiver mismatch and checks the producer's message, location, severity and
+class through the preparation diagnostic adapter. Independent re-review of
+`30f62e10d` accepted the first-failure rule and the targeted controls. The
+separate zero-handle refusal boundary remains with [com-sozp](com-sozp.md).
+
+Review flagged possible ownership cost from widening the verifier's result.
+The same source layout probe shows `MidVerification` expanding from 24 to
+32 bytes and acquiring retain glue on ARM64. This is a concrete generated
+layout change. Its whole-compiler cost is still unmeasured. Confirm the cost
+and preserve the original diagnostic through the final verification candidate.
+
 ## Excluded
 
 No universal rich error object, new stable code taxonomy, wholesale panic conversion, CLI/ABI policy change, hidden semantic reselection, surviving-host recovery or unrelated diagnostic-family migration. Other met-k7ks work does not become a prerequisite of this finite increment.
