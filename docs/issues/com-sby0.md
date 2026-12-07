@@ -70,6 +70,23 @@ Both obligations belong to one canonical callable-result repair. This issue
 cannot close with only F3 or F4 fixed; no artificial ordering dependency between
 the two is introduced.
 
+## Current candidate controls
+
+On formal candidate `ca8bf2b5f519` from `74a26cbaa`, the omitted-result
+call and explicit-result fallthrough defects still reproduce in Check,
+Build and Run. A named function with explicit `-> ()` and a bare `return`
+passes Check and fails Mid preparation in Build and Run. Treat that example
+as a control across the same result contract. Record currently sets the
+named body's `hasReturnValue` from the written annotation, and Mid reads
+that flag to create a result place before lowering a bare return.
+
+The two existing non-Unit bare-return fixtures reject in all three modes with
+an Unclassified failure. Preserve the intended distinct rejection and have
+the source result checker retain its domain for com-yeua. The return's
+enclosing invocation is already handled by met-pbzn; this case checks what
+that invocation requires from the return.
+[Candidate baseline](../../../evidence/existing-feature-conformance/source-owner-facts/unit-result-contract-baseline-dec07.json).
+
 ## Required Finite End State
 
 Use one logical callable result contract for named/closure omitted/explicit Unit. Perform value compatibility by saved semantic types, normalize body signature and Mid return destination/fallthrough accordingly. Close F3 and F4 together; adding an AST exemption or only suppressing the first verifier error is insufficient.
