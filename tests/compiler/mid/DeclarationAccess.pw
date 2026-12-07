@@ -61,7 +61,7 @@ fn main() {
                 DeclarationAccessError.Build(body: _, failure: _) => {
                     compiler.traceCodegen = true
                     emitDiagnostic(diagnostic: declarationProgramDiagnostic(c: inout compiler,
-                        error: <DeclarationProgramError.Analysis error=error />))
+                        error: <DeclarationProgramError.Analysis error=failure />))
                 }
                 DeclarationAccessError.CallSelection(body: _, failure: _) => { print("missing call selection") }
                 DeclarationAccessError.LocalAccess(body: _, failure: _) => { print("local access conflict") }
