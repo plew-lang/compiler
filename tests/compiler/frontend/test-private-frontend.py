@@ -68,7 +68,8 @@ elif profile == 'call-inference':
     support_paths.add(root / 'tests/fixtures/run/associated_output_expected_result_view.pw')
     for fixture in ('abstract_provided_projected_operand_wrong_type', 'direct_method_projected_operand_wrong_type',
                     'direct_projected_operand_wrong_type', 'deferred_branch_call_context_wrong_type', 'try_non_result_return',
-                    'try_on_optional', 'try_from_generic_arg_mismatch', 'factory_memberwise_collision'):
+                    'try_on_optional', 'try_from_generic_arg_mismatch', 'factory_memberwise_collision',
+                    'extern_c_function_duplicate_same_signature'):
         support_paths.add(root / 'tests/fixtures/reject' / (fixture + '.pw'))
 elif profile == 'obligation-evidence':
     support_paths.add(test_dir / 'fixtures/interface_final_evidence.pw')

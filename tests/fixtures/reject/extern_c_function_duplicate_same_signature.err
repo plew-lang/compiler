@@ -1,0 +1,1 @@
+duplicate extern(c) function declaration in one module (spec/15)

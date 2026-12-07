@@ -4,6 +4,7 @@ fn main() {
     checkOperandRefusals()
     checkFactoryCollisionOrigins()
     checkOrdinaryCollisionOrigins()
+    checkExternCollisionOrigins()
     checkImplicitCallConstraintHandoff()
     checkSyntheticForwardingReceiverOrigins()
     checkAuthoredTraitSubjectForwardingReceiver()

@@ -1,0 +1,5 @@
+extern(c) {
+    fn abs(value~: I32) -> I32
+}
+
+pub fn absolute(value: I32) -> I32 { return abs(value) }

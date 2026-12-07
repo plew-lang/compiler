@@ -1,0 +1,26 @@
+use @Std/Io only { print }
+
+extern(c) {
+    fn abs(value~: I32) -> I32
+}
+
+fn abs(value: Bool) -> I32 {
+    if value { return 11I32 }
+    return 0I32
+}
+
+fn llabs(value~: Bool) -> I64 {
+    if value { return 12I64 }
+    return 0I64
+}
+
+extern(c) {
+    fn llabs(value~: I64) -> I64
+}
+
+fn main() {
+    print(abs(-7I32))
+    print(abs(value: true))
+    print(llabs(-8I64))
+    print(llabs(true))
+}

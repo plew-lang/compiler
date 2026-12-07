@@ -1041,15 +1041,18 @@ impl Comp {
                 val sameNamespace: Bool = priorEntry.sourceModule == sourceModule
                 if sameNamespace {
                     if self.sameFuncCandidateBucket(a: prior, b: f) {
-                        // Raw foreign/intrinsic functions have one linker symbol,
-                        // not a Plew overload family. Their name collision is a
-                        // registration collision before selector matching.
-                        if !(f.hasRecv || f.isAssoc) && prior.nameId == f.nameId && (prior.isExtern || f.isExtern) {
-                            return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "duplicate function name: extern declarations and ordinary functions share one top-level namespace in a module") />
-                        }
-                        if try self.callableDeclarationConflict(a: prior, b: f) {
+                        // Name lookup supplies same-named candidates. A module
+                        // may declare each C import once, irrespective of its
+                        // Plew callable form. Other pairs use shared overlap.
+                        val duplicateImport = f.isCExtern && prior.isCExtern
+                        if duplicateImport || (try self.callableDeclarationConflict(a: prior, b: f)) {
                             val domain = match origin { FrontendDeclarationOrigin.SourceAdmission => <FailureDomain.Source />, FrontendDeclarationOrigin.Raw => <FailureDomain.Unclassified /> }
-                            return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: "duplicate or overlapping callable form in one declaration namespace: no provably distinct argument type (spec/04,07,09)", failureDomain: domain) />
+                            val message = if duplicateImport {
+                                give "duplicate extern(c) function declaration in one module (spec/15)"
+                            } else {
+                                give "duplicate or overlapping callable form in one declaration namespace: no provably distinct argument type (spec/04,07,09)"
+                            }
+                            return <Result.Err error=self.diagnosticAt(offset: f.defOffset, msg: message, failureDomain: domain) />
                         }
                     }
                 }

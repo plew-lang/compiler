@@ -1,0 +1,6 @@
+// This declaration participates in the module's checks but is never called.
+extern(c) {
+    fn abs(value~: I64) -> I64
+}
+
+pub fn loaded() -> I64 { return 10I64 }

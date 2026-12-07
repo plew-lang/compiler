@@ -1,0 +1,6 @@
+extern(c) {
+    fn abs(value~: I32) -> I32
+    fn abs(argument~: I32) -> I32
+}
+
+fn main() {}

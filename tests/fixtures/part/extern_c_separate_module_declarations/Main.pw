@@ -1,0 +1,8 @@
+use @Std/Io only { print }
+use ./Native
+use ./Other
+
+fn main() {
+    print(Native.absolute(value: -9I32))
+    print(Other.loaded())
+}

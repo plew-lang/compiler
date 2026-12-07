@@ -78,3 +78,26 @@ fn checkOrdinaryCollisionOrigins() {
         Result.Ok(value: _) => { panic("eager frontend admitted overlapping callables") }
     }
 }
+
+fn checkExternCollisionOrigins() {
+    val input = <FrontendInput.File path="tests/fixtures/reject/extern_c_function_duplicate_same_signature.pw" />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    val expected = "duplicate extern(c) function declaration in one module (spec/15)"
+    mut val compiler = <Comp />
+    match analyzeFrontendForRequests(c: inout compiler, input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => {
+            match diagnostic.failureDomain() {
+                FailureDomain.Unclassified => {}
+                _ => { panic("Raw C import conflict gained source authority") }
+            }
+            if diagnostic.message() != expected { panic(diagnostic.message()) }
+        }
+        Result.Ok(value: _) => { panic("Raw frontend admitted duplicate C imports") }
+    }
+    match openFrontendForRequests(input: input, sources: sources) {
+        Result.Err(error: val diagnostic) => {
+            if !diagnostic.isSourceRejection() || diagnostic.message() != expected { panic("owned frontend lost the C import conflict") }
+        }
+        Result.Ok(value: _) => { panic("owned frontend admitted duplicate C imports") }
+    }
+}
