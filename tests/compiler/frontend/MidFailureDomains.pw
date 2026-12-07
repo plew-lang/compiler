@@ -13,7 +13,7 @@ use ../../../src/Mid/Prepare only { MidPreparationError, MidPreparationVerificat
 use ../../../src/Mid/Instantiate only { MidInstantiateError }
 use ../../../src/Mid/Access only { MidAccessError }
 use ../../../src/Mid/Ir only { MidCanonicalBody }
-use ../../../src/Mid/Verify only { MidVerifyError, MidVerification }
+use ../../../src/Mid/Verify only { MidDeclarationVerificationFailure, MidVerifyError, MidVerification }
 use @Std/Io only { print }
 
 fn rawBuild(cause: MidBuildError) -> MidFailureDetail[MidBuildError] {
@@ -98,8 +98,9 @@ fn main() {
     if missingLiteralAnchor.message() != "literal failure" { panic("missing anchor erased the literal failure") }
 
     val verification = <MidVerification error=<MidVerifyError.TypeMismatch /> block=3U64 local=7U64 />
+    val declarationFailure = <MidDeclarationVerificationFailure.Structural verification=verification />
     val ownership = declarationProgramDiagnostic(c: inout compiler,
-        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Ownership body=owner failure=<MidFailureDetail[MidVerification] site=<MidFailureSite /> cause=verification /> /> />)
+        error: <DeclarationProgramError.Analysis error=<DeclarationAccessError.Ownership body=owner failure=<MidFailureDetail[MidDeclarationVerificationFailure] site=<MidFailureSite /> cause=declarationFailure /> /> />)
     requireRaw(diagnostic: ownership)
     if ownership.message() != "internal error: declaration function 0 ownership verification failed: type mismatch (block 3, local 7)" {
         panic("declaration verification lost its reason or coordinates")

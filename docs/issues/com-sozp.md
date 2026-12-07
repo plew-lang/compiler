@@ -61,3 +61,35 @@ existing Mid boundary and reuse the terminator opcode policy. The successful
 instantiation result must be constructed only after body publication. Preserve
 the first specific cause when a rewrite supplies one and keep stage-specific
 rejections distinct from source diagnostics.
+
+## Verified outcome
+
+`145727c1a` makes canonical instantiation return a Result. Its only success
+path publishes a body first. The preparation adapter consumes the Result
+without reinterpreting a missing cause. Rejected statements, missing or
+invalid terminators, and failed nested rewrites retain typed causes. The
+executable verifier uses the existing parametric-opcode predicate in its
+existing block walk. Earlier structural verification and preparation order
+are preserved. The unused second non-call terminator rewrite was removed.
+
+At `fcf526b9d`, the final carrier passed 13 affected standard run fixtures,
+the global callable origin control, and the canonical production gate. The
+new run fixture requires unchanged body count on failure, a published
+positive body, exact typed causes, and correct block coordinates for
+reachable and unreachable Open. The scoped diagnostics gate passed all four
+cases after its internal declaration-ownership fixture was migrated to the
+already-adopted structural payload. That fixture failed to compile at the
+same location on the old source and carrier. The corrected fixture passed
+on both with exact stdout/stderr and unchanged source-domain assertions.
+
+Formal self-host `20261207T231522-self-host-61311c` at `fcf526b9d`: unchanged
+inputs, generation 2 fixed point, 8.651840 / 8.206540 / 8.285801 seconds,
+median **8.285801 seconds**. Carrier SHA-256
+`da1cef3bed23e789733fc7adbe6dd37e9cd5bb9bc4e3e2fcba36f2a750c93ff2`;
+measured compiler SHA-256
+`ce27824d26b3ff3ce39a1f16f4e82e2dceb32ee0911f6e2c2a2e6a9bbefed2bd`.
+This is within the 9.0-second limit and recent variation. Independent review
+found a duplicate diagnostic-name match in a fixture; it now uses the
+diagnostic owner's description. Re-review accepted the final controls, the
+fixture setup repair, and the constant work in the existing traversal.
+Whole normal reconciliation and the phase-wide gates remain separate.
