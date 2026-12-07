@@ -68,6 +68,7 @@ use ./Toml only { bytesEq }
 use ./Path only { resolveImport, extractSpan, dirPrefixLen, findSrcRoot, findPkgDir, packageRootPath, genSiblingPath }
 use ./Manifest only { Dep, loadManifestDeps, resolveDepImport, resolveGitDepImport, loadLock, isExternalDepImport }
 use ./Lock only { Lock }
+use ./Diag only { ReturnTargetRefusal, ReturnTargetRefusalKind }
 use ./Cache only { cacheRoot }
 use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, OperandRefusalKind, OperandRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
 use ./Ops only { opEq, opNe, opLt, opLe, opGt, opGe, opAdd, opSub, opMul, opDiv, opRem, opAnd, opOr, opNot, opBitAnd, opBitOr, opBitXor, opShl, opShr, opBitNot, opAssign, compoundBinOp, isBinTraitOp, binTraitName, binTraitMethodName, unaryMethodName }
@@ -1829,6 +1830,8 @@ pub struct Comp {
     mut val associatedSelectionDraftOwners: Dictionary[U64, U64] = [:]
     mut val authoredLoopTransfers: Array[AuthoredLoopTransfer] = []
     mut val failedLoopTargets: Array[SourceLoopTargetFailure] = []
+    mut val authoredReturns: Array[AuthoredReturn] = []
+    mut val failedReturnTargets: Array[SourceReturnTargetFailure] = []
     mut val namespaceFieldNormalizations: Dictionary[U64, NamespaceFieldNormalization] = [:]
     mut val memberDeclarationAdmissions: Array[MemberDeclarationAdmission] = []
     mut val failedNamedDeclarations: Array[SourceNamedDeclarationFailure] = []
@@ -4242,6 +4245,19 @@ enum SourceControlRegion {
     LoopBarrier
 }
 enum SourceLoopTargetSelection { Target(statementId: U64) NoLoop WhileConditionBarrier }
+struct AuthoredReturn {
+    val statement: U64
+    val offset: U64
+}
+impl AuthoredReturn { factory }
+
+struct SourceReturnTargetFailure {
+    val refusal: ReturnTargetRefusal
+    val offset: U64
+    val path: SourceNodePath
+}
+impl SourceReturnTargetFailure { factory }
+
 struct SourceLoopTargetFailure {
     val refusal: LoopTargetRefusal
     val owner: SemanticCompletionOwner

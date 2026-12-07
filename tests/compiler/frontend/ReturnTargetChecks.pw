@@ -1,0 +1,69 @@
+fn rejectedReturn(target: Result[(), CompileDiagnostic]) -> CompileDiagnostic {
+    return match target {
+        Result.Err(error: val failure) => failure,
+        Result.Ok(value: _) => { panic("invalid return acquired a target") },
+    }
+}
+
+fn checkReturnTargetAuthority() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.Text path="return-claim.pw" text="diverge fn stop() {{ return }}\nfn other() {{ return }}" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val stop = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "stop").nameId)
+    val other = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "other").nameId)
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: stop).body, index: 0U64)
+    val owner = <SemanticCompletionOwner.Function index=stop />
+    val root = <SemanticCompletionOwner.Function index=other />
+    compiler.cur.checkFn = stop
+    compiler.cur.recordCallTemplates = true
+    if !compiler.sourceFacts.begin(owner: owner) { panic("return probe body is already checked") }
+    val session = compiler.sourceFactSession()
+    val expected = (<ReturnTargetRefusalKind.DivergingInvocation />).message()
+    for origin in [<SourceRecordOrigin.Raw />, <SourceRecordOrigin.CheckingRequest session=session+1U64 root=owner />, <SourceRecordOrigin.CheckingRequest session=session root=root />] {
+        val raw = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: statement, owner: owner, origin: origin))
+        if raw.isSourceRejection() || raw.returnTarget().isSome() || raw.message() != expected { panic("unproved return acquired source authority") }
+    }
+    val origin = <SourceRecordOrigin.CheckingRequest session=session root=owner />
+    val original = compiler.arena.stmts[statement]
+    val synthetic = compiler.pushStmt(s: original)
+    val unsupported = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: synthetic, owner: owner, origin: origin))
+    if unsupported.isSourceRejection() || unsupported.returnTarget().isSome() || compiler.failedReturnTargets.count() != 0U64 { panic("synthetic return acquired source authority") }
+    val foreign = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: other).body, index: 0U64)
+    val borrowed = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: foreign, owner: owner, origin: origin))
+    if borrowed.returnTarget().isSome() || compiler.failedReturnTargets.count() != 0U64 { panic("another function's return acquired source authority") }
+    val refusal = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: statement, owner: owner, origin: origin))
+    if refusal.returnTarget().isNone() || !compiler.sourceFailureHasOwner(diagnostic: refusal) || compiler.sourceFacts.activeBuilder.data.transferKeys.contains(key: statement) { panic("return refusal did not preserve its exact boundary") }
+    val exact = refusal.returnTarget().unwrap()
+    val forged = <ReturnTargetRefusal session=session statement=statement event=exact.event()+1U64 kind=exact.kind() location=exact.location() />
+    if compiler.sourceFailureHasOwner(diagnostic: <CompileDiagnostic.returnTarget refusal=forged />) { panic("unissued return event acquired source authority") }
+    compiler.arena.stmts[statement] = <Stmt.Return value=0U64 hasValue=true offset=0U64 />
+    if compiler.sourceFailureHasOwner(diagnostic: refusal) { panic("changed return retained source authority") }
+    compiler.arena.stmts[statement] = original
+    if !compiler.sourceFailureHasOwner(diagnostic: refusal) { panic("restored return lost source authority") }
+}
+
+fn checkValueReturnTarget() {
+    mut val compiler = <Comp />
+    val source = "diverge fn legacyReturn() {{ return }}"
+    val input = <FrontendInput.Text path="legacy-return.pw" text="fn main() {{}}\n// " + source + "\n" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val length = source.bytes().count()
+    mut val offset = 0U64
+    while offset + length <= compiler.arena.bytes.count() {
+        if rangeEquals(bytes: compiler.arena.bytes, start: offset, len: length, kw: source) { break }
+        offset += 1U64
+    }
+    if offset + length > compiler.arena.bytes.count() { panic("Value return probe source missing") }
+    val declaration = match parseItem(source: source, start: offset, end: offset+length) {
+        TopItemAst.Decl(d: val declaration) => declaration,
+        _ => { panic("Value return probe did not parse") },
+    }
+    compiler.lowerFuncDecl(d: declaration).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "legacyReturn").nameId)
+    val first = rejectedReturn(target: compiler.prepareLexicalBody(fnIdx: function))
+    val second = rejectedReturn(target: compiler.prepareLexicalBody(fnIdx: function))
+    if first.isSourceRejection() || !compiler.sourceFailureHasOwner(diagnostic: first) || !compiler.sourceFailureHasOwner(diagnostic: second) || first.returnTarget().unwrap().event() != second.returnTarget().unwrap().event() { panic("Value return retry lost the refusal") }
+    compiler.pendingDiagnostics.append(second)
+    val drained = compiler.takeDiagnostics()
+    if drained.count() != 1U64 || !compiler.sourceFailureHasOwner(diagnostic: drained[0U64]) || drained[0U64].returnTarget().unwrap().event() != first.returnTarget().unwrap().event() { panic("return diagnostic drain lost the refusal") }
+}

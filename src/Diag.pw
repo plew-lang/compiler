@@ -511,6 +511,39 @@ pub impl LoopTargetRefusal {
     fn location() -> DiagnosticLocation { return self.location }
 }
 
+pub enum ReturnTargetRefusalKind { GlobalInitializer DivergingInvocation }
+pub impl ReturnTargetRefusalKind {
+    fn message() -> String {
+        return match self {
+            ReturnTargetRefusalKind.GlobalInitializer => "`return` requires an enclosing source function; a global initializer is not a function (spec/11)"
+            ReturnTargetRefusalKind.DivergingInvocation => "a diverging function cannot return to its caller (spec/04)"
+        }
+    }
+
+    fn same(other: ReturnTargetRefusalKind) -> Bool {
+        return match self {
+            ReturnTargetRefusalKind.GlobalInitializer => match other { ReturnTargetRefusalKind.GlobalInitializer => true _ => false }
+            ReturnTargetRefusalKind.DivergingInvocation => match other { ReturnTargetRefusalKind.DivergingInvocation => true _ => false }
+        }
+    }
+}
+
+pub struct ReturnTargetRefusal {
+    val session: U64
+    val statement: U64
+    val event: U64
+    val kind: ReturnTargetRefusalKind
+    val location: DiagnosticLocation
+}
+pub impl ReturnTargetRefusal {
+    factory
+    fn session() -> U64 { return self.session }
+    fn statement() -> U64 { return self.statement }
+    fn event() -> U64 { return self.event }
+    fn kind() -> ReturnTargetRefusalKind { return self.kind }
+    fn location() -> DiagnosticLocation { return self.location }
+}
+
 pub struct IndexRequirementRefusal {
     val session: U64
     val owner: DiagnosticOwner
@@ -682,6 +715,7 @@ enum DiagnosticData {
     ProjectionMember(refusal: ProjectionMemberRefusal)
     ClosureSignature(refusal: ClosureSignatureRefusal)
     LoopTarget(refusal: LoopTargetRefusal)
+    ReturnTarget(refusal: ReturnTargetRefusal)
     SourceTyping(refusal: SourceTypingRefusal)
     OpaqueNumeric(refusal: OpaqueNumericRefusal)
     NamedDeclaration(refusal: NamedDeclarationRefusal)
@@ -755,6 +789,15 @@ pub impl CompileDiagnostic {
     fn loopTarget() -> Optional[LoopTargetRefusal] {
         return match self.storage[0U64] {
             DiagnosticData.LoopTarget(refusal: val refusal) => <Optional.Some v=refusal />
+            _ => <Optional.None />
+        }
+    }
+    factory returnTarget(refusal: ReturnTargetRefusal) {
+        return <CompileDiagnostic storage=[<DiagnosticData.ReturnTarget refusal=refusal />] />
+    }
+    fn returnTarget() -> Optional[ReturnTargetRefusal] {
+        return match self.storage[0U64] {
+            DiagnosticData.ReturnTarget(refusal: val refusal) => <Optional.Some v=refusal />
             _ => <Optional.None />
         }
     }
@@ -919,6 +962,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ClosureSignature(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.LoopTarget(refusal: _) => <DiagnosticSeverity.Error />
+            DiagnosticData.ReturnTarget(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.SourceTyping(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.OpaqueNumeric(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.NamedDeclaration(refusal: _) => <DiagnosticSeverity.Error />
@@ -946,6 +990,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ClosureSignature(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.LoopTarget(refusal: _) => <FailureDomain.Unclassified />
+            DiagnosticData.ReturnTarget(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.SourceTyping(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.OpaqueNumeric(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.NamedDeclaration(refusal: _) => <FailureDomain.Unclassified />
@@ -973,6 +1018,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.location()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.location()
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.location()
+            DiagnosticData.ReturnTarget(refusal: val refusal) => refusal.location()
             DiagnosticData.SourceTyping(refusal: val refusal) => refusal.location()
             DiagnosticData.OpaqueNumeric(refusal: val refusal) => refusal.location()
             DiagnosticData.NamedDeclaration(refusal: val refusal) => refusal.location()
@@ -999,6 +1045,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.message()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.message()
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.kind().message()
+            DiagnosticData.ReturnTarget(refusal: val refusal) => refusal.kind().message()
             DiagnosticData.SourceTyping(refusal: _) => "cannot infer this expression's type; add a type annotation or provide an expected type"
             DiagnosticData.OpaqueNumeric(refusal: _) => opaqueNumericMessage()
             DiagnosticData.NamedDeclaration(refusal: val refusal) => refusal.kind().message()
@@ -1027,6 +1074,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.notes()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.notes()
             DiagnosticData.LoopTarget(refusal: _) => []
+            DiagnosticData.ReturnTarget(refusal: _) => []
             DiagnosticData.SourceTyping(refusal: _) => []
             DiagnosticData.OpaqueNumeric(refusal: _) => []
             DiagnosticData.NamedDeclaration(refusal: _) => []

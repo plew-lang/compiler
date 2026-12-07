@@ -432,7 +432,7 @@ pub impl Comp {
             SyntaxStmtKind.Return => {
                 mut val value: U64 = 0U64
                 if s.flag0 { value = (try self.lowerSyntaxExpr(id: s.child0)) }
-                return <Result.Ok value=self.pushStmt(s: <Stmt.Return value=value hasValue=s.flag0 offset=s.span.start />) />
+                return <Result.Ok value=self.pushAuthoredReturn(value: value, hasValue: s.flag0, offset: s.span.start) />
             }
             SyntaxStmtKind.IfChain => {
                 return <Result.Ok value=self.pushStmt(s: <Stmt.IfChain conditions=(try self.lowerSyntaxConditionClauses(conditions: s.conditions)) thenBlk=(try self.lowerSyntaxBlock(id: s.block0)) elseBlk=(try self.lowerSyntaxBlock(id: s.block1)) />) />
@@ -563,7 +563,7 @@ pub impl Comp {
                 if hasValue {
                     v = (try self.lowerExpr(e: value))
                 }
-                result = self.pushStmt(s: <Stmt.Return value=v hasValue=hasValue offset=span.start />)
+                result = self.pushAuthoredReturn(value: v, hasValue: hasValue, offset: span.start)
             }
             StmtAst.IfChain(val conditions, val thenBlk, val elseBlk, span: _) => {
                 result = self.pushStmt(s: <Stmt.IfChain conditions=(try self.lowerConditionClauses(conditions: conditions)) thenBlk=(try self.lowerBlock(b: thenBlk)) elseBlk=(try self.lowerBlock(b: elseBlk)) />)
@@ -967,6 +967,22 @@ impl Comp {
 
 // Generic/synthetic pushStmt deliberately has no authored-source authority.
 impl Comp {
+    inout fn pushAuthoredReturn(value: U64, hasValue: Bool, offset: U64) -> U64 {
+        val statement = self.pushStmt(s: <Stmt.Return value=value hasValue=hasValue offset=offset />)
+        self.authoredReturns.append(<AuthoredReturn statement=statement offset=offset />)
+        return statement
+    }
+
+    fn isAuthoredReturn(statement: U64, offset: U64) -> Bool {
+        mut val first = 0U64
+        mut val end = self.authoredReturns.count()
+        while first < end {
+            val middle = first + (end - first) / 2U64
+            if self.authoredReturns[middle].statement < statement { first = middle + 1U64 } else { end = middle }
+        }
+        return first < self.authoredReturns.count() && self.authoredReturns[first].statement == statement && self.authoredReturns[first].offset == offset
+    }
+
     inout fn pushAuthoredLoopTransfer(isContinue: Bool, spanStart: U64, spanEnd: U64) -> U64 {
         val statement = self.pushStmt(s: if isContinue { give <Stmt.Continue offset=spanStart /> } else { give <Stmt.Break offset=spanStart /> })
         self.authoredLoopTransfers.append(<AuthoredLoopTransfer statement=statement serial=self.authoredLoopTransfers.count()+1U64 isContinue=isContinue spanStart=spanStart spanEnd=spanEnd />)

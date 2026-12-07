@@ -5,6 +5,8 @@ fn main() {
     checkFactoryCollisionOrigins()
     checkOrdinaryCollisionOrigins()
     checkExternCollisionOrigins()
+    checkReturnTargetAuthority()
+    checkValueReturnTarget()
     checkImplicitCallConstraintHandoff()
     checkSyntheticForwardingReceiverOrigins()
     checkAuthoredTraitSubjectForwardingReceiver()
