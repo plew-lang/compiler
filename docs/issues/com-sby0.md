@@ -1,6 +1,6 @@
 ---
 id: com-sby0
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-10-25T10:39:43Z
@@ -49,7 +49,7 @@ and an explicitly annotated named wrapper are positive contrasts. Full sources,
 check/build/run results and candidate hashes are in the review receipt under
 `unit-results.json`, `unit-followup-results.json` and `mode-results.json`.
 
-- [ ] F3: omitted/explicit named and closure Unit returns accept compatible
+- [x] F3: omitted/explicit named and closure Unit returns accept compatible
   literal/call/local/block values using saved semantic types, while non-Unit
   returns still reject. Remove the syntax-shaped `exprIsUnit` admission decision.
 
@@ -68,7 +68,7 @@ The source signature's `hasReturnValue=f.hasRet` and final Mid result/terminator
 handling must be normalized too; suppressing only the first error is not enough.
 The separate F4 source and real mode outcomes are retained in the same receipt.
 
-- [ ] F4: omitted/explicit Unit bodies have equivalent fallthrough behavior and
+- [x] F4: omitted/explicit Unit bodies have equivalent fallthrough behavior and
   valid saved signatures, Mid result destinations/terminators and AOT/JIT output.
   Non-Unit completeness and diverging-body restrictions remain enforced.
 
@@ -121,9 +121,10 @@ The exact development candidate passed Check, linked AOT and ORC for the
 combined Unit fixture and the independent generic closure controls. A private
 frontend profile also verifies that the missing-result refusal keeps its
 source authority across retry, while the direct raw request retains an
-unclassified diagnostic. The standard build of the fixed candidate awaits
-the running normal gate. Formal performance and the whole-suite comparison
-remain separate.
+unclassified diagnostic. The final `8a99514c6` standard build and fixed point
+passed at 8.362624 seconds. Its ordinary suite passed the new Unit combination
+and the term reuse control. Three return refusals now carry the expected source
+classification, with no additional fixture failures.
 [Candidate verification](../../../evidence/existing-feature-conformance/source-owner-facts/unit-return-increment-dec07.json).
 
 Close producer -> saved/publication -> explicit instance -> actual final reader, and remove the superseded semantic decision/writer rather than add a late verifier-only patch. Preserve existing positive and rejecting contracts. Verify decisive new controls and affected modes, then independently review this task and affected area. Final G2a/G2b/G3 remain mandatory, separately owned; no gate, verifier, existing expected output or [approved formal-performance condition](../../../agents/validation.md#自己コンパイル性能基準) may be weakened. No new language meaning is required or authorized by this finding.
@@ -142,7 +143,10 @@ semantic compatibility boundary, and verify final argument/return use. This is a
 reviewed affected boundary, not yet a newly reproduced independent issue or a
 claim that met-g53w/this task is complete.
 
-The first direct contrast (Bool/Unit method overload, literal Unit argument) passes
---check on old23f7 and newe6ff. It does not confirm the review hypothesis as a real
-regression. The source/outcomes are retained in the structural-overload checkpoint;
-local/call-derived Unit and final native/JIT remain separate required coverage.
+The final Bool/Unit contrasts passed Check, linked AOT and ORC for free
+functions, inherent methods, and generic trait requirements in both
+declaration orders. Literal, local and call-derived Unit all selected the
+correct overload. Independent final review accepted this finite repair after
+checking exact fixtures and receipts. The parent retains its whole-project
+verification obligations.
+[Final reconciliation](../../../evidence/rejection-domains/diagnostic-domain-implementation/whole-after-mid-cause-preservation.json).

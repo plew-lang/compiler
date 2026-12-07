@@ -1,6 +1,6 @@
 ---
 id: com-2qz9
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-02T21:39:10Z
@@ -54,8 +54,7 @@ Exact call instantiation controls and positive `try`/`for` cases passed at
 `a5720ea1e`. Field-root, inout and nested-index accesses, source transfer
 targets, declaration ownership and valid enum destructuring passed with
 `743c27af9`'s production inputs. The added interface control passed with
-`3e3803bdb`'s selected call implementation. Independent review and
-standard fresh-candidate validation are still required.
+`3e3803bdb`'s selected call implementation.
 
 ## Independent review and response
 
@@ -82,9 +81,17 @@ declaration renderer returns the original diagnostic. Targeted native
 verification and independent re-review passed. On the common flow-retaining
 control, the final candidate's paired CPU difference versus the original
 was +0.11 ms on a 204.11 ms baseline, and −2.49 ms versus the widened
-version. This probe is switch-heavy. Formal performance and the full
-candidate gate remain separate.
+version. This probe is switch-heavy.
 [Measurement and layout](../../../evidence/compiler-failure-audit/mid-verification-cost-dec07.json).
+
+The fixed `8a99514c6` build and self-host passed at 8.362624 seconds.
+Normal validation executed 3,346 fixture cases, with zero new failures
+and 229 unchanged prior failures. The internal architecture test still
+named the old error type and direct verifier call. Its test-only update
+at `0e30029f2` checks the same typed admission and shared verifier with the
+current interfaces and passed independently on the same compiler. A
+third-party review accepted the product and exact gate retest for this
+finite closure. [Final reconciliation](../../../evidence/rejection-domains/diagnostic-domain-implementation/whole-after-mid-cause-preservation.json).
 
 ## Excluded
 

@@ -1,6 +1,6 @@
 ---
 id: com-bd93
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-02T21:39:10Z
@@ -58,7 +58,11 @@ owned diagnostic or site.
   covers wrong-session presentation, cached declaration and executable failures
   after draining warnings, 13 Check/AOT/ORC consumer cases, and native cleanup.
   Independent re-review accepted the product candidate `56775fca4`.
-- The fixed-candidate standard build and normal-suite comparison remain open.
+- Independent final review accepted the fixed `8a99514c6` build, both
+  retained warning-drain paths and final reporting. The standard suite had
+  no new fixture failures and kept the existing diagnostics. The sole
+  additional static verification assertion passed after its test-only update.
+  [Final reconciliation](../../../evidence/rejection-domains/diagnostic-domain-implementation/whole-after-mid-cause-preservation.json).
 
 ## Excluded
 

@@ -1,6 +1,6 @@
 ---
 id: com-cpi4
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-02T21:39:10Z
@@ -40,6 +40,11 @@ and success with missing output. Test observers record module then context
 destruction before terminal exit. The true source-run refusal retains the
 authored diagnostic and ends with the callback failure rather than a
 success-payload validation error.
+
+The fixed `8a99514c6` standard suite passed native ORC compilation, both
+watchdog controls, and the layout, callback and disposal tests. Final
+independent review approved closure. [Scoped evidence](../../../evidence/compiler-failure-audit/orc-callback-refusal-dec07.json)
+and [standard reconciliation](../../../evidence/rejection-domains/diagnostic-domain-implementation/whole-after-mid-cause-preservation.json).
 
 ## Excluded
 
