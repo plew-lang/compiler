@@ -74,9 +74,17 @@ separate zero-handle refusal boundary remains with [com-sozp](com-sozp.md).
 
 Review flagged possible ownership cost from widening the verifier's result.
 The same source layout probe shows `MidVerification` expanding from 24 to
-32 bytes and acquiring retain glue on ARM64. This is a concrete generated
-layout change. Its whole-compiler cost is still unmeasured. Confirm the cost
-and preserve the original diagnostic through the final verification candidate.
+32 bytes and acquiring retain glue on ARM64. In an optimized verification
+loop the paired per-process CPU median grew by 12.55 ms from a 308 ms
+baseline. `8a99514c6` restores the 24-byte structural result and retains
+the owned diagnostic in the declaration match lookup failure. The actual
+declaration renderer returns the original diagnostic. Targeted native
+verification and independent re-review passed. On the common flow-retaining
+control, the final candidate's paired CPU difference versus the original
+was +0.11 ms on a 204.11 ms baseline, and −2.49 ms versus the widened
+version. This probe is switch-heavy. Formal performance and the full
+candidate gate remain separate.
+[Measurement and layout](../../../evidence/compiler-failure-audit/mid-verification-cost-dec07.json).
 
 ## Excluded
 
