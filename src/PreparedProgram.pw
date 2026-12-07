@@ -1,4 +1,4 @@
-use ./Mid/Build only { MidBuildError, MidFunctionTemplates }
+use ./Mid/Build only { MidFunctionTemplates }
 // LLVM-independent preparation of the frontend's selected executable program.
 // Includes declaration global effects; unresolved declaration obligations do
 // not yet constitute a whole-target checked-program token.
@@ -9,7 +9,7 @@ use ./Mid/Ambient only { MidAmbientProgram }
 use ./Mid/DeclarationAccess only { DeclarationAccessAnalysis }
 use ./DeclarationProgram only { prepareDeclarationProgram, DeclarationProgramError, declarationProgramDiagnostic }
 use ./Mid/GlobalAccess only { conflictingMidGlobalAccess }
-use ./Mid/Diagnostics only { reportMidBuildError, midPreparationDiagnostic }
+use ./Mid/Diagnostics only { midBuildDiagnostic, midDiagnosticLocation, midPreparationDiagnostic }
 
 pub enum ProgramPreparationError {
     Frontend(diagnostic: CompileDiagnostic)
@@ -74,8 +74,45 @@ pub impl PreparedProgram {
     }
 }
 
-// Convert a preparation failure without terminating the caller. Trace options
-// retain the existing detailed internal-error output.
+// Body-instance IDs are one-based. A malformed or unavailable coordinate
+// cannot supply a source anchor for the failure it accompanies.
+fn midProgramFunction(c: inout Comp, bodyId: U64) -> Optional[U64] {
+    if bodyId == 0U64 || bodyId > c.arena.bodyInstanceCount() { return <Optional.None /> }
+    return <Optional.Some v=c.arena.bodyInstanceAt(index: bodyId - 1U64).fnIdx />
+}
+
+fn midProgramOffset(c: inout Comp, function: Optional[U64]) -> Optional[U64] {
+    match function {
+        Optional.Some(v: val fnIdx) => {
+            if fnIdx < c.arena.functionCount() { return <Optional.Some v=c.arena.functionAt(index: fnIdx).defOffset /> }
+        }
+        Optional.None => {}
+    }
+    return <Optional.None />
+}
+
+fn midProgramDiagnostic(c: inout Comp, failure: MidProgramError) -> CompileDiagnostic {
+    match failure {
+        MidProgramError.MissingSignature(bodyId: val bodyId) => {
+            val location = midDiagnosticLocation(c: inout c, offset: midProgramOffset(c: inout c, function: midProgramFunction(c: inout c, bodyId: bodyId)))
+            return <CompileDiagnostic location=location message="internal error: missing executable Mid signature (body {bodyId})" />
+        }
+        MidProgramError.MissingClosure(bodyId: val bodyId) => {
+            val location = midDiagnosticLocation(c: inout c, offset: midProgramOffset(c: inout c, function: midProgramFunction(c: inout c, bodyId: bodyId)))
+            return <CompileDiagnostic location=location message="internal error: missing executable Mid closure (body {bodyId})" />
+        }
+        MidProgramError.Build(bodyId: val bodyId, error: val error) => {
+            val function = midProgramFunction(c: inout c, bodyId: bodyId)
+            return midBuildDiagnostic(c: inout c, function: function, offset: midProgramOffset(c: inout c, function: function),
+                stage: "executable", error: error)
+        }
+        MidProgramError.Preparation(bodyId: val bodyId, error: val error) => {
+            val function = midProgramFunction(c: inout c, bodyId: bodyId)
+            return midPreparationDiagnostic(c: inout c, function: function, offset: midProgramOffset(c: inout c, function: function), failure: error)
+        }
+    }
+}
+
 pub fn programPreparationDiagnostic(c: inout Comp, error: ProgramPreparationError) -> CompileDiagnostic {
     match error {
         ProgramPreparationError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
@@ -83,25 +120,6 @@ pub fn programPreparationDiagnostic(c: inout Comp, error: ProgramPreparationErro
             return c.diagnosticAt(offset: offset, msg: "borrowed global storage overlaps an access in the called body", failureDomain: <FailureDomain.Source />)
         }
         ProgramPreparationError.Declaration(error: val failure) => { return declarationProgramDiagnostic(c: inout c, error: failure) }
-        ProgramPreparationError.Mid(error: val failure) => {
-            match failure {
-                MidProgramError.Build(bodyId: val bodyId, error: val error) => {
-                    match error {
-                        MidBuildError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
-                        MidBuildError.StringLiteral(val offset, val message) => { return c.diagnosticAt(offset: offset, msg: message) }
-                        _ => {}
-                    }
-                    reportMidBuildError(c: inout c, fnIdx: c.arena.bodyInstanceAt(index: bodyId - 1U64).fnIdx, error: error)
-                }
-                MidProgramError.Preparation(bodyId: val bodyId, error: val error) => {
-                    match midPreparationDiagnostic(c: inout c, fnIdx: c.arena.bodyInstanceAt(index: bodyId - 1U64).fnIdx, failure: error) {
-                        Optional.Some(v: val diagnostic) => { return diagnostic }
-                        Optional.None => {}
-                    }
-                }
-                _ => {}
-            }
-            return c.diagnosticAt(offset: 0U64, msg: "internal error: program Mid preparation failed")
-        }
+        ProgramPreparationError.Mid(error: val failure) => { return midProgramDiagnostic(c: inout c, failure: failure) }
     }
 }

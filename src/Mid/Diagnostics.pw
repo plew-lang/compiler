@@ -1,6 +1,6 @@
 // Semantic preparation diagnostics shared by compiler drivers; no LLVM state.
 use @Std/Io only { eprint }
-use ../Diag only { eprintU64, CompileDiagnostic }
+use ../Diag only { eprintU64, CompileDiagnostic, DiagnosticLocation }
 use ../Frontend only { Comp }
 use ./Build only { MidBuildError, MidUnsupportedBuild, MidUnsupportedAssign }
 use ./Prepare only { MidPreparationError }
@@ -9,84 +9,90 @@ use ./Access only { MidAccessError }
 use ./Verify only { MidVerifyError, MidVerification }
 use ./Ir only { MidCanonicalBody }
 
-fn midUnsupportedBuildCoverageDetail(reason: MidUnsupportedBuild) -> U64 {
+struct MidFailureReason {
+    val code: U64
+    val description: String
+}
+impl MidFailureReason { factory }
+
+fn midUnsupportedBuildReason(reason: MidUnsupportedBuild) -> MidFailureReason {
     match reason {
-        MidUnsupportedBuild.MakeWithoutAggregate => { return 1U64 }
-        MidUnsupportedBuild.FieldPlace => { return 2U64 }
-        MidUnsupportedBuild.UniqueAggregate => { return 3U64 }
-        MidUnsupportedBuild.IncompleteAggregate => { return 4U64 }
-        MidUnsupportedBuild.ShortCircuit => { return 5U64 }
-        MidUnsupportedBuild.FieldProjection => { return 6U64 }
-        MidUnsupportedBuild.FieldBase => { return 7U64 }
-        MidUnsupportedBuild.UnloweredView => { return 8U64 }
-        MidUnsupportedBuild.UnloweredValueControl => { return 9U64 }
-        MidUnsupportedBuild.UnloweredReference => { return 10U64 }
-        MidUnsupportedBuild.UnloweredClosure => { return 11U64 }
-        MidUnsupportedBuild.UnloweredAwait => { return 12U64 }
-        MidUnsupportedBuild.IndexPlace => { return 13U64 }
-        MidUnsupportedBuild.UnexpectedOperand => { return 14U64 }
+        MidUnsupportedBuild.MakeWithoutAggregate => { return <MidFailureReason code=1U64 description="construction without an aggregate" /> }
+        MidUnsupportedBuild.FieldPlace => { return <MidFailureReason code=2U64 description="invalid field place" /> }
+        MidUnsupportedBuild.UniqueAggregate => { return <MidFailureReason code=3U64 description="unique aggregate" /> }
+        MidUnsupportedBuild.IncompleteAggregate => { return <MidFailureReason code=4U64 description="incomplete aggregate" /> }
+        MidUnsupportedBuild.ShortCircuit => { return <MidFailureReason code=5U64 description="short circuit" /> }
+        MidUnsupportedBuild.FieldProjection => { return <MidFailureReason code=6U64 description="field projection" /> }
+        MidUnsupportedBuild.FieldBase => { return <MidFailureReason code=7U64 description="field base" /> }
+        MidUnsupportedBuild.UnloweredView => { return <MidFailureReason code=8U64 description="unlowered view" /> }
+        MidUnsupportedBuild.UnloweredValueControl => { return <MidFailureReason code=9U64 description="unlowered value control" /> }
+        MidUnsupportedBuild.UnloweredReference => { return <MidFailureReason code=10U64 description="unlowered reference" /> }
+        MidUnsupportedBuild.UnloweredClosure => { return <MidFailureReason code=11U64 description="unlowered closure" /> }
+        MidUnsupportedBuild.UnloweredAwait => { return <MidFailureReason code=12U64 description="unlowered await" /> }
+        MidUnsupportedBuild.IndexPlace => { return <MidFailureReason code=13U64 description="index place" /> }
+        MidUnsupportedBuild.UnexpectedOperand => { return <MidFailureReason code=14U64 description="unexpected operand" /> }
     }
 }
 
-fn midUnsupportedAssignCoverageDetail(reason: MidUnsupportedAssign) -> U64 {
+fn midUnsupportedAssignReason(reason: MidUnsupportedAssign) -> MidFailureReason {
     match reason {
-        MidUnsupportedAssign.IdentifierNotLocal => { return 0U64 }
-        MidUnsupportedAssign.FieldBaseNotPlace => { return 1U64 }
-        MidUnsupportedAssign.IndexBaseNotPlace => { return 2U64 }
-        MidUnsupportedAssign.OtherNotPlace => { return 3U64 }
-        MidUnsupportedAssign.IndexProjection => { return 4U64 }
-        MidUnsupportedAssign.ImmutableGlobal => { return 5U64 }
+        MidUnsupportedAssign.IdentifierNotLocal => { return <MidFailureReason code=0U64 description="identifier not local" /> }
+        MidUnsupportedAssign.FieldBaseNotPlace => { return <MidFailureReason code=1U64 description="field base not place" /> }
+        MidUnsupportedAssign.IndexBaseNotPlace => { return <MidFailureReason code=2U64 description="index base not place" /> }
+        MidUnsupportedAssign.OtherNotPlace => { return <MidFailureReason code=3U64 description="other not place" /> }
+        MidUnsupportedAssign.IndexProjection => { return <MidFailureReason code=4U64 description="index projection" /> }
+        MidUnsupportedAssign.ImmutableGlobal => { return <MidFailureReason code=5U64 description="immutable global" /> }
     }
 }
 
-fn midVerifyCoverageDetail(reason: MidVerifyError) -> U64 {
+fn midVerifyReason(reason: MidVerifyError) -> MidFailureReason {
     match reason {
-        MidVerifyError.None => { return 0U64 }
-        MidVerifyError.InvalidTarget => { return 1U64 }
-        MidVerifyError.InvalidBindingOrigin => { return 19U64 }
-        MidVerifyError.TypeMismatch => { return 15U64 }
-        MidVerifyError.ConflictingReceiverAccess => { return 16U64 }
-        MidVerifyError.ConflictingBorrowAccess => { return 17U64 }
-        MidVerifyError.PartialMove => { return 2U64 }
-        MidVerifyError.MoveUnavailable => { return 3U64 }
-        MidVerifyError.DropUnavailable => { return 4U64 }
-        MidVerifyError.MissingOwnershipContract => { return 12U64 }
-        MidVerifyError.UniqueCopy => { return 18U64 }
-        MidVerifyError.OutstandingOwnership => { return 13U64 }
-        MidVerifyError.LiveInitialization => { return 14U64 }
-        MidVerifyError.InvalidDropFlag => { return 5U64 }
-        MidVerifyError.UninitializedDropFlag => { return 9U64 }
-        MidVerifyError.UnelaboratedBindingEnd => { return 6U64 }
-        MidVerifyError.UnelaboratedScopeExit => { return 6U64 }
-        MidVerifyError.UnelaboratedAccess => { return 7U64 }
-        MidVerifyError.UninstantiatedReturnBoundary => { return 8U64 }
-        MidVerifyError.UninstantiatedStorageBoundary => { return 11U64 }
-        MidVerifyError.UninstantiatedCastBoundary => { return 10U64 }
+        MidVerifyError.None => { return <MidFailureReason code=0U64 description="no reason was provided" /> }
+        MidVerifyError.InvalidTarget => { return <MidFailureReason code=1U64 description="invalid target" /> }
+        MidVerifyError.InvalidBindingOrigin => { return <MidFailureReason code=19U64 description="invalid binding origin" /> }
+        MidVerifyError.TypeMismatch => { return <MidFailureReason code=15U64 description="type mismatch" /> }
+        MidVerifyError.ConflictingReceiverAccess => { return <MidFailureReason code=16U64 description="read-only receiver overlaps an inout or move argument in the same call" /> }
+        MidVerifyError.ConflictingBorrowAccess => { return <MidFailureReason code=17U64 description="borrow argument overlaps an inout or move access in the same call" /> }
+        MidVerifyError.PartialMove => { return <MidFailureReason code=2U64 description="partial move" /> }
+        MidVerifyError.MoveUnavailable => { return <MidFailureReason code=3U64 description="value is no longer owned at this access" /> }
+        MidVerifyError.DropUnavailable => { return <MidFailureReason code=4U64 description="drop unavailable" /> }
+        MidVerifyError.MissingOwnershipContract => { return <MidFailureReason code=12U64 description="missing ownership contract" /> }
+        MidVerifyError.UniqueCopy => { return <MidFailureReason code=18U64 description="unique value cannot be copied" /> }
+        MidVerifyError.OutstandingOwnership => { return <MidFailureReason code=13U64 description="outstanding ownership" /> }
+        MidVerifyError.LiveInitialization => { return <MidFailureReason code=14U64 description="live initialization" /> }
+        MidVerifyError.InvalidDropFlag => { return <MidFailureReason code=5U64 description="invalid drop flag" /> }
+        MidVerifyError.UninitializedDropFlag => { return <MidFailureReason code=9U64 description="uninitialized drop flag" /> }
+        MidVerifyError.UnelaboratedBindingEnd => { return <MidFailureReason code=6U64 description="unelaborated binding end" /> }
+        MidVerifyError.UnelaboratedScopeExit => { return <MidFailureReason code=6U64 description="unelaborated scope exit" /> }
+        MidVerifyError.UnelaboratedAccess => { return <MidFailureReason code=7U64 description="unelaborated access" /> }
+        MidVerifyError.UninstantiatedReturnBoundary => { return <MidFailureReason code=8U64 description="uninstantiated return boundary" /> }
+        MidVerifyError.UninstantiatedStorageBoundary => { return <MidFailureReason code=11U64 description="uninstantiated storage boundary" /> }
+        MidVerifyError.UninstantiatedCastBoundary => { return <MidFailureReason code=10U64 description="uninstantiated cast boundary" /> }
     }
 }
 
-fn midInstantiateCoverageDetail(reason: MidInstantiateError) -> U64 {
+fn midInstantiateReason(reason: MidInstantiateError) -> MidFailureReason {
     match reason {
-        MidInstantiateError.Frontend(diagnostic: _) => { return 19U64 }
-        MidInstantiateError.None => { return 0U64 }
-        MidInstantiateError.InvalidBodyInstance => { return 1U64 }
-        MidInstantiateError.MissingCallResolution => { return 2U64 }
-        MidInstantiateError.CallResolutionIndex => { return 3U64 }
-        MidInstantiateError.CallResolutionArity => { return 4U64 }
-        MidInstantiateError.CallResolutionPassing => { return 5U64 }
-        MidInstantiateError.CallConversionSource => { return 6U64 }
-        MidInstantiateError.CallConversionTarget => { return 7U64 }
-        MidInstantiateError.MissingReturnResolution => { return 8U64 }
-        MidInstantiateError.InvalidReturnResolution => { return 9U64 }
-        MidInstantiateError.InvalidCastResolution => { return 13U64 }
-        MidInstantiateError.MissingFinalResolution => { return 10U64 }
-        MidInstantiateError.InvalidFinalResolution => { return 11U64 }
-        MidInstantiateError.InvalidLocalResultType => { return 12U64 }
-        MidInstantiateError.MissingTryResolution => { return 14U64 }
-        MidInstantiateError.InvalidTryResolution => { return 15U64 }
-        MidInstantiateError.MissingSemanticClosure => { return 16U64 }
-        MidInstantiateError.InvalidSemanticClosure => { return 17U64 }
-        MidInstantiateError.MissingTypeResolution => { return 18U64 }
+        MidInstantiateError.Frontend(diagnostic: _) => { return <MidFailureReason code=19U64 description="frontend diagnostic" /> }
+        MidInstantiateError.None => { return <MidFailureReason code=0U64 description="no reason was provided" /> }
+        MidInstantiateError.InvalidBodyInstance => { return <MidFailureReason code=1U64 description="invalid body instance" /> }
+        MidInstantiateError.MissingCallResolution => { return <MidFailureReason code=2U64 description="missing call resolution" /> }
+        MidInstantiateError.CallResolutionIndex => { return <MidFailureReason code=3U64 description="call resolution index" /> }
+        MidInstantiateError.CallResolutionArity => { return <MidFailureReason code=4U64 description="call resolution arity" /> }
+        MidInstantiateError.CallResolutionPassing => { return <MidFailureReason code=5U64 description="call resolution passing" /> }
+        MidInstantiateError.CallConversionSource => { return <MidFailureReason code=6U64 description="call conversion source" /> }
+        MidInstantiateError.CallConversionTarget => { return <MidFailureReason code=7U64 description="call conversion target" /> }
+        MidInstantiateError.MissingReturnResolution => { return <MidFailureReason code=8U64 description="missing return resolution" /> }
+        MidInstantiateError.InvalidReturnResolution => { return <MidFailureReason code=9U64 description="invalid return resolution" /> }
+        MidInstantiateError.InvalidCastResolution => { return <MidFailureReason code=13U64 description="invalid cast resolution" /> }
+        MidInstantiateError.MissingFinalResolution => { return <MidFailureReason code=10U64 description="missing final resolution" /> }
+        MidInstantiateError.InvalidFinalResolution => { return <MidFailureReason code=11U64 description="invalid final resolution" /> }
+        MidInstantiateError.InvalidLocalResultType => { return <MidFailureReason code=12U64 description="invalid local result type" /> }
+        MidInstantiateError.MissingTryResolution => { return <MidFailureReason code=14U64 description="missing try resolution" /> }
+        MidInstantiateError.InvalidTryResolution => { return <MidFailureReason code=15U64 description="invalid try resolution" /> }
+        MidInstantiateError.MissingSemanticClosure => { return <MidFailureReason code=16U64 description="missing semantic closure" /> }
+        MidInstantiateError.InvalidSemanticClosure => { return <MidFailureReason code=17U64 description="invalid semantic closure" /> }
+        MidInstantiateError.MissingTypeResolution => { return <MidFailureReason code=18U64 description="missing type resolution" /> }
     }
 }
 
@@ -114,95 +120,142 @@ fn traceMidBuildFailure(c: inout Comp, fnIdx: U64, detail: U64) {
     }
 }
 
-pub fn reportMidBuildError(c: inout Comp, fnIdx: U64, error: MidBuildError) {
-    match error {
-        MidBuildError.None => {}
-        MidBuildError.StringLiteral(offset: _, message: _) => {}
-        MidBuildError.Frontend(diagnostic: _) => {}
-        MidBuildError.InvalidStatement => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 1U64) }
-        MidBuildError.InvalidBlock => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 2U64) }
-        MidBuildError.InvalidFunction => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 3U64) }
-        MidBuildError.MissingSemanticType => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 4U64) }
-        MidBuildError.UnboundLocalIdentifier => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 5U64) }
-        MidBuildError.Unsupported(reason: val unsupported) => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 100U64 + midUnsupportedBuildCoverageDetail(reason: unsupported)) }
-        MidBuildError.UnsupportedAssign(reason: val reason) => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 20U64 + midUnsupportedAssignCoverageDetail(reason: reason)) }
-        MidBuildError.UnsupportedWhile => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 7U64) }
-        MidBuildError.UnsupportedFor => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 8U64) }
-        MidBuildError.UnsupportedMatch => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 9U64) }
-        MidBuildError.UnsupportedPanic => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 10U64) }
-        MidBuildError.UnsupportedGive => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 11U64) }
-        MidBuildError.UnsupportedBreak => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 12U64) }
-        MidBuildError.UnsupportedContinue => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 13U64) }
-        MidBuildError.MissingTerminator => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 14U64) }
-        MidBuildError.MissingCallTemplate => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 15U64) }
-        MidBuildError.UnsupportedCallTemplate => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: 16U64) }
+pub fn midDiagnosticLocation(c: inout Comp, offset: Optional[U64]) -> DiagnosticLocation {
+    match offset {
+        Optional.Some(v: val offset) => {
+            if offset <= c.arena.bytes.count() { return c.diagnosticLocationAt(offset: offset) }
+        }
+        Optional.None => {}
     }
+    return <DiagnosticLocation.Unpositioned />
 }
 
-fn traceMidInstantiationFailure(c: inout Comp, fnIdx: U64, reason: MidInstantiateError) {
+pub fn midBuildDiagnostic(c: inout Comp, function: Optional[U64], offset: Optional[U64], stage: String, error: MidBuildError) -> CompileDiagnostic {
+    val reason = match error {
+        MidBuildError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
+        MidBuildError.StringLiteral(offset: val offset, message: val message) => {
+            return <CompileDiagnostic location=midDiagnosticLocation(c: inout c, offset: <Optional.Some v=offset />) message=message />
+        }
+        MidBuildError.None => <MidFailureReason code=0U64 description="no reason was provided" />
+        MidBuildError.Unsupported(reason: val unsupported) => {
+            val reason = midUnsupportedBuildReason(reason: unsupported)
+            give <MidFailureReason code=(100U64 + reason.code) description=reason.description />
+        }
+        MidBuildError.UnsupportedAssign(reason: val unsupported) => {
+            val reason = midUnsupportedAssignReason(reason: unsupported)
+            give <MidFailureReason code=(20U64 + reason.code) description=reason.description />
+        }
+        MidBuildError.InvalidStatement => <MidFailureReason code=1U64 description="invalid statement" />
+        MidBuildError.InvalidBlock => <MidFailureReason code=2U64 description="invalid block" />
+        MidBuildError.InvalidFunction => <MidFailureReason code=3U64 description="invalid function" />
+        MidBuildError.MissingSemanticType => <MidFailureReason code=4U64 description="missing semantic type" />
+        MidBuildError.UnboundLocalIdentifier => <MidFailureReason code=5U64 description="unbound local identifier" />
+        MidBuildError.UnsupportedWhile => <MidFailureReason code=7U64 description="unsupported while" />
+        MidBuildError.UnsupportedFor => <MidFailureReason code=8U64 description="unsupported for" />
+        MidBuildError.UnsupportedMatch => <MidFailureReason code=9U64 description="unsupported match" />
+        MidBuildError.UnsupportedPanic => <MidFailureReason code=10U64 description="unsupported panic" />
+        MidBuildError.UnsupportedGive => <MidFailureReason code=11U64 description="unsupported give" />
+        MidBuildError.UnsupportedBreak => <MidFailureReason code=12U64 description="unsupported break" />
+        MidBuildError.UnsupportedContinue => <MidFailureReason code=13U64 description="unsupported continue" />
+        MidBuildError.MissingTerminator => <MidFailureReason code=14U64 description="missing terminator" />
+        MidBuildError.MissingCallTemplate => <MidFailureReason code=15U64 description="missing call template" />
+        MidBuildError.UnsupportedCallTemplate => <MidFailureReason code=16U64 description="unsupported call template" />
+    }
+    if reason.code != 0U64 {
+        match function {
+            Optional.Some(v: val fnIdx) => { traceMidBuildFailure(c: inout c, fnIdx: fnIdx, detail: reason.code) }
+            Optional.None => {}
+        }
+    }
+    return <CompileDiagnostic location=midDiagnosticLocation(c: inout c, offset: offset)
+        message="internal error: {stage} Mid construction failed: {reason.description}" />
+}
+
+fn traceMidInstantiationFailure(c: inout Comp, fnIdx: U64, detail: U64) {
     // Coverage is normally emitted only after code generation completes.
     // A frontend diagnostic can abort that run first, so make the same
     // stable reason observable at the failure boundary under tracing.
     if c.traceCodegen {
         eprint(text: "[trace-codegen] Mid instantiate-fallback detail=")
-        eprintU64(n: midInstantiateCoverageDetail(reason: reason))
+        eprintU64(n: detail)
         eprint(text: " fn=")
         eprintU64(n: fnIdx)
         eprint(text: "\n")
     }
 }
 
-pub fn midPreparationDiagnostic(c: inout Comp, fnIdx: U64, failure: MidPreparationError) -> Optional[CompileDiagnostic] {
+pub fn midVerificationDescription(error: MidVerifyError) -> String {
+    return midVerifyReason(reason: error).description
+}
+
+pub fn midVerificationDiagnostic(location: DiagnosticLocation, stage: String, verification: MidVerification) -> CompileDiagnostic {
+    val reason = midVerificationDescription(error: verification.error)
+    return <CompileDiagnostic location=location
+        message="internal error: {stage} verification failed: {reason} (block {verification.block}, local {verification.local})" />
+}
+
+fn midAccessDescription(error: MidAccessError) -> String {
+    return match error {
+        MidAccessError.MissingOuterSemanticAccess => "missing-outer-semantic-access"
+        MidAccessError.AccessRoleMismatch => "role-mismatch"
+        MidAccessError.UnresolvedAccessCall => "unresolved-access-call"
+        MidAccessError.ParentAccessArgumentMissing => "parent-argument-missing"
+        MidAccessError.ParentAccessArgumentMismatch => "parent-argument-mismatch"
+        MidAccessError.InvalidAccessChain => "invalid-chain"
+        MidAccessError.UnsupportedAccessBase => "unsupported-base"
+        MidAccessError.UnsupportedAccessKey => "unsupported-key"
+        MidAccessError.UnsupportedAccessProjection => "unsupported-projection"
+        MidAccessError.UnsupportedSetterReceiver => "unsupported-setter-receiver"
+        MidAccessError.None => "none"
+    }
+}
+
+pub fn midPreparationDiagnostic(c: inout Comp, function: Optional[U64], offset: Optional[U64], failure: MidPreparationError) -> CompileDiagnostic {
     match failure {
         MidPreparationError.InstantiationFailed(error: val error) => {
             match error {
-                MidInstantiateError.Frontend(diagnostic: val diagnostic) => { return <Optional.Some v=diagnostic /> }
+                MidInstantiateError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
                 _ => {}
             }
-            traceMidInstantiationFailure(c: inout c, fnIdx: fnIdx, reason: error)
+            val reason = midInstantiateReason(reason: error)
+            match function {
+                Optional.Some(v: val fnIdx) => { traceMidInstantiationFailure(c: inout c, fnIdx: fnIdx, detail: reason.code) }
+                Optional.None => {}
+            }
+            return <CompileDiagnostic location=midDiagnosticLocation(c: inout c, offset: offset)
+                message="internal error: Mid instantiation failed: {reason.description}" />
         }
         MidPreparationError.AccessFailed(error: val error) => {
-            if c.traceCodegen {
-                eprint(text: "[trace-codegen] Mid access error=")
-                match error {
-                    MidAccessError.MissingOuterSemanticAccess => { eprint(text: "missing-outer-semantic-access") }
-                    MidAccessError.AccessRoleMismatch => { eprint(text: "role-mismatch") }
-                    MidAccessError.UnresolvedAccessCall => { eprint(text: "unresolved-access-call") }
-                    MidAccessError.ParentAccessArgumentMissing => { eprint(text: "parent-argument-missing") }
-                    MidAccessError.ParentAccessArgumentMismatch => { eprint(text: "parent-argument-mismatch") }
-                    MidAccessError.InvalidAccessChain => { eprint(text: "invalid-chain") }
-                    MidAccessError.UnsupportedAccessBase => { eprint(text: "unsupported-base") }
-                    MidAccessError.UnsupportedAccessKey => { eprint(text: "unsupported-key") }
-                    MidAccessError.UnsupportedAccessProjection => { eprint(text: "unsupported-projection") }
-                    MidAccessError.UnsupportedSetterReceiver => { eprint(text: "unsupported-setter-receiver") }
-                    MidAccessError.None => { eprint(text: "none") }
-                }
-                eprint(text: "\n")
-            }
+            val reason = midAccessDescription(error: error)
+            if c.traceCodegen { eprint(text: "[trace-codegen] Mid access error={reason}\n") }
+            return <CompileDiagnostic location=midDiagnosticLocation(c: inout c, offset: offset)
+                message="internal error: Mid access elaboration failed: {reason}" />
         }
         MidPreparationError.VerificationFailed(body: val body, verification: val verification) => {
+            val location = midDiagnosticLocation(c: inout c, offset: offset)
             match verification.error {
                 MidVerifyError.ConflictingBorrowAccess => {
-                    mut val offset = 0U64
-                    if fnIdx < c.arena.functionCount() { offset = c.arena.functionAt(index: fnIdx).defOffset }
-                    return <Optional.Some v=c.diagnosticAt(offset: offset, msg: "borrow argument overlaps an inout or move access in the same call") />
+                    return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) />
                 }
                 MidVerifyError.ConflictingReceiverAccess => {
-                    mut val offset = 0U64
-                    if fnIdx < c.arena.functionCount() { offset = c.arena.functionAt(index: fnIdx).defOffset }
-                    return <Optional.Some v=c.diagnosticAt(offset: offset, msg: "read-only receiver overlaps an inout or move argument in the same call") />
+                    return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) />
                 }
                 _ => {}
             }
-            if c.traceCodegen { traceMidVerificationFailure(c: inout c, canonical: body, fnIdx: fnIdx, verification: verification) }
+            if c.traceCodegen {
+                match function {
+                    Optional.Some(v: val fnIdx) => { traceMidVerificationFailure(c: inout c, canonical: body, fnIdx: fnIdx, verification: verification) }
+                    Optional.None => {}
+                }
+            }
+            return midVerificationDiagnostic(location: location, stage: "executable Mid", verification: verification)
         }
     }
-    return <Optional.None />
 }
 
 fn traceMidVerificationFailure(c: inout Comp, canonical: MidCanonicalBody, fnIdx: U64, verification: MidVerification) {
     eprint(text: "[trace-codegen] Mid verification reason=")
-    emitMidCoverageVerify(detail: midVerifyCoverageDetail(reason: verification.error))
+    emitMidCoverageVerify(detail: midVerifyReason(reason: verification.error).code)
     eprint(text: " location fn=")
     eprintU64(n: fnIdx)
     eprint(text: " block=")

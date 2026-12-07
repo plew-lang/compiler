@@ -10,7 +10,7 @@ use ./Mid/OwnershipAnalysis only { MidOwnershipRequests }
 use ./Mid/Prepare only { MidParametricBody }
 use ./Mid/Ir only { MidCanonicalBody }
 use ./Ir only { SemanticClosure, CallSiteKey }
-use ./Mid/Diagnostics only { reportMidBuildError }
+use ./Mid/Diagnostics only { midBuildDiagnostic, midDiagnosticLocation, midVerificationDescription, midVerificationDiagnostic }
 
 pub enum DeclarationProgramError {
     Analysis(error: DeclarationAccessError)
@@ -202,7 +202,7 @@ pub fn prepareDeclarationProgramWithRequests(c: inout Comp, templates: inout Mid
     }
     tracePhase(c: inout c, label: "declaration-program:done")
     if analysis.conflictingNode != 0U64 {
-        return <Result.Err error=<DeclarationProgramError.GlobalAccess offset=declarationAccessOffset(c: inout c, owner: analysis.nodes[analysis.conflictingNode - 1U64]) /> />
+        return <Result.Err error=<DeclarationProgramError.GlobalAccess offset=declarationAccessOffset(c: inout c, owner: analysis.nodes[analysis.conflictingNode - 1U64]).unwrapOr(fallback: 0U64) /> />
     }
     return <Result.Ok value=analysis />
 }
@@ -228,7 +228,7 @@ pub fn prepareDeclarationRoot(c: inout Comp, templates: inout MidFunctionTemplat
         }
     }
     if analysis.conflictingNode != 0U64 {
-        return <Result.Err error=<DeclarationProgramError.GlobalAccess offset=declarationAccessOffset(c: inout c, owner: analysis.nodes[analysis.conflictingNode - 1U64]) /> />
+        return <Result.Err error=<DeclarationProgramError.GlobalAccess offset=declarationAccessOffset(c: inout c, owner: analysis.nodes[analysis.conflictingNode - 1U64]).unwrapOr(fallback: 0U64) /> />
     }
     return <Result.Ok value=analysis />
 }
@@ -280,20 +280,20 @@ fn checkDeclarationBodies(c: inout Comp, templates: inout MidFunctionTemplates, 
     return <Result.Ok value=() />
 }
 
-fn declarationAccessOffset(c: inout Comp, owner: DeclarationAccessNode) -> U64 {
+fn declarationAccessOffset(c: inout Comp, owner: DeclarationAccessNode) -> Optional[U64] {
     match owner {
-        DeclarationAccessNode.Function(function: val function) => { if function < c.arena.functionCount() { return c.arena.functionAt(index: function).defOffset } }
+        DeclarationAccessNode.Function(function: val function) => { if function < c.arena.functionCount() { return <Optional.Some v=c.arena.functionAt(index: function).defOffset /> } }
         DeclarationAccessNode.Closure(bodyKey: val key) => {
             mut val index = 0U64
             while index < c.semanticClosureCount() {
                 val closure = c.semanticClosureAt(index: index)
-                if closure.bodyKey == key { return c.exprOffset(id: closure.exprId) }
+                if closure.bodyKey == key { return <Optional.Some v=c.exprOffset(id: closure.exprId) /> }
                 index += 1U64
             }
         }
         _ => {}
     }
-    return 0U64
+    return <Optional.None />
 }
 
 pub fn declarationProgramDiagnostic(c: inout Comp, error: DeclarationProgramError) -> CompileDiagnostic {
@@ -305,34 +305,34 @@ pub fn declarationProgramDiagnostic(c: inout Comp, error: DeclarationProgramErro
             match failure {
                 DeclarationAccessError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
                 DeclarationAccessError.Build(body: val owner, error: val error) => {
-                    match error {
-                        MidBuildError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
-                        MidBuildError.StringLiteral(val offset, val message) => { return c.diagnosticAt(offset: offset, msg: message) }
-                        _ => {}
+                    val function = match owner {
+                        DeclarationAccessNode.Function(function: val function) => <Optional.Some v=function />
+                        _ => <Optional.None />
                     }
-                    match owner {
-                        DeclarationAccessNode.Function(function: val function) => { reportMidBuildError(c: inout c, fnIdx: function, error: error) }
-                        _ => {}
-                    }
-                    return c.diagnosticAt(offset: declarationAccessOffset(c: inout c, owner: owner), msg: "internal error: declaration Mid construction failed")
+                    return midBuildDiagnostic(c: inout c, function: function,
+                        offset: declarationAccessOffset(c: inout c, owner: owner), stage: "declaration", error: error)
                 }
                 DeclarationAccessError.LocalAccess(body: val owner, error: val error, domain: val domain) => {
-                    val offset = declarationAccessOffset(c: inout c, owner: owner)
+                    val location = midDiagnosticLocation(c: inout c, offset: declarationAccessOffset(c: inout c, owner: owner))
+                    val message = midVerificationDescription(error: error)
                     match error {
-                        MidVerifyError.ConflictingBorrowAccess => { return c.diagnosticAt(offset: offset, msg: "borrow argument overlaps an inout or move access in the same call", failureDomain: domain) }
-                        MidVerifyError.ConflictingReceiverAccess => { return c.diagnosticAt(offset: offset, msg: "read-only receiver overlaps an inout or move argument in the same call", failureDomain: domain) }
-                        _ => { return c.diagnosticAt(offset: offset, msg: "internal error: invalid declaration access result") }
+                        MidVerifyError.ConflictingBorrowAccess => { return <CompileDiagnostic failureDomain=domain location=location message=message /> }
+                        MidVerifyError.ConflictingReceiverAccess => { return <CompileDiagnostic failureDomain=domain location=location message=message /> }
+                        _ => { return <CompileDiagnostic location=location message="internal error: invalid declaration access result: {message}" /> }
                     }
                 }
                 DeclarationAccessError.Ownership(body: val owner, verification: val verification) => {
-                    val offset = declarationAccessOffset(c: inout c, owner: owner)
+                    val location = midDiagnosticLocation(c: inout c, offset: declarationAccessOffset(c: inout c, owner: owner))
                     match verification.error {
-                        MidVerifyError.UniqueCopy => { return c.diagnosticAt(offset: offset, msg: "unique value cannot be copied") }
-                        MidVerifyError.MoveUnavailable => { return c.diagnosticAt(offset: offset, msg: "value is no longer owned at this access") }
-                        _ => { return c.diagnosticAt(offset: offset, msg: "internal error: declaration ownership verification failed") }
+                        MidVerifyError.UniqueCopy => { return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) /> }
+                        MidVerifyError.MoveUnavailable => { return <CompileDiagnostic location=location message=midVerificationDescription(error: verification.error) /> }
+                        _ => { return midVerificationDiagnostic(location: location, stage: "declaration ownership", verification: verification) }
                     }
                 }
-                DeclarationAccessError.CallSelection(body: val owner, terminator: _) => { return c.diagnosticAt(offset: declarationAccessOffset(c: inout c, owner: owner), msg: "internal error: declaration call selection is missing") }
+                DeclarationAccessError.CallSelection(body: val owner, terminator: val terminator) => {
+                    val location = midDiagnosticLocation(c: inout c, offset: declarationAccessOffset(c: inout c, owner: owner))
+                    return <CompileDiagnostic location=location message="internal error: declaration call selection is missing (terminator {terminator})" />
+                }
             }
         }
     }

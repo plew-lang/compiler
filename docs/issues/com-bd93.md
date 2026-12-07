@@ -1,6 +1,6 @@
 ---
 id: com-bd93
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-11-02T21:39:10Z
@@ -25,6 +25,14 @@ Finding aliases: DECLARATION-DOMAIN-LOSS, PREPARATION-DOMAIN-LOSS, SERVICE-DOMAI
 ## Scenarios and completion
 
 Use meaningful lower-API RED for the named cause-reduction branch with valid success, intended source refusal, non-source/internal/limit refusal where the entry contract admits it, and malformed raw validator input separately. Test conversion, retained failure/re-request and final consumer; native scope additionally requires owned-output cleanup controls. Preserve diagnostic precedence and original provenance when available; do not fabricate source precision. Reconcile all applicable cases, run affected checks and obtain independent review. Saved static evidence is not execution/GREEN.
+
+Both adapters receive closed Mid error variants. Projection must forward
+embedded diagnostics intact and distinguish the stage and concrete variant
+for errors without a diagnostic. Such errors cannot acquire Source authority
+through rendering. Cover declaration construction, declaration verification,
+executable instance readiness, and each of instantiation, access, and final
+verification. Check foreign or unavailable instance coordinates at this
+conversion boundary, without guessing a source location.
 
 ## Excluded
 

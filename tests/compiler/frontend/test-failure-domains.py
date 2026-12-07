@@ -43,7 +43,7 @@ report = {'scope': 'scoped diagnostic values and named producer/cache conversion
 try:
     with (out / 'runtime.c').open('wb') as output:
         subprocess.run([*watch, str(carrier), '--runtime'], cwd=root, stdout=output, check=True)
-    for name in ['DiagnosticValues', 'FailureDomains', 'ProducerFailureDomains']:
+    for name in ['DiagnosticValues', 'FailureDomains', 'ProducerFailureDomains', 'MidFailureDomains']:
         source = Path(__file__).with_name(name + '.pw')
         llvm, executable = out / (name + '.ll'), out / name
         case = {'name': name, 'source_sha256': hashlib.sha256(source.read_bytes()).hexdigest()}
