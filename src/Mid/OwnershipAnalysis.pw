@@ -4,7 +4,7 @@ use ../Frontend only { Comp }
 use ./Ir only { MidCanonicalBody }
 use ./Prepare only { MidParametricBody }
 use ./Drop only { MidComputedOwnership, elaborateCanonicalMidDropsWithOwnership }
-use ./Verify only { MidVerification, MidVerifyError, verifyDeclarationMidOwnership, verifyDeclarationMidOwnershipWithFlow }
+use ./Verify only { MidDeclarationVerificationFailure, verifyDeclarationMidOwnership, verifyDeclarationMidOwnershipWithFlow }
 
 // No public factory: only a successful declaration verification issues this
 // token. It does not prove conversion eligibility, access effects or executable
@@ -17,19 +17,19 @@ pub struct MidDeclarationOwnership {
 
 pub struct MidOwnershipRequests {
     mut val session: U64 = 0U64
-    mut val results: Dictionary[U64, Result[MidDeclarationOwnership, MidVerification]] = [:]
-    mut val destructionBodies: Dictionary[U64, Result[MidCanonicalBody, MidVerification]] = [:]
+    mut val results: Dictionary[U64, Result[MidDeclarationOwnership, MidDeclarationVerificationFailure]] = [:]
+    mut val destructionBodies: Dictionary[U64, Result[MidCanonicalBody, MidDeclarationVerificationFailure]] = [:]
 }
 pub impl MidOwnershipRequests {
     factory
 
-    inout fn request(c: inout Comp, body: MidParametricBody) -> Result[MidDeclarationOwnership, MidVerification] {
+    inout fn request(c: inout Comp, body: MidParametricBody) -> Result[MidDeclarationOwnership, MidDeclarationVerificationFailure] {
         val session = c.sourceFactSession()
         if self.session == 0U64 { self.session = session }
-        if self.session != session { return <Result.Err error=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> }
+        if self.session != session { return <Result.Err error=<MidDeclarationVerificationFailure.invalidTarget /> /> }
         val key = body.canonical.body
         if key == 0U64 || key > c.mid.bodies.count() {
-            return <Result.Err error=<MidVerification error=<MidVerifyError.InvalidTarget /> /> />
+            return <Result.Err error=<MidDeclarationVerificationFailure.invalidTarget /> />
         }
         match self.results.get(key: key) {
             Optional.Some(v: val result) => { return result }
@@ -39,7 +39,7 @@ pub impl MidOwnershipRequests {
         // either outcome so a repeated demand neither rewrites nor rechecks it.
         val canonical = body.canonical
         val verification = verifyDeclarationMidOwnershipWithFlow(c: inout c, canonical: canonical)
-        val result: Result[MidDeclarationOwnership, MidVerification] = match verification {
+        val result: Result[MidDeclarationOwnership, MidDeclarationVerificationFailure] = match verification {
             Result.Ok(value: val computed) => { give <Result.Ok value=<MidDeclarationOwnership canonical=canonical session=session computed=computed /> /> }
             Result.Err(error: val failure) => { give <Result.Err error=failure /> }
         }
@@ -49,9 +49,9 @@ pub impl MidOwnershipRequests {
 
     // Effects need actual conditional destruction sites; ownership checking
     // alone does not. Cache this separate, more expensive derived snapshot.
-    inout fn destructionBody(c: inout Comp, body: MidDeclarationOwnership) -> Result[MidCanonicalBody, MidVerification] {
+    inout fn destructionBody(c: inout Comp, body: MidDeclarationOwnership) -> Result[MidCanonicalBody, MidDeclarationVerificationFailure] {
         if self.session == 0U64 || self.session != c.sourceFactSession() || body.session != self.session {
-            return <Result.Err error=<MidVerification error=<MidVerifyError.InvalidTarget /> /> />
+            return <Result.Err error=<MidDeclarationVerificationFailure.invalidTarget /> />
         }
         val key = body.canonical.body
         match self.destructionBodies.get(key: key) {
@@ -62,15 +62,15 @@ pub impl MidOwnershipRequests {
         val accepted: MidDeclarationOwnership = match self.results.get(key: key) {
             Optional.Some(v: val saved) => { give match saved {
                 Result.Ok(value: val accepted) => { give accepted }
-                _ => { return <Result.Err error=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> }
+                _ => { return <Result.Err error=<MidDeclarationVerificationFailure.invalidTarget /> /> }
             } }
-            _ => { return <Result.Err error=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> }
+            _ => { return <Result.Err error=<MidDeclarationVerificationFailure.invalidTarget /> /> }
         }
         val canonical = elaborateCanonicalMidDropsWithOwnership(arena: inout c.mid, computed: accepted.computed)
         val verification = verifyDeclarationMidOwnership(c: inout c, canonical: canonical)
-        val result: Result[MidCanonicalBody, MidVerification] = match verification.error {
-            MidVerifyError.None => { give <Result.Ok value=canonical /> }
-            _ => { give <Result.Err error=verification /> }
+        val result: Result[MidCanonicalBody, MidDeclarationVerificationFailure] = match verification {
+            Result.Ok(value: _) => { give <Result.Ok value=canonical /> }
+            Result.Err(error: val failure) => { give <Result.Err error=failure /> }
         }
         self.destructionBodies[key] = result
         return result

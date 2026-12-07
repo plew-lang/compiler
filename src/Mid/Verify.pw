@@ -43,7 +43,6 @@ pub enum MidVerifyError {
     UninstantiatedReturnBoundary
     UninstantiatedStorageBoundary
     UninstantiatedCastBoundary
-    Frontend(diagnostic: CompileDiagnostic)
 }
 
 pub struct MidVerification {
@@ -52,6 +51,27 @@ pub struct MidVerification {
     pub val local: U64 = 0U64
 }
 pub impl MidVerification { factory }
+
+// The declaration-stage query can reject before ownership validation has a
+// verdict. Keep this owned diagnostic off the ordinary per-operand result.
+pub struct MidMatchLookupFailure {
+    pub val diagnostic: CompileDiagnostic
+    pub val block: U64
+    pub val local: U64
+}
+impl MidMatchLookupFailure { factory }
+
+pub enum MidDeclarationVerificationFailure {
+    Structural(verification: MidVerification)
+    MatchLookup(failure: MidMatchLookupFailure)
+}
+
+pub impl MidDeclarationVerificationFailure {
+    factory invalidTarget() {
+        return <MidDeclarationVerificationFailure.Structural verification=<MidVerification error=<MidVerifyError.InvalidTarget /> /> />
+    }
+}
+
 
 // Compare storage after access elaboration, not source syntax: an Index
 // getter result is an independent local, while inout's accessPlace names the
@@ -511,15 +531,15 @@ fn verifyCanonicalMidFlagInitialization(arena: MidCanonicalArena, canonical: Mid
 // or range; the production path can therefore discard MidBody after freeze.
 // TypeRef allocation IDs are not type identity: use the frontend semantic
 // equality query for transferred values, retaining nominal/view distinctions.
-fn verifyCanonicalEnumDestructure(c: inout Comp, body: MidBodyNode, statement: MidStatementNode, states: inout MidOwnershipStates, block: U64, stage: MidVerificationStage) -> MidVerification {
+fn verifyCanonicalEnumDestructure(c: inout Comp, body: MidBodyNode, statement: MidStatementNode, states: inout MidOwnershipStates, block: U64, stage: MidVerificationStage) -> Result[MidVerification, MidMatchLookupFailure] {
     val executable = stage.isExecutable()
     val invalid = <MidVerification error=<MidVerifyError.MoveUnavailable /> block=block />
-    if statement.source == 0U64 || statement.source > c.mid.places.count() || statement.sourceTag > 2U64 || statement.enumDestinations.start > c.mid.enumDestinations.count() || statement.enumDestinations.len > c.mid.enumDestinations.count() - statement.enumDestinations.start { return invalid }
+    if statement.source == 0U64 || statement.source > c.mid.places.count() || statement.sourceTag > 2U64 || statement.enumDestinations.start > c.mid.enumDestinations.count() || statement.enumDestinations.len > c.mid.enumDestinations.count() - statement.enumDestinations.start { return <Result.Ok value=invalid /> }
     val source = c.mid.places[statement.source - 1U64]
-    if source.rootTag != 1U64 || source.projections.len != 0U64 || source.local >= states.count() || source.local >= body.locals.len { return invalid }
+    if source.rootTag != 1U64 || source.projections.len != 0U64 || source.local >= states.count() || source.local >= body.locals.len { return <Result.Ok value=invalid /> }
     val owner = c.mid.locals[body.locals.start + source.local]
-    if owner.isBorrowed || owner.isInout || owner.isCaptureCell || !c.typeRefEq(a: owner.typeTerm, b: source.typeTerm) { return invalid }
-    match states[source.local] { MidOwnership.Owned => {} _ => { return invalid } }
+    if owner.isBorrowed || owner.isInout || owner.isCaptureCell || !c.typeRefEq(a: owner.typeTerm, b: source.typeTerm) { return <Result.Ok value=invalid /> }
+    match states[source.local] { MidOwnership.Owned => {} _ => { return <Result.Ok value=invalid /> } }
     mut val key: MatchSource = <MatchSource.Statement stmtId=statement.sourceStmt />
     if statement.sourceTag == 1U64 { key = <MatchSource.Expression exprId=statement.sourceStmt /> }
     if statement.sourceTag == 2U64 { key = <MatchSource.Condition clauseIndex=statement.sourceStmt /> }
@@ -528,65 +548,65 @@ fn verifyCanonicalEnumDestructure(c: inout Comp, body: MidBodyNode, statement: M
     if stage.isDeclaration() {
         val fact = match c.preparedDeclarationMatch(sourceFunction: body.sourceFunction, matchSource: key) {
             Result.Ok(value: val result) => {
-                give match result { Optional.Some(v: val fact) => fact Optional.None => { return invalid } }
+                give match result { Optional.Some(v: val fact) => fact Optional.None => { return <Result.Ok value=invalid /> } }
             }
             Result.Err(error: val diagnostic) => {
-                return <MidVerification error=<MidVerifyError.Frontend diagnostic=diagnostic /> block=block local=source.local />
+                return <Result.Err error=<MidMatchLookupFailure diagnostic=diagnostic block=block local=source.local /> />
             }
         }
-        if !fact.isConsuming || !c.typeRefEq(a: fact.scrutineeTerm, b: source.typeTerm) { return invalid }
-        match fact.kind { SemanticMatchKind.Enum(enumIndex: val selected) => { if selected != statement.enumIndex { return invalid } } _ => { return invalid } }
+        if !fact.isConsuming || !c.typeRefEq(a: fact.scrutineeTerm, b: source.typeTerm) { return <Result.Ok value=invalid /> }
+        match fact.kind { SemanticMatchKind.Enum(enumIndex: val selected) => { if selected != statement.enumIndex { return <Result.Ok value=invalid /> } } _ => { return <Result.Ok value=invalid /> } }
         mut val armIndex = 0U64
         while armIndex < fact.arms.count() {
             val arm = fact.arms[armIndex]
             if arm.hasVariant && arm.variantIndex == statement.variantIndex { break }
             armIndex += 1U64
         }
-        if armIndex == fact.arms.count() { return invalid }
+        if armIndex == fact.arms.count() { return <Result.Ok value=invalid /> }
         symbolicPayloads = fact.arms[armIndex].payloads
-        if symbolicPayloads.count() != statement.enumDestinations.len { return invalid }
+        if symbolicPayloads.count() != statement.enumDestinations.len { return <Result.Ok value=invalid /> }
     } else {
         val factIndex = c.finalMatchIndex(bodyId: body.bodyInstance, matchSource: key)
-        if factIndex >= c.arena.finalMatches.count() { return invalid }
+        if factIndex >= c.arena.finalMatches.count() { return <Result.Ok value=invalid /> }
         val fact = c.arena.finalMatches[factIndex]
-        if !fact.isConsuming || !c.typeRefEq(a: fact.scrutineeTypeRef, b: source.typeTerm) { return invalid }
-        match fact.kind { SemanticMatchKind.Enum(enumIndex: val selected) => { if selected != statement.enumIndex { return invalid } } _ => { return invalid } }
+        if !fact.isConsuming || !c.typeRefEq(a: fact.scrutineeTypeRef, b: source.typeTerm) { return <Result.Ok value=invalid /> }
+        match fact.kind { SemanticMatchKind.Enum(enumIndex: val selected) => { if selected != statement.enumIndex { return <Result.Ok value=invalid /> } } _ => { return <Result.Ok value=invalid /> } }
         mut val armIndex: U64 = 0U64
         while armIndex < fact.armCount {
             val arm = c.arena.finalMatchArms[fact.armStart + armIndex]
             if arm.hasVariant && arm.variantIndex == statement.variantIndex { break }
             armIndex += 1U64
         }
-        if armIndex == fact.armCount { return invalid }
+        if armIndex == fact.armCount { return <Result.Ok value=invalid /> }
         val arm = c.arena.finalMatchArms[fact.armStart + armIndex]
-        if arm.payloadCount != statement.enumDestinations.len { return invalid }
+        if arm.payloadCount != statement.enumDestinations.len { return <Result.Ok value=invalid /> }
         finalPayloadStart = arm.payloadStart
     }
     mut val index: U64 = 0U64
     while index < statement.enumDestinations.len {
         val entry = c.mid.enumDestinations[statement.enumDestinations.start + index]
-        if entry.place == 0U64 || entry.place > c.mid.places.count() { return invalid }
+        if entry.place == 0U64 || entry.place > c.mid.places.count() { return <Result.Ok value=invalid /> }
         val destination = c.mid.places[entry.place - 1U64]
-        if destination.rootTag != 1U64 || destination.projections.len != 0U64 || destination.local >= states.count() || destination.local >= body.locals.len || destination.local == source.local { return invalid }
+        if destination.rootTag != 1U64 || destination.projections.len != 0U64 || destination.local >= states.count() || destination.local >= body.locals.len || destination.local == source.local { return <Result.Ok value=invalid /> }
         val local = c.mid.locals[body.locals.start + destination.local]
-        if local.isBorrowed || local.isInout || local.isCaptureCell || !c.typeRefEq(a: local.typeTerm, b: destination.typeTerm) { return invalid }
-        match states[destination.local] { MidOwnership.Consumed => {} _ => { return invalid } }
+        if local.isBorrowed || local.isInout || local.isCaptureCell || !c.typeRefEq(a: local.typeTerm, b: destination.typeTerm) { return <Result.Ok value=invalid /> }
+        match states[destination.local] { MidOwnership.Consumed => {} _ => { return <Result.Ok value=invalid /> } }
         if stage.isDeclaration() {
             val field = symbolicPayloads[index]
-            if field.fieldIndex != index || field.isDiscard != entry.isDiscard || field.isBoxed != entry.isBoxed || field.bindTarget != entry.bindTarget || !c.typeRefEq(a: field.fieldTerm, b: destination.typeTerm) { return invalid }
+            if field.fieldIndex != index || field.isDiscard != entry.isDiscard || field.isBoxed != entry.isBoxed || field.bindTarget != entry.bindTarget || !c.typeRefEq(a: field.fieldTerm, b: destination.typeTerm) { return <Result.Ok value=invalid /> }
         } else {
             val field = c.arena.finalMatchPayloads[finalPayloadStart + index]
-            if field.fieldIndex != index || field.isDiscard != entry.isDiscard || field.isBoxed != entry.isBoxed || field.bindTarget != entry.bindTarget || !c.typeRefEq(a: field.fieldTypeRef, b: destination.typeTerm) { return invalid }
+            if field.fieldIndex != index || field.isDiscard != entry.isDiscard || field.isBoxed != entry.isBoxed || field.bindTarget != entry.bindTarget || !c.typeRefEq(a: field.fieldTypeRef, b: destination.typeTerm) { return <Result.Ok value=invalid /> }
         }
         // A shared physical cell must copy its payload even though the
         // enclosing enum owner is consumed by this operation.
         if executable && entry.isBoxed && !canonicalMidOwnershipContractIsReady(c: inout c, typeTerm: destination.typeTerm) {
-            return <MidVerification error=<MidVerifyError.MissingOwnershipContract /> block=block local=destination.local />
+            return <Result.Ok value=<MidVerification error=<MidVerifyError.MissingOwnershipContract /> block=block local=destination.local /> />
         }
         mut val previous: U64 = 0U64
         while previous < index {
             val prior = c.mid.enumDestinations[statement.enumDestinations.start + previous]
-            if c.mid.places[prior.place - 1U64].local == destination.local { return invalid }
+            if c.mid.places[prior.place - 1U64].local == destination.local { return <Result.Ok value=invalid /> }
             previous += 1U64
         }
         index += 1U64
@@ -598,36 +618,52 @@ fn verifyCanonicalEnumDestructure(c: inout Comp, body: MidBodyNode, statement: M
         states.set(index: c.mid.places[entry.place - 1U64].local, state: <MidOwnership.Owned />)
         index += 1U64
     }
-    return <MidVerification />
+    return <Result.Ok value=<MidVerification /> />
 }
 
 // Executable admission and earlier structural verification share one walk.
 pub fn verifyExecutableCanonicalMidBody(c: inout Comp, canonical: MidCanonicalBody, templates: MidPreparedTemplateLookup = <MidPreparedTemplateLookup />) -> MidVerification {
-    mut val retained: Optional[MidComputedOwnership] = <Optional.None />
-    return verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />, retainFlow: false, retained: inout retained, templates: templates)
+    return verifyResolvedCanonicalMidBody(c: inout c, canonical: canonical, stage: <MidVerificationStage.Executable />, templates: templates)
 }
 
 pub fn verifyCanonicalMidBody(c: inout Comp, canonical: MidCanonicalBody) -> MidVerification {
+    return verifyResolvedCanonicalMidBody(c: inout c, canonical: canonical, stage: <MidVerificationStage.Instantiated />)
+}
+
+fn verifyResolvedCanonicalMidBody(c: inout Comp, canonical: MidCanonicalBody, stage: MidVerificationStage, templates: MidPreparedTemplateLookup = <MidPreparedTemplateLookup />) -> MidVerification {
     mut val retained: Optional[MidComputedOwnership] = <Optional.None />
-    return verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Instantiated />, retainFlow: false, retained: inout retained)
+    val checked = verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: stage, retainFlow: false, retained: inout retained, templates: templates)
+    match checked {
+        Result.Ok(value: val verification) => { return verification }
+        Result.Err(error: _) => { panic("resolved Mid verification attempted a declaration match lookup") }
+    }
+}
+
+fn checkDeclarationVerification(checked: Result[MidVerification, MidMatchLookupFailure]) -> Result[(), MidDeclarationVerificationFailure] {
+    match checked {
+        Result.Err(error: val failure) => { return <Result.Err error=<MidDeclarationVerificationFailure.MatchLookup failure=failure /> /> }
+        Result.Ok(value: val verification) => {
+            match verification.error {
+                MidVerifyError.None => { return <Result.Ok value=() /> }
+                _ => { return <Result.Err error=<MidDeclarationVerificationFailure.Structural verification=verification /> /> }
+            }
+        }
+    }
 }
 
 // This proves ownership dataflow only. It does not certify conversion
 // eligibility, access elaboration, or whole-body semantic checking.
-pub fn verifyDeclarationMidOwnership(c: inout Comp, canonical: MidCanonicalBody) -> MidVerification {
+pub fn verifyDeclarationMidOwnership(c: inout Comp, canonical: MidCanonicalBody) -> Result[(), MidDeclarationVerificationFailure] {
     mut val retained: Optional[MidComputedOwnership] = <Optional.None />
-    return verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Declaration />, retainFlow: false, retained: inout retained)
+    return checkDeclarationVerification(checked: verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Declaration />, retainFlow: false, retained: inout retained))
 }
 
 // Publish the fixed point only after all declaration checks have succeeded.
 // This is body-local dataflow evidence, never executable admission.
-pub fn verifyDeclarationMidOwnershipWithFlow(c: inout Comp, canonical: MidCanonicalBody) -> Result[MidComputedOwnership, MidVerification] {
+pub fn verifyDeclarationMidOwnershipWithFlow(c: inout Comp, canonical: MidCanonicalBody) -> Result[MidComputedOwnership, MidDeclarationVerificationFailure] {
     mut val retained: Optional[MidComputedOwnership] = <Optional.None />
-    val verification = verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Declaration />, retainFlow: true, retained: inout retained)
-    match verification.error {
-        MidVerifyError.None => { return <Result.Ok value=retained.unwrap() /> }
-        _ => { return <Result.Err error=verification /> }
-    }
+    try checkDeclarationVerification(checked: verifyCanonicalMidBodyStage(c: inout c, canonical: canonical, stage: <MidVerificationStage.Declaration />, retainFlow: true, retained: inout retained))
+    return <Result.Ok value=retained.unwrap() />
 }
 
 // Copy requires a copyable semantic value, not merely available retain/drop
@@ -907,16 +943,16 @@ fn verifyGuardedAppendOwnership(c: inout Comp, body: MidBodyNode, term: MidTermi
     return <MidVerification />
 }
 
-fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage: MidVerificationStage, retainFlow: Bool, retained: inout Optional[MidComputedOwnership], templates: MidPreparedTemplateLookup = <MidPreparedTemplateLookup />) -> MidVerification {
+fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage: MidVerificationStage, retainFlow: Bool, retained: inout Optional[MidComputedOwnership], templates: MidPreparedTemplateLookup = <MidPreparedTemplateLookup />) -> Result[MidVerification, MidMatchLookupFailure] {
     val executable = stage.isExecutable()
-    if canonical.body == 0U64 || canonical.body > c.mid.bodies.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
-    if !c.mid.isWellFormed(body: canonical) { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
+    if canonical.body == 0U64 || canonical.body > c.mid.bodies.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> }
+    if !c.mid.isWellFormed(body: canonical) { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> }
     val flags: MidVerification = verifyCanonicalMidFlagInitialization(arena: c.mid, canonical: canonical)
-    match flags.error { MidVerifyError.None => {} _ => { return flags } }
+    match flags.error { MidVerifyError.None => {} _ => { return <Result.Ok value=flags /> } }
     val body: MidBodyNode = c.mid.bodies[canonical.body - 1U64]
-    if executable && !canonicalMidBodyParameterTypesMatch(c: inout c, body: body) { return <MidVerification error=<MidVerifyError.TypeMismatch /> /> }
+    if executable && !canonicalMidBodyParameterTypesMatch(c: inout c, body: body) { return <Result.Ok value=<MidVerification error=<MidVerifyError.TypeMismatch /> /> /> }
     val origins = verifyCanonicalMidBindingOrigins(c: inout c, body: body)
-    match origins.error { MidVerifyError.None => {} _ => { return origins } }
+    match origins.error { MidVerifyError.None => {} _ => { return <Result.Ok value=origins /> } }
     val computed = computeCanonicalMidOwnership(arena: c.mid, canonical: canonical)
     val analysis = computed.analysis()
     if retainFlow { retained = <Optional.Some v=computed /> }
@@ -930,22 +966,22 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
         val block = c.mid.blocks[body.blocks.start + blockI]
         val term = c.mid.terminators[block.terminator - 1U64]
         if term.accessScope != 0U64 || term.accessScopeRole != 0U64 || term.isGuardedAppend() { hasAccessScopes = true }
-        if term.isGuardedAppend() && !executable { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+        if term.isGuardedAppend() && !executable { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
         if term.tag == 13U64 {
             val plan = c.mid.guardedAppends[term.guardedAppend - 1U64]
-            if plan.accessId == 0U64 || plan.accessId > c.arena.semanticAccesses.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+            if plan.accessId == 0U64 || plan.accessId > c.arena.semanticAccesses.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
             val access = c.arena.semanticAccesses[plan.accessId - 1U64]
             val calls = indexedAppendCalls(c: inout c, templates: templates, access: access)
-            if calls.get != plan.get || calls.set != plan.set || calls.append != plan.append { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+            if calls.get != plan.get || calls.set != plan.set || calls.append != plan.append { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
         }
         if !reachable[blockI] {
             if executable {
                 mut val statement = 0U64
                 while statement < block.statements.len {
-                    if !canonicalMidStatementTypesMatch(c: inout c, body: body, statement: c.mid.statements[block.statements.start + statement]) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
+                    if !canonicalMidStatementTypesMatch(c: inout c, body: body, statement: c.mid.statements[block.statements.start + statement]) { return <Result.Ok value=<MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> /> }
                     statement += 1U64
                 }
-                if !canonicalMidTerminatorTypesMatch(c: inout c, body: body, term: term) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
+                if !canonicalMidTerminatorTypesMatch(c: inout c, body: body, term: term) { return <Result.Ok value=<MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> /> }
             }
             blockI += 1U64
             continue
@@ -955,64 +991,64 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
         mut val statementI: U64 = 0U64
         while statementI < block.statements.len {
             val statement: MidStatementNode = c.mid.statements[block.statements.start + statementI]
-            if executable && !canonicalMidStatementTypesMatch(c: inout c, body: body, statement: statement) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
+            if executable && !canonicalMidStatementTypesMatch(c: inout c, body: body, statement: statement) { return <Result.Ok value=<MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> /> }
             if statement.tag == 13U64 {
-                val result = verifyCanonicalEnumDestructure(c: inout c, body: body, statement: statement, states: inout states, block: blockI, stage: stage)
-                match result.error { MidVerifyError.None => {} _ => { return result } }
+                val result = try verifyCanonicalEnumDestructure(c: inout c, body: body, statement: statement, states: inout states, block: blockI, stage: stage)
+                match result.error { MidVerifyError.None => {} _ => { return <Result.Ok value=result /> } }
             }
             if statement.tag == 1U64 {
                 if statement.destination != 0U64 && statement.destination <= c.mid.places.count() {
                     val destination = c.mid.places[statement.destination - 1U64]
                     if destination.rootTag == 1U64 && destination.local < body.locals.len && c.mid.locals[body.locals.start + destination.local].evaluationGlobalOrigin.isSome() {
-                        if snapshotInitializations.getOr(key: destination.local, fallback: false) { return <MidVerification error=<MidVerifyError.InvalidBindingOrigin /> block=blockI local=destination.local /> }
+                        if snapshotInitializations.getOr(key: destination.local, fallback: false) { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidBindingOrigin /> block=blockI local=destination.local /> /> }
                         snapshotInitializations[destination.local] = true
                     }
                 }
                 val result: MidVerification = canonicalMidVerifyConsumeRvalue(c: inout c, body: body, states: inout states, rvalueId: statement.value, block: blockI, isGrounded: body.bodyInstance != 0U64, stage: stage)
-                match result.error { MidVerifyError.None => {} _ => { return result } }
+                match result.error { MidVerifyError.None => {} _ => { return <Result.Ok value=result /> } }
                 if statement.destination != 0U64 && statement.destination <= c.mid.places.count() {
                     val destination: MidPlaceNode = c.mid.places[statement.destination - 1U64]
-                    if destination.rootTag != 1U64 { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
+                    if destination.rootTag != 1U64 { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
                     if destination.projections.len == 0U64 && destination.local < states.count() {
-                        if c.mid.locals[body.locals.start + destination.local].isCaptureCell { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
-                        match states[destination.local] { MidOwnership.Consumed => {} _ => { return <MidVerification error=<MidVerifyError.LiveInitialization /> block=blockI local=destination.local /> } }
+                        if c.mid.locals[body.locals.start + destination.local].isCaptureCell { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
+                        match states[destination.local] { MidOwnership.Consumed => {} _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.LiveInitialization /> block=blockI local=destination.local /> /> } }
                         if !c.mid.locals[body.locals.start + destination.local].isBorrowed { states.set(index: destination.local, state: <MidOwnership.Owned />) }
                     }
                 }
             }
             if statement.tag == 9U64 {
                 val result: MidVerification = canonicalMidVerifyConsumeRvalue(c: inout c, body: body, states: inout states, rvalueId: statement.value, block: blockI, isGrounded: body.bodyInstance != 0U64, stage: stage)
-                match result.error { MidVerifyError.None => {} _ => { return result } }
-                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> }
+                match result.error { MidVerifyError.None => {} _ => { return <Result.Ok value=result /> } }
+                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> /> }
                 val destination: MidPlaceNode = c.mid.places[statement.destination - 1U64]
                 if destination.rootTag != 1U64 || destination.projections.len != 0U64 || destination.local >= states.count() || destination.local >= body.locals.len || !c.mid.locals[body.locals.start + destination.local].isCaptureCell {
-                    return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local />
+                    return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> />
                 }
                 match states[destination.local] {
                     MidOwnership.Consumed => { states.set(index: destination.local, state: <MidOwnership.Owned />) }
-                    _ => { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
+                    _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
                 }
             }
             if statement.tag == 2U64 {
-                if statement.destination == 0U64 || statement.source == 0U64 || statement.destination > c.mid.places.count() || statement.source > c.mid.places.count() { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> }
+                if statement.destination == 0U64 || statement.source == 0U64 || statement.destination > c.mid.places.count() || statement.source > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> /> }
                 val destination: MidPlaceNode = c.mid.places[statement.destination - 1U64]
                 val source: MidPlaceNode = c.mid.places[statement.source - 1U64]
-                if !canonicalMidWritablePhysicalPath(locals: c.mid.locals, projections: c.mid.projections, types: c.arena.typeHeads(), body: body, place: destination) || source.rootTag != 1U64 || source.projections.len != 0U64 || source.local >= states.count() || destination.typeTerm == 0U64 || !c.typeRefEq(a: destination.typeTerm, b: c.mid.locals[body.locals.start + source.local].typeTerm) { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> }
-                if destination.rootTag == 1U64 && (destination.local >= states.count() || destination.local == source.local) { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> }
-                if destination.rootTag == 2U64 && (!destination.globalMutable || !canonicalMidGlobalRootIsValid(globals: c.arena.globals, place: destination)) { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
-                if destination.rootTag != 1U64 && destination.rootTag != 2U64 { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=destination.local /> }
+                if !canonicalMidWritablePhysicalPath(locals: c.mid.locals, projections: c.mid.projections, types: c.arena.typeHeads(), body: body, place: destination) || source.rootTag != 1U64 || source.projections.len != 0U64 || source.local >= states.count() || destination.typeTerm == 0U64 || !c.typeRefEq(a: destination.typeTerm, b: c.mid.locals[body.locals.start + source.local].typeTerm) { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> /> }
+                if destination.rootTag == 1U64 && (destination.local >= states.count() || destination.local == source.local) { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> /> }
+                if destination.rootTag == 2U64 && (!destination.globalMutable || !canonicalMidGlobalRootIsValid(globals: c.arena.globals, place: destination)) { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
+                if destination.rootTag != 1U64 && destination.rootTag != 2U64 { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=destination.local /> /> }
                 // Global storage has no local ownership state.  Its old value
                 // is nevertheless observable through ARC/deinit, so the
                 // completed body must prove the lowering's explicit release
                 // immediately before transferring the replacement.
                 if !stage.isDeclaration() && (destination.rootTag == 2U64 || canonicalMidPlaceHasDeref(arena: c.mid, place: destination)) {
-                    if statementI == 0U64 { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
+                    if statementI == 0U64 { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
                     val previous: MidStatementNode = c.mid.statements[block.statements.start + statementI - 1U64]
-                    if previous.tag != 3U64 || !canonicalMidSamePlace(arena: c.mid, leftId: previous.destination, rightId: statement.destination) { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
+                    if previous.tag != 3U64 || !canonicalMidSamePlace(arena: c.mid, leftId: previous.destination, rightId: statement.destination) { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
                 }
                 match states[source.local] {
                     MidOwnership.Owned => { states.set(index: source.local, state: <MidOwnership.Consumed />) }
-                    _ => { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> }
+                    _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> /> }
                 }
                 if destination.rootTag == 2U64 { }
                 else if destination.projections.len == 0U64 {
@@ -1022,101 +1058,101 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
                     else {
                         match states[destination.local] {
                             MidOwnership.Consumed => { states.set(index: destination.local, state: <MidOwnership.Owned />) }
-                            _ => { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
+                            _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
                         }
                     }
                 } else {
                     match states[destination.local] {
                         MidOwnership.Owned => {}
-                        _ => { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> }
+                        _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=destination.local /> /> }
                     }
                 }
             }
             if statement.tag == 8U64 {
-                if statement.destination == 0U64 || statement.source == 0U64 || statement.destination > c.mid.places.count() || statement.source > c.mid.places.count() { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> }
+                if statement.destination == 0U64 || statement.source == 0U64 || statement.destination > c.mid.places.count() || statement.source > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> /> }
                 // InitializeGlobal is only meaningful in the compiler-created
                 // module initializer body. User function bodies may overwrite
                 // mutable globals but cannot create a second initial root.
-                if body.sourceFunction != 18446744073709551615U64 { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> }
+                if body.sourceFunction != 18446744073709551615U64 { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> /> }
                 val destination: MidPlaceNode = c.mid.places[statement.destination - 1U64]
                 val source: MidPlaceNode = c.mid.places[statement.source - 1U64]
-                if destination.rootTag != 2U64 || destination.projections.len != 0U64 || !canonicalMidGlobalRootIsValid(globals: c.arena.globals, place: destination) || source.rootTag != 1U64 || source.projections.len != 0U64 || source.local >= states.count() || destination.typeTerm == 0U64 || !c.typeRefEq(a: destination.typeTerm, b: c.mid.locals[body.locals.start + source.local].typeTerm) { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> }
+                if destination.rootTag != 2U64 || destination.projections.len != 0U64 || !canonicalMidGlobalRootIsValid(globals: c.arena.globals, place: destination) || source.rootTag != 1U64 || source.projections.len != 0U64 || source.local >= states.count() || destination.typeTerm == 0U64 || !c.typeRefEq(a: destination.typeTerm, b: c.mid.locals[body.locals.start + source.local].typeTerm) { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> /> }
                 match states[source.local] {
                     MidOwnership.Owned => { states.set(index: source.local, state: <MidOwnership.Consumed />) }
-                    _ => { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> }
+                    _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=source.local /> /> }
                 }
             }
             if executable && (statement.tag == 3U64 || statement.tag == 4U64) {
-                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> }
+                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> /> }
                 val place = c.mid.places[statement.destination - 1U64]
                 if !canonicalMidOwnershipContractIsReady(c: inout c, typeTerm: place.typeTerm) {
-                    return <MidVerification error=<MidVerifyError.MissingOwnershipContract /> block=blockI local=place.local />
+                    return <Result.Ok value=<MidVerification error=<MidVerifyError.MissingOwnershipContract /> block=blockI local=place.local /> />
                 }
             }
             if statement.tag == 3U64 {
-                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> }
+                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> /> }
                 val place: MidPlaceNode = c.mid.places[statement.destination - 1U64]
-                if !canonicalMidWritablePhysicalPath(locals: c.mid.locals, projections: c.mid.projections, types: c.arena.typeHeads(), body: body, place: place) { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                if !canonicalMidWritablePhysicalPath(locals: c.mid.locals, projections: c.mid.projections, types: c.arena.typeHeads(), body: body, place: place) { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                 // A pointee drop is only the release half of a replacement,
                 // never disposal of a separately owned aggregate/root.
                 val writableBorrow: Bool = place.rootTag == 1U64 && place.local < body.locals.len && c.mid.locals[body.locals.start + place.local].isInout
                 if canonicalMidPlaceHasDeref(arena: c.mid, place: place) || writableBorrow {
-                    if statementI + 1U64 >= block.statements.len { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                    if statementI + 1U64 >= block.statements.len { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                     val following = c.mid.statements[block.statements.start + statementI + 1U64]
-                    if following.tag != 2U64 || !canonicalMidSamePlace(arena: c.mid, leftId: statement.destination, rightId: following.destination) { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                    if following.tag != 2U64 || !canonicalMidSamePlace(arena: c.mid, leftId: statement.destination, rightId: following.destination) { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                 }
                 if place.rootTag == 2U64 {
-                    if !place.globalMutable || !canonicalMidGlobalRootIsValid(globals: c.arena.globals, place: place) { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
-                } else if place.rootTag != 1U64 || place.local >= states.count() || place.local >= body.locals.len || c.mid.locals[body.locals.start + place.local].isBorrowed { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                    if !place.globalMutable || !canonicalMidGlobalRootIsValid(globals: c.arena.globals, place: place) { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
+                } else if place.rootTag != 1U64 || place.local >= states.count() || place.local >= body.locals.len || c.mid.locals[body.locals.start + place.local].isBorrowed { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                 if place.rootTag == 2U64 { }
                 else if place.projections.len == 0U64 {
                     match states[place.local] {
                         MidOwnership.Owned => { states.set(index: place.local, state: <MidOwnership.Consumed />) }
-                        _ => { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                        _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                     }
                 } else {
                     match states[place.local] {
                         MidOwnership.Owned => {}
-                        _ => { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                        _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                     }
                 }
             }
             if statement.tag == 10U64 {
-                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> }
+                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> /> }
                 val place: MidPlaceNode = c.mid.places[statement.destination - 1U64]
                 if place.rootTag != 1U64 || place.projections.len != 0U64 || place.local >= states.count() || place.local >= body.locals.len || (!c.mid.locals[body.locals.start + place.local].isCaptureCell || c.mid.locals[body.locals.start + place.local].isBorrowed || c.mid.locals[body.locals.start + place.local].isInout) {
-                    return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local />
+                    return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> />
                 }
                 match states[place.local] {
                     MidOwnership.Owned => { states.set(index: place.local, state: <MidOwnership.Consumed />) }
-                    _ => { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                    _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                 }
             }
             if statement.tag == 4U64 {
-                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> }
+                if statement.destination == 0U64 || statement.destination > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI /> /> }
                 val place: MidPlaceNode = c.mid.places[statement.destination - 1U64]
-                if place.rootTag != 1U64 || place.projections.len != 0U64 || place.local >= states.count() || place.local >= body.locals.len || c.mid.locals[body.locals.start + place.local].isBorrowed || c.mid.locals[body.locals.start + place.local].isInout { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
-                if statement.flag >= body.locals.len || !c.mid.locals[body.locals.start + statement.flag].isDropFlag { return <MidVerification error=<MidVerifyError.InvalidDropFlag /> block=blockI local=statement.flag /> }
+                if place.rootTag != 1U64 || place.projections.len != 0U64 || place.local >= states.count() || place.local >= body.locals.len || c.mid.locals[body.locals.start + place.local].isBorrowed || c.mid.locals[body.locals.start + place.local].isInout { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
+                if statement.flag >= body.locals.len || !c.mid.locals[body.locals.start + statement.flag].isDropFlag { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidDropFlag /> block=blockI local=statement.flag /> /> }
                 match states[place.local] {
                     MidOwnership.MaybeOwned => { states.set(index: place.local, state: <MidOwnership.Consumed />) }
-                    _ => { return <MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> }
+                    _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.DropUnavailable /> block=blockI local=place.local /> /> }
                 }
             }
             if statement.requiresDropElaboration() {
                 if !stage.isDeclaration() {
-                    if statement.tag == 6U64 { return <MidVerification error=<MidVerifyError.UnelaboratedScopeExit /> block=blockI /> }
-                    return <MidVerification error=<MidVerifyError.UnelaboratedBindingEnd /> block=blockI />
+                    if statement.tag == 6U64 { return <Result.Ok value=<MidVerification error=<MidVerifyError.UnelaboratedScopeExit /> block=blockI /> /> }
+                    return <Result.Ok value=<MidVerification error=<MidVerifyError.UnelaboratedBindingEnd /> block=blockI /> />
                 }
                 // The declaration opcode ends ownership on every path. Drop
                 // elaboration later realizes Owned/MaybeOwned with concrete
                 // cleanup and flags; it does not decide whether this use lives.
                 if statement.tag == 12U64 {
-                    if statement.bindingLocal >= states.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+                    if statement.bindingLocal >= states.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
                     states.set(index: statement.bindingLocal, state: <MidOwnership.Consumed />)
                 } else {
-                    if statement.scope >= body.scopes.len { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+                    if statement.scope >= body.scopes.len { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
                     val scope = c.mid.scopes[body.scopes.start + statement.scope]
-                    if scope.firstLocal > states.count() || scope.localCount > states.count() - scope.firstLocal { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+                    if scope.firstLocal > states.count() || scope.localCount > states.count() - scope.firstLocal { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
                     mut val local = scope.firstLocal
                     while local < scope.firstLocal + scope.localCount {
                         states.set(index: local, state: <MidOwnership.Consumed />)
@@ -1126,73 +1162,73 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
             }
             statementI = statementI + 1U64
         }
-        if executable && !canonicalMidTerminatorTypesMatch(c: inout c, body: body, term: term) { return <MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> }
+        if executable && !canonicalMidTerminatorTypesMatch(c: inout c, body: body, term: term) { return <Result.Ok value=<MidVerification error=<MidVerifyError.TypeMismatch /> block=blockI /> /> }
         if term.isGuardedAppend() {
             val verified = verifyGuardedAppendOwnership(c: inout c, body: body, term: term, states: inout states, block: blockI, stage: stage)
-            match verified.error { MidVerifyError.None => {} _ => { return verified } }
+            match verified.error { MidVerifyError.None => {} _ => { return <Result.Ok value=verified /> } }
         }
-        if term.tag == 2U64 && !canonicalMidTargetIsValid(body: body, target: term.target) { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+        if term.tag == 2U64 && !canonicalMidTargetIsValid(body: body, target: term.target) { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
         if term.tag == 3U64 {
             val result: MidVerification = canonicalMidVerifyConsumeOperand(c: inout c, body: body, states: inout states, operandId: term.discriminant, block: blockI, stage: stage)
-            match result.error { MidVerifyError.None => {} _ => { return result } }
+            match result.error { MidVerifyError.None => {} _ => { return <Result.Ok value=result /> } }
             mut val caseI: U64 = 0U64
             while caseI < term.cases.len {
-                if !canonicalMidTargetIsValid(body: body, target: c.mid.switchCases[term.cases.start + caseI].target) { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+                if !canonicalMidTargetIsValid(body: body, target: c.mid.switchCases[term.cases.start + caseI].target) { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
                 caseI = caseI + 1U64
             }
-            if !canonicalMidTargetIsValid(body: body, target: term.otherwise) { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+            if !canonicalMidTargetIsValid(body: body, target: term.otherwise) { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
         }
         if term.tag == 4U64 {
-            if term.callReceiver == 0U64 || term.callReceiver > c.mid.callReceivers.count() { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> }
+            if term.callReceiver == 0U64 || term.callReceiver > c.mid.callReceivers.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> /> }
             val callReceiver = c.mid.callReceivers[term.callReceiver - 1U64]
             if callReceiver.tag == 2U64 {
                 val receiver: MidVerification = canonicalMidVerifyConsumeOperand(c: inout c, body: body, states: inout states, operandId: callReceiver.operand, block: blockI, stage: stage)
-                match receiver.error { MidVerifyError.None => {} _ => { return receiver } }
+                match receiver.error { MidVerifyError.None => {} _ => { return <Result.Ok value=receiver /> } }
             } else if callReceiver.tag != 1U64 {
-                return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI />
+                return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> />
             }
             mut val argumentI: U64 = 0U64
             while argumentI < term.args.len {
                 val result: MidVerification = canonicalMidVerifyConsumeOperand(c: inout c, body: body, states: inout states, operandId: c.mid.callArguments[term.args.start + argumentI], block: blockI, stage: stage)
-                match result.error { MidVerifyError.None => {} _ => { return result } }
+                match result.error { MidVerifyError.None => {} _ => { return <Result.Ok value=result /> } }
                 argumentI = argumentI + 1U64
             }
             if executable {
                 val conflict = canonicalMidCallAccessError(arena: c.mid, term: term)
-                match conflict { MidVerifyError.None => {} _ => { return <MidVerification error=conflict block=blockI /> } }
+                match conflict { MidVerifyError.None => {} _ => { return <Result.Ok value=<MidVerification error=conflict block=blockI /> /> } }
             }
             if term.destination != 0U64 && term.destination <= c.mid.places.count() {
                 val destination: MidPlaceNode = c.mid.places[term.destination - 1U64]
                 if destination.projections.len == 0U64 && destination.local < states.count() {
-                    match states[destination.local] { MidOwnership.Consumed => {} _ => { return <MidVerification error=<MidVerifyError.LiveInitialization /> block=blockI local=destination.local /> } }
+                    match states[destination.local] { MidOwnership.Consumed => {} _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.LiveInitialization /> block=blockI local=destination.local /> /> } }
                     states.set(index: destination.local, state: <MidOwnership.Owned />)
                 }
             }
-            if !canonicalMidTargetIsValid(body: body, target: term.target) { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+            if !canonicalMidTargetIsValid(body: body, target: term.target) { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
         }
         if term.tag == 10U64 {
-            if !canonicalMidTargetIsValid(body: body, target: term.resume) || term.value == 0U64 || term.value > c.mid.operands.count() || term.destination == 0U64 || term.destination > c.mid.places.count() { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
+            if !canonicalMidTargetIsValid(body: body, target: term.resume) || term.value == 0U64 || term.value > c.mid.operands.count() || term.destination == 0U64 || term.destination > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
             val promise = c.mid.operands[term.value - 1U64]
-            if promise.tag != 3U64 || promise.capability != 1U64 || promise.place == 0U64 || promise.place > c.mid.places.count() { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> }
+            if promise.tag != 3U64 || promise.capability != 1U64 || promise.place == 0U64 || promise.place > c.mid.places.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> /> }
             val owner = c.mid.places[promise.place - 1U64]
-            if owner.rootTag != 1U64 || owner.projections.len != 0U64 || owner.local >= states.count() { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> }
-            match states[owner.local] { MidOwnership.Owned => {} _ => { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=owner.local /> } }
+            if owner.rootTag != 1U64 || owner.projections.len != 0U64 || owner.local >= states.count() { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI /> /> }
+            match states[owner.local] { MidOwnership.Owned => {} _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=owner.local /> /> } }
             val destination = c.mid.places[term.destination - 1U64]
-            if destination.rootTag != 1U64 || destination.projections.len != 0U64 || destination.local >= states.count() || destination.local == owner.local { return <MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> }
-            match states[destination.local] { MidOwnership.Consumed => {} _ => { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=destination.local /> } }
-            if executable && (!canonicalMidOwnershipContractIsReady(c: inout c, typeTerm: owner.typeTerm) || !canonicalMidOwnershipContractIsReady(c: inout c, typeTerm: destination.typeTerm)) { return <MidVerification error=<MidVerifyError.MissingOwnershipContract /> block=blockI /> }
+            if destination.rootTag != 1U64 || destination.projections.len != 0U64 || destination.local >= states.count() || destination.local == owner.local { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
+            match states[destination.local] { MidOwnership.Consumed => {} _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.MoveUnavailable /> block=blockI local=destination.local /> /> } }
+            if executable && (!canonicalMidOwnershipContractIsReady(c: inout c, typeTerm: owner.typeTerm) || !canonicalMidOwnershipContractIsReady(c: inout c, typeTerm: destination.typeTerm)) { return <Result.Ok value=<MidVerification error=<MidVerifyError.MissingOwnershipContract /> block=blockI /> /> }
             states.set(index: destination.local, state: <MidOwnership.Owned />)
         }
         if term.tag == 6U64 || term.tag == 7U64 {
             val result: MidVerification = canonicalMidVerifyConsumeOperand(c: inout c, body: body, states: inout states, operandId: term.value, block: blockI, stage: stage)
-            match result.error { MidVerifyError.None => {} _ => { return result } }
+            match result.error { MidVerifyError.None => {} _ => { return <Result.Ok value=result /> } }
         }
         if term.tag == 5U64 || term.tag == 6U64 {
             mut val local = 0U64
             while local < body.locals.len {
                 val declaration = c.mid.locals[body.locals.start + local]
                 if !declaration.isBorrowed && !declaration.isInout && !declaration.isDropFlag && !(declaration.isParameter && !declaration.ownsAtEntry) {
-                    match states[local] { MidOwnership.Consumed => {} _ => { return <MidVerification error=<MidVerifyError.OutstandingOwnership /> block=blockI local=local /> } }
+                    match states[local] { MidOwnership.Consumed => {} _ => { return <Result.Ok value=<MidVerification error=<MidVerifyError.OutstandingOwnership /> block=blockI local=local /> /> } }
                 }
                 local += 1U64
             }
@@ -1201,6 +1237,6 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
     }
     // Discover metadata in the mandatory walk, including dead blocks. Never
     // trust an authored absence flag to bypass capability verification.
-    if executable && hasAccessScopes && !canonicalMidAccessScopesValid(arena: c.mid, body: body, accesses: c.arena.semanticAccesses, inputs: c.arena.semanticAccessInputs) { return <MidVerification error=<MidVerifyError.InvalidTarget /> /> }
-    return verifyCanonicalMidFlagOwnership(arena: c.mid, body: body)
+    if executable && hasAccessScopes && !canonicalMidAccessScopesValid(arena: c.mid, body: body, accesses: c.arena.semanticAccesses, inputs: c.arena.semanticAccessInputs) { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> /> /> }
+    return <Result.Ok value=verifyCanonicalMidFlagOwnership(arena: c.mid, body: body) />
 }

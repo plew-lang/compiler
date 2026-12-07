@@ -9,7 +9,7 @@ use ./Ir only { MidTerminatorNode, MidCanonicalBody }
 use ./Prepare only { MidParametricBody }
 use ./OwnershipAnalysis only { MidOwnershipRequests }
 use ./GlobalAccessGraph only { GlobalAccessGraph }
-use ./Verify only { canonicalMidReachable, MidVerifyError, MidVerification }
+use ./Verify only { canonicalMidReachable, MidVerifyError, MidDeclarationVerificationFailure }
 use ./Diagnostics only { MidFailureSite, MidFailureDetail, midAuthoredFailureSite, midNamedFailureSite, midBuildFailureSite }
 use ./DeclarationCallAccess only { DeclarationCallAccess, findDeclarationCallAccess }
 
@@ -37,7 +37,7 @@ pub impl DeclarationLocalAccessFailure { factory }
 
 pub enum DeclarationAccessError {
     Build(body: DeclarationAccessNode, failure: MidFailureDetail[MidBuildError])
-    Ownership(body: DeclarationAccessNode, failure: MidFailureDetail[MidVerification])
+    Ownership(body: DeclarationAccessNode, failure: MidFailureDetail[MidDeclarationVerificationFailure])
     LocalAccess(body: DeclarationAccessNode, failure: MidFailureDetail[DeclarationLocalAccessFailure])
     CallSelection(body: DeclarationAccessNode, failure: MidFailureDetail[U64])
     Frontend(diagnostic: CompileDiagnostic)
@@ -123,11 +123,11 @@ impl DeclarationAccessState {
         }
         val ownership = match requests.request(c: inout c, body: <MidParametricBody.input canonical=built.canonical />) {
             Result.Ok(value: val verified) => { give verified }
-            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] failure=<MidFailureDetail[MidVerification] site=declarationFailureSite(c: inout c, owner: self.owners[index]) cause=verification /> /> /> }
+            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] failure=<MidFailureDetail[MidDeclarationVerificationFailure] site=declarationFailureSite(c: inout c, owner: self.owners[index]) cause=verification /> /> /> }
         }
         val destruction = match requests.destructionBody(c: inout c, body: ownership) {
             Result.Ok(value: val canonical) => { give canonical }
-            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] failure=<MidFailureDetail[MidVerification] site=declarationFailureSite(c: inout c, owner: self.owners[index]) cause=verification /> /> /> }
+            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=self.owners[index] failure=<MidFailureDetail[MidDeclarationVerificationFailure] site=declarationFailureSite(c: inout c, owner: self.owners[index]) cause=verification /> /> /> }
         }
         return self.scanBody(c: inout c, index: index, canonical: destruction)
     }

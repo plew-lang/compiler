@@ -19,8 +19,8 @@ fn main() {
     compiler.prepareLexicalBody(fnIdx: other).unwrap()
     val built = buildParametricMidBody(c: inout compiler, fnIdx: owner)
     match built.error { MidBuildError.None => {} _ => { panic("binding origin source failed") } }
-    match verifyDeclarationMidOwnership(c: inout compiler, canonical: built.canonical).error {
-        MidVerifyError.None => {}
+    match verifyDeclarationMidOwnership(c: inout compiler, canonical: built.canonical) {
+        Result.Ok(value: _) => {}
         _ => { panic("production origin verification rejected the actual authored body") }
     }
     mut val authored = 0U64

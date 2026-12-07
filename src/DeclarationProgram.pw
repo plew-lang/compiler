@@ -4,7 +4,7 @@ use ./Frontend only { Comp, tracePhase }
 use ./Diag only { CompileDiagnostic, DiagnosticLocation, DiagnosticNote, FailureDomain }
 use ./Mid/Build only { MidBuildError, MidBodyBuild, MidFunctionTemplates, ensureParametricMidClosureBody, replaySourceDeclarationCallAccess }
 use ./Mid/DeclarationAccess only { analyzeDeclarationGlobalAccessWithRequests, analyzeDeclarationGlobalAccessRoots, DeclarationAccessAnalysis, DeclarationAccessNode, DeclarationAccessError, DeclarationLocalAccessFailure, declarationBuildFailure, declarationFailureSite }
-use ./Mid/Verify only { MidVerifyError, MidVerification }
+use ./Mid/Verify only { MidVerifyError, MidDeclarationVerificationFailure }
 use ./Mid/DeclarationCallAccess only { DeclarationCallAccess, findDeclarationCallAccess }
 use ./Mid/OwnershipAnalysis only { MidOwnershipRequests }
 use ./Mid/Prepare only { MidParametricBody }
@@ -97,7 +97,7 @@ impl DeclarationBodyRequests {
     inout fn checkBody(c: inout Comp, owner: DeclarationAccessNode, built: MidBodyBuild) -> Result[CheckedDeclarationBody, DeclarationAccessError] {
         match self.ownership.request(c: inout c, body: <MidParametricBody.input canonical=built.canonical />) {
             Result.Ok(value: _) => {}
-            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=owner failure=<MidFailureDetail[MidVerification] site=declarationFailureSite(c: inout c, owner: owner) cause=verification /> /> /> }
+            Result.Err(error: val verification) => { return <Result.Err error=<DeclarationAccessError.Ownership body=owner failure=<MidFailureDetail[MidDeclarationVerificationFailure] site=declarationFailureSite(c: inout c, owner: owner) cause=verification /> /> /> }
         }
         mut val needsAccess = true
         match owner {
@@ -331,7 +331,10 @@ pub fn declarationProgramDiagnostic(c: inout Comp, error: DeclarationProgramErro
                 }
                 DeclarationAccessError.Ownership(body: val owner, failure: val failure) => {
                     val site = failure.site()
-                    val verification = failure.cause()
+                    val verification = match failure.cause() {
+                        MidDeclarationVerificationFailure.Structural(verification: val verification) => verification
+                        MidDeclarationVerificationFailure.MatchLookup(failure: val lookup) => { return lookup.diagnostic }
+                    }
                     val stage = "declaration {declarationFailureSubject(owner: owner)} ownership"
                     match verification.error {
                         MidVerifyError.UniqueCopy => { return <CompileDiagnostic location=site.location message=midVerificationDescription(error: verification.error) notes=midVerificationNotes(stage: stage, verification: verification) /> }

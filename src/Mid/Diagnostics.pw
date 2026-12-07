@@ -68,7 +68,6 @@ fn midVerifyReason(reason: MidVerifyError) -> MidFailureReason {
         MidVerifyError.UninstantiatedReturnBoundary => { return <MidFailureReason code=8U64 description="uninstantiated return boundary" /> }
         MidVerifyError.UninstantiatedStorageBoundary => { return <MidFailureReason code=11U64 description="uninstantiated storage boundary" /> }
         MidVerifyError.UninstantiatedCastBoundary => { return <MidFailureReason code=10U64 description="uninstantiated cast boundary" /> }
-        MidVerifyError.Frontend(diagnostic: _) => { return <MidFailureReason code=20U64 description="frontend diagnostic" /> }
     }
 }
 
@@ -239,10 +238,6 @@ pub fn midVerificationNotes(stage: String, verification: MidVerification) -> Arr
 }
 
 pub fn midVerificationDiagnostic(location: DiagnosticLocation, stage: String, verification: MidVerification) -> CompileDiagnostic {
-    match verification.error {
-        MidVerifyError.Frontend(diagnostic: val diagnostic) => { return diagnostic }
-        _ => {}
-    }
     val reason = midVerificationDescription(error: verification.error)
     return <CompileDiagnostic location=location
         message="internal error: {stage} verification failed: {reason} (block {verification.block}, local {verification.local})" />

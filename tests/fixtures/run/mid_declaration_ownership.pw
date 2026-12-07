@@ -3,15 +3,29 @@
 use /Frontend only { Comp, FrontendInput, analyzeFrontendDeclarations }
 use /SourceAccess only { SourceAccess }
 use /Ir only { StructDef, TypeRef, AccessCandidate, CallSiteKey, Func, MatchSource }
-use /Diag only { DiagnosticLocation }
+use /Diag only { DiagnosticLocation, DiagnosticSeverity, FailureDomain }
 use /Mid/Ir only { MidRange, MidCallTarget, MidCallReceiver, MidScope, MidBody, MidBodyNode, MidCanonicalBody, MidBlock, MidLocalDecl, MidPlace, MidOperand, MidRvalue, MidStatement, MidTerminator }
 use /Mid/Build only { MidFunctionTemplates, MidBuildError }
 use /Mid/Drop only { elaborateCanonicalMidDrops }
 use /Mid/Prepare only { MidParametricBody }
 use /Mid/OwnershipAnalysis only { MidOwnershipRequests }
-use /Mid/Verify only { verifyDeclarationMidOwnership, verifyCanonicalMidBody, verifyExecutableCanonicalMidBody, MidVerifyError }
-use /Mid/Diagnostics only { midVerificationDiagnostic }
+use /Mid/Verify only { verifyDeclarationMidOwnership, verifyCanonicalMidBody, verifyExecutableCanonicalMidBody, MidVerifyError, MidVerification, MidDeclarationVerificationFailure }
+use /Mid/Diagnostics only { MidFailureDetail, MidFailureSite }
+use /Mid/DeclarationAccess only { DeclarationAccessError, DeclarationAccessNode }
+use /DeclarationProgram only { DeclarationProgramError, declarationProgramDiagnostic }
 use @Std/Io only { print }
+
+fn verifyStructural(c: inout Comp, canonical: MidCanonicalBody) -> MidVerification {
+    match verifyDeclarationMidOwnership(c: inout c, canonical: canonical) {
+        Result.Ok(value: _) => { return <MidVerification /> }
+        Result.Err(error: val failure) => {
+            match failure {
+                MidDeclarationVerificationFailure.Structural(verification: val verification) => { return verification }
+                _ => { panic("structural control failed to read its declaration match") }
+            }
+        }
+    }
+}
 
 fn checkFailedMatchQuery(c: Comp, valid: MidCanonicalBody) {
     mut val probe = c
@@ -31,14 +45,23 @@ fn checkFailedMatchQuery(c: Comp, valid: MidCanonicalBody) {
     val input = <MidParametricBody.input canonical=<MidCanonicalBody body=probe.mid.bodies.count() /> />
     mut val requests = <MidOwnershipRequests />
     for attempt in [0U64, 1U64] {
-        val verification = match requests.request(c: inout probe, body: input) {
+        val failure = match requests.request(c: inout probe, body: input) {
             Result.Err(error: val error) => error
             Result.Ok(value: _) => { panic("malformed match source was verified") }
         }
-        val diagnostic = midVerificationDiagnostic(location: <DiagnosticLocation.Unpositioned />, stage: "declaration ownership", verification: verification)
+        match failure {
+            MidDeclarationVerificationFailure.MatchLookup(failure: _) => {}
+            _ => { panic("match lookup was reduced to a structural verdict") }
+        }
+        val site = <MidFailureSite location=<DiagnosticLocation.Line line=103I64 /> />
+        val diagnostic = declarationProgramDiagnostic(c: inout probe, error: <DeclarationProgramError.Analysis
+            error=<DeclarationAccessError.Ownership body=<DeclarationAccessNode.Function function=function />
+                failure=<MidFailureDetail[MidDeclarationVerificationFailure] site=site cause=failure /> /> />)
         if diagnostic.message() != expected.message() || !diagnostic.location().same(other: expected.location()) {
             panic("declaration match verification replaced the original query failure")
         }
+        match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("match lookup failure changed class") } }
+        match diagnostic.severity() { DiagnosticSeverity.Error => {} _ => { panic("match lookup failure changed severity") } }
     }
 }
 
@@ -85,7 +108,7 @@ fn checkSource() {
     val owner = c.arena.firstFunctionNamed(nameId: c.internBytes(s: "consume").nameId)
     val consuming = templates.body(c: inout c, function: owner)
     val checked = elaborateCanonicalMidDrops(arena: inout c.mid, canonical: consuming.canonical)
-    match verifyDeclarationMidOwnership(c: inout c, canonical: checked).error {
+    match verifyStructural(c: inout c, canonical: checked).error {
         MidVerifyError.None => {}
         _ => { panic("valid consuming match rejected") }
     }
@@ -94,13 +117,23 @@ fn checkSource() {
     missingSource.arena = c.arena
     missingSource.decls = c.decls
     missingSource.mid = c.mid
-    match verifyDeclarationMidOwnership(c: inout missingSource, canonical: checked).error {
+    match verifyStructural(c: inout missingSource, canonical: checked).error {
         MidVerifyError.MoveUnavailable => {}
         _ => { panic("enum transfer admitted without semantic pattern evidence") }
     }
     checkFailedMatchQuery(c: c, valid: checked)
     if strictRejections < 3U64 { panic("instantiated stage admitted declaration boundaries") }
     if c.arena.bodyInstanceCount() != instances || c.arena.finalDestructions.count() != destructions { panic("declaration verification discovered executable instances") }
+}
+
+fn requireCachedCopyFailure(failure: MidDeclarationVerificationFailure) {
+    match failure {
+        MidDeclarationVerificationFailure.Structural(verification: val verification) => {
+            match verification.error { MidVerifyError.UniqueCopy => { return } _ => {} }
+        }
+        _ => {}
+    }
+    panic("cached ownership refusal lost its unique-copy cause")
 }
 
 fn checkInvalidOwnership() {
@@ -112,12 +145,12 @@ fn checkInvalidOwnership() {
     val place = <MidPlace local=0U64 typeTerm=term />
     val local = <MidLocalDecl typeTerm=term sourceScope=0U64 isUnique=true isParameter=true ownsAtEntry=true />
     val invalidCopy = c.mid.store(body: <MidBody locals=[local] blocks=[<MidBlock terminator=<MidTerminator.ReturnValue value=<MidOperand.Copy place=place /> /> />] />)
-    match verifyDeclarationMidOwnership(c: inout c, canonical: invalidCopy).error {
+    match verifyStructural(c: inout c, canonical: invalidCopy).error {
         MidVerifyError.UniqueCopy => {}
         _ => { panic("declaration unique copy accepted") }
     }
     val invalidMove = c.mid.store(body: <MidBody locals=[local] blocks=[<MidBlock statements=[<MidStatement.Drop place=place />] terminator=<MidTerminator.ReturnValue value=<MidOperand.Move place=place /> /> />] />)
-    match verifyDeclarationMidOwnership(c: inout c, canonical: invalidMove).error {
+    match verifyStructural(c: inout c, canonical: invalidMove).error {
         MidVerifyError.MoveUnavailable => {}
         _ => { panic("declaration use after drop accepted") }
     }
@@ -136,7 +169,7 @@ fn checkInvalidOwnership() {
         val call = <MidTerminator.Call callee=<MidCallTarget.Template site=<CallSiteKey /> /> receiver=<MidCallReceiver.None /> args=[access] destination=outputPlace target=1U64 />
         val cleanup = <MidBlock statements=[<MidStatement.Drop place=place />, <MidStatement.Drop place=keyPlace />, <MidStatement.Drop place=outputPlace />] terminator=<MidTerminator.Return /> />
         val body = c.mid.store(body: <MidBody locals=[local, keyLocal, outputLocal] blocks=[<MidBlock statements=prefix terminator=call />, cleanup] />)
-        val verification = verifyDeclarationMidOwnership(c: inout c, canonical: body)
+        val verification = verifyStructural(c: inout c, canonical: body)
         match verification.error {
             MidVerifyError.None => { if variant != 0U64 { panic("access revived a consumed evaluation owner") } }
             MidVerifyError.MoveUnavailable => { if variant == 0U64 { panic("live access evaluation rejected") } }
@@ -152,12 +185,12 @@ fn checkInvalidOwnership() {
     val scope = <MidScope firstLocal=0U64 localCount=1U64 />
     for marker in [<MidStatement.ScopeExit scope=0U64 />, <MidStatement.EndBinding local=0U64 />] {
         val ended = c.mid.store(body: <MidBody locals=[local] scopes=[scope] blocks=[<MidBlock statements=[marker] terminator=<MidTerminator.Return /> />] />)
-        match verifyDeclarationMidOwnership(c: inout c, canonical: ended).error {
+        match verifyStructural(c: inout c, canonical: ended).error {
             MidVerifyError.None => {}
             _ => { panic("declaration lifetime end rejected") }
         }
         val invalidRead = c.mid.store(body: <MidBody locals=[local] scopes=[scope] blocks=[<MidBlock statements=[marker] terminator=<MidTerminator.ReturnValue value=<MidOperand.Move place=place /> /> />] />)
-        match verifyDeclarationMidOwnership(c: inout c, canonical: invalidRead).error {
+        match verifyStructural(c: inout c, canonical: invalidRead).error {
             MidVerifyError.MoveUnavailable => {}
             _ => { panic("declaration lifetime end did not kill ownership") }
         }
@@ -168,12 +201,12 @@ fn checkInvalidOwnership() {
         }
     }
     val missingEnd = c.mid.store(body: <MidBody locals=[local] scopes=[scope] blocks=[<MidBlock terminator=<MidTerminator.Return /> />] />)
-    match verifyDeclarationMidOwnership(c: inout c, canonical: missingEnd).error {
+    match verifyStructural(c: inout c, canonical: missingEnd).error {
         MidVerifyError.OutstandingOwnership => {}
         _ => { panic("declaration silently discarded a live owner") }
     }
     val replaced = c.mid.store(body: <MidBody locals=[local, keyLocal] blocks=[<MidBlock statements=[<MidStatement.Overwrite destination=place source=keyPlace />, <MidStatement.EndBinding local=0U64 />] terminator=<MidTerminator.Return /> />] />)
-    match verifyDeclarationMidOwnership(c: inout c, canonical: replaced).error {
+    match verifyStructural(c: inout c, canonical: replaced).error {
         MidVerifyError.None => {}
         _ => { panic("declaration replacement rejected") }
     }
@@ -183,12 +216,12 @@ fn checkInvalidOwnership() {
     }
     mut val requests = <MidOwnershipRequests />
     match requests.request(c: inout c, body: <MidParametricBody.input canonical=invalidCopy />) {
-        Result.Err(error: val failure) => { match failure.error { MidVerifyError.UniqueCopy => {} _ => { panic("wrong cached failure") } } }
+        Result.Err(error: val failure) => { requireCachedCopyFailure(failure: failure) }
         _ => { panic("invalid request accepted") }
     }
     val failedBodyCount = c.mid.bodies.count()
     match requests.request(c: inout c, body: <MidParametricBody.input canonical=invalidCopy />) {
-        Result.Err(error: val failure) => { match failure.error { MidVerifyError.UniqueCopy => {} _ => { panic("cached failure changed") } } }
+        Result.Err(error: val failure) => { requireCachedCopyFailure(failure: failure) }
         _ => { panic("failed request became successful") }
     }
     if c.mid.bodies.count() != failedBodyCount { panic("failed ownership request was recomputed") }

@@ -8,9 +8,13 @@ use /Mid/Build only { MidFunctionTemplates, MidBuildError }
 use /Mid/Ir only { MidOperand, MidRvalue, MidStatement, MidTerminator, MidCallTarget, MidAggregateKind, MidBody, MidBlock }
 use /Mid/OwnershipAnalysis only { MidOwnershipRequests }
 use /Mid/Prepare only { MidParametricBody }
-use /Mid/Verify only { MidVerifyError, MidVerification }
+use /Mid/Verify only { MidVerifyError, MidDeclarationVerificationFailure }
 
-fn failVerification(verification: MidVerification) {
+fn failVerification(failure: MidDeclarationVerificationFailure) {
+    val verification = match failure {
+        MidDeclarationVerificationFailure.Structural(verification: val verification) => verification
+        MidDeclarationVerificationFailure.MatchLookup(failure: val lookup) => { panic(lookup.diagnostic.message()) }
+    }
     print(verification.block)
     print(verification.local)
     match verification.error {
@@ -163,11 +167,11 @@ fn check(name: String, snapshot: Bool) {
     mut val requests = <MidOwnershipRequests />
     val verified = match requests.request(c: inout compiler, body: <MidParametricBody.input canonical=built.canonical />) {
         Result.Ok(value: val value) => value
-        Result.Err(error: val verification) => { print("declaration") failVerification(verification: verification) return }
+        Result.Err(error: val failure) => { print("declaration") failVerification(failure: failure) return }
     }
     match requests.destructionBody(c: inout compiler, body: verified) {
         Result.Ok(value: _) => {}
-        Result.Err(error: val verification) => { print("destruction") failVerification(verification: verification) return }
+        Result.Err(error: val failure) => { print("destruction") failVerification(failure: failure) return }
     }
     // Keep authentic declaration facts, but omit the owning initialization.
     // Immutability must never bypass initialized-availability verification.
@@ -191,7 +195,11 @@ fn check(name: String, snapshot: Bool) {
     val invalid = compiler.mid.store(body: <MidBody sourceFunction=owner locals=built.body.locals scopes=built.body.scopes blocks=blocks callArgumentProjections=built.body.callArgumentProjections entry=built.body.entry />)
     match requests.request(c: inout compiler, body: <MidParametricBody.input canonical=invalid />) {
         Result.Ok(value: _) => { panic("immutable fact admitted uninitialized owner") }
-        Result.Err(error: val verification) => {
+        Result.Err(error: val failure) => {
+            val verification = match failure {
+                MidDeclarationVerificationFailure.Structural(verification: val verification) => verification
+                _ => { panic("missing owner triggered a declaration lookup failure") }
+            }
             match verification.error { MidVerifyError.MoveUnavailable => {} _ => { panic("missing owner rejected for an unrelated reason") } }
             if verification.local != named[1U64] { panic("missing owner identified another local") }
         }

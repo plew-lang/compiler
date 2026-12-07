@@ -3,7 +3,7 @@ use /Frontend only { Comp }
 use /Mid/Ir only { MidBody, MidBlock, MidTerminator, MidOperand, MidConstant, MidLocalDecl, MidPlace, MidCallTarget, MidCallReceiver, MidCanonicalBody, MidOwnership }
 use /Mid/Prepare only { MidParametricBody }
 use /Mid/OwnershipAnalysis only { MidOwnershipRequests }
-use /Mid/Verify only { MidVerifyError, verifyDeclarationMidOwnership, verifyDeclarationMidOwnershipWithFlow }
+use /Mid/Verify only { MidVerifyError, MidDeclarationVerificationFailure, verifyDeclarationMidOwnership, verifyDeclarationMidOwnershipWithFlow }
 use /Mid/Drop only { elaborateCanonicalMidDrops, elaborateCanonicalMidDropsWithOwnership, computeCanonicalMidOwnership }
 use @Std/Io only { print }
 
@@ -27,7 +27,7 @@ fn compareFlow(input: MidBody) {
         if a.statements.len != b.statements.len || x.tag != y.tag || x.target != y.target || x.otherwise != y.otherwise || x.cases.len != y.cases.len { panic("flow changed topology") }
         index += 1U64
     }
-    match verifyDeclarationMidOwnership(c: inout c, canonical: retained).error { MidVerifyError.None => {} _ => { panic("retained output invalid") } }
+    match verifyDeclarationMidOwnership(c: inout c, canonical: retained) { Result.Ok(value: _) => {} _ => { panic("retained output invalid") } }
     val next = verifyDeclarationMidOwnershipWithFlow(c: inout c, canonical: retained).unwrap()
     if next.canonical.body != retained.body || next.canonical.body == computed.canonical.body { panic("rewritten body reused old flow") }
 }
@@ -55,11 +55,21 @@ fn checkConditionalFlow() {
     if clear.tag != 5U64 || clear.isSet || clear.flag != drop.flag { panic("conditional drop flag not cleared") }
 }
 
+fn requireInvalidTarget(failure: MidDeclarationVerificationFailure) {
+    match failure {
+        MidDeclarationVerificationFailure.Structural(verification: val verification) => {
+            match verification.error { MidVerifyError.InvalidTarget => { return } _ => {} }
+        }
+        _ => {}
+    }
+    panic("foreign session lost its invalid-target cause")
+}
+
 fn main() {
     checkConditionalFlow()
     mut val malformed = <Comp />
     match verifyDeclarationMidOwnershipWithFlow(c: inout malformed, canonical: <MidCanonicalBody body=0U64 />) {
-        Result.Err(error: val failure) => { match failure.error { MidVerifyError.InvalidTarget => {} _ => { panic("wrong malformed flow error") } } }
+        Result.Err(error: val failure) => { requireInvalidTarget(failure: failure) }
         _ => { panic("malformed input produced flow") }
     }
     compareFlow(input: <MidBody blocks=[<MidBlock terminator=<MidTerminator.Goto target=0U64 /> />, <MidBlock terminator=<MidTerminator.Return /> />] />)
@@ -80,11 +90,11 @@ fn main() {
     first.mid.store(body: input)
     requests.destructionBody(c: inout first, body: accepted).unwrap()
     match requests.request(c: inout second, body: <MidParametricBody.input canonical=foreign />) {
-        Result.Err(error: val failure) => { match failure.error { MidVerifyError.InvalidTarget => {} _ => { panic("wrong session failure") } } }
+        Result.Err(error: val failure) => { requireInvalidTarget(failure: failure) }
         _ => { panic("foreign session received cached ownership") }
     }
     match requests.destructionBody(c: inout second, body: accepted) {
-        Result.Err(error: val failure) => { match failure.error { MidVerifyError.InvalidTarget => {} _ => { panic("wrong destruction session failure") } } }
+        Result.Err(error: val failure) => { requireInvalidTarget(failure: failure) }
         _ => { panic("foreign session received destruction body") }
     }
     print("ok")
