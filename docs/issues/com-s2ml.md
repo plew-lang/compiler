@@ -1,6 +1,6 @@
 ---
 id: com-s2ml
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-07T16:04:29Z
@@ -32,7 +32,9 @@ the production runner, with final group counters 45, 48, 24, 18 and 21 in
 harness order. All 48 operator verdicts and structured diagnostic payloads
 match the baseline after ignoring invocation identifiers. The actual
 operator group also completed in 57.35 seconds with a diagnostic-only
-53-second idle limit, advancing to 48 with immutable inputs.
+53-second idle limit, advancing to 48 with immutable inputs. With the
+intentionally short five-second limit, the final runner still returned
+`stalled` at case 38 during the next long compiler call.
 
 Independent review reproduced a captured, TERM-ignoring child surviving
 after the supervisor's leader and pipes closed. The regression failed
@@ -41,7 +43,8 @@ the group may still exist. The captured child is gone at the end of the
 passing regression. A sandbox denial of the signal-zero probe retains the
 deadline. Real signal-delivery errors still reach the existing error path.
 
-Meta monitor revisions `6fcf1953` and `1b05ae9f`. All 42 meta tooling
+Compiler producer revision `db687a098`. Meta monitor revisions `6fcf1953`
+and `1b05ae9f`. All 42 meta tooling
 tests passed and independent re-review found no further in-scope issue.
 The verification covers the five affected scripts and supervisor tests.
 
