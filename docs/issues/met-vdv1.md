@@ -1,6 +1,6 @@
 ---
 id: met-vdv1
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-06T13:41:48Z
@@ -103,4 +103,14 @@ signature comparison across module declarations belongs to a future linter.
   target decoration, and Raw/Source authority.
 - Keep this work scoped to declaration and symbol collision rules. New ABI
   syntax, symbol aliases, and broader interop facilities are outside this task.
+
+## Closure evidence
+
+Resolved at compiler `ed93b3166` against spec `a4b63a9`.
+[Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/module-c-import-admission-verification.json)
+records 24 mode comparisons, matching linked AOT/ORC output and physical
+callee identity, plus the passing registered native `call-inference` profile.
+The independent review confirmed cross-module controls, integer extension
+attribute conflicts, the Raw/Source boundary, and the existing candidate scan.
+The parent tracks the aggregate self-host and test gates.
 
