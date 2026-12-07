@@ -48,7 +48,9 @@ fn main() {
                     !diagnostic.location().same(other: <DiagnosticLocation.File path="body-demand.pw" line=2I64 />) ||
                     diagnostic.notes().count() != 1U64 { panic "retained call conflict lost its authored location or context" }
                 match error {
-                    DeclarationAccessError.LocalAccess(body: _, failure: _, error: val error, domain: val domain) => {
+                    DeclarationAccessError.LocalAccess(body: _, failure: val details) => {
+                        val domain = details.cause().domain
+                        val error = details.cause().error
                         match domain { FailureDomain.Source => {} _ => { panic "expected source access conflict" } }
                         match error { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong local access diagnostic" } }
                     }
@@ -64,7 +66,9 @@ fn main() {
         Result.Ok(value: _) => { panic "cached source conflict accepted" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.LocalAccess(body: _, failure: _, error: val conflictError, domain: val domain) => {
+                DeclarationAccessError.LocalAccess(body: _, failure: val details) => {
+                    val domain = details.cause().domain
+                    val conflictError = details.cause().error
                     match conflictError { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong cached conflict" } }
                     match domain { FailureDomain.Source => {} _ => { panic "missing cached source attribution" } }
                 }
@@ -123,7 +127,9 @@ fn checkCachedCallMutation(c: inout Comp, templates: inout MidFunctionTemplates,
         Result.Ok(value: _) => { panic "mutated call was accepted" }
         Result.Err(error: val error) => {
             match error {
-                DeclarationAccessError.LocalAccess(body: _, failure: _, error: val conflict, domain: val domain) => {
+                DeclarationAccessError.LocalAccess(body: _, failure: val details) => {
+                    val domain = details.cause().domain
+                    val conflict = details.cause().error
                     match conflict { MidVerifyError.ConflictingReceiverAccess => {} _ => { panic "wrong conflict" } }
                     match domain {
                         FailureDomain.Unclassified => {}

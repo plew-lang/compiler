@@ -3,7 +3,8 @@ use ../../../src/Ir only { CallTemplate, CallTemplateKind }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Mid/Build only { MidFunctionTemplates }
 use ../../../src/Mid/DeclarationAccess only { analyzeDeclarationGlobalAccess, DeclarationAccessError, DeclarationAccessNode, DeclarationAccessObligation }
-use ../../../src/Mid/Diagnostics only { reportMidBuildError }
+use ../../../src/Diag only { emitDiagnostic }
+use ../../../src/DeclarationProgram only { DeclarationProgramError, declarationProgramDiagnostic }
 use @Std/Core only { assert }
 use @Std/Process only { argAt }
 use @Std/Io only { print }
@@ -57,13 +58,10 @@ fn main() {
         }
         Result.Err(error: val failure) => {
             match failure {
-                DeclarationAccessError.Build(body: val body, failure: val details) => {
-                    val error = details.cause()
+                DeclarationAccessError.Build(body: _, failure: _) => {
                     compiler.traceCodegen = true
-                    match body {
-                        DeclarationAccessNode.Function(function: val function) => { reportMidBuildError(c: inout compiler, fnIdx: function, error: error) }
-                        _ => { print("synthetic body build failed") }
-                    }
+                    emitDiagnostic(diagnostic: declarationProgramDiagnostic(c: inout compiler,
+                        error: <DeclarationProgramError.Analysis error=error />))
                 }
                 DeclarationAccessError.CallSelection(body: _, failure: _) => { print("missing call selection") }
                 DeclarationAccessError.LocalAccess(body: _, failure: _) => { print("local access conflict") }

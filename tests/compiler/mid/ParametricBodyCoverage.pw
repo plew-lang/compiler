@@ -3,7 +3,8 @@ use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendDeclaration
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Mid/Build only { MidFunctionTemplates, MidBuildError }
 use ../../../src/Mid/Drop only { elaborateCanonicalMidDrops }
-use ../../../src/Mid/Diagnostics only { reportMidBuildError }
+use ../../../src/Diag only { emitDiagnostic }
+use ../../../src/Mid/Diagnostics only { midBuildDiagnostic, midNamedFailureSite }
 use @Std/Io only { print }
 use @Std/Core only { assert }
 use @Std/Process only { argAt, argCount }
@@ -61,8 +62,11 @@ fn main() {
                 MidBuildError.StringLiteral(offset: val offset, message: val message) => { failed += 1U64
                     print(offset)
                     print(message) }
-                _ => { failed += 1U64
-                    reportMidBuildError(c: inout compiler, fnIdx: index, error: built.error) }
+                _ => {
+                    failed += 1U64
+                    val site = midNamedFailureSite(c: compiler, function: index)
+                    emitDiagnostic(diagnostic: midBuildDiagnostic(c: inout compiler, site: site, stage: "parametric body", error: built.error))
+                }
             }
         }
         index += 1U64

@@ -94,7 +94,7 @@ for symbol in recordMidMissingBodyInstance; do
     fi
 done
 
-if ! rg -q '\breportMidBuildError\(' src/PreparedProgram.pw; then
+if ! rg -q '\bmidBuildDiagnostic\(' src/PreparedProgram.pw; then
     echo "program preparation does not report synthetic body build failures" >&2
     exit 1
 fi
@@ -167,7 +167,7 @@ diagnostics = Path('src/Mid/Diagnostics.pw').read_text()
 assert 'c.errorAt(' not in diagnostics
 assert 'c.errorAt(' not in Path('src/PreparedProgram.pw').read_text()
 assert 'exit(' not in Path('src/PreparedProgram.pw').read_text()
-for symbol in ['reportMidBuildError', 'midPreparationDiagnostic', 'traceMidVerificationFailure']:
+for symbol in ['midBuildDiagnostic', 'midPreparationDiagnostic', 'traceMidVerificationFailure']:
     assert symbol + '(' in diagnostics, f'shared preparation lost failure diagnostics: {symbol}'
 program = Path('src/Mid/Program.pw').read_text()
 assert 'MidExecutableBody.prepare(c: inout c, body: <MidParametricBody.input canonical=built.canonical />, bodyId: bodyId, templates: <Optional.Some v=templates />)' in program
