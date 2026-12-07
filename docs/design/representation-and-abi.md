@@ -241,7 +241,7 @@ a permanent source prohibition or promise a direct C representation for every
 managed type. [Managed exposure eligibility](../issues/met-2qbc.md) owns that
 future decision separately from aggregate layout.
 
-The shared C signature description must retain physical parameter/result types, target extension attributes, conversions, splitting/indirection where supported, and writeback requirements. Imported declarations, call sites, and exposed definitions consume this same description. Matching LLVM value types alone is insufficient when signext/zeroext or other ABI requirements differ. External declarations and exposed definitions share external-symbol conflict checking; ownership-managed values cannot qualify merely because their private representation is pointer-shaped.
+The shared C signature description must retain physical parameter/result types, target extension attributes, conversions, splitting/indirection where supported, and writeback requirements. Imported declarations, call sites, and exposed definitions consume this same description. Matching LLVM value types alone is insufficient when signext/zeroext or other ABI requirements differ. Ownership-managed values cannot qualify merely because their private representation is pointer-shaped.
 
 C-compatible memory layout and function-boundary classification are separate. The specification's `repr(c)` struct contract does not imply aggregate call support is implemented. This chapter has not independently established parser, AST, semantic-type, or shared-memory-layout support for that syntax either. Target classification can pass the same field layout using different registers or coercions; a two-float aggregate may be classified differently on Apple arm64, Linux x86_64, and Windows x86_64. Narrow integer/Bool extension rules likewise vary by target. Do not generalize one native Clang comparison into a portable classifier. The compiler owns this classification; reference Clang is a development oracle, not a required product subprocess.
 
@@ -265,10 +265,16 @@ and the callback/layout investigations above.
 The following are already consequences of the adopted contracts and do not wait
 for a new public C-callback API:
 
-- Native name collision checking uses resolved external names in the selected
-  target/artifact scope, including imported declarations and exposed definitions.
-  Permitted ABI decoration and source pub visibility are independent. The source
-  prohibition is settled; unaudited diagnostics/linker coverage is implementation work.
+- Source admission checks duplicate `extern(c)` function declarations within
+  their owning module. Check, Build, and Run apply this rule when admitting
+  that module's declarations, including unused declarations. Import signatures
+  from different modules require no cross-module declaration validation.
+- Emission and linkage use the resolved external name and physical signature
+  of each materialized reference or definition. Reusing an emitted symbol
+  requires compatible physical signatures and ABI attributes. Two distinct
+  `expose` definitions cannot publish the same external name in one artifact.
+  ABI decoration and source pub visibility are independent. An intrinsic's
+  compiler-selected identity is independent of an `extern(c)` source spelling.
 - Imported, exposed and admitted indirect calls consume one finalized C signature
   description, including attributes and conversions. Memory layout equivalence
   cannot replace boundary classification or semantic ownership eligibility.

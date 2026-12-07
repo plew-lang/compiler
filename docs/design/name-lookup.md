@@ -97,6 +97,13 @@ while leaving additional acceptance predicates in individual callers is not this
 contract: the same semantic declarations must not pass or fail according to the
 entry point that registered them.
 
+An `extern(c)` function and an ordinary Plew function use the common overload
+decision when their names meet in one scope. During declaration admission,
+the owning module also enforces one authored `extern(c)` function declaration
+per external name, across all its extern blocks. This restriction applies to
+C imports; the callable overload relation stays the same. Cross-module imports
+meet the ordinary binding and overload rules when introduced into one scope.
+
 Inputs are the declaration-conflict domain and origin policy, receiver domain,
 name and ordered labels, complete normalized parameter terms, lexical binders
 and retained equalities, omitted-default callable forms, and the applicable
