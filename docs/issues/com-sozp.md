@@ -1,6 +1,6 @@
 ---
 id: com-sozp
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-02T21:30:20Z
