@@ -63,7 +63,26 @@ binary.chmod(0o755)
         self.events = self.root / 'events.jsonl'
         self.environment = dict(os.environ, LLVM_CONFIG=str(self.config),
             PLEW_WATCH_EVENTS=str(self.events), BUILD_ARGV=str(self.root / 'argv.json'),
-            NATIVE_SOURCE="import sys\nprint('Symbols not found; duplicate definition; does not have terminator',file=sys.stderr)\nfor label in ['absent','matching','incompatible']:\n print('CHECK declaration-layout '+label,file=sys.stderr)\n if label=='incompatible': print('incompatible LLVM data layout',file=sys.stderr)\n print('END declaration-layout '+label,file=sys.stderr)\n")
+            NATIVE_SOURCE="""import sys
+if len(sys.argv) == 3:
+    if sys.argv[2].startswith('failure-'):
+        print('test compiler callback: body rejected', file=sys.stderr)
+        if sys.argv[2] == 'failure-with-output':
+            print('test disposal: module function destroyed', file=sys.stderr)
+        if sys.argv[2] in ['failure-with-output', 'failure-with-context']:
+            print('test disposal: context destroyed', file=sys.stderr)
+        print('JIT session error: source body preparation failed', file=sys.stderr)
+    else:
+        print('JIT session error: missing module/context pair', file=sys.stderr)
+    print('plew: lazy compilation failed', file=sys.stderr)
+    sys.exit(1)
+print('Symbols not found; duplicate definition; does not have terminator', file=sys.stderr)
+for label in ['absent', 'matching', 'incompatible']:
+    print('CHECK declaration-layout ' + label, file=sys.stderr)
+    if label == 'incompatible':
+        print('incompatible LLVM data layout', file=sys.stderr)
+    print('END declaration-layout ' + label, file=sys.stderr)
+""")
 
     def invoke(self, mode='success', asan=False):
         result = subprocess.run([sys.executable, '-B', str(self.entry), *(['--asan'] if asan else [])],
@@ -77,7 +96,12 @@ binary.chmod(0o755)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(any(row['kind'] == 'progress' and row['counter'] >= 4 for row in rows), rows)
         self.assertIn('FixturePass', (output / 'build.log').read_text())
-        self.assertEqual(json.loads((output / 'summary.json').read_text())['status'], 'passed')
+        summary = json.loads((output / 'summary.json').read_text())
+        self.assertEqual(summary['status'], 'passed')
+        self.assertEqual(summary['callback_status_cases'], {
+            'failure-without-output': 1, 'failure-with-output': 1,
+            'failure-with-context': 1, 'success-without-output': 1,
+        })
         commands = json.loads((self.root / 'argv.json').read_text())
         self.assertEqual(len(commands), 3)
         for command in commands[:2]:

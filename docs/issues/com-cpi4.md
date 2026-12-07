@@ -35,9 +35,11 @@ Use meaningful lower-API RED for the named cause-reduction branch with valid suc
 Native RED on the pre-fix backend displayed `missing module/context pair` after
 the refused callback. The repaired callback tests pass with LLVM20 and with
 LLVM22 ASan/LSan. They cover success with a valid pair, failure with no output,
-failure with an owned pair containing invalid IR, and success with missing
-output. The true source-run refusal retains the authored diagnostic and ends
-with the callback failure rather than a success-payload validation error.
+failure with an owned pair containing invalid IR, failure with only a context,
+and success with missing output. Test observers record module then context
+destruction before terminal exit. The true source-run refusal retains the
+authored diagnostic and ends with the callback failure rather than a
+success-payload validation error.
 
 ## Excluded
 

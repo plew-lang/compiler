@@ -74,14 +74,17 @@ execution or sanitizer safety.
 `compiler/codegen/SessionModule.pw` is a native embedding diagnostic. Link its
 generated LLVM with the common runtime, native backend bridge and libLLVM, then compile/run its stdout
 as LLVM. It verifies main-only generation with an invalid unused body and terminal
-session failure when that body is requested. It is not a full ORC execution gate.
+session failure when that body is requested. Run it again with `raw-body-failure`
+to verify that an unregistered body returns an Unclassified failure and that the
+next request retains the same diagnostic without a module.
 
 `compiler/codegen/test-orc-native.py` builds and executes `OrcNative.cpp` against
 the selected LLVM. `--asan` defaults to LLVM22 and checks bridge ownership with
 ASan/LSan; it does not instrument the generated JIT instructions. This check is
 registered in the normal harness and covers object/ORC layout admission,
-shared storage, existing host symbols and terminal failures,
-not frontend lazy requests or the product CLI.
+shared storage, existing host symbols and terminal failures. Its deferred
+callback controls observe the module and context being destroyed before the
+failed process exits.
 Compilation retains debug objects and supervises each compile/link stage through
 the shared60-second idle monitor. The separate link avoids implicit macOS dSYM
 packaging. `tooling/test-native-orc-watch.py` exercises the actual harness with

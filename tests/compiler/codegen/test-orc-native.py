@@ -71,7 +71,7 @@ for label in ['absent', 'matching', 'incompatible']:
 assert 'AddressSanitizer' not in errors and 'LeakSanitizer' not in errors
 assert not (evidence / 'stdout').read_bytes()
 callback_cases = {}
-for mode in ['failure-without-output', 'failure-with-output', 'success-without-output']:
+for mode in ['failure-without-output', 'failure-with-output', 'failure-with-context', 'success-without-output']:
     completed = subprocess.run([str(binary), str(evidence / 'layout.o'), mode],
                                env=environment, capture_output=True, timeout=60)
     (evidence / (mode + '.stderr')).write_bytes(completed.stderr)
@@ -83,9 +83,17 @@ for mode in ['failure-without-output', 'failure-with-output', 'success-without-o
         assert b'source body preparation failed' in completed.stderr, (mode, completed.stderr)
         assert b'missing module/context pair' not in completed.stderr, (mode, completed.stderr)
         assert b'module verification failed' not in completed.stderr, (mode, completed.stderr)
+        assert b'invalid LLVM module' not in completed.stderr, (mode, completed.stderr)
     else:
         assert b'missing module/context pair' in completed.stderr, (mode, completed.stderr)
         assert b'test compiler callback: body rejected\n' not in completed.stderr, (mode, completed.stderr)
+    disposal = [line for line in completed.stderr.splitlines() if line.startswith(b'test disposal:')]
+    expected = []
+    if mode == 'failure-with-output':
+        expected.append(b'test disposal: module function destroyed')
+    if mode in ['failure-with-output', 'failure-with-context']:
+        expected.append(b'test disposal: context destroyed')
+    assert disposal == expected, (mode, disposal)
     callback_cases[mode] = completed.returncode
 (evidence / 'summary.txt').write_text('status=passed\nllvm=' + query('--version') + '\n')
 (evidence / 'summary.json').write_text(json.dumps({

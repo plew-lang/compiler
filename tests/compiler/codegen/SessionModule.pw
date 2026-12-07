@@ -4,7 +4,9 @@ use ../../../src/CheckedProgram only { CompilerSession, CompilerSessionResult }
 use ../../../src/Frontend only { FrontendInput }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Backend only { LlvmLoweringResult }
+use ../../../src/Diag only { FailureDomain }
 use @Std/Io only { write }
+use @Std/Process only { argAt, argCount }
 
 fn main() {
     val source = "fn main() {{}} fn unused() {{ missing() }}"
@@ -17,6 +19,29 @@ fn main() {
                 LlvmLoweringResult.Failure(diagnostic: val diagnostic) => { panic diagnostic.message() }
             }
             val main = session.prepareFunction(function: 0U64).unwrap()
+            if argCount() > 1I64 && argAt(1I64) == "raw-body-failure" {
+                val first = match session.lowerBody(bodyId: 0U64) {
+                    LlvmLoweringResult.Failure(diagnostic: val diagnostic) => { give diagnostic }
+                    LlvmLoweringResult.Success(module: _) => { panic "unregistered body generated a module" }
+                }
+                match first.failureDomain() {
+                    FailureDomain.Unclassified => {}
+                    _ => { panic "raw body refusal changed its domain" }
+                }
+                match session.lowerBody(bodyId: main.bodyId) {
+                    LlvmLoweringResult.Failure(diagnostic: val diagnostic) => {
+                        if diagnostic.message() != first.message() || !diagnostic.location().same(other: first.location()) {
+                            panic "raw body refusal changed on the next request"
+                        }
+                        match diagnostic.failureDomain() {
+                            FailureDomain.Unclassified => {}
+                            _ => { panic "retained raw body refusal changed its domain" }
+                        }
+                    }
+                    LlvmLoweringResult.Success(module: _) => { panic "raw failed request published another module" }
+                }
+                return
+            }
             match session.lowerBody(bodyId: main.bodyId) {
                 LlvmLoweringResult.Success(module: val module) => { write(s: module.text()) }
                 LlvmLoweringResult.Failure(diagnostic: val diagnostic) => { panic diagnostic.message() }

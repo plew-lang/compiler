@@ -3,9 +3,13 @@
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <llvm-c/Target.h>
 #include <llvm-c/TargetMachine.h>
+#include <llvm/IR/DiagnosticHandler.h>
+#include <llvm/IR/LLVMContext.h>
+#include <llvm/IR/ValueHandle.h>
 
 static int hostCalls;
 extern "C" int64_t hostBump() { return ++hostCalls; }
@@ -242,22 +246,45 @@ enum class PreparationCase : uint64_t {
   Success,
   FailureWithoutOutput,
   FailureWithOutput,
+  FailureWithContext,
   SuccessWithoutOutput,
+};
+
+class ObservedFunction : public llvm::CallbackVH {
+public:
+  void watch(LLVMValueRef function) { setValPtr(llvm::unwrap(function)); }
+  void deleted() override {
+    std::fputs("test disposal: module function destroyed\n", stderr);
+    setValPtr(nullptr);
+  }
+};
+
+struct ObservedContext : llvm::DiagnosticHandler {
+  ~ObservedContext() override {
+    std::fputs("test disposal: context destroyed\n", stderr);
+  }
 };
 
 static int prepareDeferred(uint64_t session, uint64_t, LLVMModuleRef *module,
                            LLVMContextRef *context) {
   auto scenario = static_cast<PreparationCase>(session);
-  if (scenario == PreparationCase::Success || scenario == PreparationCase::FailureWithOutput) {
+  if (scenario == PreparationCase::Success ||
+      scenario == PreparationCase::FailureWithOutput ||
+      scenario == PreparationCase::FailureWithContext)
     *context = LLVMContextCreate();
+  if (scenario == PreparationCase::Success || scenario == PreparationCase::FailureWithOutput)
     *module = layoutModule(*context, nullptr);
-  }
+  if (scenario == PreparationCase::FailureWithOutput || scenario == PreparationCase::FailureWithContext)
+    llvm::unwrap(*context)->setDiagnosticHandler(std::make_unique<ObservedContext>());
   if (scenario == PreparationCase::FailureWithOutput) {
+    static ObservedFunction observed;
     auto function = LLVMGetNamedFunction(*module, "layoutValue");
+    observed.watch(function);
     LLVMAppendBasicBlockInContext(*context, function, "incomplete");
   }
   if (scenario == PreparationCase::FailureWithoutOutput ||
-      scenario == PreparationCase::FailureWithOutput) {
+      scenario == PreparationCase::FailureWithOutput ||
+      scenario == PreparationCase::FailureWithContext) {
     std::fputs("test compiler callback: body rejected\n", stderr);
     return 1;
   }
@@ -285,6 +312,8 @@ int main(int argc, char **argv) {
       checkDeferred(PreparationCase::FailureWithoutOutput);
     else if (mode == "failure-with-output")
       checkDeferred(PreparationCase::FailureWithOutput);
+    else if (mode == "failure-with-context")
+      checkDeferred(PreparationCase::FailureWithContext);
     else if (mode == "success-without-output")
       checkDeferred(PreparationCase::SuccessWithoutOutput);
     else
