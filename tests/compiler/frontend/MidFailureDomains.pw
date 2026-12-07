@@ -60,6 +60,13 @@ fn requireExecutableFailureOnRepeat() {
             }
             Result.Ok(value: _) => { panic("missing closure was accepted") }
         }
+        if attempt == 0U64 {
+            compiler.pendingDiagnostics.append(<CompileDiagnostic severity=<DiagnosticSeverity.Warning />
+                location=<DiagnosticLocation.Unpositioned /> message="separate presentation event" />)
+            if compiler.takeDiagnostics().count() != 1U64 || compiler.takeDiagnostics().count() != 0U64 {
+                panic("presentation queue did not drain")
+            }
+        }
         attempt += 1U64
     }
 }

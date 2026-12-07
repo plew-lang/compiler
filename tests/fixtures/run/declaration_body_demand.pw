@@ -1,4 +1,4 @@
-use /Diag only { DiagnosticLocation, FailureDomain }
+use /Diag only { CompileDiagnostic, DiagnosticLocation, DiagnosticSeverity, FailureDomain }
 use /Mid/Ir only { MidOperandNode, MidCallReceiverNode }
 use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, spansEqual }
 use /SourceAccess only { SourceAccess }
@@ -57,6 +57,11 @@ fn main() {
                     _ => { panic "wrong request diagnostic" }
                 }
             }
+        }
+        if iteration == 0U64 {
+            c.pendingDiagnostics.append(<CompileDiagnostic severity=<DiagnosticSeverity.Warning />
+                location=<DiagnosticLocation.Unpositioned /> message="separate declaration warning" />)
+            if c.takeDiagnostics().count() != 1U64 || c.takeDiagnostics().count() != 0U64 { panic "declaration warnings did not drain" }
         }
         iteration += 1U64
     }
