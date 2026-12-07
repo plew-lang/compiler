@@ -37,15 +37,19 @@ fn main() {
     }
     c.putFinalStorage(fact: <FinalStorageResolution bodyId=instance stmtId=bindingStatement exprId=expression + 1U64 sourceTypeRef=fileTerm targetTypeRef=fileTerm conversion=identity />)
     val foreign = instantiateCanonicalMidBody(c: inout c, body: frozen, bodyId: instance)
-    match foreign.error {
-        MidInstantiateError.InvalidFinalResolution => {}
+    match foreign {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.InvalidFinalResolution => {}
+                _ => { panic("foreign storage expression was accepted") }
+            }
+        }
         _ => { panic("foreign storage expression was accepted") }
     }
     c.putFinalStorage(fact: <FinalStorageResolution bodyId=instance stmtId=bindingStatement exprId=expression sourceTypeRef=fileTerm targetTypeRef=fileTerm conversion=identity />)
     val concrete = instantiateCanonicalMidBody(c: inout c, body: c.mid.store(body: body), bodyId: instance)
-    mut val instantiated: Bool = false
-    match concrete.error { MidInstantiateError.None => { instantiated = true } _ => {} }
-    val elaborated = elaborateCanonicalMidDrops(arena: inout c.mid, canonical: concrete.body)
+    val instantiated = concrete.isOk()
+    val elaborated = elaborateCanonicalMidDrops(arena: inout c.mid, canonical: concrete.unwrap())
     mut val hasConditionalDrop: Bool = false
     val node = c.mid.bodies[elaborated.body - 1U64]
     val join = c.mid.blocks[node.blocks.start + 3U64]

@@ -19,16 +19,32 @@ fn check(compiler: inout Comp, sourceType: U64, targetType: U64, valid: Bool, bo
     val bodyId = compiler.internBodyInstance(fnIdx: 0U64, environment: <InstanceEnvironment />)
     val result = instantiateCanonicalMidBody(c: inout compiler, body: body, bodyId: bodyId)
     if valid {
-        match result.error { MidInstantiateError.None => {} _ => { panic "valid view rejected" } }
-        val block = compiler.mid.blocks[compiler.mid.bodies[result.body.body - 1U64].blocks.start]
+        val bodyIndex = result.unwrap().body - 1U64
+        val block = compiler.mid.blocks[compiler.mid.bodies[bodyIndex].blocks.start]
         val statement = compiler.mid.statements[block.statements.start]
         val value = compiler.mid.rvalues[statement.value - 1U64]
         assert(value.tag == 10U64)
         assert(compiler.typeRefEq(a: value.targetTerm, b: targetType))
     } else if unresolved {
-        match result.error { MidInstantiateError.MissingTypeResolution => {} _ => { panic "unresolved view type was not rejected during instantiation" } }
+        match result {
+            Result.Err(error: val error) => {
+                match error {
+                    MidInstantiateError.MissingTypeResolution => {}
+                    _ => { panic "unresolved view type was not rejected during instantiation" }
+                }
+            }
+            _ => { panic "unresolved view type was not rejected during instantiation" }
+        }
     } else {
-        match result.error { MidInstantiateError.InvalidCastResolution => {} _ => { panic "view changed underlying type" } }
+        match result {
+            Result.Err(error: val error) => {
+                match error {
+                    MidInstantiateError.InvalidCastResolution => {}
+                    _ => { panic "view changed underlying type" }
+                }
+            }
+            _ => { panic "view changed underlying type" }
+        }
     }
 }
 

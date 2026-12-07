@@ -52,9 +52,9 @@ pub enum MidPreparationError {
 pub impl MidInstantiatedBody {
     assoc fn instantiate(c: inout Comp, body: MidParametricBody, bodyId: U64) -> Result[MidInstantiatedBody, MidPreparationError] {
         val instantiated = instantiateCanonicalMidBody(c: inout c, body: body.canonical, bodyId: bodyId)
-        match instantiated.error {
-            MidInstantiateError.None => { return <Result.Ok value=<MidInstantiatedBody canonical=instantiated.body /> /> }
-            _ => { return <Result.Err error=<MidPreparationError.InstantiationFailed error=instantiated.error /> /> }
+        match instantiated {
+            Result.Ok(value: val canonical) => { return <Result.Ok value=<MidInstantiatedBody canonical=canonical /> /> }
+            Result.Err(error: val error) => { return <Result.Err error=<MidPreparationError.InstantiationFailed error=error /> /> }
         }
     }
 }

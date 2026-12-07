@@ -67,6 +67,7 @@ fn midVerifyReason(reason: MidVerifyError) -> MidFailureReason {
         MidVerifyError.UnelaboratedAccess => { return <MidFailureReason code=7U64 description="unelaborated access" /> }
         MidVerifyError.UninstantiatedReturnBoundary => { return <MidFailureReason code=8U64 description="uninstantiated return boundary" /> }
         MidVerifyError.UninstantiatedStorageBoundary => { return <MidFailureReason code=11U64 description="uninstantiated storage boundary" /> }
+        MidVerifyError.UninstantiatedTerminator => { return <MidFailureReason code=20U64 description="uninstantiated terminator" /> }
         MidVerifyError.UninstantiatedCastBoundary => { return <MidFailureReason code=10U64 description="uninstantiated cast boundary" /> }
     }
 }
@@ -75,6 +76,8 @@ fn midInstantiateReason(reason: MidInstantiateError) -> MidFailureReason {
     match reason {
         MidInstantiateError.Frontend(diagnostic: _) => { return <MidFailureReason code=19U64 description="frontend diagnostic" /> }
         MidInstantiateError.None => { return <MidFailureReason code=0U64 description="no reason was provided" /> }
+        MidInstantiateError.InvalidStatement => { return <MidFailureReason code=20U64 description="invalid statement" /> }
+        MidInstantiateError.InvalidTerminator => { return <MidFailureReason code=21U64 description="invalid terminator" /> }
         MidInstantiateError.InvalidBodyInstance => { return <MidFailureReason code=1U64 description="invalid body instance" /> }
         MidInstantiateError.MissingCallResolution => { return <MidFailureReason code=2U64 description="missing call resolution" /> }
         MidInstantiateError.CallResolutionIndex => { return <MidFailureReason code=3U64 description="call resolution index" /> }
@@ -106,6 +109,7 @@ pub fn emitMidCoverageVerify(detail: U64) {
         8U64 => { eprint(text: "return-boundary") }
         15U64 => { eprint(text: "type-mismatch") }
         19U64 => { eprint(text: "invalid-binding-origin") }
+        20U64 => { eprint(text: "uninstantiated-terminator") }
         18U64 => { eprint(text: "unique-copy") } _ => { eprint(text: "unknown") }
     }
 }

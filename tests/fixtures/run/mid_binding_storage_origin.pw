@@ -6,7 +6,7 @@ use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, SourceBind
 use /SourceAccess only { SourceAccess }
 use /Mid/Verify only { verifyDeclarationMidOwnership }
 use /Ir only { SourceBindingOrigin, InstanceEnvironment }
-use /Mid only { buildParametricMidBody, MidBuildError, MidLocalDecl, MidBody, MidBlock, MidScope, MidTerminator, MidCanonicalBody, MidVerifyError, verifyCanonicalMidBody, instantiateCanonicalMidBody, MidInstantiateError }
+use /Mid only { buildParametricMidBody, MidBuildError, MidLocalDecl, MidBody, MidBlock, MidScope, MidTerminator, MidCanonicalBody, MidVerifyError, verifyCanonicalMidBody, instantiateCanonicalMidBody }
 
 fn main() {
     mut val compiler = <Comp />
@@ -88,9 +88,8 @@ fn main() {
     // deliberately omit source statements; this is not executable Mid evidence.
     val source = compiler.mid.store(body: <MidBody sourceFunction=owner locals=built.body.locals scopes=built.body.scopes blocks=[<MidBlock terminator=<MidTerminator.Return /> />] />)
     val bodyId = compiler.internBodyInstance(fnIdx: owner, environment: <InstanceEnvironment params=[] args=[] />)
-    val instantiated = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: bodyId)
-    match instantiated.error { MidInstantiateError.None => {} _ => { panic("binding origin instantiation failed") } }
-    val output = compiler.mid.bodies[instantiated.body.body - 1U64]
+    val instantiated = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: bodyId).unwrap()
+    val output = compiler.mid.bodies[instantiated.body - 1U64]
     index = 0U64
     while index < canonical.locals.len {
         if snapshot.locals[canonical.locals.start + index].homeStability.key() != compiler.mid.locals[output.locals.start + index].homeStability.key() { panic("binding stability lost at instantiation") }

@@ -1,0 +1,82 @@
+use /Frontend only { Comp }
+use /Ir only { BodyInstance, InstanceEnvironment }
+use /Mid only { MidBlockNode, MidBodyNode, MidCanonicalBody, MidInstantiateError, MidRange, MidStatementNode, MidTerminatorNode, MidVerifyError, verifyCanonicalMidBody, verifyExecutableCanonicalMidBody }
+use /Mid/Prepare only { MidInstantiatedBody, MidParametricBody, MidPreparationError }
+use @Std/Core only { assert }
+use @Std/Io only { print }
+
+fn storeBody(compiler: inout Comp, tag: U64, withUnsupportedStatement: Bool = false) -> MidCanonicalBody {
+    if withUnsupportedStatement {
+        compiler.mid.statements.append(<MidStatementNode tag=11U64 />)
+    }
+    compiler.mid.terminators.append(<MidTerminatorNode tag=tag />)
+    compiler.mid.blocks.append(<MidBlockNode statements=<MidRange start=0U64 len=compiler.mid.statements.count() /> terminator=1U64 />)
+    compiler.mid.bodies.append(<MidBodyNode blocks=<MidRange start=0U64 len=1U64 /> />)
+    return <MidCanonicalBody body=1U64 />
+}
+
+fn checkExecutable(tag: U64) {
+    mut val compiler = <Comp />
+    val canonical = storeBody(compiler: inout compiler, tag: tag)
+    val checked = verifyExecutableCanonicalMidBody(c: inout compiler, canonical: canonical)
+    match checked.error {
+        MidVerifyError.None => {}
+        _ => { panic("valid closed terminator refused") }
+    }
+}
+
+fn rejectOpenTerminator() {
+    mut val compiler = <Comp />
+    val canonical = storeBody(compiler: inout compiler, tag: 1U64)
+    val earlier = verifyCanonicalMidBody(c: inout compiler, canonical: canonical)
+    match earlier.error {
+        MidVerifyError.None => {}
+        _ => { panic("earlier stage refused structurally valid Open") }
+    }
+    val executable = verifyExecutableCanonicalMidBody(c: inout compiler, canonical: canonical)
+    match executable.error {
+        MidVerifyError.UninstantiatedTerminator => { assert(executable.block == 0U64) }
+        _ => { panic("executable verification did not reject Open at its block") }
+    }
+}
+
+fn checkInstantiation(tag: U64, withUnsupportedStatement: Bool = false) {
+    mut val compiler = <Comp />
+    val bodyId = compiler.arena.registerBodyInstance(<BodyInstance fnIdx=0U64 environment=<InstanceEnvironment /> />)
+    val canonical = storeBody(compiler: inout compiler, tag: tag, withUnsupportedStatement: withUnsupportedStatement)
+    val parametric = <MidParametricBody.input canonical=canonical />
+    val inputBodyCount = compiler.mid.bodies.count()
+    match MidInstantiatedBody.instantiate(c: inout compiler, body: parametric, bodyId: bodyId) {
+        Result.Ok(value: val instance) => {
+            assert(tag == 5U64 && !withUnsupportedStatement)
+            assert(instance.canonical.body == inputBodyCount + 1U64)
+            assert(compiler.mid.bodies.count() == instance.canonical.body)
+        }
+        Result.Err(error: val failure) => {
+            assert(compiler.mid.bodies.count() == inputBodyCount)
+            match failure {
+                MidPreparationError.InstantiationFailed(error: val error) => {
+                    match error {
+                        MidInstantiateError.InvalidStatement => { assert(withUnsupportedStatement) }
+                        MidInstantiateError.InvalidTerminator => { assert(tag == 0U64 && !withUnsupportedStatement) }
+                        MidInstantiateError.MissingTryResolution => { assert(tag == 11U64 && !withUnsupportedStatement) }
+                        _ => { panic("instantiation lost the rewrite cause") }
+                    }
+                }
+                _ => { panic("unrelated preparation failure") }
+            }
+        }
+    }
+}
+
+fn main() {
+    checkExecutable(tag: 5U64)
+    checkExecutable(tag: 8U64)
+    checkExecutable(tag: 9U64)
+    rejectOpenTerminator()
+    checkInstantiation(tag: 5U64)
+    checkInstantiation(tag: 5U64, withUnsupportedStatement: true)
+    checkInstantiation(tag: 0U64)
+    checkInstantiation(tag: 11U64)
+    print("mid-stage-admission-ok")
+}

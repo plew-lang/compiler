@@ -54,17 +54,15 @@ fn main() {
     val source = compiler.mid.store(body: <MidBody locals=[<MidLocalDecl typeTerm=0U64 typeRecipe=2U64 sourceScope=0U64 isUnique=false isParameter=true />] scopes=[<MidScope firstLocal=0U64 localCount=1U64 />] blocks=[<MidBlock terminator=<MidTerminator.ReturnValue value=<MidOperand.Copy place=<MidPlace local=0U64 projections=[] typeTerm=0U64 typeRecipe=2U64 /> /> /> />] />)
     val sourceLocal = compiler.mid.bodies[source.body - 1U64].locals.start
     // Cursor points at the other instance during each instantiation.
-    val first = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: firstBody)
-    match first.error { MidInstantiateError.None => {} _ => { panic "first instance failed" } }
+    val first = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: firstBody).unwrap()
     compiler.cur.bodyId = firstBody
-    val second = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: secondBody)
-    match second.error { MidInstantiateError.None => {} _ => { panic "second instance failed" } }
-    val block = compiler.mid.blocks[compiler.mid.bodies[first.body.body - 1U64].blocks.start]
+    val second = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: secondBody).unwrap()
+    val block = compiler.mid.blocks[compiler.mid.bodies[first.body - 1U64].blocks.start]
     val terminator = compiler.mid.terminators[block.terminator - 1U64]
     val operand = compiler.mid.operands[terminator.value - 1U64]
     if compiler.mid.places[operand.place - 1U64].typeTerm != firstType || compiler.mid.places[operand.place - 1U64].typeRecipe != 0U64 { panic "place recipe not grounded" }
-    val firstLocal = compiler.mid.bodies[first.body.body - 1U64].locals.start
-    val secondLocal = compiler.mid.bodies[second.body.body - 1U64].locals.start
+    val firstLocal = compiler.mid.bodies[first.body - 1U64].locals.start
+    val secondLocal = compiler.mid.bodies[second.body - 1U64].locals.start
     if compiler.mid.locals[firstLocal].typeTerm != firstType || compiler.mid.locals[secondLocal].typeTerm != secondType { panic "instance result identity lost" }
     if compiler.mid.locals[firstLocal].typeRecipe != 0U64 || compiler.mid.locals[secondLocal].typeRecipe != 0U64 { panic "ground result retained recipe" }
     if compiler.mid.locals[sourceLocal].typeTerm != 0U64 || compiler.mid.locals[sourceLocal].typeRecipe != 2U64 { panic "source recipe mutated" }
@@ -73,7 +71,15 @@ fn main() {
     compiler.cur.bodyId = missingBody
     compiler.appendFinalCallee(exprId: 0U64, callee: noCallee, siteIsStmt: true, slot: 2U64, recvTypeRef: firstType, resultTypeRef: firstOptional).unwrap()
     val missing = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: missingBody)
-    match missing.error { MidInstantiateError.InvalidLocalResultType => {} _ => { panic "missing dependency accepted" } }
+    match missing {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.InvalidLocalResultType => {}
+                _ => { panic "missing dependency accepted" }
+            }
+        }
+        _ => { panic "missing dependency accepted" }
+    }
     // A same-spelled, same-arity result from another nominal carrier cannot
     // satisfy the selected payload recipe.
     val wrongOptional = compiler.pushType(t: <TypeRef nameStart=optionalName.nameStart nameLen=optionalName.nameLen hasDecl=true declOffset=otherOwner args=[firstType] />)
@@ -83,22 +89,45 @@ fn main() {
     compiler.appendFinalCallee(exprId: 0U64, callee: noCallee, siteIsStmt: true, slot: 2U64, recvTypeRef: firstType, resultTypeRef: wrongOptional, generatedSite: site).unwrap()
     if compiler.groundSemanticTypeRecipeForBody(recipeId: 2U64, bodyId: wrongBody, selfRef: firstType, itemRef: 0U64).unwrap() != 0U64 { panic "wrong nominal carrier supplied payload" }
     val wrong = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: wrongBody)
-    match wrong.error { MidInstantiateError.InvalidLocalResultType => {} _ => { panic "wrong nominal carrier accepted" } }
+    match wrong {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.InvalidLocalResultType => {}
+                _ => { panic "wrong nominal carrier accepted" }
+            }
+        }
+        _ => { panic "wrong nominal carrier accepted" }
+    }
     // A selected no-payload call is known Unit, not a missing result.
     val unitBody = compiler.internBodyInstance(fnIdx: noCallee, environment: <InstanceEnvironment receiverRef=firstOptional />)
     compiler.cur.bodyId = unitBody
     compiler.appendFinalCallee(exprId: 0U64, callee: noCallee, siteIsStmt: true, slot: 2U64, recvTypeRef: firstType, resultTypeRef: 0U64, generatedSite: site).unwrap()
     if compiler.groundSemanticTypeRecipeForBody(recipeId: 1U64, bodyId: unitBody, selfRef: firstType, itemRef: 0U64).unwrap() != 0U64 { panic "Unit producer invented a value" }
     val unitSource = compiler.mid.store(body: <MidBody locals=[<MidLocalDecl typeTerm=0U64 typeRecipe=1U64 sourceScope=0U64 isUnique=false isParameter=false />] scopes=[<MidScope firstLocal=0U64 localCount=1U64 />] blocks=[<MidBlock terminator=<MidTerminator.Return /> />] />)
-    val unit = instantiateCanonicalMidBody(c: inout compiler, body: unitSource, bodyId: unitBody)
-    match unit.error { MidInstantiateError.None => {} _ => { panic "known Unit rejected" } }
+    val unit = instantiateCanonicalMidBody(c: inout compiler, body: unitSource, bodyId: unitBody).unwrap()
     // A forged zero cannot replace the selected call's non-Unit result.
     compiler.arena.setBodyTypeRecipeResult(bodyId: missingBody, recipeId: 1U64, resultType: 0U64)
     val forged = instantiateCanonicalMidBody(c: inout compiler, body: unitSource, bodyId: missingBody)
-    match forged.error { MidInstantiateError.InvalidLocalResultType => {} _ => { panic "non-Unit call accepted as Unit" } }
+    match forged {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.InvalidLocalResultType => {}
+                _ => { panic "non-Unit call accepted as Unit" }
+            }
+        }
+        _ => { panic "non-Unit call accepted as Unit" }
+    }
     val absentBody = compiler.internBodyInstance(fnIdx: noCallee, environment: <InstanceEnvironment receiverRef=secondOptional />)
     val absent = instantiateCanonicalMidBody(c: inout compiler, body: unitSource, bodyId: absentBody)
-    match absent.error { MidInstantiateError.InvalidLocalResultType => {} _ => { panic "absent result accepted as Unit" } }
+    match absent {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.InvalidLocalResultType => {}
+                _ => { panic "absent result accepted as Unit" }
+            }
+        }
+        _ => { panic "absent result accepted as Unit" }
+    }
     // The same navigation anchor cannot replace a wrong semantic slot/owner.
     // The global owner is a maximum-value sentinel, not an incrementable index.
     val foreignOwner = if site.ownerFnIdx == 0U64 { give 1U64 } else { give 0U64 }
@@ -111,7 +140,15 @@ fn main() {
         if compiler.groundSemanticTypeRecipeForBody(recipeId: recipe, bodyId: firstBody, selfRef: firstType, itemRef: 0U64).unwrap() != 0U64 { panic "wrong semantic site borrowed a result" }
         val wrongSource = compiler.mid.store(body: <MidBody locals=[<MidLocalDecl typeTerm=0U64 typeRecipe=recipe sourceScope=0U64 isUnique=false isParameter=false />] scopes=[<MidScope firstLocal=0U64 localCount=1U64 />] blocks=[<MidBlock terminator=<MidTerminator.Return /> />] />)
         val invalid = instantiateCanonicalMidBody(c: inout compiler, body: wrongSource, bodyId: firstBody)
-        match invalid.error { MidInstantiateError.InvalidLocalResultType => {} _ => { panic "missing call site accepted as Unit" } }
+        match invalid {
+            Result.Err(error: val error) => {
+                match error {
+                    MidInstantiateError.InvalidLocalResultType => {}
+                    _ => { panic "missing call site accepted as Unit" }
+                }
+            }
+            _ => { panic "missing call site accepted as Unit" }
+        }
     }
     checkTermRecipes(compiler: inout compiler, firstType: firstType, secondType: secondType, function: noCallee)
     write(s: "mid-type-recipe-instances-ok\n")
@@ -133,9 +170,8 @@ fn checkTermRecipes(compiler: inout Comp, firstType: U64, secondType: U64, funct
     mut val index = 0U64
     while index < bodies.count() {
         compiler.cur.bodyId = bodies[1U64 - index]
-        val instantiated = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: bodies[index])
-        match instantiated.error { MidInstantiateError.None => {} _ => { panic "Term recipe instance failed" } }
-        val local = compiler.mid.bodies[instantiated.body.body - 1U64].locals.start
+        val instantiated = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: bodies[index]).unwrap()
+        val local = compiler.mid.bodies[instantiated.body - 1U64].locals.start
         if compiler.mid.locals[local].typeTerm != types[index] || compiler.mid.locals[local].typeRecipe != 0U64 { panic "Term recipe consumed another instance" }
         index += 1U64
     }

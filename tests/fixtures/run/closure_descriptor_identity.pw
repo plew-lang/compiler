@@ -2,13 +2,13 @@ use @Std/Core only { assert }
 use @Std/Io only { print }
 use /Frontend only { Comp, FrontendInput, analyzeFrontend }
 use /SourceAccess only { SourceAccess }
-use /Mid only { MidCanonicalBody, MidInstantiateError, instantiateCanonicalMidBody }
+use /Mid only { MidCanonicalBody, instantiateCanonicalMidBody }
 use /Mid/Build only { MidFunctionTemplates, MidBuildError }
 
 fn expectRejected(compiler: Comp, source: MidCanonicalBody, body: U64) {
     mut val copy = compiler
-    match instantiateCanonicalMidBody(c: inout copy, body: source, bodyId: body).error {
-        MidInstantiateError.None => { panic("foreign closure descriptor reached executable Mid") }
+    match instantiateCanonicalMidBody(c: inout copy, body: source, bodyId: body) {
+        Result.Ok(value: _) => { panic("foreign closure descriptor reached executable Mid") }
         _ => {}
     }
 }
@@ -39,8 +39,8 @@ fn main() {
     mut val templates = <MidFunctionTemplates />
     val mainSource = templates.body(c: inout compiler, function: owner)
     match mainSource.error { MidBuildError.None => {} _ => { panic("main template failed") } }
-    match instantiateCanonicalMidBody(c: inout compiler, body: mainSource.canonical, bodyId: mainBody).error {
-        MidInstantiateError.None => {}
+    match instantiateCanonicalMidBody(c: inout compiler, body: mainSource.canonical, bodyId: mainBody) {
+        Result.Ok(value: _) => {}
         _ => { panic("valid closure construction failed") }
     }
     val first = compiler.arena.closureSignature(bodyId: plain[0U64])
@@ -67,8 +67,8 @@ fn main() {
     assert(parent != 0U64)
     val genericSource = templates.body(c: inout compiler, function: captured)
     match genericSource.error { MidBuildError.None => {} _ => { panic("generic template failed") } }
-    match instantiateCanonicalMidBody(c: inout compiler, body: genericSource.canonical, bodyId: parent).error {
-        MidInstantiateError.None => {}
+    match instantiateCanonicalMidBody(c: inout compiler, body: genericSource.canonical, bodyId: parent) {
+        Result.Ok(value: _) => {}
         _ => { panic("valid generic closure construction failed") }
     }
     mut val foreign = compiler

@@ -43,6 +43,7 @@ pub enum MidVerifyError {
     UninstantiatedReturnBoundary
     UninstantiatedStorageBoundary
     UninstantiatedCastBoundary
+    UninstantiatedTerminator
 }
 
 pub struct MidVerification {
@@ -965,6 +966,9 @@ fn verifyCanonicalMidBodyStage(c: inout Comp, canonical: MidCanonicalBody, stage
     while blockI < body.blocks.len {
         val block = c.mid.blocks[body.blocks.start + blockI]
         val term = c.mid.terminators[block.terminator - 1U64]
+        if executable && term.isParametricOnly() {
+            return <Result.Ok value=<MidVerification error=<MidVerifyError.UninstantiatedTerminator /> block=blockI /> />
+        }
         if term.accessScope != 0U64 || term.accessScopeRole != 0U64 || term.isGuardedAppend() { hasAccessScopes = true }
         if term.isGuardedAppend() && !executable { return <Result.Ok value=<MidVerification error=<MidVerifyError.InvalidTarget /> block=blockI /> /> }
         if term.tag == 13U64 {

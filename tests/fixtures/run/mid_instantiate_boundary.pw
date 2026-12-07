@@ -156,8 +156,13 @@ fn main() {
     }
     mut val c: Comp = <Comp />
     val result = instantiateCanonicalMidBody(c: inout c, body: c.mid.store(body: emptyMidBody(sourceFunction: 0U64)), bodyId: 1U64)
-    match result.error {
-        MidInstantiateError.InvalidBodyInstance => { write(s: "invalid-body-instance\n") }
+    match result {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.InvalidBodyInstance => { write(s: "invalid-body-instance\n") }
+                _ => { write(s: "wrong-error\n") }
+            }
+        }
         _ => { write(s: "wrong-error\n") }
     }
     match buildParametricMidBody(c: inout c, fnIdx: 0U64).error {

@@ -42,11 +42,18 @@ fn main() {
     compiler.arena.setBodySignature(bodyId: bodyId, parameters: [promise], passings: [<CallArgumentPassing.Borrow />], result: 0U64)
     // A correctly typed-looking local is not a substitute for the frozen fact.
     val missing = instantiateCanonicalMidBody(c: inout compiler, body: built.canonical, bodyId: bodyId)
-    match missing.error { MidInstantiateError.MissingFinalResolution => {} _ => { assert(false) } }
+    match missing {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.MissingFinalResolution => {}
+                _ => { assert(false) }
+            }
+        }
+        _ => { assert(false) }
+    }
     compiler.putFinalAwait(fact: <FinalAwaitResolution bodyId=bodyId exprId=awaitExpression operandExprId=operandExpression promiseTypeRef=promise resultTypeRef=integer />)
-    val grounded = instantiateCanonicalMidBody(c: inout compiler, body: built.canonical, bodyId: bodyId)
-    match grounded.error { MidInstantiateError.None => {} _ => { assert(false) } }
-    val access = elaborateCanonicalMidAccesses(c: inout compiler, canonical: grounded.body)
+    val grounded = instantiateCanonicalMidBody(c: inout compiler, body: built.canonical, bodyId: bodyId).unwrap()
+    val access = elaborateCanonicalMidAccesses(c: inout compiler, canonical: grounded)
     match access.error { MidAccessError.None => {} _ => { assert(false) } }
     val dropped = elaborateCanonicalMidDrops(arena: inout compiler.mid, canonical: access.body)
     val checked = verifyCanonicalMidBody(c: inout compiler, canonical: dropped)
@@ -76,6 +83,14 @@ fn main() {
     // Wrong completion type must not silently change the destination's type.
     compiler.putFinalAwait(fact: <FinalAwaitResolution bodyId=bodyId exprId=awaitExpression operandExprId=operandExpression promiseTypeRef=promise resultTypeRef=promise />)
     val wrong = instantiateCanonicalMidBody(c: inout compiler, body: built.canonical, bodyId: bodyId)
-    match wrong.error { MidInstantiateError.InvalidFinalResolution => {} _ => { assert(false) } }
+    match wrong {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.InvalidFinalResolution => {}
+                _ => { assert(false) }
+            }
+        }
+        _ => { assert(false) }
+    }
     print("ok")
 }

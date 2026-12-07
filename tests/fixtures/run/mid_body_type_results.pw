@@ -35,14 +35,21 @@ fn main() {
     mut val index = 0U64
     while index < bodyIds.count() {
         compiler.cur.bodyId = missingBody
-        val result = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: bodyIds[index])
-        match result.error { MidInstantiateError.None => {} _ => { panic "published type result rejected" } }
-        val local = compiler.mid.bodies[result.body.body - 1U64].locals.start
+        val result = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: bodyIds[index]).unwrap()
+        val local = compiler.mid.bodies[result.body - 1U64].locals.start
         assert(compiler.mid.locals[local].typeTerm == expected[index])
         index += 1U64
     }
     val missing = instantiateCanonicalMidBody(c: inout compiler, body: source, bodyId: missingBody)
-    match missing.error { MidInstantiateError.MissingTypeResolution => {} _ => { panic "missing projection result became Unit" } }
+    match missing {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.MissingTypeResolution => {}
+                _ => { panic "missing projection result became Unit" }
+            }
+        }
+        _ => { panic "missing projection result became Unit" }
+    }
     assert(compiler.mid.locals[compiler.mid.bodies[source.body - 1U64].locals.start].typeTerm == projection)
     print("ok")
 }

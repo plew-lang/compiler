@@ -2,7 +2,7 @@ use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Ir only { CallTarget }
 use ../../../src/Mid/Build only { MidFunctionTemplates, MidBuildError }
-use ../../../src/Mid only { instantiateCanonicalMidBody, MidInstantiateError }
+use ../../../src/Mid only { instantiateCanonicalMidBody }
 use ../../../src/Mid/Ir only { MidPlaceNode, MidCallReceiverNode, MidLocalDecl, MidStatementNode, MidOperandNode, MidRvalueNode, MidBodyNode, MidRange }
 use ../../../src/Mid/Types only { canonicalMidStatementTypesMatch, canonicalMidTerminatorTypesMatch }
 use @Std/Io only { print }
@@ -20,9 +20,8 @@ fn main() {
                 mut val templates = <MidFunctionTemplates />
                 val sourceBody = templates.body(c: inout compiler, function: function)
                 match sourceBody.error { MidBuildError.None => {} _ => { panic("global source Mid failed") } }
-                val instantiated = instantiateCanonicalMidBody(c: inout compiler, body: sourceBody.canonical, bodyId: row.bodyId)
-                match instantiated.error { MidInstantiateError.None => {} _ => { panic("global Mid instantiation failed") } }
-                val body = compiler.mid.bodies[instantiated.body.body - 1U64]
+                val instantiated = instantiateCanonicalMidBody(c: inout compiler, body: sourceBody.canonical, bodyId: row.bodyId).unwrap()
+                val body = compiler.mid.bodies[instantiated.body - 1U64]
                 mut val receiverChecked = false
                 for blockIndex in 0U64..<body.blocks.len {
                     val block = compiler.mid.blocks[body.blocks.start + blockIndex]

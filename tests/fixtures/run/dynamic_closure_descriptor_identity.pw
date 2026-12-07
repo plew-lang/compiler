@@ -33,11 +33,17 @@ fn checkReplacement(compiler: Comp, row: CallResolution, target: CallTarget, val
     mut val templates = <MidFunctionTemplates />
     val source = templates.body(c: inout copy, function: instance.fnIdx)
     match source.error { MidBuildError.None => {} _ => { panic("dynamic template failed") } }
-    match instantiateCanonicalMidBody(c: inout copy, body: source.canonical, bodyId: body).error {
-        MidInstantiateError.None => { if !valid { panic("foreign dynamic selection reached executable Mid") } }
-        MidInstantiateError.MissingReturnResolution => { if valid { panic("copied dynamic instance missing return") } }
-        MidInstantiateError.CallResolutionPassing => { if valid { panic("valid dynamic signature rejected") } }
-        _ => { if valid { panic("valid copied dynamic instance failed") } }
+    match instantiateCanonicalMidBody(c: inout copy, body: source.canonical, bodyId: body) {
+        Result.Ok(value: _) => { if !valid { panic("foreign dynamic selection reached executable Mid") } }
+        Result.Err(error: val error) => {
+            if valid {
+                match error {
+                    MidInstantiateError.MissingReturnResolution => { panic("copied dynamic instance missing return") }
+                    MidInstantiateError.CallResolutionPassing => { panic("valid dynamic signature rejected") }
+                    _ => { panic("valid copied dynamic instance failed") }
+                }
+            }
+        }
     }
 }
 

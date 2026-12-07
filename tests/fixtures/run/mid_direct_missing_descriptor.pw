@@ -21,8 +21,13 @@ fn main() {
     compiler.prepareFinalCallableSignature(bodyId: bodyId).unwrap()
     assert(compiler.arena.finalCalleeCount() == 0U64)
     val missing = instantiateCanonicalMidBody(c: inout compiler, body: built.canonical, bodyId: bodyId)
-    match missing.error {
-        MidInstantiateError.MissingCallResolution => {}
+    match missing {
+        Result.Err(error: val error) => {
+            match error {
+                MidInstantiateError.MissingCallResolution => {}
+                _ => { panic "expected missing call resolution" }
+            }
+        }
         _ => { panic "expected missing call resolution" }
     }
     print("ok")
