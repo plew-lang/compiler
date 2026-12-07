@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/support'))
 from compiler_failure_result import run_compiler
+from diagnostic_control_progress import report_completed_control
 
 
 def main():
@@ -41,6 +42,7 @@ def main():
             (out / (label + '.stdout')).write_bytes(result.stdout)
             (out / (label + '.stderr')).write_bytes(result.stderr)
             rows.append({'case': name, 'mode': mode, **result.record()})
+            report_completed_control('dynamic-protocol-requirement', len(rows))
             if name in negative:
                 if (result.returncode != 1 or result.channel != 'complete'
                         or result.failure_domain != 'source'

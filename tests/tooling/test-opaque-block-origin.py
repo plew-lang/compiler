@@ -8,6 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/support'))
 from compiler_failure_result import run_compiler
+from diagnostic_control_progress import report_completed_control
 
 
 def main():
@@ -35,6 +36,7 @@ def main():
                 (out / (label + '.stderr')).write_bytes(result.stderr)
                 rejected = demanded or mode != 'orc'
                 rows.append({'case': label, 'expected_rejection': rejected, **result.record()})
+                report_completed_control('opaque-block-origin', len(rows))
                 if rejected:
                     if (result.returncode != 1 or result.channel != 'complete'
                             or result.failure_domain != 'source'
@@ -54,6 +56,7 @@ def main():
                                   capture_output=True, timeout=60, cwd=ROOT)
             rows.append({'case': name + '-' + mode, **result.record()})
             (out / (name + '-' + mode + '.stderr')).write_bytes(result.stderr)
+            report_completed_control('opaque-block-origin', len(rows))
             if result.returncode != 0 or (mode != 'aot' and result.stdout) or result.failure_domain is not None:
                 errors.append(name + '-' + mode + ': valid numeric context changed')
     (out / 'result.json').write_text(json.dumps({'cases': rows, 'errors': errors}, indent=2) + '\n')

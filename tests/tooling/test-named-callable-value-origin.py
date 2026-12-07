@@ -8,6 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/support'))
 from compiler_failure_result import run_compiler
+from diagnostic_control_progress import report_completed_control
 
 
 def main():
@@ -28,6 +29,7 @@ def main():
         (out / (label + '.stdout')).write_bytes(result.stdout)
         (out / (label + '.stderr')).write_bytes(result.stderr)
         rows.append({'case': label, **result.record()})
+        report_completed_control('named-callable-value-origin', len(rows))
         return result
     for name in ['named_fn_value_arg', 'named_fn_value_return', 'named_fn_value_closure', 'named_fn_value_global']:
         path = ROOT / 'tests/fixtures/reject' / (name + '.pw')

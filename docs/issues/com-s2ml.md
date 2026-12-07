@@ -1,6 +1,6 @@
 ---
 id: com-s2ml
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-07T16:04:29Z
@@ -21,4 +21,27 @@ Connect actual completed controls in the supplemental origin loop to the existin
 ## Acceptance Criteria
 
 Reproduce the focused progress cutoff before the repair. Show real completed subcases advancing the outer monitor when a group outlasts the idle interval, and a genuine no-progress child still terminating and leaving no live child. Preserve cases, result classifications and short output of all origin scripts covered by the normal loop. Verify the actual standard consumer, record checks and obtain independent review. See meta evidence/rejection-domains/diagnostic-domain-implementation/whole-after-mid-cause-preservation.json.
+
+## Verified outcome
+
+Each supplemental script now reports its completed cases through the standard
+counter reader after capturing and recording the compiler result. The normal
+idle limit is still 60 seconds. The fixed-point carrier from
+`20261207T140959-self-host-cca3cb` passed all 156 affected controls through
+the production runner, with final group counters 45, 48, 24, 18 and 21 in
+harness order. All 48 operator verdicts and structured diagnostic payloads
+match the baseline after ignoring invocation identifiers. The actual
+operator group also completed in 57.35 seconds with a diagnostic-only
+53-second idle limit, advancing to 48 with immutable inputs.
+
+Independent review reproduced a captured, TERM-ignoring child surviving
+after the supervisor's leader and pipes closed. The regression failed
+before repair. The runner now retains the existing SIGKILL deadline while
+the group may still exist. The captured child is gone at the end of the
+passing regression. A sandbox denial of the signal-zero probe retains the
+deadline. Real signal-delivery errors still reach the existing error path.
+
+Meta monitor revisions `6fcf1953` and `1b05ae9f`. All 42 meta tooling
+tests passed and independent re-review found no further in-scope issue.
+The verification covers the five affected scripts and supervisor tests.
 

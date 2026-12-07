@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/support'))
 from compiler_failure_result import run_compiler
+from diagnostic_control_progress import report_completed_control
 
 
 def main():
@@ -40,6 +41,7 @@ def main():
             rejected = mode != 'orc' or not name.startswith('generic_')
             rows.append({'case': name, 'mode': mode, 'expected_rejection': rejected,
                          **result.record()})
+            report_completed_control('index-requirement-origin', len(rows))
             if rejected:
                 if (result.returncode != 1 or result.channel != 'complete'
                         or result.failure_domain != 'source'
@@ -56,6 +58,7 @@ def main():
         rows.append({'case': name, 'mode': 'orc', **result.record()})
         (out / (name + '.stdout')).write_bytes(result.stdout)
         (out / (name + '.stderr')).write_bytes(result.stderr)
+        report_completed_control('index-requirement-origin', len(rows))
         if result.returncode != 0 or result.stderr or result.failure_domain is not None or result.stdout != fixture.with_suffix('.out').read_bytes():
             errors.append(name + ': valid indexing control changed')
     unchanged = all(hashlib.sha256(Path(path).read_bytes()).hexdigest() == digest
