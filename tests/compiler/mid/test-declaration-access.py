@@ -35,7 +35,8 @@ cases = {
     'trait-requirement': (source + '\ntrait Reader { fn read() -> I64 }\nfn apply[T](item: T) -> I64 where T: Reader { return item.read() }\n', 'conflict'),
     'dynamic-call': (source + '\nfn apply(action: fn() -> I64) -> I64 { return action() }\n', 'conflict'),
     'closure-creation-only': (source.replace('val observer = <Observer unused=0I64 />', 'val action = fn() { print(value) }'), 'clear'),
-    'nested-closure': (source.replace('fn unused[T]() {', 'fn unused() { val outer = fn() { val inner = fn() {').replace('    print(value)\n}', '    print(value)\n} } }'), 'conflict'),
+    # Nested closure literals are covered by the capability profile while
+    # com-b1ro owns admission. They cannot reach declaration effect analysis.
     'unused-closure': (source.replace('fn unused[T]() {', 'fn unused() { val action = fn() {').replace('    print(value)\n}', '    print(value)\n} }'), 'conflict'),
     'global-initializer': (source[:source.index('fn unused[T]()')].replace('fn update(destination: inout I64) {', 'fn update(destination: inout I64) -> I64 {').replace('    destination += 1I64\n', '    destination += 1I64\n    return 0I64\n') + '\nval initialized = update(destination: inout value)\nfn main() {}\n', 'conflict'),
     'generic-unused': (source, 'conflict'),
