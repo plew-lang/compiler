@@ -54,10 +54,11 @@ owned diagnostic or site.
   enlarged the lowered executable/declaration error alternatives to 112/104 B.
   Failure-only storage reduces the same LLVM types to 24/40 B, compared with
   56/56 B before inline origin storage. This is a layout comparison.
-- Follow-up validation must include actual cached declaration and executable
-  failures, wrong-session presentation, affected final consumers and
-  independent re-review. Native work also needs the failure artifact controls
-  listed above.
+- The [scoped receipt](../../../evidence/compiler-failure-audit/mid-diagnostic-provenance-dec07.json)
+  covers wrong-session presentation, cached declaration and executable failures
+  after draining warnings, 13 Check/AOT/ORC consumer cases, and native cleanup.
+  Independent re-review accepted the product candidate `56775fca4`.
+- The fixed-candidate standard build and normal-suite comparison remain open.
 
 ## Excluded
 
