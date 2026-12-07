@@ -768,12 +768,14 @@ pub impl Comp {
         if ref != 0U64 {
             if !self.callableResultIsUnit(ref: ref) || self.arena.typeTermAt(index: ref).isRecord { return ref }
         }
-        return self.pushType(t: <TypeRef nameStart=0U64 nameLen=0U64 args=[] isRecord=true recordFieldLabels=[] recordFieldTerms=[] />)
+        if self.unitSourceResultTerm == 0U64 {
+            self.unitSourceResultTerm = self.pushType(t: <TypeRef nameStart=0U64 nameLen=0U64 args=[] isRecord=true recordFieldLabels=[] recordFieldTerms=[] />)
+        }
+        return self.unitSourceResultTerm
     }
 
-    // A saved function-result representation is checked structurally: mapping
-    // an omitted Unit allocates a fresh term and does not preserve arena IDs.
-    // Its exact authored occurrence and permitted edge remain recipe duties.
+    // Result representation is structural. The exact authored occurrence
+    // and permitted edge remain recipe duties.
     inout fn sourceResultRepresentationMatches(source: U64, payload: U64) -> Bool {
         if source >= self.arena.typeCount() || payload == 0U64 || payload >= self.arena.typeCount() { return false }
         if !self.callableResultIsUnit(ref: source) || !self.arena.typeAt(index: payload).isRecord { return false }
@@ -805,7 +807,7 @@ pub impl Comp {
         if fnIdx >= self.arena.functionCount() { return <Result.Ok value=self.declaredBodyReturnTerm(fnIdx: fnIdx) /> }
         val function = self.arena.functionAt(index: fnIdx)
         if !function.hasRet && !function.isAsync && !function.isDiverging {
-            return <Result.Ok value=self.knownUnitBodyResult() />
+            return <Result.Ok value=self.semanticSourceResultTerm(ref: 0U64) />
         }
         mut val term = self.declaredBodyReturnTerm(fnIdx: fnIdx)
         val receiver = self.parametricSelfRef(f: function)
@@ -817,13 +819,6 @@ pub impl Comp {
             }
         }
         return <Result.Ok value=self.groundTermInEnvironment(ref: term, params: [], values: [], selfRef: receiver) />
-    }
-
-    inout fn knownUnitBodyResult() -> U64 {
-        if self.unitBodyResultTerm == 0U64 {
-            self.unitBodyResultTerm = self.semanticSourceResultTerm(ref: 0U64)
-        }
-        return self.unitBodyResultTerm
     }
 
     // A conferred callable executes an authored body under its own proof.

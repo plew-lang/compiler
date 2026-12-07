@@ -1881,7 +1881,7 @@ pub struct Comp {
     // single owner of the program's data that all passes read; `c.arena.exprs`,
     // `c.arena.funcs`, `c.arena.bytes`, etc.
     pub mut val arena: Arena = <Arena />
-    mut val unitBodyResultTerm: U64 = 0U64
+    mut val unitSourceResultTerm: U64 = 0U64
     // Frozen Mid IR is compiler-owned immutable data, not a by-value body
     // passed between build/instantiate/drop/LLVM. Its canonical nodes are
     // scalar rows plus owner-specific typed pools (Mid/Ir D1b).

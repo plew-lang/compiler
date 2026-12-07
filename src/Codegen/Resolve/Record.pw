@@ -3452,7 +3452,7 @@ impl Comp {
                     self.sourceFacts.activate(owner: owner)
                     val writtenResult = self.arena.typeAt(index: signature).args[0U64]
                     val result = if writtenResult == 0U64 && !diverging {
-                        give self.knownUnitBodyResult()
+                        give self.semanticSourceResultTerm(ref: 0U64)
                     } else { give writtenResult }
                     self.sourceFacts.activeBuilder.data.signature = <Optional.Some v=<SourceBodySignature hasReceiver=false receiverTerm=0U64 selfInout=false selfMove=false isAsync=false hasReturnValue=!self.callableResultIsUnit(ref: result) resultTerm=result block=body parameters=inputs /> />
                 }

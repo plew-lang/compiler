@@ -26,6 +26,12 @@ Production e73a8476, exact candidate073f0375, spec9b3e18d.
 
 Full minimal source and real outcomes are retained in meta evidence/existing-feature-conformance/source-owner-facts/phase3-specification-rereview.json (source `flow/unit-return-call-implicit.pw`); raw scratch is meta/tmp/phase3-current-rereview/.
 
+An omitted callable result uses one ordinary Unit term per source arena. Body
+verification, call recording, and synthesized result representations reuse it.
+Authored Unit terms retain their occurrence and structural compatibility checks.
+The internal result-mapping control verifies that repeated materialization
+leaves the arena size unchanged after the first request.
+
 ## F3: Unit Return Values Must Use Semantic Compatibility
 
 An omitted result and explicit `-> ()` denote the same logical result contract.
