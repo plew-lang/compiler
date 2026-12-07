@@ -1742,6 +1742,7 @@ struct AuthoredClosureSignature {
     val start: U64
     val end: U64
     val expression: Expr
+    val returnOwner: U64
 }
 impl AuthoredClosureSignature { factory }
 
@@ -1831,6 +1832,8 @@ pub struct Comp {
     mut val authoredLoopTransfers: Array[AuthoredLoopTransfer] = []
     mut val failedLoopTargets: Array[SourceLoopTargetFailure] = []
     mut val authoredReturns: Array[AuthoredReturn] = []
+    mut val lowerReturnClosure: U64 = 0U64
+    mut val nextReturnClosure: U64 = 0U64
     mut val failedReturnTargets: Array[SourceReturnTargetFailure] = []
     mut val namespaceFieldNormalizations: Dictionary[U64, NamespaceFieldNormalization] = [:]
     mut val memberDeclarationAdmissions: Array[MemberDeclarationAdmission] = []
@@ -4248,6 +4251,10 @@ enum SourceLoopTargetSelection { Target(statementId: U64) NoLoop WhileConditionB
 struct AuthoredReturn {
     val statement: U64
     val offset: U64
+    val operand: U64
+    val hasValue: Bool
+    val scope: U64
+    val closure: U64
 }
 impl AuthoredReturn { factory }
 

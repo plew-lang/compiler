@@ -7,7 +7,7 @@ fn rejectedReturn(target: Result[(), CompileDiagnostic]) -> CompileDiagnostic {
 
 fn checkReturnTargetAuthority() {
     mut val compiler = <Comp />
-    val input = <FrontendInput.Text path="return-claim.pw" text="diverge fn stop() {{ return }}\nfn other() {{ return }}" />
+    val input = <FrontendInput.Text path="return-claim.pw" text="diverge fn stop() {{ return }}\nfn other() -> I64 {{ return 1I64 }}" />
     analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val stop = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "stop").nameId)
     val other = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "other").nameId)
@@ -31,12 +31,33 @@ fn checkReturnTargetAuthority() {
     val foreign = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: other).body, index: 0U64)
     val borrowed = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: foreign, owner: owner, origin: origin))
     if borrowed.returnTarget().isSome() || compiler.failedReturnTargets.count() != 0U64 { panic("another function's return acquired source authority") }
+    val offset = match original {
+        Stmt.Return(value: _, hasValue: _, offset: val offset) => offset
+        _ => { panic("return probe did not find the original statement") }
+    }
+    val operand = match compiler.arena.stmts[foreign] {
+        Stmt.Return(value: val value, hasValue: val hasValue, offset: _) => {
+            if !hasValue { panic("return probe expected a valued return") }
+            give value
+        }
+        _ => { panic("return probe did not find a value") }
+    }
+    compiler.arena.stmts[statement] = <Stmt.Return value=operand hasValue=true offset=offset />
+    val reshaped = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: statement, owner: owner, origin: origin))
+    compiler.arena.stmts[statement] = original
+    if reshaped.returnTarget().isSome() { panic("reshaped return acquired source authority before issuance") }
+    val body = compiler.arena.functionAt(index: stop).body
+    val slot = compiler.arena.blocks[body].stmtStart
+    compiler.arena.blockStmtPool[slot] = foreign
+    val transplanted = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: foreign, owner: owner, origin: origin))
+    compiler.arena.blockStmtPool[slot] = statement
+    if transplanted.returnTarget().isSome() || compiler.failedReturnTargets.count() != 0U64 { panic("transplanted return acquired source authority before issuance") }
     val refusal = rejectedReturn(target: compiler.recordSourceTransfer(stmtId: statement, owner: owner, origin: origin))
     if refusal.returnTarget().isNone() || !compiler.sourceFailureHasOwner(diagnostic: refusal) || compiler.sourceFacts.activeBuilder.data.transferKeys.contains(key: statement) { panic("return refusal did not preserve its exact boundary") }
     val exact = refusal.returnTarget().unwrap()
     val forged = <ReturnTargetRefusal session=session statement=statement event=exact.event()+1U64 kind=exact.kind() location=exact.location() />
     if compiler.sourceFailureHasOwner(diagnostic: <CompileDiagnostic.returnTarget refusal=forged />) { panic("unissued return event acquired source authority") }
-    compiler.arena.stmts[statement] = <Stmt.Return value=0U64 hasValue=true offset=0U64 />
+    compiler.arena.stmts[statement] = <Stmt.Return value=operand hasValue=true offset=offset />
     if compiler.sourceFailureHasOwner(diagnostic: refusal) { panic("changed return retained source authority") }
     compiler.arena.stmts[statement] = original
     if !compiler.sourceFailureHasOwner(diagnostic: refusal) { panic("restored return lost source authority") }

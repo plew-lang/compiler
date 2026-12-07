@@ -85,7 +85,7 @@ impl Comp {
     inout fn writtenReturnTargetRefusal(owner: SemanticCompletionOwner, statement: U64, offset: U64, origin: SourceRecordOrigin, kind: ReturnTargetRefusalKind) -> CompileDiagnostic {
         val location = self.diagnosticLocationAt(offset: offset)
         val active = self.sourceRecordOwner(request: origin)
-        if active.isNone() || !semanticCompletionOwnersEqual(recorded: active.unwrap(), prepared: owner) || !self.sourceAuthoredReturnMatches(statement: statement, offset: offset) {
+        if active.isNone() || !semanticCompletionOwnersEqual(recorded: active.unwrap(), prepared: owner) || !self.sourceAuthoredReturnMatches(owner: owner, statement: statement, offset: offset) {
             return <CompileDiagnostic location=location message=kind.message() />
         }
         val path = match self.sourceControlNodePath(owner: owner, target: <SourceControlNode.Statement id=statement />) {
@@ -97,11 +97,37 @@ impl Comp {
         return <CompileDiagnostic.returnTarget refusal=refusal />
     }
 
-    fn sourceAuthoredReturnMatches(statement: U64, offset: U64) -> Bool {
-        if statement >= self.arena.stmts.count() || offset >= self.arena.bytes.count() || !self.isAuthoredReturn(statement: statement, offset: offset) { return false }
-        return match self.arena.stmts[statement] {
-            Stmt.Return(value: _, hasValue: _, offset: val current) => current == offset
+    fn sourceAuthoredReturnMatches(owner: SemanticCompletionOwner, statement: U64, offset: U64) -> Bool {
+        if statement >= self.arena.stmts.count() || offset >= self.arena.bytes.count() { return false }
+        val written = match self.authoredReturn(statement: statement) {
+            Optional.Some(v: val written) => written
+            Optional.None => { return false }
+        }
+        if written.offset != offset { return false }
+        val shapeMatches = match self.arena.stmts[statement] {
+            Stmt.Return(value: val operand, hasValue: val hasValue, offset: val current) =>
+                current == offset && operand == written.operand && hasValue == written.hasValue
             _ => false
+        }
+        if !shapeMatches { return false }
+        return match owner {
+            SemanticCompletionOwner.Function(index: val index) => {
+                if written.closure != 0U64 { return false }
+                val scope = match self.sourceTypeUses.scopeAt(token: written.scope) {
+                    Optional.Some(v: val scope) => scope
+                    Optional.None => { return false }
+                }
+                give scope.function.isSome() && scope.function.unwrap() == index
+            }
+            SemanticCompletionOwner.Global(target: val target) =>
+                written.closure == 0U64 && written.scope != 0U64 && self.sourceTypeUses.globalScope(target: target) == written.scope
+            SemanticCompletionOwner.Closure(expression: val expression) => {
+                val closure = match self.authoredClosureSignatures.get(key: expression) {
+                    Optional.Some(v: val closure) => closure
+                    Optional.None => { return false }
+                }
+                give written.closure != 0U64 && closure.returnOwner == written.closure && self.authoredClosureSignatureMatches(expression: expression, written: closure)
+            }
         }
     }
 
@@ -111,7 +137,7 @@ impl Comp {
         val original = proof.refusal
         if original.session() != refusal.session() || original.statement() != refusal.statement() || original.event() != refusal.event() || !original.kind().same(other: refusal.kind()) || !original.location().same(other: refusal.location()) { return false }
         if !proof.path.target.same(other: <SourceControlNode.Statement id=refusal.statement() />) { return false }
-        return self.sourceAuthoredReturnMatches(statement: refusal.statement(), offset: proof.offset) && self.sourceControlNodePathMatches(path: proof.path)
+        return self.sourceAuthoredReturnMatches(owner: proof.path.owner, statement: refusal.statement(), offset: proof.offset) && self.sourceControlNodePathMatches(path: proof.path)
     }
 
     inout fn recordSourceTransfer(stmtId: U64, owner: SemanticCompletionOwner, origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
