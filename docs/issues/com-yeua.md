@@ -187,6 +187,16 @@ slot and scope before legacy default checking can discard them. Existing
 [default-checker authority work](com-37u0.md) owns the sibling default APIs.
 [Trial and follow-up evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/unit-destination-compatibility-prototype.json).
 
+`4e5d7d48b` removes the separate Unit type decision for value checks and
+uses the ordinary relation for value-bearing returns. The existing binding
+and return receipts classify 20 refusals as `Source` across 51 compared
+mode outcomes. The exact private native profile verified binding replay,
+modified-origin invalidation and the raw Dictionary latch with empty stderr.
+Independent review accepted this increment. Legacy no-destination callers
+still need their own authored operation. Start with the existing generator
+slot contract and compare the non-array precheck with its verified return;
+keep literal bounds and lazy demand while removing the duplicate check.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
