@@ -225,6 +225,16 @@ the place query with [com-k3i6](com-k3i6.md) and the shared checker with
 [com-mq3s](com-mq3s.md).
 [Assignment admission evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-place-admission-investigation.json).
 
+The follow-up `exprIsPlace` trial rejected the 12 literal/temporary controls
+at source, but the unchanged factory-cast control lost `Source` after its
+failed owner discarded the selected conversion. The test also reproduced
+the earlier generic RHS comparison and the ordinary closure path. Do not
+repeat place checking to interpret a refusal. Keep the positive checked
+write destination or the negative evidence with the owning request before
+discarding its builder. Use a shared resolved place contract for assignment
+and inout, preserving call-specific exclusivity at the inout consumer and
+the existing lowered writeback origins.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
