@@ -429,7 +429,7 @@ fn checkAssignmentPlaceRefusal() {
     if !raw.sourceFailureHasOwner(diagnostic: first) { panic("restored destination did not recover source identity") }
 }
 
-fn checkValueAstAssignmentKeys() {
+fn checkAssignmentLowering() {
     val source = "fn plain() {{ items[key].n = 9I64 }}\nfn compound() {{ items[key].n += 9I64 }}\nfn whole() {{ items[key] = 9I64 }}\nfn nested() {{ items[0U64][1U64].n += 9I64 }}\n"
     mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
     lex(lx: inout lexer)
@@ -439,6 +439,15 @@ fn checkValueAstAssignmentKeys() {
     compiler.arena.reserveTypeSentinel()
     compiler.appendSrc(from: source.bytes())
     for item in items { compiler.lowerTopItem(item: item).unwrap() }
+    checkLoweredAssignmentKeys(compiler: inout compiler)
+
+    mut val syntaxCompiler = <Comp />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    analyzeFrontendForRequests(c: inout syntaxCompiler, input: <FrontendInput.Text path="assignment-keys.pw" text=source />, sources: sources).unwrap()
+    checkLoweredAssignmentKeys(compiler: inout syntaxCompiler)
+}
+
+fn checkLoweredAssignmentKeys(compiler: inout Comp) {
     for name in ["plain", "compound"] {
         val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: name).nameId)
         val body = compiler.arena.functionAt(index: function).body
@@ -467,6 +476,7 @@ fn checkValueAstAssignmentKeys() {
             _ => { panic("setter is not a method") }
         }
         if readsKey != writesKey { panic("getter and setter use different evaluation occurrences") }
+        checkAuthoredSetter(compiler: inout compiler, expression: setter)
         match compiler.arena.exprs[readsKey] {
             Expr.Ident(val start, len: _) => { if start != keyName { panic("getter did not use the saved key") } }
             _ => { panic("getter key is not a saved binding") }
@@ -500,10 +510,26 @@ fn checkValueAstAssignmentKeys() {
         Expr.Ident(val start, len: _) => { if start != outerTemporary { panic("inner getter lost the evaluated parent") } }
         _ => { panic("inner getter repeats the outer getter") }
     }
+    for position in 3U64..<5U64 {
+        val statement = compiler.blockStmtAt(blkId: nestedBody, index: position)
+        match compiler.arena.stmts[statement] {
+            Stmt.ExprStmt(val expr) => { checkAuthoredSetter(compiler: inout compiler, expression: expr) }
+            _ => { panic("nested writeback lost a setter") }
+        }
+    }
+}
+
+fn checkAuthoredSetter(compiler: inout Comp, expression: U64) {
+    match compiler.arena.exprs[expression] {
+        Expr.Method(val recv, nameStart: _, nameLen: _, val args) => {
+            if !compiler.isAuthoredIndexWriteReceiver(expression: expression, recv: recv, args: args) { panic("setter lost its authored origin") }
+        }
+        _ => { panic("writeback does not call a setter") }
+    }
 }
 
 fn checkOperandRefusals() {
-    checkValueAstAssignmentKeys()
+    checkAssignmentLowering()
     checkAssignmentPlaceRefusal()
     checkDefaultValueDestinationRefusal(fixture: "default_parameter_scalar_as_array")
     checkDefaultValueDestinationRefusal(fixture: "default_field_scalar_as_array")
