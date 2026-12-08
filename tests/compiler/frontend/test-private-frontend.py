@@ -72,7 +72,8 @@ elif profile == 'call-inference':
                     'try_on_optional', 'try_from_generic_arg_mismatch', 'factory_memberwise_collision',
                     'extern_c_function_duplicate_same_signature', 'cast_from_ambiguous_array',
                     'let_scalar_as_array', 'return_scalar_as_array', 'let_nominal_call_as_array',
-                    'let_nominal_field_as_array', 'let_extension_result_as_array'):
+                    'let_nominal_field_as_array', 'let_extension_result_as_array',
+                    'default_parameter_scalar_as_array', 'default_field_scalar_as_array'):
         support_paths.add(root / 'tests/fixtures/reject' / (fixture + '.pw'))
 elif profile == 'obligation-evidence':
     support_paths.add(test_dir / 'fixtures/interface_final_evidence.pw')

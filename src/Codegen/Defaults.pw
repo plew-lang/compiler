@@ -11,16 +11,20 @@ pub impl Comp {
         if token == 0U64 {
             return <Result.Err error=self.diagnosticAt(offset: offset, msg: "default generator has no authored expression scope", failureDomain: <FailureDomain.Internal />) />
         }
-        if generator.body != 0U64 && self.blockStmtCount(blkId: generator.body) == 1U64 {
-            val statement = self.blockStmtAt(blkId: generator.body, index: 0U64)
-            match self.arena.stmts[statement] {
-                Stmt.Return(value: val value, hasValue: val hasValue, offset: _) => {
-                    if hasValue && value == expression { return <Result.Ok value=() /> }
-                }
-                _ => {}
-            }
-        }
+        if self.defaultGeneratorReturnStatement(body: generator.body, expression: expression).isSome() { return <Result.Ok value=() /> }
         return <Result.Err error=self.diagnosticAt(offset: offset, msg: "default generator does not own its declared expression", failureDomain: <FailureDomain.Internal />) />
+    }
+
+    fn defaultGeneratorReturnStatement(body: U64, expression: U64) -> Optional[U64] {
+        if body == 0U64 || body >= self.arena.blocks.count() { return <Optional.None /> }
+        val block = self.arena.blocks[body]
+        if block.stmtLen != 1U64 || block.stmtStart >= self.arena.blockStmtPool.count() { return <Optional.None /> }
+        val statement = self.arena.blockStmtPool[block.stmtStart]
+        if statement >= self.arena.stmts.count() { return <Optional.None /> }
+        return match self.arena.stmts[statement] {
+            Stmt.Return(value: val value, hasValue: val hasValue, offset: _) => if hasValue && value == expression { give <Optional.Some v=statement /> } else { give <Optional.None /> },
+            _ => <Optional.None />,
+        }
     }
 
     inout fn defaultOriginExpression(origin: DefaultGeneratorOrigin, offset: U64) -> Result[U64, CompileDiagnostic] {
@@ -31,13 +35,20 @@ pub impl Comp {
     }
 
     fn authoredDefaultExpression(origin: DefaultGeneratorOrigin) -> Optional[U64] {
+        match self.authoredDefaultSlot(origin: origin) {
+            Optional.Some(v: val slot) => { return <Optional.Some v=slot.expression /> }
+            Optional.None => { return <Optional.None /> }
+        }
+    }
+
+    fn authoredDefaultSlot(origin: DefaultGeneratorOrigin) -> Optional[(expression: U64, writtenTerm: U64)] {
         match origin {
             DefaultGeneratorOrigin.Parameter(function: val function, parameter: val parameter) => {
                 if function < self.arena.functionCount() {
                     val parameters = self.arena.functionAt(index: function).params
                     if parameter < parameters.count() {
                         val slot = self.funcParamAt(params: parameters, index: parameter)
-                        if slot.hasDefault && slot.defaultExpr < self.arena.exprs.count() { return <Optional.Some v=slot.defaultExpr /> }
+                        if slot.hasDefault && slot.defaultExpr < self.arena.exprs.count() { return <Optional.Some v=(expression: slot.defaultExpr, writtenTerm: slot.ty) /> }
                     }
                 }
             }
@@ -46,7 +57,7 @@ pub impl Comp {
                     val fields = self.arena.structAt(index: structure).fields
                     if field < fields.count() {
                         val slot = fields[field]
-                        if slot.hasDefault && slot.defaultVal < self.arena.exprs.count() { return <Optional.Some v=slot.defaultVal /> }
+                        if slot.hasDefault && slot.defaultVal < self.arena.exprs.count() { return <Optional.Some v=(expression: slot.defaultVal, writtenTerm: slot.ty) /> }
                     }
                 }
             }
@@ -349,30 +360,23 @@ pub impl Comp {
     }
 
     inout fn requireDefaultGeneratorSlot(generator: U64, expected: DefaultGeneratorOrigin) -> Result[(), CompileDiagnostic] {
-        match self.decls.defaultGeneratorOrigins.get(key: generator) {
-            Optional.Some(v: val origin) => {
-                match expected {
-                    DefaultGeneratorOrigin.Parameter(function: val function, parameter: val parameter) => {
-                        match origin {
-                            DefaultGeneratorOrigin.Parameter(function: val owner, parameter: val slot) => {
-                                if function == owner && parameter == slot { return <Result.Ok value=() /> }
-                            }
-                            _ => {}
-                        }
-                    }
-                    DefaultGeneratorOrigin.Field(structure: val structure, field: val field) => {
-                        match origin {
-                            DefaultGeneratorOrigin.Field(structure: val owner, field: val slot) => {
-                                if structure == owner && field == slot { return <Result.Ok value=() /> }
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-            }
-            Optional.None => {}
-        }
+        if self.defaultGeneratorSlotMatches(generator: generator, expected: expected) { return <Result.Ok value=() /> }
         return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "selected default generator belongs to another declaration slot", failureDomain: <FailureDomain.Internal />) />
+    }
+
+    fn defaultGeneratorSlotMatches(generator: U64, expected: DefaultGeneratorOrigin) -> Bool {
+        val origin = self.decls.defaultGeneratorOrigins.get(key: generator)
+        if origin.isNone() { return false }
+        return match expected {
+            DefaultGeneratorOrigin.Parameter(val function, val parameter) => match origin.unwrap() {
+                DefaultGeneratorOrigin.Parameter(function: val owner, parameter: val slot) => function == owner && parameter == slot,
+                _ => false,
+            }
+            DefaultGeneratorOrigin.Field(val structure, val field) => match origin.unwrap() {
+                DefaultGeneratorOrigin.Field(structure: val owner, field: val slot) => structure == owner && field == slot,
+                _ => false,
+            }
+        }
     }
 
     // Placed provided copies prepend receiver binders to the source method's

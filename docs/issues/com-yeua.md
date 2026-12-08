@@ -158,6 +158,16 @@ Test detached generator construction and failed-request replay separately.
 Neither the generated return's shape nor the error message grants authority
 for the original parameter or field.
 
+The verified increment retains the declaration-slot origin, authored scope,
+and written type with the common mismatch for the default generator.
+Revalidation checks that the same slot still supplies the same expression
+to that generator's one return statement. Detaching the slot invalidates the
+receipt, a direct verifier reports an unclassified mismatch, and failed
+request replay retains the same event. All 45 CLI assertions, the native
+call-inference profile, and four execution fixtures passed. Independent
+review confirmed the scoped ownership and removal of a duplicate block read.
+The separate audit of the legacy default checker input grants stays open.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.

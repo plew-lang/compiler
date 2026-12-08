@@ -592,11 +592,14 @@ impl Comp {
                 if binding.annotation.isNone() || binding.annotation.unwrap().sourceTerm != refusal.expected { return result }
                 give <SourceValueDestination.Binding occurrence=binding.annotation.unwrap().occurrence />
             }
-            Optional.None => {
-                val written = self.sourceWrittenReturnContract(owner: owner)
-                if written.isNone() { return result }
-                give <SourceValueDestination.Return written=written.unwrap() />
-            }
+            Optional.None => match self.sourceDefaultValueDestination(refusal: refusal, owner: owner) {
+                Optional.Some(v: val destination) => destination,
+                Optional.None => {
+                    val written = self.sourceWrittenReturnContract(owner: owner)
+                    if written.isNone() { return result }
+                    give <SourceValueDestination.Return written=written.unwrap() />
+                }
+            },
         }
         if !self.sourceValueDestinationMatches(refusal: refusal, owner: owner, destination: destination) { return result }
         val indices = match root {
@@ -620,6 +623,40 @@ impl Comp {
             return <Result.Err error=self.retainOperandRefusal(kind: <OperandRefusalKind.IncompatibleValue />, location: refusal.location, evidence: <OperandRefusalEvidence.ValueDestination index=index refusal=refusal path=path destination=destination />) />
         }
         return result
+    }
+
+    fn sourceDefaultValueDestination(refusal: ValueCompatibilityRefusal, owner: SemanticCompletionOwner) -> Optional[SourceValueDestination] {
+        val generator = match owner {
+            SemanticCompletionOwner.Function(index: val function) => function,
+            _ => { return <Optional.None /> }
+        }
+        val origin = match self.decls.defaultGeneratorOrigins.get(key: generator) {
+            Optional.Some(v: val origin) => origin,
+            Optional.None => { return <Optional.None /> }
+        }
+        val slot = match self.authoredDefaultSlot(origin: origin) {
+            Optional.Some(v: val slot) => slot,
+            Optional.None => { return <Optional.None /> }
+        }
+        if slot.expression != refusal.expression || slot.expression >= self.arena.exprOriginSerial.count() { return <Optional.None /> }
+        val scope = self.sourceTypeUses.defaultExpressionScope(origin: self.arena.exprOriginSerial[slot.expression])
+        if scope == 0U64 { return <Optional.None /> }
+        return <Optional.Some v=<SourceValueDestination.Default origin=origin scope=scope writtenTerm=slot.writtenTerm /> />
+    }
+
+    fn sourceDefaultValueDestinationMatches(refusal: ValueCompatibilityRefusal, owner: SemanticCompletionOwner, origin: DefaultGeneratorOrigin, scope: U64, writtenTerm: U64) -> Bool {
+        val generator = match owner {
+            SemanticCompletionOwner.Function(index: val function) => function,
+            _ => { return false }
+        }
+        if generator >= self.arena.functionCount() || !self.defaultGeneratorSlotMatches(generator: generator, expected: origin) { return false }
+        val function = self.arena.functionAt(index: generator)
+        if !function.isDefaultGenerator || !function.hasRet || function.retTy != writtenTerm { return false }
+        val slot = self.authoredDefaultSlot(origin: origin)
+        if slot.isNone() || slot.unwrap().expression != refusal.expression || slot.unwrap().writtenTerm != writtenTerm || refusal.expression >= self.arena.exprOriginSerial.count() { return false }
+        if scope == 0U64 || self.sourceTypeUses.defaultExpressionScope(origin: self.arena.exprOriginSerial[refusal.expression]) != scope { return false }
+        val statement = self.defaultGeneratorReturnStatement(body: function.body, expression: refusal.expression)
+        return statement.isSome() && statement.unwrap() == refusal.statement
     }
 
     fn sourceWrittenReturnContract(owner: SemanticCompletionOwner) -> Optional[(term: U64, hasReturn: Bool, isAsync: Bool, diverging: Bool)] {
@@ -651,11 +688,13 @@ impl Comp {
                         val typeUse = self.sourceTypeUses.useAt(index: annotation - 1U64)
                         give typeUse.isSome() && typeUse.unwrap().term == written
                     }
-                    SourceValueDestination.Return(written: _) => false,
+                    SourceValueDestination.Return(written: _) | SourceValueDestination.Default(origin: _, scope: _, writtenTerm: _) => false,
                 }
             }
             Stmt.Return(value: val value, hasValue: val hasValue, offset: val offset) => match destination {
                 SourceValueDestination.Binding(occurrence: _) => false,
+                SourceValueDestination.Default(val origin, val scope, val writtenTerm) =>
+                    self.sourceDefaultValueDestinationMatches(refusal: refusal, owner: owner, origin: origin, scope: scope, writtenTerm: writtenTerm),
                 SourceValueDestination.Return(written: val written) => {
                     val current = self.sourceWrittenReturnContract(owner: owner)
                     if current.isNone() { return false }

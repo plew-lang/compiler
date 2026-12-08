@@ -31,6 +31,10 @@ def main():
         'let_nominal_call_as_array': (mismatch_message, True),
         'let_nominal_field_as_array': (mismatch_message, True),
         'let_extension_result_as_array': (mismatch_message, True),
+        'default_parameter_scalar_as_array': (mismatch_message, True),
+        'default_field_scalar_as_array': (mismatch_message, True),
+        'default_parameter_scalar_as_array_unused': (mismatch_message, False),
+        'default_field_scalar_as_array_unused': (mismatch_message, False),
     }
     rows, errors = [], []
     for name, (message, demanded) in cases.items():

@@ -336,7 +336,52 @@ fn checkDetachedArrayDestination() {
     }
 }
 
+fn checkDefaultArrayDestinationRefusal(fixture: String) {
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    val input = <FrontendInput.File path="tests/fixtures/reject/" + fixture + ".pw" />
+    mut val raw = <Comp />
+    analyzeFrontendForRequests(c: inout raw, input: input, sources: sources).unwrap()
+    val main = raw.arena.firstFunctionNamed(nameId: raw.internBytes(s: "main").nameId)
+    val module = raw.moduleOf(offset: raw.arena.functionAt(index: main).defOffset)
+    mut val generator = raw.arena.functionCount()
+    for index in 0U64..<raw.arena.functionCount() {
+        val function = raw.arena.functionAt(index: index)
+        if function.isDefaultGenerator && raw.moduleOf(offset: function.defOffset) == module {
+            if generator < raw.arena.functionCount() { panic("expected one source default generator") }
+            generator = index
+        }
+    }
+    if generator >= raw.arena.functionCount() { panic("missing source default generator") }
+    val first = match raw.prepareLexicalBody(fnIdx: generator) {
+        Result.Ok(value: _) => { panic("scalar default satisfied an Array destination") }
+        Result.Err(error: val diagnostic) => diagnostic,
+    }
+    if first.isSourceRejection() || !raw.sourceFailureHasOwner(diagnostic: first) {
+        panic("caller-owned default preparation lost or promoted the refusal")
+    }
+    val repeated = match raw.prepareLexicalBody(fnIdx: generator) {
+        Result.Ok(value: _) => { panic("default retry lost its rejection") }
+        Result.Err(error: val diagnostic) => diagnostic,
+    }
+    if repeated.operand().unwrap().event() != first.operand().unwrap().event() { panic("default retry issued a new refusal") }
+    val origin = raw.decls.defaultGeneratorOrigins.get(key: generator).unwrap()
+    raw.decls.defaultGeneratorOrigins.remove(key: generator)
+    if raw.sourceFailureHasOwner(diagnostic: first) { panic("detached generator retained authority") }
+    raw.decls.defaultGeneratorOrigins[generator] = origin
+    if !raw.sourceFailureHasOwner(diagnostic: first) { panic("restored generator lost authority") }
+    match raw.verifyFunctionDeclaration(fnIdx: generator) {
+        Result.Ok(value: _) => { panic("direct verification lost the default mismatch") }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.valueCompatibility().isNone() || raw.sourceFailureHasOwner(diagnostic: diagnostic) {
+                panic("direct generator verification acquired source authority")
+            }
+        }
+    }
+}
+
 fn checkOperandRefusals() {
+    checkDefaultArrayDestinationRefusal(fixture: "default_parameter_scalar_as_array")
+    checkDefaultArrayDestinationRefusal(fixture: "default_field_scalar_as_array")
     checkArrayDestinationRefusal(fixture: "let_scalar_as_array", functionName: "main")
     checkArrayDestinationRefusal(fixture: "return_scalar_as_array", functionName: "f")
     checkArrayDestinationRefusal(fixture: "let_nominal_call_as_array", functionName: "main", replacementSelector: "items")

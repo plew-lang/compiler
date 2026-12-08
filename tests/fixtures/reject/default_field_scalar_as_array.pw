@@ -1,0 +1,2 @@
+struct Shelf { val value: Array[I64] = 5I64 }
+fn main() { val shelf = <Shelf /> }

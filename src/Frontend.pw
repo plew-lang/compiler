@@ -169,6 +169,7 @@ enum OperandRefusalEvidence {
 enum SourceValueDestination {
     Binding(occurrence: U64)
     Return(written: (term: U64, hasReturn: Bool, isAsync: Bool, diverging: Bool))
+    Default(origin: DefaultGeneratorOrigin, scope: U64, writtenTerm: U64)
 }
 struct AuthoredCastExpression {
     val serial: U64

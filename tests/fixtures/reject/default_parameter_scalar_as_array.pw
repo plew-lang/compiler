@@ -1,0 +1,2 @@
+fn take(value: Array[I64] = 5I64) {}
+fn main() { take() }
