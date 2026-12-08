@@ -235,6 +235,24 @@ discarding its builder. Use a shared resolved place contract for assignment
 and inout, preserving call-specific exclusivity at the inout consumer and
 the existing lowered writeback origins.
 
+`3abd3c2c3` moves structural assignment admission into the owning Record
+walk before RHS compatibility. The refusal retains an owner-to-statement path
+and a path from the exact LHS to its obstructing expression; Verify consults
+only the construction record of the matching owner. Relative LHS proof covers
+Lower's reuse of compound operands. The two regression fixtures pass in check,
+AOT and ORC, and private call-inference covers detached Raw verification, replay,
+and same-ID replacement of the refused expression. An independent review
+confirmed the active and inactive closure builder paths.
+
+The construction record proves structural admission. The remaining destination
+handoff must retain the selected root, projection and Lower writeback provenance
+through the actual write capability check and RHS compatibility. Off-AST place
+aliases need exact provenance before a refusal through those aliases can be
+classified. A selected cast is the obstruction in this change; modifications
+below that operation are outside its retained shape. Rerun the standard
+and formal performance gates on a candidate containing this increment.
+[Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-structure-verification.json).
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
