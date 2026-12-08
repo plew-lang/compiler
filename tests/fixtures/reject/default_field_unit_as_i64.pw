@@ -1,0 +1,3 @@
+fn perform() {}
+struct Item { val value: I64 = perform() }
+fn main() { val item = <Item /> }

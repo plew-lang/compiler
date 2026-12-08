@@ -74,6 +74,7 @@ elif profile == 'call-inference':
                     'let_scalar_as_array', 'return_scalar_as_array', 'let_nominal_call_as_array',
                     'let_nominal_field_as_array', 'let_extension_result_as_array',
                     'default_parameter_scalar_as_array', 'default_field_scalar_as_array',
+                    'default_field_unit_as_i64', 'default_generic_parameter_unit_as_i64',
                     'dict_key_type_mismatch', 'assign_void_result'):
         support_paths.add(root / 'tests/fixtures/reject' / (fixture + '.pw'))
 elif profile == 'obligation-evidence':

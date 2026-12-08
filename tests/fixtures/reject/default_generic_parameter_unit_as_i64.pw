@@ -1,0 +1,3 @@
+fn perform() {}
+fn bad[T](value: T, marker: I64 = perform()) -> T { return value }
+fn main() { val value = bad(value: 1I64) }

@@ -3744,7 +3744,6 @@ impl Comp {
                 try self.recordSourceBodySignature(fnIdx: fnIdx, signature: <SourceBodySignature hasReceiver=f.hasRecv receiverTerm=self.cur.selfRef selfInout=f.selfInout selfMove=f.selfMove isAsync=self.arena.requiresAsyncActivation(function: f) hasReturnValue=requiresValue resultTerm=bodyResult block=f.body parameters=parameters />)
             }
             try self.recordBlockWithOrigin(blkId: f.body, origin: bodyOrigin, expectedOrigin: expectedOrigin)
-            try self.checkDefaultGenerator(fnIdx: fnIdx)
             self.clearDeferredOperandScopes()
         }
         return <Result.Ok value=() />

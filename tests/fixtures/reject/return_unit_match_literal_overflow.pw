@@ -1,0 +1,3 @@
+fn perform() {}
+fn bad() { return match 256U8 { _ => { give perform() } } }
+fn main() { bad() }

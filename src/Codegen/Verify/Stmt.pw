@@ -125,10 +125,8 @@ pub impl Comp {
                 val resultTerm = self.cur.retTy
                 val returnsUnit = self.callableResultIsUnit(ref: resultTerm)
                 if hasValue {
-                    if !returnsUnit {
-                        try self.checkLitSpanCtx(id: value, tyStart: self.cur.retStart, tyLen: self.cur.retLen, isArray: self.cur.retIsArray, ctxRef: resultTerm)
-                    }
                     val expected = self.semanticSourceResultTerm(ref: resultTerm)
+                    try self.checkLitSpanCtx(id: value, tyStart: self.cur.retStart, tyLen: self.cur.retLen, isArray: self.cur.retIsArray, ctxRef: expected)
                     try self.tcCheckValue(expectedRef: expected, valueExpr: value, pos: "return", destinationStatement: <Optional.Some v=stmtId />)
                     try self.verifyExpr(id: value)
                 } else if !returnsUnit {

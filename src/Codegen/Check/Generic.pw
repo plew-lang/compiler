@@ -740,7 +740,9 @@ impl Comp {
             Stmt.Return(val value, val hasValue, offset: _) => {
                 if hasValue {
                     try self.checkBoundsExprWithOrigin(origin: origin, exprId: value)
-                    if self.cur.checkFn < self.arena.functionCount() {
+                    // A default generator's ordinary return verification
+                    // owns compatibility and the declaration-slot refusal.
+                    if self.cur.checkFn < self.arena.functionCount() && !self.arena.functionAt(index: self.cur.checkFn).isDefaultGenerator {
                         try self.checkGenericTypeMatchWithOrigin(origin: origin, expectedRef: (try self.semanticBodyReturnContext(fnIdx: self.cur.checkFn)), valueExpr: value)
                     }
                 }

@@ -460,19 +460,6 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkFieldDefaultValue(structure: U64, field: U64) -> Result[(), CompileDiagnostic] {
-        val source = self.arena.structAt(index: structure)
-        val selected = source.fields[field]
-        if !selected.hasDefault { return <Result.Ok value=() /> }
-        try self.checkLitSpan(id: selected.defaultVal, tyStart: selected.tyStart, tyLen: selected.tyLen, isArray: selected.tyIsArray)
-        if !selected.tyIsArray { try self.tcCheckValue(expectedRef: selected.ty, valueExpr: selected.defaultVal, pos: "field default") }
-        return <Result.Ok value=() />
-    }
-
-
-
-
-
     // Access-mode validity on parameters (spec/03): a unique-type parameter needs a
     // mode (`move`/`borrow`/`inout`); a copyable-type parameter rejects `move` (a
     // footgun: disables a value that could just be copied) and `borrow` (redundant
@@ -621,19 +608,6 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkParamDefaultValue(function: U64, parameter: U64) -> Result[(), CompileDiagnostic] {
-        val params = self.arena.functionAt(index: function).params
-        val selected = self.funcParamAt(params: params, index: parameter)
-        if !selected.hasDefault { return <Result.Ok value=() /> }
-        try self.checkLitSpan(id: selected.defaultExpr, tyStart: selected.tyStart, tyLen: selected.tyLen, isArray: selected.tyIsArray)
-        if !selected.tyIsArray { try self.tcCheckValue(expectedRef: selected.ty, valueExpr: selected.defaultExpr, pos: "default arg") }
-        return <Result.Ok value=() />
-    }
-
-
-
-
-
     // Called in the generator's lexical type environment, before its body is
     // recorded. Placed aliases share this original declaration's one request.
     inout fn checkDefaultGeneratorRestrictions(fnIdx: U64) -> Result[(), CompileDiagnostic] {
@@ -653,19 +627,4 @@ pub impl Comp {
         }
     }
 
-    // Called in the generator's lexical type environment, after its body is
-    // recorded. Placed aliases share this original declaration's one request.
-    inout fn checkDefaultGenerator(fnIdx: U64) -> Result[(), CompileDiagnostic] {
-        if !self.arena.functionAt(index: fnIdx).isDefaultGenerator { return <Result.Ok value=() /> }
-        match self.decls.defaultGeneratorOrigins.get(key: fnIdx) {
-            Optional.Some(v: val origin) => {
-                match origin {
-                    DefaultGeneratorOrigin.Parameter(function: val function, parameter: val parameter) => { return self.checkParamDefaultValue(function: function, parameter: parameter) }
-                    DefaultGeneratorOrigin.Field(structure: val structure, field: val field) => { return self.checkFieldDefaultValue(structure: structure, field: field) }
-                }
-            }
-            Optional.None => {}
-        }
-        return <Result.Ok value=() />
-    }
 }

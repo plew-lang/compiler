@@ -336,7 +336,7 @@ fn checkDetachedArrayDestination() {
     }
 }
 
-fn checkDefaultArrayDestinationRefusal(fixture: String) {
+fn checkDefaultValueDestinationRefusal(fixture: String) {
     val sources = <SourceAccess stdRoot="std/".bytes() />
     val input = <FrontendInput.File path="tests/fixtures/reject/" + fixture + ".pw" />
     mut val raw = <Comp />
@@ -352,8 +352,12 @@ fn checkDefaultArrayDestinationRefusal(fixture: String) {
         }
     }
     if generator >= raw.arena.functionCount() { panic("missing source default generator") }
+    // The detached verifier needs an unfinished owner. Prepared failures
+    // are replayed through preparation and cannot supply a writer.
+    mut val detached = raw
+    detached.recordParametricFunction(fnIdx: generator, recordCallTemplates: true).unwrap()
     val first = match raw.prepareLexicalBody(fnIdx: generator) {
-        Result.Ok(value: _) => { panic("scalar default satisfied an Array destination") }
+        Result.Ok(value: _) => { panic("default accepted an incompatible value") }
         Result.Err(error: val diagnostic) => diagnostic,
     }
     if first.isSourceRejection() || !raw.sourceFailureHasOwner(diagnostic: first) {
@@ -369,10 +373,15 @@ fn checkDefaultArrayDestinationRefusal(fixture: String) {
     if raw.sourceFailureHasOwner(diagnostic: first) { panic("detached generator retained authority") }
     raw.decls.defaultGeneratorOrigins[generator] = origin
     if !raw.sourceFailureHasOwner(diagnostic: first) { panic("restored generator lost authority") }
-    match raw.verifyFunctionDeclaration(fnIdx: generator) {
+    val direct = if detached.arena.functionAt(index: generator).typeParams.count() == 0U64 {
+        give detached.verifyFunctionDeclaration(fnIdx: generator)
+    } else {
+        give detached.checkGenericFunction(fnIdx: generator)
+    }
+    match direct {
         Result.Ok(value: _) => { panic("direct verification lost the default mismatch") }
         Result.Err(error: val diagnostic) => {
-            if diagnostic.valueCompatibility().isNone() || raw.sourceFailureHasOwner(diagnostic: diagnostic) {
+            if diagnostic.valueCompatibility().isNone() || diagnostic.isSourceRejection() || detached.sourceFailureHasOwner(diagnostic: diagnostic) {
                 panic("direct generator verification acquired source authority")
             }
         }
@@ -380,8 +389,10 @@ fn checkDefaultArrayDestinationRefusal(fixture: String) {
 }
 
 fn checkOperandRefusals() {
-    checkDefaultArrayDestinationRefusal(fixture: "default_parameter_scalar_as_array")
-    checkDefaultArrayDestinationRefusal(fixture: "default_field_scalar_as_array")
+    checkDefaultValueDestinationRefusal(fixture: "default_parameter_scalar_as_array")
+    checkDefaultValueDestinationRefusal(fixture: "default_field_scalar_as_array")
+    checkDefaultValueDestinationRefusal(fixture: "default_field_unit_as_i64")
+    checkDefaultValueDestinationRefusal(fixture: "default_generic_parameter_unit_as_i64")
     checkValueDestinationRefusal(fixture: "assign_void_result", functionName: "main")
     checkValueDestinationRefusal(fixture: "let_scalar_as_array", functionName: "main")
     checkValueDestinationRefusal(fixture: "return_scalar_as_array", functionName: "f")
