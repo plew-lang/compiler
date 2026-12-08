@@ -1,6 +1,6 @@
 ---
 id: com-1fq7
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-07T23:47:58Z
