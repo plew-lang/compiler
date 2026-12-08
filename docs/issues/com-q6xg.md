@@ -1,6 +1,6 @@
 ---
 id: com-q6xg
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-11-13T22:29:06Z
@@ -96,6 +96,32 @@ without `From[Bool]`. The baseline accepts the cast in all three modes,
 even though the factory label supplies no trait conformance. Preserve
 ordinary JSX factory calls while making `as` select the Core requirement.
 [Baseline and prototype evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/explicit-cast-source-check-baseline.json).
+
+`8e548c6c2` extracts the Core requirement selector from the existing
+`try` adapter. All 27 paired try controls retained their status, failure
+domain, error text and ORC output. The independent source review found
+no added traversal on this path. The remaining cast adapter must carry
+the operand's real call-argument source into ordinary preparation and
+Mid. Include a nested cast, a cast used as a call argument, and an
+effectful operand which must execute once. Show ordinary JSX factory
+success separately from the missing-conformance rejection.
+
+The cast's successful result must reach call and storage readers as an
+ordinary newly produced value when a `From` witness is selected. Keep
+primitive casts and callable conversions distinguishable before place and
+ownership readers examine the operand. Treating every surviving `Expr.Cast`
+as transparent would classify a factory-produced place or unique result
+as a capability of its original operand. For a projected numeric target
+also preserve `42 as T#Project.Item`, where lexical evidence equates it to
+`I64`. The current baseline and primitive experiment preserve both that
+case and the separate ordinary JSX factory.
+
+An unavailable or malformed Core trait, an unresolved endpoint and a
+proof query's own failure do not prove invalid source. Keep those
+results distinct from a source-authored cast with no applicable conversion.
+The same-type shortcut in the `try` error path is specific to error
+propagation. A same-type nominal explicit cast still needs its own
+applicable `From` witness.
 
 ## Projected target control
 
