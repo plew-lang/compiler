@@ -4191,6 +4191,13 @@ struct InferredConstructionSlot {
 }
 impl InferredConstructionSlot { factory }
 
+enum CoreFromRequirement {
+    Unavailable
+    NotConforming
+    MissingRequirement
+    Selected(resolution: StaticMemberResolution, labelStart: U64, labelLen: U64, hasLabel: Bool)
+}
+
 struct SourceBindingTypeEvidence {
     val origin: Optional[SourceExpressionTypeOrigin]
     val extensions: Array[SourceExtensionViewProof]

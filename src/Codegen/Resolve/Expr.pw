@@ -1656,33 +1656,52 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordTryErrorConversion(exprId: U64, operand: U64, source: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
-        val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId, slot: 1U64)
-        if self.callTemplateIndex(siteKey: site) < self.callTemplateLocations.count() { return <Result.Ok value=() /> }
+    // Casts and error propagation need the same declaration-owned From
+    // requirement. The caller owns its source operand and call-site slot.
+    inout fn selectCoreFromRequirement(source: U64, target: U64) -> Result[CoreFromRequirement, CompileDiagnostic] {
         val owner = self.coreTraitOwner(name: "From", arity: 1U64)
         val traitIndex = self.decls.traitIndexByOffset(offset: owner)
         if owner == 0U64 || traitIndex >= self.decls.traitCount() {
-            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "`try` error conversion requires the Core From trait") />
+            return <Result.Ok value=<CoreFromRequirement.Unavailable /> />
         }
         val trait = self.decls.traitAt(index: traitIndex)
         val proof = try self.staticTraitPatternProof(receiverRef: target, traitId: trait.nameId, traitOwner: owner, traitArgs: [source], patternParams: <PatternBindInput.Values values=[] />)
         if self.proofIsMissing(proof: proof) {
-            return <Result.Err error=self.writtenTryRefusal(kind: <OperandRefusalKind.TryMissingFrom />, request: request, expression: exprId, operand: operand) />
+            return <Result.Ok value=<CoreFromRequirement.NotConforming /> />
         }
         mut val index = 0U64
         while index < trait.reqs.count() {
             val requirement = self.traitReqAt(reqs: trait.reqs, index: index)
             if requirement.isAnonymousFactory && requirement.params.count() == 1U64 {
                 val parameter = self.funcParamAt(params: requirement.params, index: 0U64)
-                val argument = <CallTemplateArgument source=<CallArgumentSource.Term exprId=exprId term=source /> isInout=false labelStart=parameter.nameStart labelLen=parameter.nameLen hasLabel=!parameter.noLabel />
-                val arguments = self.publishCallTemplateArguments(args: [argument])
                 val resolution = <StaticMemberResolution.Requirement proof=proof traitIdx=traitIndex reqIdx=index />
-                self.appendSourceCallTemplate(template: <CallTemplate siteKey=site receiverTypeTerm=target expectedResultTerm=target kind=<CallTemplateKind.StaticMethod receiver=<CallTemplateReceiver.Term term=target /> args=arguments resolution=resolution methodTypeArgs=self.publishCallTemplateTypeArgs(args: []) resultTerm=target /> />)
-                return <Result.Ok value=() />
+                return <Result.Ok value=<CoreFromRequirement.Selected resolution=resolution labelStart=parameter.nameStart labelLen=parameter.nameLen hasLabel=!parameter.noLabel /> />
             }
             index += 1U64
         }
-        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: Core From has no conversion requirement") />
+        return <Result.Ok value=<CoreFromRequirement.MissingRequirement /> />
+    }
+
+    inout fn recordTryErrorConversion(exprId: U64, operand: U64, source: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+        val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId, slot: 1U64)
+        if self.callTemplateIndex(siteKey: site) < self.callTemplateLocations.count() { return <Result.Ok value=() /> }
+        match (try self.selectCoreFromRequirement(source: source, target: target)) {
+            CoreFromRequirement.Unavailable => {
+                return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "`try` error conversion requires the Core From trait") />
+            }
+            CoreFromRequirement.MissingRequirement => {
+                return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: Core From has no conversion requirement") />
+            }
+            CoreFromRequirement.NotConforming => {
+                return <Result.Err error=self.writtenTryRefusal(kind: <OperandRefusalKind.TryMissingFrom />, request: request, expression: exprId, operand: operand) />
+            }
+            CoreFromRequirement.Selected(val resolution, val labelStart, val labelLen, val hasLabel) => {
+                val argument = <CallTemplateArgument source=<CallArgumentSource.Term exprId=exprId term=source /> isInout=false labelStart=labelStart labelLen=labelLen hasLabel=hasLabel />
+                val arguments = self.publishCallTemplateArguments(args: [argument])
+                self.appendSourceCallTemplate(template: <CallTemplate siteKey=site receiverTypeTerm=target expectedResultTerm=target kind=<CallTemplateKind.StaticMethod receiver=<CallTemplateReceiver.Term term=target /> args=arguments resolution=resolution methodTypeArgs=self.publishCallTemplateTypeArgs(args: []) resultTerm=target /> />)
+                return <Result.Ok value=() />
+            }
+        }
     }
 
 }
