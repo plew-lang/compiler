@@ -644,6 +644,42 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
+    inout fn storeCastOperation(expression: U64, operation: SourceCastOperation) {
+        match self.sourceRecordingOwner() {
+            Optional.Some(v: val owner) => {
+                self.sourceFacts.activate(owner: owner)
+                self.sourceFacts.activeBuilder.data.castOperations[expression] = operation
+            }
+            Optional.None => {}
+        }
+    }
+
+    fn constructionCastOperation(expression: U64) -> Optional[SourceCastOperation] {
+        val owner = match self.currentSourceOwner() {
+            Optional.Some(v: val owner) => owner
+            Optional.None => { return <Optional.None /> }
+        }
+        if self.sourceFacts.isActive(owner: owner) { return self.sourceFacts.activeBuilder.data.castOperations.get(key: expression) }
+        match self.sourceFacts.state(owner: owner) {
+            Optional.Some(v: val state) => {
+                match state {
+                    SourceBodyState.Building => { return self.sourceFacts.inactiveBuilder(owner: owner).data.castOperations.get(key: expression) }
+                    SourceBodyState.Succeeded(reader: val reader) => { return self.sourceFacts.readers[reader].castOperation(exprId: expression) }
+                    _ => {}
+                }
+            }
+            Optional.None => {}
+        }
+        return <Optional.None />
+    }
+
+    fn explicitCastIsFactory(expression: U64) -> Bool {
+        return match self.constructionCastOperation(expression: expression) {
+            Optional.Some(v: val operation) => match operation { SourceCastOperation.Factory(site: _) => true _ => false }
+            Optional.None => false
+        }
+    }
+
     inout fn storeBuildingValueRegion(exprId: U64, region: SourceValueRegion) {
         match self.sourceRecordingOwner() {
             Optional.Some(v: val owner) => {

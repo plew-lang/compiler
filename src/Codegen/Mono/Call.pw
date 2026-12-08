@@ -6835,8 +6835,27 @@ pub impl Comp {
                 }
             }
             Expr.Cast(val operand, tyStart: _, tyLen: _, val ty) => {
-                try self.prepareCheckedCallOperand(source: try self.checkedValueOperand(exprId: operand))
-                return self.prepareCast(exprId: exprId, written: ty)
+                val facts = try self.preparedBodyFacts(bodyId: self.currentBodyInstanceId(), globalInitializerTarget: self.cur.globalInitializerTarget)
+                val operation = match facts.castOperation(exprId: exprId) {
+                    Optional.Some(v: val operation) => operation
+                    Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: cast has no selected operation") /> }
+                }
+                try self.prepareCast(exprId: exprId, written: ty)
+                match operation {
+                    SourceCastOperation.Factory(site: _) => {
+                        val template = try self.finalizationCallTemplate(exprId: exprId, selected: selected)
+                        val arguments = match template.kind {
+                            CallTemplateKind.StaticMethod(receiver: _, args: val args, resolution: _, methodTypeArgs: _, resultTerm: _) => args
+                            _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: cast factory has no selected call template") /> }
+                        }
+                        try self.scanCheckedCallArgumentRows(range: arguments, site: template.siteKey)
+                        val finalIdx = try self.resolveBodyCallee(exprId: exprId, template: template)
+                        try self.registerMethodInst(callId: exprId, finalIdx: finalIdx)
+                        return self.finalizeAccessWriteFacets(parentExpr: exprId)
+                    }
+                    _ => {}
+                }
+                return self.prepareCheckedCallOperand(source: try self.checkedValueOperand(exprId: operand))
             }
             Expr.OptChain(val base, val cont) => {
                 try self.scanExprInsts(exprId: base)

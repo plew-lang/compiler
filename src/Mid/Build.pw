@@ -7,7 +7,7 @@ use ../Diag only { CompileDiagnostic }
 // later passes consume the frontend resolver's declaration identity rather than
 // recovering a place by spelling from the AST.
 
-use ../Frontend only { Comp, PreparedSemanticFacts }
+use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation }
 use ../Ir only { TypeHeadReader, AccessPlaceReader }
 use ../Ir only { BodyOrigin, CallReceiverPassing, CallArgumentPassing, ForTypeRecipe, Bind, TypeRef, SemanticExprType, SemanticExpressionTypeState, InvocationCompletion, SemanticAggregateKind, SemanticAggregate, SemanticAggregateElement, SemanticClosureCaptureMode, SemanticClosure, MatchSource, SemanticMatchKind, SemanticMatch, SemanticMatchArm, SemanticMatchPayload, ConditionClauseRange, MatchArmRange, Expr, Stmt, Param, Func, AccessCandidate, CallSiteKey, CallTemplate, CallTemplateKind, StaticMemberResolution, CallTemplateReceiver, CallTemplateArgument, CallArgumentSource, identValueCode, identSelfTarget }
 use ../Diag only { eprintU64, CompileDiagnostic }
@@ -1794,9 +1794,20 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
             return <MidOperandBuild.Value operand=<MidOperand.Copy place=destination /> />
         }
         Expr.Cast(operand: val sourceExpr, tyStart: _, tyLen: _, ty: _) => {
-            // The cast's type facts were recorded before Mid construction.
-            // Builder uses Expr.Cast only as syntax navigation to its operand;
-            // it neither classifies nor chooses the representation operation.
+            val facts = match state.sourceFacts {
+                Optional.Some(v: val facts) => facts
+                Optional.None => { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            }
+            val operation = match facts.castOperation(exprId: exprId) {
+                Optional.Some(v: val operation) => operation
+                Optional.None => { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            }
+            val kind = match operation {
+                SourceCastOperation.Factory(site: val site) => {
+                    return materializeMidCallValue(c: inout c, state: inout state, exprId: exprId, siteKey: site)
+                }
+                SourceCastOperation.Primitive(kind: val kind) => kind
+            }
             val sourceTerm: U64 = (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: sourceExpr) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })
             val source: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: sourceExpr, allowAccessMarker: false)
             val sourceValue: MidOperand = match source {
@@ -1820,7 +1831,7 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
             val ownsUnique: Bool = midTermIsUnique(c: inout c, term: selectedTarget)
             val local: U64 = addMidTemporary(state: inout state, typeTerm: selectedTarget, isUnique: ownsUnique)
             val destination: MidPlace = <MidPlace local=local typeTerm=selectedTarget />
-            midAppendStatement(state: inout state, statement: <MidStatement.Assign destination=destination value=<MidRvalue.CastBoundary exprId=exprId sourceTerm=sourceTerm targetTerm=selectedTarget operand=sourceValue /> />)
+            midAppendStatement(state: inout state, statement: <MidStatement.Assign destination=destination value=<MidRvalue.CastBoundary exprId=exprId sourceTerm=sourceTerm targetTerm=selectedTarget operand=sourceValue kind=kind /> />)
             if ownsUnique { return <MidOperandBuild.Value operand=<MidOperand.Move place=destination /> /> }
             return <MidOperandBuild.Value operand=<MidOperand.Copy place=destination /> />
         }
@@ -2749,9 +2760,17 @@ fn midRecordedStorageValueType(c: inout Comp, facts: PreparedSemanticFacts, func
             }
         }
         Expr.Cast(operand: val input, tyStart: _, tyLen: _, ty: val written) => {
-            match facts.valueOperandCall(exprId: input) {
-                Optional.Some(v: val site) => {
-                    return <Result.Ok value=<RecordedStorageValueType.Cast ref=fact.term operand=<CallArgumentSource.PriorCallResult exprId=input siteKey=site /> written=written /> />
+            match facts.castOperation(exprId: expression) {
+                Optional.Some(v: val operation) => {
+                    match operation {
+                        SourceCastOperation.Primitive(kind: _) => {
+                            match facts.valueOperandCall(exprId: input) {
+                                Optional.Some(v: val site) => { return <Result.Ok value=<RecordedStorageValueType.Cast ref=fact.term operand=<CallArgumentSource.PriorCallResult exprId=input siteKey=site /> written=written /> /> }
+                                Optional.None => {}
+                            }
+                        }
+                        SourceCastOperation.Factory(site: _) => {}
+                    }
                 }
                 Optional.None => {}
             }

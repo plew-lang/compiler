@@ -1654,7 +1654,7 @@ pub impl Comp {
         if readExpr < self.arena.exprs.count() {
             match self.arena.exprs[readExpr] {
                 Expr.Field(base: val base, nameStart: _, nameLen: _) => { return self.accessCandidateIndex(readExpr: base) }
-                Expr.Cast(operand: val operand, tyStart: _, tyLen: _, ty: _) => { return self.accessCandidateIndex(readExpr: operand) }
+                Expr.Cast(operand: val operand, tyStart: _, tyLen: _, ty: _) => { if !self.explicitCastIsFactory(expression: readExpr) { return self.accessCandidateIndex(readExpr: operand) } }
                 Expr.ExtView(recv: val recv, source: _, strip: _) => { return self.accessCandidateIndex(readExpr: recv) }
                 _ => {}
             }
@@ -2646,10 +2646,6 @@ impl Comp {
         try self.prepareInterpolationWriteWithOrigin(exprId: exprId, origin: origin, expectedOrigin: contextOrigin)
         val admittedFactoryReceiver = if construction != 0U64 && (self.authoredExpressionTypeSlots.contains(key: exprId) || (try self.constructionHeadNeedsAdmission(exprId: exprId))) { give construction } else { give 0U64 }
         try self.prepareFactoryConstructionWithOrigin(exprId: exprId, chainHoleRef: chainHoleRef, admittedReceiver: admittedFactoryReceiver, origin: origin, expectedOrigin: contextOrigin)
-        val hasPreparedCastOperand = match self.arena.exprs[exprId] {
-            Expr.Cast(val operand, val tyStart, val tyLen, ty: _) => { give try self.prepareCastFactoryWithOrigin(exprId: exprId, operand: operand, target: castTarget, typeStart: tyStart, typeLen: tyLen, chainHoleRef: chainHoleRef, origin: origin, expectedOrigin: contextOrigin) }
-            _ => false
-        }
         match self.arena.exprs[exprId] {
             // These literals have a type fixed by their own spelling.  Record
             // it as a TypeTerm directly instead of routing through TypeInfo;
@@ -2768,7 +2764,7 @@ impl Comp {
                     try self.recordExprWithOrigin(exprId: recv, chainHoleRef: chainHoleRef, origin: origin, expectedOrigin: <SourceExpectedContext.None />)
                 }
                 mut val i: U64 = 0
-                while !hasPreparedCastOperand && i < args.len {
+                while i < args.len {
                     try self.recordExprWithOrigin(exprId: self.argAt(args: args, index: i).expr, chainHoleRef: chainHoleRef, deferContext: true, origin: origin, expectedOrigin: <SourceExpectedContext.None />)
                     i += 1
                 }
@@ -3214,11 +3210,11 @@ impl Comp {
             }
             Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => {
                 try self.collectRecordedType(ref: castTarget)
-                if !hasPreparedCastOperand {
-                    val operandContext = self.castLiteralContextTerm(operand: operand, targetTerm: castTarget)
-                    try self.recordExprWithOrigin(exprId: operand, chainHoleRef: chainHoleRef, expectedTerm: operandContext, origin: origin, expectedOrigin: contextOrigin.projected(term: operandContext))
-                }
+                val normalizedTarget = try self.normalizedSourceTypeContext(expectedTerm: castTarget)
+                val operandContext = self.castLiteralContextTerm(operand: operand, targetTerm: normalizedTarget)
+                try self.recordExprWithOrigin(exprId: operand, chainHoleRef: chainHoleRef, expectedTerm: operandContext, origin: origin, expectedOrigin: contextOrigin.projected(term: operandContext))
                 try self.recordValueOperandCall(exprId: operand)
+                try self.recordExplicitCast(expression: exprId, operand: operand, target: normalizedTarget, request: origin.request)
                 self.recordSemanticExprTerm(exprId: exprId, term: castTarget)
                 val occurrence = self.authoredCastTargets.getOr(key: exprId, fallback: 0U64)
                 self.recordAuthoredCompositeOrigin(exprId: exprId, term: castTarget, occurrence: occurrence)

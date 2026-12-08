@@ -489,7 +489,7 @@ pub impl Comp {
             // capability.  Treating `place#Ext` as a temporary made a valid
             // mutating call through an indexed/view-selected element fail
             // before the backend could take that element's address.
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return self.exprIsPlace(id: operand) }
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return !self.explicitCastIsFactory(expression: id) && self.exprIsPlace(id: operand) }
             Expr.ExtView(val recv, source: _, strip: _) => { return self.exprIsPlace(id: recv) }
             _ => { return false }
         }
@@ -524,7 +524,7 @@ pub impl Comp {
                 return <Result.Ok value=(try self.placeIsMutable(id: base)) />
             }
             Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => {
-                return <Result.Ok value=(try self.placeIsMutable(id: operand)) />
+                return <Result.Ok value=(!self.explicitCastIsFactory(expression: id) && (try self.placeIsMutable(id: operand))) />
             }
             Expr.ExtView(val recv, source: _, strip: _) => {
                 return <Result.Ok value=(try self.placeIsMutable(id: recv)) />

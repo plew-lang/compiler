@@ -731,6 +731,11 @@ pub enum OperandRefusalKind {
     TryReturnNotResult
     TryOperandNotResult
     TryMissingFrom
+    CastMissingFrom
+    CastFromBool
+    CastToBool
+    CastFloatToInteger
+    CastIntegerRange
 }
 pub impl OperandRefusalKind {
     fn same(other: OperandRefusalKind) -> Bool {
@@ -745,6 +750,11 @@ pub impl OperandRefusalKind {
             OperandRefusalKind.TryReturnNotResult => "`try` is only valid in a function that returns a Result (spec/13)",
             OperandRefusalKind.TryOperandNotResult => "`try` works only on a Result; for an Optional use `unwrapOr` / `?.` / `match` (spec/13)",
             OperandRefusalKind.TryMissingFrom => "`try` error type does not match the function's Result error type, and the function's error type has no `from` factory that accepts it (spec/13)",
+            OperandRefusalKind.CastMissingFrom => "`as` has no total conversion between these types (spec/12)",
+            OperandRefusalKind.CastFromBool => "`as` cannot cast a Bool to a numeric type (Bool is not numeric; spec/12)",
+            OperandRefusalKind.CastToBool => "`as` cannot cast to Bool (Bool is not numeric; spec/12)",
+            OperandRefusalKind.CastFloatToInteger => "`as` cannot convert a float to an integer (it would truncate the fractional part); use a fallible TryFrom conversion (spec/12)",
+            OperandRefusalKind.CastIntegerRange => "`as` would lose information (narrowing or signedness change); use a fallible TryFrom conversion",
         }
     }
 }
@@ -759,6 +769,11 @@ impl OperandRefusalKind {
             OperandRefusalKind.TryReturnNotResult => 5U8,
             OperandRefusalKind.TryOperandNotResult => 6U8,
             OperandRefusalKind.TryMissingFrom => 7U8,
+            OperandRefusalKind.CastMissingFrom => 8U8,
+            OperandRefusalKind.CastFromBool => 9U8,
+            OperandRefusalKind.CastToBool => 10U8,
+            OperandRefusalKind.CastFloatToInteger => 11U8,
+            OperandRefusalKind.CastIntegerRange => 12U8,
         }
     }
 }

@@ -88,6 +88,38 @@ fn checkActiveTryRefusal() {
     if compiler.sourceFailureHasOwner(diagnostic: owned) { panic("foreign operand retained try authority") }
 }
 
+fn checkCastRefusal() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.Text path="cast-authority.pw" text="fn sample() {{ val value = 1I64 as U8 }}" />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)
+    mut val event: Optional[U64] = <Optional.None />
+    for unused in 0U64..<2U64 {
+        match compiler.prepareLexicalBody(fnIdx: function) {
+            Result.Ok(value: _) => { panic("frontend admitted a lossy typed literal cast") }
+            Result.Err(error: val failure) => {
+                val refusal = failure.operand().unwrap()
+                if failure.isSourceRejection() || !refusal.kind().same(other: <OperandRefusalKind.CastIntegerRange />) || !compiler.sourceFailureHasOwner(diagnostic: failure) {
+                    panic("caller-owned cast lost its typed refusal")
+                }
+                if event.isSome() && event.unwrap() != refusal.event() { panic("cast retry changed its refusal") }
+                event = <Optional.Some v=refusal.event() />
+                match compiler.sourceOperandFailures[refusal.event()].evidence {
+                    OperandRefusalEvidence.Cast(val expression, val operation, owner: _) => {
+                        if compiler.sourceFacts.expressionOwners.contains(key: expression) { panic("failed cast published a successful expression") }
+                        val original = compiler.arena.exprs[expression]
+                        compiler.arena.exprs.set(i: expression, value: <Expr.Cast operand=operation.operand tyStart=operation.typeStart tyLen=operation.typeLength ty=0U64 />)
+                        if compiler.sourceFailureHasOwner(diagnostic: failure) { panic("changed cast target retained Source authority") }
+                        compiler.arena.exprs.set(i: expression, value: original)
+                    }
+                    _ => { panic("cast refusal lost its authored operation") }
+                }
+            }
+        }
+    }
+}
+
 fn checkValueTryRefusal() {
     mut val compiler = <Comp />
     val input = <FrontendInput.File path="tests/fixtures/reject/try_non_result_return.pw" />
@@ -130,6 +162,7 @@ fn checkOperandRefusals() {
     checkOperandRefusal(path: "try_on_optional", kind: <OperandRefusalKind.TryOperandNotResult />, expectsTry: true)
     checkOperandRefusal(path: "try_from_generic_arg_mismatch", kind: <OperandRefusalKind.TryMissingFrom />, expectsTry: true)
     checkActiveTryRefusal()
+    checkCastRefusal()
     checkValueTryRefusal()
     print("operand-refusal-source-authority")
 }

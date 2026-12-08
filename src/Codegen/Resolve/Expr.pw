@@ -974,7 +974,7 @@ pub impl Comp {
         if exprId >= self.arena.exprs.count() { return true }
         match self.arena.exprs[exprId] {
             Expr.Move(operand: _, isBorrow: _) => { return true }
-            Expr.Cast(operand: val operand, tyStart: _, tyLen: _, ty: _) => { return self.sourceArgumentUsesStorage(exprId: operand) }
+            Expr.Cast(operand: val operand, tyStart: _, tyLen: _, ty: _) => { return !self.explicitCastIsFactory(expression: exprId) && self.sourceArgumentUsesStorage(exprId: operand) }
             Expr.ExtView(recv: val operand, source: _, strip: _) => { return self.sourceArgumentUsesStorage(exprId: operand) }
             _ => { return false }
         }
@@ -1682,6 +1682,62 @@ impl Comp {
         return <Result.Ok value=<CoreFromRequirement.MissingRequirement /> />
     }
 
+    inout fn recordExplicitCast(expression: U64, operand: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+        val source = try self.normalizedSourceTypeContext(expectedTerm: self.parametricExprTerm(exprId: operand))
+        if source == 0U64 || target == 0U64 || source >= self.arena.typeCount() || target >= self.arena.typeCount() {
+            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: expression), msg: "cannot determine the type of an `as` operand or target") />
+        }
+        val from = self.arena.typeTermAt(index: source)
+        val to = self.arena.typeTermAt(index: target)
+        val fromInteger = self.isIntType(start: from.nameStart, len: from.nameLen)
+        val toInteger = self.isIntType(start: to.nameStart, len: to.nameLen)
+        val fromFloat = self.isFloatType(start: from.nameStart, len: from.nameLen)
+        val toFloat = self.isFloatType(start: to.nameStart, len: to.nameLen)
+        val fromBool = rangeEquals(bytes: self.arena.bytes, start: from.nameStart, len: from.nameLen, kw: "Bool")
+        val toBool = rangeEquals(bytes: self.arena.bytes, start: to.nameStart, len: to.nameLen, kw: "Bool")
+        if fromInteger && toInteger {
+            if !self.losslessInt(srcStart: from.nameStart, srcLen: from.nameLen, dstStart: to.nameStart, dstLen: to.nameLen) {
+                return <Result.Err error=self.writtenCastRefusal(kind: <OperandRefusalKind.CastIntegerRange />, request: request, expression: expression, operand: operand) />
+            }
+            self.storeCastOperation(expression: expression, operation: <SourceCastOperation.Primitive kind=<MidCastKind.IntegerWiden sourceSigned=self.intSigned(start: from.nameStart, len: from.nameLen) /> />)
+        } else if fromInteger && toFloat {
+            self.storeCastOperation(expression: expression, operation: <SourceCastOperation.Primitive kind=<MidCastKind.IntegerToFloat sourceSigned=self.intSigned(start: from.nameStart, len: from.nameLen) /> />)
+        } else if fromFloat && toFloat {
+            self.storeCastOperation(expression: expression, operation: <SourceCastOperation.Primitive kind=<MidCastKind.IdentityRetag /> />)
+        } else if fromFloat && toInteger {
+            return <Result.Err error=self.writtenCastRefusal(kind: <OperandRefusalKind.CastFloatToInteger />, request: request, expression: expression, operand: operand) />
+        } else if fromBool && (toInteger || toFloat) {
+            return <Result.Err error=self.writtenCastRefusal(kind: <OperandRefusalKind.CastFromBool />, request: request, expression: expression, operand: operand) />
+        } else if (fromInteger || fromFloat) && toBool {
+            return <Result.Err error=self.writtenCastRefusal(kind: <OperandRefusalKind.CastToBool />, request: request, expression: expression, operand: operand) />
+        } else {
+            try self.recordCastFactory(expression: expression, operand: operand, source: source, target: target, request: request)
+        }
+        return <Result.Ok value=() />
+    }
+
+    inout fn recordCastFactory(expression: U64, operand: U64, source: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+        match (try self.selectCoreFromRequirement(source: source, target: target)) {
+            CoreFromRequirement.Unavailable | CoreFromRequirement.MissingRequirement => {
+                return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: expression), msg: "Core From conversion requirement is unavailable") />
+            }
+            CoreFromRequirement.NotConforming => {
+                return <Result.Err error=self.writtenCastRefusal(kind: <OperandRefusalKind.CastMissingFrom />, request: request, expression: expression, operand: operand) />
+            }
+            CoreFromRequirement.Selected(val resolution, val labelStart, val labelLen, val hasLabel) => {
+                if !self.cur.recordCallTemplates { return <Result.Ok value=() /> }
+                val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: expression)
+                if self.callTemplateIndex(siteKey: site) >= self.callTemplateLocations.count() {
+                    val argument = <CallTemplateArgument source=(try self.callArgumentSource(exprId: operand)) isInout=false labelStart=labelStart labelLen=labelLen hasLabel=hasLabel />
+                    val arguments = self.publishCallTemplateArguments(args: [argument])
+                    self.appendSourceCallTemplate(template: <CallTemplate siteKey=site receiverTypeTerm=target expectedResultTerm=target kind=<CallTemplateKind.StaticMethod receiver=<CallTemplateReceiver.Term term=target /> args=arguments resolution=resolution methodTypeArgs=self.publishCallTemplateTypeArgs(args: []) resultTerm=target /> />, resultExpression: <Optional.Some v=expression />)
+                }
+                self.storeCastOperation(expression: expression, operation: <SourceCastOperation.Factory site=site />)
+                return <Result.Ok value=() />
+            }
+        }
+    }
+
     inout fn recordTryErrorConversion(exprId: U64, operand: U64, source: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
         val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: exprId, slot: 1U64)
         if self.callTemplateIndex(siteKey: site) < self.callTemplateLocations.count() { return <Result.Ok value=() /> }
@@ -1799,6 +1855,17 @@ impl Comp {
 pub impl Comp {
     inout fn callArgumentSource(exprId: U64) -> Result[CallArgumentSource, CompileDiagnostic] {
         match self.arena.exprs[exprId] {
+            Expr.Cast(operand: _, tyStart: _, tyLen: _, ty: _) => {
+                match self.constructionCastOperation(expression: exprId) {
+                    Optional.Some(v: val operation) => {
+                        match operation {
+                            SourceCastOperation.Factory(site: val site) => { return <Result.Ok value=<CallArgumentSource.PriorCallResult exprId=exprId siteKey=site /> /> }
+                            _ => {}
+                        }
+                    }
+                    Optional.None => {}
+                }
+            }
             Expr.Ident(start: val start, len: val len) => {
                 val localIndex: U64 = self.localIndexByName(start: start, len: len)
                 if localIndex < self.cur.locals.count() {

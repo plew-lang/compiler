@@ -707,11 +707,6 @@ pub impl Comp {
         return <Result.Ok value=selected />
     }
 
-    // Select From with the operand and target evidence in the lexical scope.
-    inout fn prepareCastFactory(exprId: U64, operand: U64, target: U64, typeStart: U64, typeLen: U64, chainHoleRef: U64) -> Result[Bool, CompileDiagnostic] {
-        return self.prepareCastFactoryWithOrigin(exprId: exprId, operand: operand, target: target, typeStart: typeStart, typeLen: typeLen, chainHoleRef: chainHoleRef, origin: <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=<SourceExpectedContext.None /> />, expectedOrigin: <SourceExpectedContext.None />)
-    }
-
     // Run under Record's lexical scope. The selected declaration is carried
     // by the synthetic call, so later passes never redo factory selection.
     inout fn prepareFactoryConstruction(exprId: U64, chainHoleRef: U64, admittedReceiver: U64) -> Result[(), CompileDiagnostic] {
@@ -721,24 +716,6 @@ pub impl Comp {
 
 // Internal recursion retains request provenance; public adapters above enter Raw.
 impl Comp {
-    inout fn prepareCastFactoryWithOrigin(exprId: U64, operand: U64, target: U64, typeStart: U64, typeLen: U64, chainHoleRef: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[Bool, CompileDiagnostic] {
-        val fromName = self.kwSpan(kw: "from", kwLen: 4U64)
-        if !(try self.typeHasAssocFn(typeStart: typeStart, typeLen: typeLen, nameStart: fromName.nameStart, nameLen: fromName.nameLen)) {
-            return <Result.Ok value=false />
-        }
-        val context = self.castLiteralContextTerm(operand: operand, targetTerm: target)
-        try self.recordExprWithOrigin(exprId: operand, chainHoleRef: chainHoleRef, expectedTerm: context, deferContext: true, origin: origin, expectedOrigin: expectedOrigin.projected(term: context))
-        val offset = self.exprOffset(id: exprId)
-        val receiverTerm = try self.factoryConstructionReceiver(writtenTerm: target, typeStart: typeStart, typeLen: typeLen, offset: offset)
-        val receiver = self.pushExpr(e: <Expr.Ident start=typeStart len=typeLen />)
-        val args = self.pushArgs(args: [<Arg expr=operand isInout=false labelStart=fromName.nameStart labelLen=fromName.nameLen hasLabel=true />])
-        self.arena.exprs[exprId] = <Expr.Method recv=receiver nameStart=fromName.nameStart nameLen=fromName.nameLen args=args />
-        val origin = self.nextExprOriginSerial
-        self.nextExprOriginSerial += 1U64
-        try self.recordSyntheticCallSite(site: <SyntheticCallSite exprId=exprId kind=<SyntheticCallKind.Factory /> originSerial=origin receiverTerm=receiverTerm receiverIsType=true />)
-        return <Result.Ok value=true />
-    }
-
     inout fn prepareFactoryConstructionWithOrigin(exprId: U64, chainHoleRef: U64, admittedReceiver: U64, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[(), CompileDiagnostic] {
         val useOffset = self.exprOffset(id: exprId)
         match self.arena.exprs[exprId] {

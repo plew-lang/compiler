@@ -71,6 +71,7 @@ pub impl Comp {
 
     inout fn lowerCast(operand: U64, target: PType) -> U64 {
         val expression = self.pushExpr(e: <Expr.Cast operand=operand tyStart=target.start tyLen=target.len ty=target.ref />)
+        self.authoredCastExpressions[expression] = <AuthoredCastExpression serial=self.arena.exprOriginSerial[expression] operand=operand operandSerial=self.arena.exprOriginSerial[operand] target=target.ref typeStart=target.start typeLength=target.len />
         if self.bodyTypeNeedsViewAdmission(ref: target.ref) { self.authoredCastTargets[expression] = target.authoredUse }
         return expression
     }

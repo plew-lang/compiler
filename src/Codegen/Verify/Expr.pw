@@ -50,7 +50,7 @@ pub impl Comp {
             Expr.Index(base: _, index: _) => { return true }
             Expr.Arrow(base: _, nameStart: _, nameLen: _) => { return true }
             Expr.Deref(base: _) => { return true }
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return self.moveOperandIsAggregatePartial(id: operand) }
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return !self.explicitCastIsFactory(expression: id) && self.moveOperandIsAggregatePartial(id: operand) }
             Expr.ExtView(val recv, source: _, strip: _) => { return self.moveOperandIsAggregatePartial(id: recv) }
             _ => { return false }
         }
@@ -63,7 +63,7 @@ pub impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: id), msg: "aggregate partial move is not part of v1; move the whole value, or use a replace/take-style API that leaves the aggregate valid (spec/11)", failureDomain: <FailureDomain.Source />) />
         }
         match self.arena.exprs[id] {
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return self.verifyOwnershipSource(id: operand) }
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { if !self.explicitCastIsFactory(expression: id) { return self.verifyOwnershipSource(id: operand) } }
             Expr.ExtView(val recv, source: _, strip: _) => { return self.verifyOwnershipSource(id: recv) }
             Expr.Move(val operand, val isBorrow) => {
                 if !isBorrow { return self.verifyOwnershipSource(id: operand) }
@@ -339,8 +339,7 @@ pub impl Comp {
                     i += 1
                 }
             }
-            Expr.Cast(val operand, val tyStart, val tyLen, ty: val targetTerm) => {
-                try self.verifyCastLossless(operand: operand, tyStart: tyStart, tyLen: tyLen, targetTerm: targetTerm)
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => {
                 try self.verifyExpr(id: operand)
             }
             Expr.Binary(val op, val lhs, val rhs) => {

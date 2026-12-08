@@ -359,26 +359,20 @@ fn instantiateCanonicalCastBoundary(c: inout Comp, bodyId: U64, rvalueId: U64, e
         retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidCastResolution />)
         return 0U64
     }
-    val source: TypeRef = c.arena.typeAt(index: sourceRef)
-    val target: TypeRef = c.arena.typeAt(index: targetRef)
-    if c.isIntType(start: source.nameStart, len: source.nameLen) {
-        val signed: Bool = c.intSigned(start: source.nameStart, len: source.nameLen)
-        if c.isIntType(start: target.nameStart, len: target.nameLen) {
-            if c.losslessInt(srcStart: source.nameStart, srcLen: source.nameLen, dstStart: target.nameStart, dstLen: target.nameLen) {
-                if signed { c.mid.rvalues.append(<MidRvalueNode tag=8U64 operand=operand kindTag=1U64 targetTerm=targetRef />) }
-                else { c.mid.rvalues.append(<MidRvalueNode tag=8U64 operand=operand kindTag=2U64 targetTerm=targetRef />) }
-                return c.mid.rvalues.count()
-            }
-        }
-        if c.isFloatType(start: target.nameStart, len: target.nameLen) {
-            if signed { c.mid.rvalues.append(<MidRvalueNode tag=9U64 operand=operand kindTag=1U64 targetTerm=targetRef />) }
-            else { c.mid.rvalues.append(<MidRvalueNode tag=9U64 operand=operand kindTag=2U64 targetTerm=targetRef />) }
+    match sourceNode.kindTag {
+        1U64 | 2U64 => {
+            c.mid.rvalues.append(<MidRvalueNode tag=8U64 operand=operand kindTag=sourceNode.kindTag targetTerm=targetRef />)
             return c.mid.rvalues.count()
         }
-    }
-    if c.isFloatType(start: source.nameStart, len: source.nameLen) && c.isFloatType(start: target.nameStart, len: target.nameLen) {
-        c.mid.rvalues.append(<MidRvalueNode tag=10U64 operand=operand targetTerm=targetRef />)
-        return c.mid.rvalues.count()
+        3U64 | 4U64 => {
+            c.mid.rvalues.append(<MidRvalueNode tag=9U64 operand=operand kindTag=sourceNode.kindTag - 2U64 targetTerm=targetRef />)
+            return c.mid.rvalues.count()
+        }
+        5U64 => {
+            c.mid.rvalues.append(<MidRvalueNode tag=10U64 operand=operand targetTerm=targetRef />)
+            return c.mid.rvalues.count()
+        }
+        _ => {}
     }
     retainFirstMidInstantiationFailure(error: inout error, failure: <MidInstantiateError.InvalidCastResolution />)
     return 0U64

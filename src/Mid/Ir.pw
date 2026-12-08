@@ -595,9 +595,9 @@ pub enum MidRvalue {
     Convert(operand: MidOperand, conversion: U64)
     // An authored primitive `as` is a source-level conversion boundary,
     // not an LLVM-side reinterpretation of Expr.Cast.  The parametric form
-    // carries only Record-selected TypeTerms; instantiation grounds and closes
+    // carries the Record-selected operation and TypeTerms; instantiation grounds and closes
     // it into Cast before verification/backend lowering.
-    CastBoundary(exprId: U64, sourceTerm: U64, targetTerm: U64, operand: MidOperand)
+    CastBoundary(exprId: U64, sourceTerm: U64, targetTerm: U64, operand: MidOperand, kind: MidCastKind)
     // An explicit outer static view changes type provenance, not layout.
     // Instantiate proves the underlying types equal before closing this into
     // IdentityRetag; LLVM never receives an unchecked view operation.
@@ -1024,8 +1024,13 @@ fn midFreezeRvalue(arena: inout MidCanonicalArena, value: MidRvalue) -> U64 {
         MidRvalue.Convert(operand: val operand, conversion: val conversion) => {
             arena.rvalues.append(<MidRvalueNode tag=6U64 operand=midFreezeOperand(arena: inout arena, operand: operand) conversion=conversion />)
         }
-        MidRvalue.CastBoundary(exprId: val exprId, sourceTerm: val sourceTerm, targetTerm: val targetTerm, operand: val operand) => {
-            arena.rvalues.append(<MidRvalueNode tag=7U64 operand=midFreezeOperand(arena: inout arena, operand: operand) exprId=exprId sourceTerm=sourceTerm targetTerm=targetTerm />)
+        MidRvalue.CastBoundary(exprId: val exprId, sourceTerm: val sourceTerm, targetTerm: val targetTerm, operand: val operand, kind: val kind) => {
+            val operation = match kind {
+                MidCastKind.IntegerWiden(sourceSigned: val signed) => if signed { give 1U64 } else { give 2U64 }
+                MidCastKind.IntegerToFloat(sourceSigned: val signed) => if signed { give 3U64 } else { give 4U64 }
+                MidCastKind.IdentityRetag => 5U64
+            }
+            arena.rvalues.append(<MidRvalueNode tag=7U64 operand=midFreezeOperand(arena: inout arena, operand: operand) exprId=exprId sourceTerm=sourceTerm targetTerm=targetTerm kindTag=operation />)
         }
         MidRvalue.ViewBoundary(operand: val operand, targetTerm: val targetTerm) => {
             arena.rvalues.append(<MidRvalueNode tag=23U64 operand=midFreezeOperand(arena: inout arena, operand: operand) targetTerm=targetTerm />)

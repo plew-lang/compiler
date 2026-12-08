@@ -239,7 +239,7 @@ pub impl Comp {
         match self.arena.exprs[id] {
             Expr.Field(val base, nameStart: _, nameLen: _) => { return <Result.Ok value=(try self.placeHasReadOnlyReference(id: base)) />}
             Expr.Index(val base, index: _) => { return <Result.Ok value=(try self.placeHasReadOnlyReference(id: base)) />}
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return <Result.Ok value=(try self.placeHasReadOnlyReference(id: operand)) />}
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return <Result.Ok value=(!self.explicitCastIsFactory(expression: id) && (try self.placeHasReadOnlyReference(id: operand))) />}
             Expr.Arrow(val base, nameStart: _, nameLen: _) => { return <Result.Ok value=self.isRefInst(ref: (try self.typeOf(id: base)).ref) />}
             Expr.Deref(val base) => { return <Result.Ok value=self.isRefInst(ref: (try self.typeOf(id: base)).ref) />}
             _ => { return <Result.Ok value=false />}
@@ -398,65 +398,7 @@ pub impl Comp {
         return <Result.Ok value=false />
     }
 
-    inout fn castOperandIsBool(operand: U64) -> Result[Bool, CompileDiagnostic] {
-        match self.arena.exprs[operand] {
-            Expr.Int(value: _, offset: _, val isBool, tyStart: _, tyLen: _, isNeg: _) => {
-                if isBool { return <Result.Ok value=true />}
-            }
-            _ => {}
-        }
-        val st: TypeInfo = (try self.typeOf(id: operand))
-        if st.nameLen > 0U64 {
-            return <Result.Ok value=rangeEquals(bytes: self.arena.bytes, start: st.nameStart, len: st.nameLen, kw: "Bool") />
-        }
-        return <Result.Ok value=false />
-    }
 
-    inout fn verifyCastLossless(operand: U64, tyStart: U64, tyLen: U64, targetTerm: U64) -> Result[(), CompileDiagnostic] {
-        // Bool is not a numeric type, so the numeric conversion (spec/12) can't bridge Bool and a numeric type in either direction
-        // (`true as I64`, `1I64 as Bool`) — use match / a comparison instead.
-        val targetBool: Bool = rangeEquals(bytes: self.arena.bytes, start: tyStart, len: tyLen, kw: "Bool")
-        val targetNum: Bool = self.isIntType(start: tyStart, len: tyLen) || self.isFloatType(start: tyStart, len: tyLen)
-        if (try self.castOperandIsBool(operand: operand)) {
-            if targetNum {
-                return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: operand), msg: "`as` cannot cast a Bool to a numeric type (Bool is not numeric; spec/12)") />
-            }
-        } else {
-            if targetBool {
-                return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: operand), msg: "`as` cannot cast to Bool (Bool is not numeric; spec/12)") />
-            }
-        }
-        if self.isIntType(start: tyStart, len: tyLen) {
-            // a float -> int `as` truncates the fractional part = lossy, so it is not a
-            // valid `as` conversion (spec/12: `as` is lossless/total only). Use TryFrom.
-            if (try self.exprIsFloat(id: operand)) {
-                return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: operand), msg: "`as` cannot convert a float to an integer (it would truncate the fractional part); use a fallible TryFrom conversion (spec/12)") />
-            }
-            match self.arena.exprs[operand] {
-                Expr.Int(val value, val offset, isBool: _, tyStart: _, tyLen: _, val isNeg) => {
-                    if !(self.litFitsType(value: value, neg: isNeg, dstStart: tyStart, dstLen: tyLen)) {
-                        return <Result.Err error=self.diagnosticAt(offset: offset, msg: "integer literal is out of range for the target type of `as`") />
-                    }
-                }
-                _ => {
-                    val st: TypeInfo = (try self.typeOf(id: operand))
-                    if self.isIntType(start: st.nameStart, len: st.nameLen) {
-                        if !(self.losslessInt(srcStart: st.nameStart, srcLen: st.nameLen, dstStart: tyStart, dstLen: tyLen)) {
-                            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: operand), msg: "`as` would lose information (narrowing or signedness change); use a fallible TryFrom conversion") />
-                        }
-                    }
-                }
-            }
-        }
-        // A direct unsuffixed numeric literal is materialized in the explicit
-        // cast context. Preserve that checked context for Record and Mid,
-        // just as annotated values and selected call parameters already do.
-        val contextTerm: U64 = self.castLiteralContextTerm(operand: operand, targetTerm: targetTerm)
-        if contextTerm != 0U64 {
-            try self.checkLitTi(id: operand, ti: self.typeInfoOfRef(ref: contextTerm))
-        }
-        return <Result.Ok value=() />
-    }
 }
 
 impl Comp {

@@ -248,7 +248,7 @@ pub impl Comp {
     inout fn expressionProvidesOwnership(exprId: U64) -> Bool {
         match self.arena.exprs[exprId] {
             Expr.Move(operand: _, val isBorrow) => { return !isBorrow }
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return self.expressionProvidesOwnership(exprId: operand) }
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return self.explicitCastIsFactory(expression: exprId) || self.expressionProvidesOwnership(exprId: operand) }
             Expr.ExtView(val recv, source: _, strip: _) => { return self.expressionProvidesOwnership(exprId: recv) }
             _ => { return !self.isPlaceExpr(id: exprId) }
         }
@@ -266,7 +266,7 @@ pub impl Comp {
     inout fn matchScrutIsMove(scrut: U64) -> Bool {
         match self.arena.exprs[scrut] {
             Expr.Move(operand: _, val isBorrow) => { return !(isBorrow) }
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return self.matchScrutIsMove(scrut: operand) }
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return !self.explicitCastIsFactory(expression: scrut) && self.matchScrutIsMove(scrut: operand) }
             Expr.ExtView(val recv, source: _, strip: _) => { return self.matchScrutIsMove(scrut: recv) }
             _ => { return false }
         }
@@ -275,7 +275,7 @@ pub impl Comp {
     inout fn matchScrutIsBorrow(scrut: U64) -> Bool {
         match self.arena.exprs[scrut] {
             Expr.Move(operand: _, val isBorrow) => { return isBorrow }
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return self.matchScrutIsBorrow(scrut: operand) }
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return !self.explicitCastIsFactory(expression: scrut) && self.matchScrutIsBorrow(scrut: operand) }
             Expr.ExtView(val recv, source: _, strip: _) => { return self.matchScrutIsBorrow(scrut: recv) }
             _ => { return false }
         }
