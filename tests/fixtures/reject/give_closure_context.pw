@@ -1,0 +1,6 @@
+fn main() {
+    val callback = fn() {
+        give 1I64
+    }
+    callback()
+}

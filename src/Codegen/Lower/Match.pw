@@ -401,7 +401,7 @@ pub impl Comp {
     // owns compound-assignment, destructuring, and match desugaring; this
     // function deliberately handles only the statement forms that have a
     // one-to-one semantic IR representation.
-    inout fn lowerSyntaxStmt(id: StmtId, global: Bool = false) -> Result[U64, CompileDiagnostic] {
+    inout fn lowerSyntaxStmt(id: StmtId, global: Bool = false, implicitResult: Bool = false) -> Result[U64, CompileDiagnostic] {
         val s: SyntaxStmt = syntaxStmt(file: self.syntax, id: id)
         match s.kind {
             SyntaxStmtKind.Let => {
@@ -447,7 +447,7 @@ pub impl Comp {
             }
             SyntaxStmtKind.For => { return <Result.Ok value=(try self.lowerSyntaxFor(stmt: s)) />}
             SyntaxStmtKind.Panic => { return <Result.Ok value=self.pushStmt(s: <Stmt.Panic msg=(try self.lowerSyntaxExpr(id: s.child0)) offset=s.span.start />) />}
-            SyntaxStmtKind.Give => { return <Result.Ok value=self.pushStmt(s: <Stmt.Give value=(try self.lowerSyntaxExpr(id: s.child0)) />) />}
+            SyntaxStmtKind.Give => { return <Result.Ok value=self.pushLoweredGive(value: (try self.lowerSyntaxExpr(id: s.child0)), implicitResult: implicitResult) /> }
             SyntaxStmtKind.Break => { return <Result.Ok value=self.pushAuthoredLoopTransfer(isContinue: false, spanStart: s.span.start, spanEnd: s.span.end) />}
             SyntaxStmtKind.Continue => { return <Result.Ok value=self.pushAuthoredLoopTransfer(isContinue: true, spanStart: s.span.start, spanEnd: s.span.end) />}
             _ => { panic "compiler bug: SyntaxFile statement desugaring is incomplete" }
@@ -495,14 +495,14 @@ pub impl Comp {
                 }
                 SyntaxStmtKind.Destructure => { try self.lowerSyntaxDestructureInto(stmt: stmt, stmts: inout stmts) }
                 SyntaxStmtKind.Match => { try self.lowerSyntaxMatchStmtInto(stmt: stmt, stmts: inout stmts) }
-                _ => { stmts.append((try self.lowerSyntaxStmt(id: stmtId))) }
+                _ => { stmts.append((try self.lowerSyntaxStmt(id: stmtId, implicitResult: block.implicitResult))) }
             }
             i += 1U64
         }
         return <Result.Ok value=self.pushBlock(stmts: stmts, implicitResult: block.implicitResult) />
     }
 
-    inout fn lowerStmt(s: StmtAst, globalTarget: Optional[Bind] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
+    inout fn lowerStmt(s: StmtAst, globalTarget: Optional[Bind] = <Optional.None />, implicitResult: Bool = false) -> Result[U64, CompileDiagnostic] {
         mut val result: U64 = 0
         match s {
             StmtAst.Let(val mutable, val name, nameSpan: _, val hasTy, val ty, val init, val span) => {
@@ -625,9 +625,9 @@ pub impl Comp {
                 val m: U64 = (try self.lowerExpr(e: msg))
                 result = self.pushStmt(s: <Stmt.Panic msg=m offset=span.start />)
             }
-            StmtAst.Give(val value, val span) => {
+            StmtAst.Give(val value, span: _) => {
                 val v: U64 = (try self.lowerExpr(e: value))
-                result = self.pushStmt(s: <Stmt.Give value=v />)
+                result = self.pushLoweredGive(value: v, implicitResult: implicitResult)
             }
             StmtAst.Break(val span) => { result = self.pushAuthoredLoopTransfer(isContinue: false, spanStart: span.start, spanEnd: span.end) }
             StmtAst.Continue(val span) => { result = self.pushAuthoredLoopTransfer(isContinue: true, spanStart: span.start, spanEnd: span.end) }
@@ -901,7 +901,7 @@ pub impl Comp {
                     }
                 }
                 _ => {
-                    stmts.append((try self.lowerStmt(s: b.stmts[i])))
+                    stmts.append((try self.lowerStmt(s: b.stmts[i], implicitResult: b.implicitResult)))
                 }
             }
             i += 1
@@ -976,6 +976,14 @@ impl Comp {
     inout fn pushAuthoredReturn(value: U64, hasValue: Bool, offset: U64) -> U64 {
         val statement = self.pushStmt(s: <Stmt.Return value=value hasValue=hasValue offset=offset />)
         self.authoredReturns.append(<AuthoredReturn statement=statement offset=offset operand=value hasValue=hasValue scope=self.sourceTypeUses.currentScope() closure=self.lowerReturnClosure />)
+        return statement
+    }
+
+    inout fn pushLoweredGive(value: U64, implicitResult: Bool) -> U64 {
+        val statement = self.pushStmt(s: <Stmt.Give value=value />)
+        if !implicitResult {
+            self.authoredGives[statement] = <AuthoredGive operand=value scope=self.sourceTypeUses.currentScope() closure=self.lowerReturnClosure />
+        }
         return statement
     }
 

@@ -16,7 +16,6 @@ impl SourceControlNode {
 impl SourceControlRegion {
     fn same(other: SourceControlRegion) -> Bool {
         return match self {
-            SourceControlRegion.Block(blockId: val block, permitsGive: val permits) => match other { SourceControlRegion.Block(blockId: val candidate, permitsGive: val candidatePermits) => block == candidate && permits == candidatePermits _ => false }
             SourceControlRegion.Loop(statementId: val statement) => match other { SourceControlRegion.Loop(statementId: val candidate) => statement == candidate _ => false }
             SourceControlRegion.LoopBarrier => match other { SourceControlRegion.LoopBarrier => true _ => false }
         }
@@ -103,7 +102,6 @@ impl Comp {
         for link in path.links { match link.child.region { Optional.Some(v: val region) => { actual.append(region) } Optional.None => {} } }
         mut val next = 0U64
         for region in self.sourceFacts.activeBuilder.controlRegions {
-            match region { SourceControlRegion.Block(blockId: _, permitsGive: _) => { continue } _ => {} }
             if next >= actual.count() || !region.same(other: actual[next]) { return false }
             next += 1U64
         }

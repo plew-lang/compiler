@@ -609,6 +609,22 @@ pub impl ReturnTargetRefusal {
     fn location() -> DiagnosticLocation { return self.location }
 }
 
+pub fn giveTargetMessage() -> String { return "`give` is only allowed in a value block (spec/11)" }
+
+pub struct GiveTargetRefusal {
+    val session: U64
+    val statement: U64
+    val event: U64
+    val location: DiagnosticLocation
+}
+pub impl GiveTargetRefusal {
+    factory
+    fn session() -> U64 { return self.session }
+    fn statement() -> U64 { return self.statement }
+    fn event() -> U64 { return self.event }
+    fn location() -> DiagnosticLocation { return self.location }
+}
+
 pub struct IndexRequirementRefusal {
     val session: U64
     val owner: DiagnosticOwner
@@ -782,6 +798,7 @@ enum DiagnosticData {
     LoopTarget(refusal: LoopTargetRefusal)
     MatchCoverage(refusal: MatchCoverageRefusal)
     ReturnTarget(refusal: ReturnTargetRefusal)
+    GiveTarget(refusal: GiveTargetRefusal)
     SourceTyping(refusal: SourceTypingRefusal)
     OpaqueNumeric(refusal: OpaqueNumericRefusal)
     NamedDeclaration(refusal: NamedDeclarationRefusal)
@@ -873,6 +890,15 @@ pub impl CompileDiagnostic {
     fn returnTarget() -> Optional[ReturnTargetRefusal] {
         return match self.storage[0U64] {
             DiagnosticData.ReturnTarget(refusal: val refusal) => <Optional.Some v=refusal />
+            _ => <Optional.None />
+        }
+    }
+    factory giveTarget(refusal: GiveTargetRefusal) {
+        return <CompileDiagnostic storage=[<DiagnosticData.GiveTarget refusal=refusal />] />
+    }
+    fn giveTarget() -> Optional[GiveTargetRefusal] {
+        return match self.storage[0U64] {
+            DiagnosticData.GiveTarget(refusal: val refusal) => <Optional.Some v=refusal />
             _ => <Optional.None />
         }
     }
@@ -1039,6 +1065,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.LoopTarget(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.MatchCoverage(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ReturnTarget(refusal: _) => <DiagnosticSeverity.Error />
+            DiagnosticData.GiveTarget(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.SourceTyping(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.OpaqueNumeric(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.NamedDeclaration(refusal: _) => <DiagnosticSeverity.Error />
@@ -1068,6 +1095,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.LoopTarget(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.MatchCoverage(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ReturnTarget(refusal: _) => <FailureDomain.Unclassified />
+            DiagnosticData.GiveTarget(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.SourceTyping(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.OpaqueNumeric(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.NamedDeclaration(refusal: _) => <FailureDomain.Unclassified />
@@ -1097,6 +1125,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.location()
             DiagnosticData.MatchCoverage(refusal: val refusal) => refusal.location
             DiagnosticData.ReturnTarget(refusal: val refusal) => refusal.location()
+            DiagnosticData.GiveTarget(refusal: val refusal) => refusal.location
             DiagnosticData.SourceTyping(refusal: val refusal) => refusal.location()
             DiagnosticData.OpaqueNumeric(refusal: val refusal) => refusal.location()
             DiagnosticData.NamedDeclaration(refusal: val refusal) => refusal.location()
@@ -1125,6 +1154,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.kind().message()
             DiagnosticData.MatchCoverage(refusal: val refusal) => refusal.gap.message()
             DiagnosticData.ReturnTarget(refusal: val refusal) => refusal.kind().message()
+            DiagnosticData.GiveTarget(refusal: _) => giveTargetMessage()
             DiagnosticData.SourceTyping(refusal: _) => "cannot infer this expression's type; add a type annotation or provide an expected type"
             DiagnosticData.OpaqueNumeric(refusal: _) => opaqueNumericMessage()
             DiagnosticData.NamedDeclaration(refusal: val refusal) => refusal.kind().message()
@@ -1155,6 +1185,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.LoopTarget(refusal: _) => []
             DiagnosticData.MatchCoverage(refusal: _) => []
             DiagnosticData.ReturnTarget(refusal: _) => []
+            DiagnosticData.GiveTarget(refusal: _) => []
             DiagnosticData.SourceTyping(refusal: _) => []
             DiagnosticData.OpaqueNumeric(refusal: _) => []
             DiagnosticData.NamedDeclaration(refusal: _) => []

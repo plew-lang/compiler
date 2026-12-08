@@ -68,7 +68,7 @@ use ./Toml only { bytesEq }
 use ./Path only { resolveImport, extractSpan, dirPrefixLen, findSrcRoot, findPkgDir, packageRootPath, genSiblingPath }
 use ./Manifest only { Dep, loadManifestDeps, resolveDepImport, resolveGitDepImport, loadLock, isExternalDepImport }
 use ./Lock only { Lock }
-use ./Diag only { ReturnTargetRefusal, ReturnTargetRefusalKind, MatchCoverageGap, MatchCoverageRefusal }
+use ./Diag only { ReturnTargetRefusal, ReturnTargetRefusalKind, GiveTargetRefusal, giveTargetMessage, MatchCoverageGap, MatchCoverageRefusal }
 use ./Cache only { cacheRoot }
 use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, OperandRefusalKind, OperandRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
 use ./Ops only { opEq, opNe, opLt, opLe, opGt, opGe, opAdd, opSub, opMul, opDiv, opRem, opAnd, opOr, opNot, opBitAnd, opBitOr, opBitXor, opShl, opShr, opBitNot, opAssign, compoundBinOp, isBinTraitOp, binTraitName, binTraitMethodName, unaryMethodName }
@@ -1832,11 +1832,13 @@ pub struct Comp {
     mut val authoredLoopTransfers: Array[AuthoredLoopTransfer] = []
     mut val failedLoopTargets: Array[SourceLoopTargetFailure] = []
     mut val authoredReturns: Array[AuthoredReturn] = []
+    mut val authoredGives: Dictionary[U64, AuthoredGive] = [:]
     mut val lowerReturnClosure: U64 = 0U64
     mut val nextReturnClosure: U64 = 0U64
     mut val lexicalMatchVerification: Bool = false
     mut val failedMatchCoverage: Array[SourceMatchCoverageFailure] = []
     mut val failedReturnTargets: Array[SourceReturnTargetFailure] = []
+    mut val failedGiveTargets: Array[SourceGiveTargetFailure] = []
     mut val namespaceFieldNormalizations: Dictionary[U64, NamespaceFieldNormalization] = [:]
     mut val memberDeclarationAdmissions: Array[MemberDeclarationAdmission] = []
     mut val failedNamedDeclarations: Array[SourceNamedDeclarationFailure] = []
@@ -4246,7 +4248,6 @@ struct SourceBodyData {
 impl SourceBodyData { factory }
 
 enum SourceControlRegion {
-    Block(blockId: U64, permitsGive: Bool)
     Loop(statementId: U64)
     LoopBarrier
 }
@@ -4260,6 +4261,13 @@ struct AuthoredReturn {
     val closure: U64
 }
 impl AuthoredReturn { factory }
+
+struct AuthoredGive {
+    val operand: U64
+    val scope: U64
+    val closure: U64
+}
+impl AuthoredGive { factory }
 
 enum MatchCoverageFailure {
     Subject(diagnostic: CompileDiagnostic)
@@ -4293,6 +4301,12 @@ struct SourceReturnTargetFailure {
     val path: SourceNodePath
 }
 impl SourceReturnTargetFailure { factory }
+
+struct SourceGiveTargetFailure {
+    val refusal: GiveTargetRefusal
+    val path: SourceNodePath
+}
+impl SourceGiveTargetFailure { factory }
 
 struct SourceLoopTargetFailure {
     val refusal: LoopTargetRefusal

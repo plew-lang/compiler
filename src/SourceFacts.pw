@@ -664,11 +664,11 @@ impl Comp {
         }
     }
 
-    inout fn storeBuildingSemanticStmtCompletion(stmtId: U64, fact: SemanticExpressionCompletion, origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+    inout fn storeBuildingSemanticStmtCompletion(stmtId: U64, fact: SemanticExpressionCompletion, origin: SourceRecordOrigin, giveBlock: Optional[U64]) -> Result[(), CompileDiagnostic] {
         self.sourceFacts.activate(owner: fact.owner)
         // This is the sole statement publication entry. A direct transfer
         // cannot publish its completion without its selected target.
-        try self.recordSourceTransfer(stmtId: stmtId, owner: fact.owner, origin: origin)
+        try self.recordSourceTransfer(stmtId: stmtId, owner: fact.owner, origin: origin, giveBlock: giveBlock)
         self.sourceFacts.activeBuilder.data.putStatement(stmtId: stmtId, fact: fact)
         self.sourceFacts.statementOwners[stmtId] = fact.owner
         return <Result.Ok value=() />
@@ -1304,6 +1304,10 @@ pub impl Comp {
         }
         match diagnostic.returnTarget() {
             Optional.Some(v: val refusal) => { return self.sourceReturnTargetFailureHasOwner(refusal: refusal) }
+            Optional.None => {}
+        }
+        match diagnostic.giveTarget() {
+            Optional.Some(v: val refusal) => { return self.sourceGiveTargetFailureHasOwner(refusal: refusal) }
             Optional.None => {}
         }
         match diagnostic.namedDeclaration() {

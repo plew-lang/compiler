@@ -1,0 +1,42 @@
+fn rejectedGive(result: Result[SourceCompletion, CompileDiagnostic]) -> CompileDiagnostic {
+    return match result {
+        Result.Err(error: val failure) => failure
+        Result.Ok(value: _) => { panic("give acquired an invalid block target") }
+    }
+}
+
+fn checkGiveTargetAuthority() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.Text path="give-target.pw" text="fn main() {{ give 1I64 }}" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "main").nameId)
+    val block = compiler.arena.functionAt(index: function).body
+    val statement = compiler.blockStmtAt(blkId: block, index: 0U64)
+    val owner = <SemanticCompletionOwner.Function index=function />
+    compiler.cur.checkFn = function
+    compiler.cur.recordCallTemplates = true
+    if !compiler.sourceFacts.begin(owner: owner) { panic("give probe already checked") }
+    val session = compiler.sourceFactSession()
+    val origin = <SourceRecordOrigin.CheckingRequest session=session root=owner />
+    val expected = <SourceExpectedContext.None />
+    val raw = <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=expected />
+    val request = <SourceRecordingScope request=origin returnContext=expected />
+    val plain = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: statement, origin: raw, expectedOrigin: expected))
+    val synthetic = compiler.pushStmt(s: compiler.arena.stmts[statement])
+    val copied = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: synthetic, origin: request, expectedOrigin: expected))
+    if plain.giveTarget().isSome() || copied.giveTarget().isSome() || compiler.failedGiveTargets.count() != 0U64 {
+        panic("unowned give acquired Source authority")
+    }
+    val failure = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: statement, origin: request, expectedOrigin: expected))
+    val receipt = failure.giveTarget().unwrap()
+    if failure.isSourceRejection() || !compiler.sourceFailureHasOwner(diagnostic: failure) || compiler.sourceFacts.activeBuilder.data.transferKeys.contains(key: statement) {
+        panic("give refusal did not retain its exact owner")
+    }
+    val forged = <GiveTargetRefusal session=session+1U64 statement=statement event=receipt.event() location=receipt.location() />
+    if compiler.sourceFailureHasOwner(diagnostic: <CompileDiagnostic.giveTarget refusal=forged />) {
+        panic("foreign session acquired Source authority")
+    }
+    val slot = compiler.arena.blocks[block].stmtStart
+    compiler.arena.blockStmtPool[slot] = synthetic
+    if compiler.sourceFailureHasOwner(diagnostic: failure) { panic("give retained authority after its source position changed") }
+}

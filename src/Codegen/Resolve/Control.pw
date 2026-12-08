@@ -25,20 +25,6 @@ impl Comp {
             Optional.None => {}
         }
     }
-    inout fn sourceTransferBlockTarget(value: U64) -> Result[SourceExitTarget, CompileDiagnostic] {
-        mut val index = self.sourceFacts.activeBuilder.controlRegions.count()
-        while index > 0U64 {
-            index -= 1U64
-            match self.sourceFacts.activeBuilder.controlRegions[index] {
-                SourceControlRegion.Block(blockId: val block, permitsGive: val permitted) => {
-                    if permitted { return <Result.Ok value=<SourceExitTarget.Block blockId=block /> /> }
-                    break
-                }
-                _ => {}
-            }
-        }
-        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: value), msg: "`give` is only allowed in a value block (spec/11)") />
-    }
     fn sourceTransferLoopTarget() -> SourceLoopTargetSelection {
         mut val index = self.sourceFacts.activeBuilder.controlRegions.count()
         while index > 0U64 {
@@ -46,7 +32,6 @@ impl Comp {
             match self.sourceFacts.activeBuilder.controlRegions[index] {
                 SourceControlRegion.Loop(statementId: val statement) => { return <SourceLoopTargetSelection.Target statementId=statement /> }
                 SourceControlRegion.LoopBarrier => { return <SourceLoopTargetSelection.WhileConditionBarrier /> }
-                _ => {}
             }
         }
         return <SourceLoopTargetSelection.NoLoop />
@@ -121,23 +106,27 @@ impl Comp {
             _ => false
         }
         if !shapeMatches { return false }
+        return self.sourceTransferHasLexicalOwner(owner: owner, scopeToken: written.scope, closureToken: written.closure)
+    }
+
+    fn sourceTransferHasLexicalOwner(owner: SemanticCompletionOwner, scopeToken: U64, closureToken: U64) -> Bool {
         return match owner {
             SemanticCompletionOwner.Function(index: val index) => {
-                if written.closure != 0U64 { return false }
-                val scope = match self.sourceTypeUses.scopeAt(token: written.scope) {
+                if closureToken != 0U64 { return false }
+                val scope = match self.sourceTypeUses.scopeAt(token: scopeToken) {
                     Optional.Some(v: val scope) => scope
                     Optional.None => { return false }
                 }
                 give scope.function.isSome() && scope.function.unwrap() == index
             }
             SemanticCompletionOwner.Global(target: val target) =>
-                written.closure == 0U64 && written.scope != 0U64 && self.sourceTypeUses.globalScope(target: target) == written.scope
+                closureToken == 0U64 && scopeToken != 0U64 && self.sourceTypeUses.globalScope(target: target) == scopeToken
             SemanticCompletionOwner.Closure(expression: val expression) => {
                 val closure = match self.authoredClosureSignatures.get(key: expression) {
                     Optional.Some(v: val closure) => closure
                     Optional.None => { return false }
                 }
-                give written.closure != 0U64 && closure.returnOwner == written.closure && closure.scope == written.scope && self.authoredClosureSignatureMatches(expression: expression, written: closure)
+                give closureToken != 0U64 && closure.returnOwner == closureToken && closure.scope == scopeToken && self.authoredClosureSignatureMatches(expression: expression, written: closure)
             }
         }
     }
@@ -151,7 +140,55 @@ impl Comp {
         return self.sourceAuthoredReturnMatches(owner: proof.path.owner, statement: refusal.statement(), offset: proof.offset) && self.sourceControlNodePathMatches(path: proof.path)
     }
 
-    inout fn recordSourceTransfer(stmtId: U64, owner: SemanticCompletionOwner, origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+    inout fn giveTargetRefusal(statement: U64, origin: SourceRecordOrigin) -> CompileDiagnostic {
+        val location = self.diagnosticLocationAt(offset: self.stmtPrincipalOffset(sid: statement))
+        val owner = match self.sourceRecordOwner(request: origin) {
+            Optional.Some(v: val owner) => owner
+            Optional.None => { return <CompileDiagnostic location=location message=giveTargetMessage() /> }
+        }
+        if !self.sourceAuthoredGiveMatches(owner: owner, statement: statement) {
+            return <CompileDiagnostic location=location message=giveTargetMessage() />
+        }
+        match owner {
+            SemanticCompletionOwner.Closure(expression: val expression) => {
+                val closure = self.authoredClosureSignatures.get(key: expression).unwrap()
+                if !self.closureSignatureHasLexicalOwner(written: closure, owner: self.lexicalSourceFactOwner(owner: owner)) {
+                    return <CompileDiagnostic location=location message=giveTargetMessage() />
+                }
+            }
+            _ => {}
+        }
+        val path = match self.sourceControlNodePath(owner: owner, target: <SourceControlNode.Statement id=statement />) {
+            Optional.Some(v: val path) => path
+            Optional.None => { return <CompileDiagnostic location=location message=giveTargetMessage() /> }
+        }
+        val refusal = <GiveTargetRefusal session=self.sourceFactSession() statement=statement event=self.failedGiveTargets.count() location=location />
+        self.failedGiveTargets.append(<SourceGiveTargetFailure refusal=refusal path=path />)
+        return <CompileDiagnostic.giveTarget refusal=refusal />
+    }
+
+    fn sourceAuthoredGiveMatches(owner: SemanticCompletionOwner, statement: U64) -> Bool {
+        if statement >= self.arena.stmts.count() { return false }
+        val written = match self.authoredGives.get(key: statement) {
+            Optional.Some(v: val written) => written
+            Optional.None => { return false }
+        }
+        val shapeMatches = match self.arena.stmts[statement] {
+            Stmt.Give(value: val operand) => operand == written.operand && operand < self.arena.exprs.count()
+            _ => false
+        }
+        return shapeMatches && self.sourceTransferHasLexicalOwner(owner: owner, scopeToken: written.scope, closureToken: written.closure)
+    }
+
+    fn sourceGiveTargetFailureHasOwner(refusal: GiveTargetRefusal) -> Bool {
+        if refusal.session() != self.sourceFactSession() || refusal.event() >= self.failedGiveTargets.count() { return false }
+        val proof = self.failedGiveTargets[refusal.event()]
+        if proof.refusal.statement() != refusal.statement() || !proof.refusal.location().same(other: refusal.location()) { return false }
+        if !proof.path.target.same(other: <SourceControlNode.Statement id=refusal.statement() />) { return false }
+        return self.sourceAuthoredGiveMatches(owner: proof.path.owner, statement: refusal.statement()) && self.sourceControlNodePathMatches(path: proof.path)
+    }
+
+    inout fn recordSourceTransfer(stmtId: U64, owner: SemanticCompletionOwner, origin: SourceRecordOrigin, giveBlock: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val fact = match self.arena.stmts[stmtId] {
             Stmt.Return(value: _, hasValue: val hasValue, offset: val offset) => {
                 val target = try self.sourceTransferReturnTarget(owner: owner, statement: stmtId, offset: offset, origin: origin)
@@ -167,8 +204,12 @@ impl Comp {
                 }
                 give <SourceTransferFact owner=owner statementId=stmtId transfer=<CompletionTransfer.Return /> target=target />
             }
-            Stmt.Give(value: val value) => {
-                val target = try self.sourceTransferBlockTarget(value: value)
+            Stmt.Give(value: _) => {
+                val block = match giveBlock {
+                    Optional.Some(v: val block) => block
+                    Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.stmtPrincipalOffset(sid: stmtId), msg: "internal error: give completion lacks its selected block") /> }
+                }
+                val target = <SourceExitTarget.Block blockId=block />
                 give <SourceTransferFact owner=owner statementId=stmtId transfer=<CompletionTransfer.Give /> target=target />
             }
             Stmt.Break(offset: val offset) => {
