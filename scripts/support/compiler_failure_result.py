@@ -56,12 +56,12 @@ class CompilerResult:
                 'failure_domain': self.failure_domain, 'source_rejection': self.source_rejection}
 
 
-def run_compiler(command, *, env=None, **options):
+def run_compiler(command, *, env=None, runner=subprocess.run, **options):
     """Keep subprocess options/results; this function does not own watchdog policy.
 
     A new unlinked file/ID belongs to exactly this invocation. No old receipt or
-    rendered diagnostic is input to classification. Nested process wrappers must
-    preserve the explicit descriptor or be placed outside this invocation helper.
+    rendered diagnostic is input to classification. The runner receives the
+    compiler command and its scoped descriptor and owns execution policy.
     """
     identity = secrets.token_hex(16)
     with tempfile.TemporaryFile() as channel:
@@ -70,8 +70,8 @@ def run_compiler(command, *, env=None, **options):
         inherited = tuple(options.pop('pass_fds', ()))
         if options.get('check'):
             raise ValueError('compiler result classification requires check=False')
-        process = subprocess.run(command, env=environment,
-            pass_fds=(*inherited, channel.fileno()), **options)
+        process = runner(command, env=environment,
+                         pass_fds=(*inherited, channel.fileno()), **options)
         channel.seek(0)
         domain, state = decode_record(channel.read(1025), identity)
     return CompilerResult(process.returncode, identity, domain, state, process.stdout, process.stderr)

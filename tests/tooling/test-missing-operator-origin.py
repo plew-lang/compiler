@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Retain missing concrete operator selection, without inspecting unused bodies."""
 import argparse
+from functools import partial
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -10,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/support'))
 from compiler_failure_result import run_compiler
 from diagnostic_control_progress import report_completed_control
+from process_watch import capture_traced
 
 
 def main():
@@ -21,16 +24,28 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
-    inputs = {str(carrier): digest(carrier), str(Path(__file__).resolve()): digest(Path(__file__).resolve())}
+    support = ROOT / 'scripts/support'
+    input_paths = (carrier, Path(__file__).resolve(), support / 'process_watch.py',
+                   support / 'compiler_failure_result.py', Path(__file__).with_name('diagnostic_control_progress.py'))
+    inputs = {str(path): digest(path) for path in input_paths}
     inputs.update({str(path): digest(path) for path in (ROOT / 'src').rglob('*.pw')})
     rows, errors = [], []
 
-    def run(label, path, mode, flags):
+    def run(label, path, mode, flags, *, observe_progress=False):
         inputs.setdefault(str(path), digest(path))
-        result = run_compiler([str(carrier), *flags, str(path)], capture_output=True, timeout=60, cwd=ROOT)
+        command = [str(carrier), *flags, str(path)]
+        if observe_progress:
+            # These ORC controls can compile compiler-sized applications. The
+            # supervisor observes ongoing work and owns cancellation.
+            runner = partial(capture_traced, log_path=out / (label + '.trace.log'))
+            result = run_compiler(command, env=dict(os.environ, PLEW_TRACE_RUN='1'), runner=runner, cwd=ROOT)
+        else:
+            result = run_compiler(command, capture_output=True, timeout=60, cwd=ROOT)
         (out / (label + '.stdout')).write_bytes(result.stdout)
         (out / (label + '.stderr')).write_bytes(result.stderr)
         rows.append({'case': label, 'mode': mode, **result.record()})
+        if observe_progress and result.returncode in (124, 125, 130, 143):
+            raise SystemExit(result.returncode)
         report_completed_control('missing-operator-origin', len(rows))
         return result
 
@@ -64,7 +79,7 @@ def main():
         inputs[str(golden)] = digest(golden)
         for mode, flags in modes:
             label = name + '-' + mode
-            result = run(label, source, mode, flags)
+            result = run(label, source, mode, flags, observe_progress=mode == 'orc')
             if result.returncode != 0 or result.failure_domain is not None or (mode == 'orc' and result.stdout != golden.read_bytes()):
                 errors.append(label + ': normal operator control changed')
     ambiguous = ROOT / 'tests/fixtures/reject/operator_ambiguous_int_overload.pw'

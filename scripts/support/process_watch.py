@@ -7,6 +7,7 @@ import selectors
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -77,7 +78,18 @@ class CompactTraceLog:
             self.stream.flush()
 
 
-def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1):
+def capture_traced(command, *, log_path, cwd, env, pass_fds):
+    """Capture command output while the current process owns the worker."""
+    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as diagnostics:
+        code = run(command, log_path=log_path, traced=True, cwd=cwd, env=env,
+                   pass_fds=pass_fds, stdout=stdout, diagnostics=diagnostics)
+        stdout.seek(0)
+        diagnostics.seek(0)
+        return subprocess.CompletedProcess(command, code, stdout.read(), diagnostics.read())
+
+
+def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1, *,
+        cwd=None, env=None, pass_fds=(), stdout=None, diagnostics=None):
     identifier = uuid.uuid4().hex
     notifications = ProgressEvents(identifier, interval=min(1.0, idle_seconds / 4))
     process = None
@@ -110,7 +122,8 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1):
             log = log_path.open('wb')
             if traced and log_mode == 'compact':
                 compact_log = CompactTraceLog(log)
-        process = subprocess.Popen(command, stderr=subprocess.PIPE, start_new_session=True)
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdout=stdout,
+                                   stderr=subprocess.PIPE, start_new_session=True, pass_fds=pass_fds)
         event(identifier, 'start', pid=process.pid, command=command[0], trace_log_mode=log_mode if traced else None)
         selector.register(process.stderr, selectors.EVENT_READ)
         last = report = time.monotonic()
@@ -144,7 +157,9 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1):
                     if continued_line:
                         if compact_log:
                             compact_log.write(line + b'\n', now)
-                        if traced:
+                        if diagnostics is not None:
+                            diagnostics.write(line + b'\n')
+                        elif traced:
                             sys.stderr.buffer.write(line + b'\n')
                             sys.stderr.buffer.flush()
                         continued_line = False
@@ -165,14 +180,19 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1):
                     llvm_detail = line.startswith(b'Clearing all analysis results for:') or (line.startswith(b'[') and any(marker in line for marker in (b" Freeing Pass '", b" Made Modification '")))
                     if compact_log:
                         compact_log.write(line + b'\n', now, llvm_detail=llvm or llvm_detail)
-                    if traced and ((not phase and not llvm and not llvm_detail) or now - report >= 10):
+                    diagnostic = not phase and not llvm and not llvm_detail and nested is None
+                    if diagnostics is not None and diagnostic:
+                        diagnostics.write(line + b'\n')
+                    if traced and diagnostics is None and ((not phase and not llvm and not llvm_detail) or now - report >= 10):
                         print(f'[trace-command log={log_path} events={count}] {line.decode(errors="replace")}', file=sys.stderr, flush=True)
                         report = now
                 if len(pending) > 1024 * 1024:
                     # An oversized unknown line is a diagnostic, not progress.
                     if compact_log:
                         compact_log.write(pending, now)
-                    if traced:
+                    if diagnostics is not None:
+                        diagnostics.write(pending)
+                    elif traced:
                         sys.stderr.buffer.write(pending)
                         sys.stderr.buffer.flush()
                     pending = b''
@@ -188,7 +208,9 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1):
             state = 'exited'
         if pending and compact_log:
             compact_log.write(pending, time.monotonic())
-        if pending and traced:
+        if pending and diagnostics is not None:
+            diagnostics.write(pending)
+        elif pending and traced:
             print(pending.decode(errors='replace'), file=sys.stderr)
     except BaseException as failure:
         state = 'error'
@@ -211,6 +233,8 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1):
         selector.close()
         for number, handler in handlers.items():
             signal.signal(number, handler)
+        if requested[0] and state == 'exited':
+            state = 'interrupted'
         notifications.flush(count, time.monotonic(), final=True)
         event(identifier, 'end', state=state, exit_code=code, error=error)
     if traced or state != 'exited':
