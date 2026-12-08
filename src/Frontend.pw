@@ -85,6 +85,14 @@ fn contextualNumericExpression(expressions ~: Array[Expr], exprId: U64, floating
     }
 }
 
+fn dictionaryIndexKeyTerm(receiver ~: TypeRef, source ~: Array[U8]) -> U64 {
+    if receiver.args.count() == 0U64 ||
+        !rangeEquals(bytes: source, start: receiver.nameStart, len: receiver.nameLen, kw: "Dictionary") {
+        return 0U64
+    }
+    return receiver.args[0U64]
+}
+
 
 // A trait-provided declaration is abstract over its source receiver,
 // including when it supplies another trait through `impl B as A`.

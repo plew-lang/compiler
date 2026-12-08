@@ -354,8 +354,7 @@ pub impl Comp {
             Expr.Index(val base, val index) => {
                 try self.verifyExpr(id: base)
                 try self.verifyExpr(id: index)
-                try self.tcCheckArrayIndex(base: base, index: index)
-                try self.checkIndexKeyType(base: base, index: index)
+                try self.checkIndexReadKey(base: base, index: index)
             }
             Expr.Array(val elems) => {
                 mut val i: U64 = 0

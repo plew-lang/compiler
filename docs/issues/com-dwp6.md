@@ -73,3 +73,20 @@ lookup and fallback with [com-mq3s](com-mq3s.md) so the same read does not
 check the same established Dictionary contract twice. Required controls
 include the Raw rejection, a matching key, and the authored Index/IndexSet
 operations through their existing call selection.
+
+## Verification
+
+Dictionary key extraction reads only the receiver type and source bytes.
+Raw writing uses the shared compatibility check after validating the receiver
+and key. Raw reading selects one key term, preferring the resolved receiver,
+with the already available structural type as a fallback. It no longer
+reacquires the receiver for a second Dictionary check.
+
+All 45 check/AOT/ORC outcomes match the baseline, and 18 Index requirement
+controls pass. The native controls exercise both Raw entries, an incompatible
+key, a matching key, the structural fallback, and a conflicting cached key
+type. Diagnostic continuation retains the first rejection for its owner
+across two writes with distinct source locations. Independent review
+re-ran the focused native controls and confirmed the API boundaries.
+[Verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/dictionary-index-verifier-verification.json).
+The wider `checkIndexReadKey` authority remains in [com-mq3s](com-mq3s.md).

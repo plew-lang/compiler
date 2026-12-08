@@ -297,7 +297,13 @@ impl Comp {
                 }
                 try self.verifyExpr(id: base)
                 try self.verifyExpr(id: index)
-                try self.checkIndexKeyType(base: base, index: index)
+                val receiver = (try self.typeOf(id: base)).ref
+                if receiver != 0U64 && receiver < self.arena.typeCount() {
+                    val expected = dictionaryIndexKeyTerm(self.arena.typeAt(index: receiver), self.arena.bytes)
+                    if expected != 0U64 {
+                        try self.tcCheckValue(expectedRef: expected, valueExpr: index, pos: "dict key")
+                    }
+                }
             }
             Expr.Field(base: val fbase, val nameStart, val nameLen) => {
                 // the whole place must be mutable (binding + field both `mut val`).

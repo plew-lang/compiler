@@ -1,0 +1,96 @@
+fn requireRawDictionaryKeyMismatch(result: Result[(), CompileDiagnostic]) {
+    match result {
+        Result.Ok(value: _) => { panic("raw Dictionary index accepted an incompatible key") }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != "type mismatch: this value's type does not match the type required here (Plew has no implicit conversion — spec/12)" {
+                panic("raw Dictionary verifier did not reach key compatibility")
+            }
+        }
+    }
+}
+
+fn checkRawDictionaryKeyLatch(compiler: inout Comp, receiver: U64, value: U64, owner: SemanticCompletionOwner, first: U64, followingOffset: U64) {
+    val key = compiler.arena.exprs[first]
+    val unit = compiler.semanticSourceResultTerm(ref: 0U64)
+    val firstOffset = compiler.exprOffset(id: first)
+    val firstLocation = compiler.diagnosticLocationAt(offset: firstOffset)
+    if firstLocation.same(other: compiler.diagnosticLocationAt(offset: followingOffset)) { panic("key latch test requires distinct diagnostic locations") }
+    for offset in [firstOffset, followingOffset] {
+        val expression = compiler.pushExpr(e: key)
+        compiler.arena.exprSpanStart[expression] = offset
+        compiler.recordSemanticExprTerm(exprId: expression, term: unit)
+        val index = compiler.pushExpr(e: <Expr.Index base=receiver index=expression />)
+        compiler.tcLog = true
+        compiler.verifyAssign(target: index, value: value).unwrap()
+        compiler.tcLog = false
+    }
+    match compiler.checkSourceDiagnosticFailures(owner: owner) {
+        Result.Ok(value: _) => { panic("raw Dictionary verifier lost a logged key refusal") }
+        Result.Err(error: val diagnostic) => {
+            if !diagnostic.location().same(other: firstLocation) || diagnostic.message() != "cannot use a Unit result where a non-Unit value is required (spec/04)" ||
+                compiler.sourceDiagnosticFailures.count() != 1U64 { panic("raw Dictionary verifier did not retain the first key refusal") }
+        }
+    }
+}
+
+fn checkRawDictionaryIndexBoundary() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/fixtures/reject/dict_key_type_mismatch.pw" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "main").nameId)
+    val body = compiler.arena.functionAt(index: function).body
+    val binding = compiler.arena.stmts[compiler.blockStmtAt(blkId: body, index: 0U64)]
+    match binding {
+        Stmt.Let(mutable: _, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, init: _, annotationOccurrence: _) => {
+            compiler.cur.checkFn = function
+            compiler.addLocal(nameStart: nameStart, nameLen: nameLen, tyStart: tyStart, tyLen: tyLen, isArray: tyIsArray, ty: ty, isInout: false, isMut: true, owned: true)
+        }
+        _ => { panic("missing Dictionary binding for raw verification") }
+    }
+    val statement = compiler.arena.stmts[compiler.blockStmtAt(blkId: body, index: 1U64)]
+    val call = match statement {
+        Stmt.ExprStmt(expr: val expression) => expression,
+        _ => { panic("expected lowered IndexSet statement") }
+    }
+    match compiler.arena.exprs[call] {
+        Expr.Method(recv: val receiver, nameStart: _, nameLen: _, val args) => {
+            val key = compiler.argAt(args: args, index: 0U64).expr
+            val value = compiler.argAt(args: args, index: 1U64).expr
+            val mismatch = compiler.pushExpr(e: <Expr.Index base=receiver index=key />)
+            requireRawDictionaryKeyMismatch(result: compiler.verifyExpr(id: mismatch))
+            requireRawDictionaryKeyMismatch(result: compiler.verifyAssign(target: mismatch, value: value))
+
+            val namedKey = compiler.internBytes(s: "key")
+            val stringKey = compiler.pushExpr(e: <Expr.Str start=namedKey.nameStart len=namedKey.nameLen />)
+            val matching = compiler.pushExpr(e: <Expr.Index base=receiver index=stringKey />)
+            compiler.verifyExpr(id: matching).unwrap()
+            compiler.verifyAssign(target: matching, value: value).unwrap()
+
+            // Keep the legacy cache populated while withholding a resolved
+            // receiver term. This must exercise the detached read fallback.
+            val dictionary = compiler.typeOf(id: receiver).unwrap().ref
+            val original = compiler.arena.exprs[receiver]
+            compiler.arena.exprs[receiver] = <Expr.Int value=0U64 offset=0U64 isBool=false tyStart=0U64 tyLen=0U64 isNeg=false />
+            if compiler.inferType(id: receiver).unwrap() != 0U64 || compiler.typeOf(id: receiver).unwrap().ref != dictionary {
+                panic("raw Dictionary fallback probe did not separate the two inputs")
+            }
+            requireRawDictionaryKeyMismatch(result: compiler.checkIndexReadKey(base: receiver, index: key))
+            compiler.arena.exprs[receiver] = original
+
+            val owner = <SemanticCompletionOwner.Function index=function />
+            if !compiler.sourceFacts.begin(owner: owner) { panic("raw Dictionary fixture owner already prepared") }
+            val originalTerm = compiler.arena.typeAt(index: dictionary)
+            val integer = compiler.inferType(id: key).unwrap()
+            val withIntegerKey = compiler.rebuildTypeTerm(t: originalTerm, args: [integer, originalTerm.args[1U64]], assocTraitArgs: originalTerm.assocTraitArgs)
+            compiler.recordSemanticExprTerm(exprId: receiver, term: withIntegerKey)
+            if compiler.inferType(id: receiver).unwrap() != withIntegerKey || compiler.typeOf(id: receiver).unwrap().ref != dictionary {
+                panic("raw Dictionary precedence probe did not establish distinct resolved and legacy key types")
+            }
+            compiler.checkIndexReadKey(base: receiver, index: key).unwrap()
+            compiler.recordSemanticExprTerm(exprId: receiver, term: dictionary)
+            val followingOffset = compiler.arena.functionAt(index: function).defOffset
+            checkRawDictionaryKeyLatch(compiler: inout compiler, receiver: receiver, value: value, owner: owner, first: key, followingOffset: followingOffset)
+        }
+        _ => { panic("missing IndexSet call for raw verification") }
+    }
+}

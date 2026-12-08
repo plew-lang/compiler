@@ -35,3 +35,7 @@ No product repair/execution/GREEN in this audit. No inference/compatibility/visi
 [Scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-source-queries.json) retains all main/mixed roles and normative grounds. Expected-value, operator/unary/index and field checks validate current source type/applicability and latch failures. Preserve branch-specific recorded/unrecorded effects and permitted legacy layout writers; do not grant source construction/prepare or broad shared-service union.
 
 Original audit-time independence does not waive this implementation admission. Preserve the original finite guarantee, actual callers/delegates, controls and excluded optional/new-feature scopes. Assignment is not product repair/GREEN.
+
+The index entry `tcCheckArrayIndex` now continues as `checkIndexReadKey`
+after the [Dictionary verifier boundary repair](com-dwp6.md#verification).
+Its remaining checker authority stays in this issue.

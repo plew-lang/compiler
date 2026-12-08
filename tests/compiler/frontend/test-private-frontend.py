@@ -32,7 +32,7 @@ original = (root / 'src/Frontend.pw').read_bytes()
 test_dir = root / 'tests/compiler/frontend'
 if profile == 'call-inference':
     names = ('CallInferenceMain', 'AssociatedLiteralSignatureChecks', 'CallTypeArgumentConstraintChecks',
-             'OperandRefusalChecks', 'MatchCoverageChecks', 'CallableCollisionChecks', 'ReturnTargetChecks',
+             'OperandRefusalChecks', 'RawDictionaryIndexChecks', 'MatchCoverageChecks', 'CallableCollisionChecks', 'ReturnTargetChecks',
              'GiveTargetChecks', 'ImplicitCallConstraintChecks', 'ForwardingReceiverChecks', 'ProjectedResultSelectorChecks')
     scope = 'selected signatures and call type argument constraints'
 elif profile == 'obligation-evidence':
@@ -73,7 +73,8 @@ elif profile == 'call-inference':
                     'extern_c_function_duplicate_same_signature', 'cast_from_ambiguous_array',
                     'let_scalar_as_array', 'return_scalar_as_array', 'let_nominal_call_as_array',
                     'let_nominal_field_as_array', 'let_extension_result_as_array',
-                    'default_parameter_scalar_as_array', 'default_field_scalar_as_array'):
+                    'default_parameter_scalar_as_array', 'default_field_scalar_as_array',
+                    'dict_key_type_mismatch'):
         support_paths.add(root / 'tests/fixtures/reject' / (fixture + '.pw'))
 elif profile == 'obligation-evidence':
     support_paths.add(test_dir / 'fixtures/interface_final_evidence.pw')

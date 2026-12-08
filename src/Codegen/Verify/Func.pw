@@ -215,18 +215,4 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkIndexKeyType(base: U64, index: U64) -> Result[(), CompileDiagnostic] {
-        val bt: TypeInfo = (try self.typeOf(id: base))
-        if bt.ref != 0U64 {
-            if bt.ref < self.arena.typeCount() {
-                val t: TypeRef = self.arena.typeAt(index: bt.ref)
-                if rangeEquals(bytes: self.arena.bytes, start: t.nameStart, len: t.nameLen, kw: "Dictionary") {
-                    if t.args.count() >= 1U64 {
-                        try self.tcCheckValue(expectedRef: t.args[0], valueExpr: index, pos: "dict key")
-                    }
-                }
-            }
-        }
-        return <Result.Ok value=() />
-    }
 }
