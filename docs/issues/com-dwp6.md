@@ -52,5 +52,24 @@ Preserve the retained Unit and index guarantees and the unaffected callers,
 controls, and exclusions. Assignment does not establish implementation success.
 
 The non-array helper removal and its typed refusal verification are recorded
-in [com-yeua](com-yeua.md#current-boundary). The Unit and Dictionary key
-input-authority changes are pending.
+in [com-yeua](com-yeua.md#current-boundary). The source-level Unit contract
+removed `exprIsUnit` and its callers in `887b8b8c5`; its accepted controls
+are recorded in [com-sby0](com-sby0.md).
+
+## Dictionary key check boundary
+
+Lower routes authored reads and whole-element writes through `Index` and
+`IndexSet` calls. An isolated removal of `checkIndexKeyType` kept all 45
+CLI outcomes identical and passed all 18 index requirement controls. The
+same prototype accepted a direct Raw `verifyAssign` when a
+`Dictionary[String, I64]` place received an `I64` key. The corresponding
+Raw read still rejected via `tcCheckArrayIndex`.
+[Comparison and Raw reproducer](../../../evidence/rejection-domains/diagnostic-domain-implementation/dictionary-index-verifier-boundary.json).
+
+Keep the direct Raw write's compatibility check and source/Raw distinction.
+Narrow the key-term selection to receiver type information and run the
+existing value checker at the verifier boundary. Coordinate the read-side
+lookup and fallback with [com-mq3s](com-mq3s.md) so the same read does not
+check the same established Dictionary contract twice. Required controls
+include the Raw rejection, a matching key, and the authored Index/IndexSet
+operations through their existing call selection.
