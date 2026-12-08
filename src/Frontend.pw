@@ -1726,6 +1726,12 @@ struct SourceArrayContextFailure {
 }
 impl SourceArrayContextFailure { factory }
 
+struct AssignmentWriteback {
+    val target: U64
+    val value: U64
+}
+impl AssignmentWriteback { factory }
+
 struct AuthoredIndexWrite {
     val serial: U64
     val receiver: U64

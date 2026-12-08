@@ -430,7 +430,7 @@ fn checkAssignmentPlaceRefusal() {
 }
 
 fn checkValueAstAssignmentKeys() {
-    val source = "fn plain() {{ items[key].n = 9I64 }}\nfn compound() {{ items[key].n += 9I64 }}\nfn whole() {{ items[key] = 9I64 }}\n"
+    val source = "fn plain() {{ items[key].n = 9I64 }}\nfn compound() {{ items[key].n += 9I64 }}\nfn whole() {{ items[key] = 9I64 }}\nfn nested() {{ items[0U64][1U64].n += 9I64 }}\n"
     mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
     lex(lx: inout lexer)
     mut val parser = <P bytes=source.bytes() toks=lexer.toks pos=0U64 base=0U64 />
@@ -475,6 +475,30 @@ fn checkValueAstAssignmentKeys() {
     val whole = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "whole").nameId)
     if compiler.blockStmtCount(blkId: compiler.arena.functionAt(index: whole).body) != 1U64 {
         panic("whole-element assignment synthesized a redundant key read")
+    }
+
+    val nested = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "nested").nameId)
+    val nestedBody = compiler.arena.functionAt(index: nested).body
+    if compiler.blockStmtCount(blkId: nestedBody) != 5U64 {
+        panic("nested assignment must emit two getter temporaries, one update and two setters")
+    }
+    val outer = compiler.arena.stmts[compiler.blockStmtAt(blkId: nestedBody, index: 0U64)]
+    val inner = compiler.arena.stmts[compiler.blockStmtAt(blkId: nestedBody, index: 1U64)]
+    val outerTemporary = match outer {
+        Stmt.Let(mutable: _, val nameStart, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: _, annotationOccurrence: _) => nameStart
+        _ => { panic("outer getter has no temporary") }
+    }
+    val innerGetter = match inner {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("inner getter has no temporary") }
+    }
+    val innerReceiver = match compiler.arena.exprs[innerGetter] {
+        Expr.Method(val recv, nameStart: _, nameLen: _, args: _) => recv
+        _ => { panic("inner getter is not a method") }
+    }
+    match compiler.arena.exprs[innerReceiver] {
+        Expr.Ident(val start, len: _) => { if start != outerTemporary { panic("inner getter lost the evaluated parent") } }
+        _ => { panic("inner getter repeats the outer getter") }
     }
 }
 

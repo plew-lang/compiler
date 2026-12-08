@@ -1,0 +1,21 @@
+use @Std/Core only { Index, MutableRef }
+use @Std/Io only { print }
+
+struct Cell { pub mut val n: I64 }
+pub impl Cell { factory }
+struct Shelf { val cell: MutableRef[Cell] }
+pub impl Shelf as Index[U64] {
+    type Output = MutableRef[Cell]
+    fn index(key: U64) -> MutableRef[Cell] {
+        print("get cell")
+        return self.cell
+    }
+}
+fn main() {
+    val cell = <MutableRef[Cell] value=<Cell n=2I64 /> />
+    val shelf = <Shelf cell=cell />
+    shelf[0U64]->n = 9I64
+    print(cell->n)
+    shelf[0U64]->n += 9I64
+    print(cell->n)
+}

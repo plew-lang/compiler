@@ -1,0 +1,5 @@
+pub struct Leaf { pub mut val n: I64 }
+pub impl Leaf { factory }
+
+pub struct Box { pub(get) mut val limited: Leaf }
+pub impl Box { factory }

@@ -1,0 +1,6 @@
+use @Std/Core only { MutableRef }
+use ./Hidden only { Box, Leaf }
+fn main() {
+    val boxes = [<MutableRef[Box] value=<Box limited=<Leaf n=1I64 /> /> />]
+    boxes[0U64]->limited.n = 9I64
+}

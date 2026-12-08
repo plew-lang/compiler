@@ -1,0 +1,73 @@
+// The live owner is the cell selected at the start of the assignment.
+use @Std/Core only { MutableRef }
+use @Std/Io only { print }
+
+struct Cell { pub mut val n: I64 }
+pub impl Cell { factory }
+struct Table { pub mut val items: Array[Cell] }
+pub impl Table { factory }
+
+fn preserveOwner() {
+    val first = <MutableRef[Table] value=<Table items=[<Cell n=1I64 />] /> />
+    val second = <MutableRef[Table] value=<Table items=[<Cell n=2I64 />] /> />
+    mut val current = first
+    val change = fn() -> I64 {
+        current = second
+        return 9I64
+    }
+    current->items[0U64].n = change()
+    print(first->items[0U64].n)
+    print(second->items[0U64].n)
+}
+
+fn preserveSibling() {
+    val current = <MutableRef[Table] value=<Table items=[<Cell n=1I64 />, <Cell n=2I64 />] /> />
+    val changeOther = fn() -> I64 {
+        current->items[1U64].n = 7I64
+        return 9I64
+    }
+    current->items[0U64].n = changeOther()
+    print(current->items[0U64].n)
+    print(current->items[1U64].n)
+}
+
+fn releaseOwner() {
+    mut val cells = [<MutableRef[Cell] value=<Cell n=1I64 /> />]
+    val previous = cells[0U64].weak()
+    val change = fn() -> I64 {
+        cells[0U64] = <MutableRef[Cell] value=<Cell n=2I64 /> />
+        return 9I64
+    }
+    cells[0U64]->n = change()
+    print(previous.upgrade().isSome())
+    print(cells[0U64]->n)
+}
+
+mut val cells: Array[MutableRef[Cell]] = [<MutableRef[Cell] value=<Cell n=1I64 /> />]
+
+fn change() -> Result[I64, I64] {
+    cells[0U64] = <MutableRef[Cell] value=<Cell n=2I64 /> />
+    return <Result.Err error=7I64 />
+}
+
+fn attempt() -> Result[(), I64] {
+    cells[0U64]->n = try change()
+    return <Result.Ok value=() />
+}
+
+fn releaseOwnerOnError() {
+    val previous = cells[0U64].weak()
+    match attempt() {
+        Result.Ok(value: _) => { print("unexpected success") }
+        Result.Err(error: val failure) => { print(failure) }
+    }
+    print(previous.upgrade().isSome())
+    print(cells[0U64]->n)
+}
+
+fn main() {
+    preserveOwner()
+    preserveSibling()
+    releaseOwner()
+    releaseOwnerOnError()
+}

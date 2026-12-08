@@ -1,0 +1,39 @@
+// Each indexed parent is read once and written back once.
+use @Std/Core only { Index, IndexSet }
+use @Std/Io only { print }
+
+struct Cell { mut val n: I64 }
+struct Shelf { mut val row: Array[Cell] }
+
+pub impl Shelf as Index[U64] {
+    type Output = Array[Cell]
+    fn index(key: U64) -> Array[Cell] {
+        print("get row")
+        return self.row
+    }
+}
+
+pub impl Shelf as IndexSet[U64] {
+    type Value = Array[Cell]
+    inout fn indexSet(key: U64, value~: Array[Cell]) {
+        print("set row")
+        self.row = value
+    }
+}
+
+fn initialShelf() -> Shelf {
+    return <Shelf row=[<Cell n=1I64 />, <Cell n=2I64 />] />
+}
+
+fn main() {
+    mut val shelf = initialShelf()
+    shelf[0U64][1U64].n = 9I64
+    print(shelf.row[1U64].n)
+
+    shelf = initialShelf()
+    shelf[0U64][1U64].n += 9I64
+    print(shelf.row[1U64].n)
+
+    shelf[0U64] = [<Cell n=42I64 />]
+    print(shelf.row[0U64].n)
+}
