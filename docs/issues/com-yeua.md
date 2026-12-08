@@ -118,6 +118,18 @@ failure to the owning consumer, preserving raw verifier behavior.
 Keep the array and dictionary controls and cover both statement forms,
 native emission and lazy demand during verification.
 
+Both guards run before `tcCheckValue` in the same pre-publication lexical
+verification pass. An isolated prototype removed both guards and their
+helper. Existing full-type compatibility then produced Source with the
+ordinary mismatch diagnostic, including for the global initializer. All
+36 checked verdicts matched, compared with 25 at baseline. Unused lazy
+return and valid array/dictionary controls kept their previous verdicts.
+[Probe evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/array-compatibility-prototype.json).
+The current com-dwp6 guarantee explicitly preserves this helper's branch
+structure. Resolve that ticket requirement against the shared compatibility
+contract before adopting the deletion. Raw API and whole-suite effects
+have yet to be verified.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
