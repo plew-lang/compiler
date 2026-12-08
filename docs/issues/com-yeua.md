@@ -101,6 +101,10 @@ channel in all 18 check/AOT/ORC modes for `cast_bool_to_int`,
 `cast_expr_narrow`, `cast_narrow`, `cast_signedness`, `cast_float_to_int`,
 and `cast_int_to_bool`.
 
+[com-q6xg](com-q6xg.md#verification) delivered owned source refusal for
+those six fixtures and for the additional cast admission controls.
+Continue the remaining groups from the residual suite evidence.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.

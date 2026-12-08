@@ -150,9 +150,11 @@ fn checkActiveRawCastRefusal() {
 
 fn checkDeferredCastRefusal() {
     mut val compiler = <Comp />
-    val text = "use @Std/Core only {{ From }}\nstruct Slot {{}}\nimpl Slot as From[Array[I64]] {{ factory(from: Array[I64]) {{ return <Slot /> }} }}\nimpl Slot as From[Array[I32]] {{ factory(from: Array[I32]) {{ return <Slot /> }} }}\nfn sample() {{ val value = [] as Slot }}"
-    val input = <FrontendInput.Text path="deferred-cast.pw" text=text />
-    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val input = <FrontendInput.File path="tests/fixtures/reject/cast_from_ambiguous_array.pw" />
+    match analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val failure) => { panic("deferred cast setup: " + failure.message()) }
+    }
     val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)
     val block = compiler.arena.functionAt(index: function).body
     val slot = compiler.arena.blocks[block].stmtStart

@@ -1,0 +1,17 @@
+use @Std/Core only { From }
+
+struct Slot {}
+impl Slot as From[Array[I64]] {
+    factory(from: Array[I64]) { return <Slot /> }
+}
+impl Slot as From[Array[I32]] {
+    factory(from: Array[I32]) { return <Slot /> }
+}
+
+fn sample() {
+    val value = [] as Slot
+}
+
+fn main() {
+    sample()
+}

@@ -35,3 +35,9 @@ Other groups and optional/previous C/J/O scopes; language/source/solver/general 
 [Scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-source-verification.json) retains all main/mixed roles and normative grounds. Saved method/receiver/visibility validation is source call admission; field/cast checks consume selected type/direct literal context. Actual Direct-callee cache publication follows argument success; final use cannot reopen selection.
 
 Original audit-time independence does not waive this implementation admission. Preserve the original finite guarantee, actual callers/delegates, controls and excluded optional/new-feature scopes. Assignment is not product repair/GREEN.
+
+The old `verifyCastLossless` API and its independent applicability check
+were removed by [com-q6xg](com-q6xg.md#verification). The source checker
+now retains either the primitive operation or a selected Core `From` call.
+Review the remaining field and method verification APIs against the
+original audit. Do not restore a source cast checker at the verifier boundary.

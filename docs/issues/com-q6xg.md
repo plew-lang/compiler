@@ -1,6 +1,6 @@
 ---
 id: com-q6xg
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-11-13T22:29:06Z
@@ -147,6 +147,23 @@ literal-or-deferred-shape test missed. The ordinary argument fact covers
 this case without inventing a cast-specific list of expression shapes.
 The pre-existing early `F64` choice for decimal literals is tracked with
 [the numeric-context work](com-s922.md).
+
+## Verification
+
+The final source revision is `8b4f05db3`. The normal dispatcher passed
+13 cast rejections and 10 execution controls. Check, AOT, and ORC
+passed all 66 mode controls, including dormant ORC body behavior.
+The independent review reproduced the nonempty array fix. The
+`call-inference` private suite passed Raw, cached refusal, changed
+target and changed lexical ancestor controls. Ordinary JSX factories
+retain their previous behavior.
+
+The standard optimized build of `7c139c746` passed. A warm three-pair
+LLVM emission comparison on identical `8b4f05db3` sources measured
+8.067196s for `c02751121` and 8.089726s for the cast handoff
+compiler. The contextual follow-ups and whole phase gates retain
+their separate final fixed-point measurement.
+[Executable evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/explicit-cast-source-check-verification.json).
 
 ## Projected target control
 
