@@ -88,6 +88,26 @@ impl Comp {
         }
     }
 
+    inout fn recordAssignmentPlaceRefusal(statement: U64, target: U64, obstruction: U64, origin: SourceRecordOrigin) -> CompileDiagnostic {
+        val kind = <OperandRefusalKind.AssignmentDestinationNotPlace />
+        val location = self.diagnosticLocationAt(offset: self.exprOffset(id: target))
+        val raw = <CompileDiagnostic location=location message=kind.message() />
+        val owner = match self.sourceRecordOwner(request: origin) {
+            Optional.Some(v: val owner) => owner,
+            Optional.None => { return raw }
+        }
+        val statementPath = match self.sourceControlNodePath(owner: owner, target: <SourceControlNode.Statement id=statement />) {
+            Optional.Some(v: val path) => path,
+            Optional.None => { return raw }
+        }
+        val obstructionPath = match self.sourceControlPathFrom(owner: owner, root: <SourceControlNode.Expression id=target />, target: <SourceControlNode.Expression id=obstruction />) {
+            Optional.Some(v: val path) => path,
+            Optional.None => { return raw }
+        }
+        if obstructionPath.targetShape.isNone() { return raw }
+        return self.retainOperandRefusal(kind: kind, location: location, evidence: <OperandRefusalEvidence.AssignmentPlace statement=statementPath obstruction=obstructionPath />)
+    }
+
     fn sourceOperandFailureHasOwner(refusal: OperandRefusal) -> Bool {
         if refusal.session() != self.sourceFactSession() || refusal.event() >= self.sourceOperandFailures.count() { return false }
         val saved = self.sourceOperandFailures[refusal.event()]
@@ -95,6 +115,19 @@ impl Comp {
             !saved.refusal.kind().same(other: refusal.kind()) { return false }
         match saved.evidence {
             OperandRefusalEvidence.Conversion(val index) => { return self.hasSourceConversionReceipt(index: index) }
+            OperandRefusalEvidence.AssignmentPlace(val statement, val obstruction) => {
+                if obstruction.targetShape.isNone() || !semanticCompletionOwnersEqual(recorded: statement.owner, prepared: obstruction.owner) ||
+                    !self.sourceControlNodePathMatches(path: statement) { return false }
+                val id = match statement.target {
+                    SourceControlNode.Statement(val id) => id
+                    _ => { return false }
+                }
+                val target = match self.arena.stmts[id] {
+                    Stmt.Assign(val target, value: _) => target
+                    _ => { return false }
+                }
+                return obstruction.root.same(other: <SourceControlNode.Expression id=target />) && self.sourceControlPathEdgesMatch(path: obstruction)
+            }
             OperandRefusalEvidence.ValueDestination(val index, refusal: val mismatch, val path, val destination) => {
                 return self.hasSourceConversionReceipt(index: index) && self.sourceValueDestinationMatches(refusal: mismatch, owner: path.owner, destination: destination) && self.sourceControlNodePathMatches(path: path)
             }

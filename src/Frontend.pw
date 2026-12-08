@@ -170,6 +170,7 @@ impl SourceConversionReceipt { factory }
 enum OperandRefusalEvidence {
     Call(expression: U64, args: ArgRange, operation: SourceCallOperation, written: Array[Arg], factoryReceiver: U64)
     Conversion(index: U64)
+    AssignmentPlace(statement: SourceNodePath, obstruction: SourceNodePath)
     ValueDestination(index: U64, refusal: ValueCompatibilityRefusal, path: SourceNodePath, destination: SourceValueDestination)
     Try(expression: U64, operation: AuthoredTryExpression, owner: SemanticCompletionOwner)
     Cast(expression: U64, operation: AuthoredCastExpression, owner: SemanticCompletionOwner, path: Optional[SourceNodePath])
@@ -4400,6 +4401,7 @@ enum SourceControlShape {
     ExpressionTry(value: U64)
     ExpressionArrow(value: U64, nameStart: U64, nameLength: U64)
     ExpressionDeref(value: U64)
+    ExpressionClosure(body: U64)
     ExpressionMove(value: U64)
     ExpressionAwait(value: U64)
     ExpressionBinary(first: U64, second: U64, op: I64)
@@ -4459,6 +4461,8 @@ struct SourceBodyBuilder {
     mut val requested: Bool = false
     mut val controlRegions: Array[SourceControlRegion] = []
     mut val requiredKeys: Set[U64] = Set.new()
+    // Structural admission is construction-only. Verify still checks write access.
+    mut val checkedAssignmentPlaces: Dictionary[U64, U64] = [:]
     // Construction progress only; the type remains in the expression row.
     mut val contextualValues: Set[U64] = Set.new()
     mut val contextualScopeFunction: U64 = 0U64

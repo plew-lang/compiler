@@ -183,6 +183,22 @@ impl SourceFactDirectory {
             Optional.None => { return false }
         }
     }
+    fn checkedAssignmentPlace(owner: SemanticCompletionOwner, statement: U64) -> Optional[U64] {
+        if self.isActive(owner: owner) { return self.activeBuilder.checkedAssignmentPlaces.get(key: statement) }
+        match self.state(owner: owner) {
+            Optional.Some(v: val state) => {
+                match state {
+                    SourceBodyState.Building => {
+                        val builder = self.inactiveBuilder(owner: owner)
+                        return builder.checkedAssignmentPlaces.get(key: statement)
+                    }
+                    _ => {}
+                }
+            }
+            Optional.None => {}
+        }
+        return <Optional.None />
+    }
     fn inactiveBuilder(owner: SemanticCompletionOwner) -> SourceBodyBuilder {
         val entry = match owner {
             SemanticCompletionOwner.Function(index: val index) => self.functionBuilders.get(key: index)

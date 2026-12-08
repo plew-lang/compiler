@@ -472,27 +472,28 @@ pub impl Comp {
         return false
     }
 
-    inout fn exprIsPlace(id: U64) -> Bool {
-        // Nested indexing is lowered into nested synthetic Index.index calls.
-        // Each candidate restores one authored Index place; recurse before
-        // inspecting shape so an outer candidate does not leave its inner
-        // candidate looking like a temporary.
-        val materialized: U64 = self.materializablePlace(id: id)
-        if materialized != id { return self.exprIsPlace(id: materialized) }
+    fn exprIsPlace(id: U64) -> Bool {
+        return self.nonPlaceExpression(id: id).isNone()
+    }
+
+    // Return the obstruction while the selected cast and lowered index
+    // routes are still available. A diagnostic consumer never reruns this.
+    fn nonPlaceExpression(id: U64) -> Optional[U64] {
+        if id >= self.arena.exprs.count() { return <Optional.Some v=id /> }
+        val materialized = self.materializablePlace(id: id)
+        if materialized != id { return self.nonPlaceExpression(id: materialized) }
         match self.arena.exprs[id] {
-            Expr.Ident(start: _, len: _) => { return true }
-            Expr.Field(val base, nameStart: _, nameLen: _) => { return self.exprIsPlace(id: base) }
-            Expr.Index(val base, index: _) => { return self.exprIsPlace(id: base) }
-            Expr.Arrow(base: _, nameStart: _, nameLen: _) => { return true }
-            Expr.Deref(base: _) => { return true }
-            // A cast or source view changes neither storage nor mutability
-            // capability.  Treating `place#Ext` as a temporary made a valid
-            // mutating call through an indexed/view-selected element fail
-            // before the backend could take that element's address.
-            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => { return !self.explicitCastIsFactory(expression: id) && self.exprIsPlace(id: operand) }
-            Expr.ExtView(val recv, source: _, strip: _) => { return self.exprIsPlace(id: recv) }
-            _ => { return false }
+            Expr.Ident(start: _, len: _) | Expr.Arrow(base: _, nameStart: _, nameLen: _) | Expr.Deref(base: _) => {
+                return <Optional.None />
+            }
+            Expr.Field(val base, nameStart: _, nameLen: _) | Expr.Index(val base, index: _) => { return self.nonPlaceExpression(id: base) }
+            Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => {
+                if !self.explicitCastIsFactory(expression: id) { return self.nonPlaceExpression(id: operand) }
+            }
+            Expr.ExtView(val recv, source: _, strip: _) => { return self.nonPlaceExpression(id: recv) }
+            _ => {}
         }
+        return <Optional.Some v=id />
     }
 
     // Lower represents an indexed read as a synthetic Index.index call, but

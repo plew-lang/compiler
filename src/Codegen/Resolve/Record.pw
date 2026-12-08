@@ -3982,6 +3982,12 @@ impl Comp {
             }
             Stmt.Assign(val target, val value) => {
                 try self.recordExprWithOrigin(exprId: target, origin: origin, expectedOrigin: <SourceExpectedContext.None />)
+                if self.sourceRecordOwner(request: origin.request).isSome() {
+                    match self.nonPlaceExpression(id: target) {
+                        Optional.Some(v: val obstruction) => { return <Result.Err error=self.recordAssignmentPlaceRefusal(statement: stmtId, target: target, obstruction: obstruction, origin: origin.request) /> }
+                        Optional.None => { self.sourceFacts.activeBuilder.checkedAssignmentPlaces[stmtId] = target }
+                    }
+                }
                 val expected: U64 = self.parametricExprTerm(exprId: target)
                 try self.recordExprWithOrigin(exprId: value, expectedTerm: expected, origin: origin, expectedOrigin: <SourceExpectedContext.Contract term=expected />)
             }

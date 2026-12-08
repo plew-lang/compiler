@@ -388,7 +388,48 @@ fn checkDefaultValueDestinationRefusal(fixture: String) {
     }
 }
 
+fn checkAssignmentPlaceRefusal() {
+    val input = <FrontendInput.Text path="CompoundAssignment.pw" text="fn main() {{\n 1I64 += 2I64\n}}" />
+    mut val raw = <Comp />
+    analyzeFrontendForRequests(c: inout raw, input: input, sources: <SourceAccess />).unwrap()
+    val function = raw.arena.firstFunctionNamed(nameId: raw.internBytes(s: "main").nameId)
+    val body = raw.arena.functionAt(index: function).body
+    val statement = raw.blockStmtAt(blkId: body, index: 0U64)
+    val target = match raw.arena.stmts[statement] {
+        Stmt.Assign(val target, value: _) => target
+        _ => { panic("missing compound assignment") }
+    }
+    mut val detached = raw
+    detached.recordParametricFunction(fnIdx: function, recordCallTemplates: true).unwrap()
+    match detached.verifyStmt(stmtId: statement) {
+        Result.Ok(value: _) => { panic("Raw recording bypassed the destination check") }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.operand().isSome() || diagnostic.message() != (<OperandRefusalKind.AssignmentDestinationNotPlace />).message() {
+                panic("detached destination check issued an owned refusal")
+            }
+        }
+    }
+    val first = match raw.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => { panic("accepted compound assignment to a literal") }
+        Result.Err(error: val diagnostic) => diagnostic
+    }
+    if first.isSourceRejection() || first.operand().isNone() || !raw.sourceFailureHasOwner(diagnostic: first) {
+        panic("compound assignment lost its retained left operand")
+    }
+    val repeated = match raw.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => { panic("compound assignment was accepted on retry") }
+        Result.Err(error: val diagnostic) => diagnostic
+    }
+    if repeated.operand().unwrap().event() != first.operand().unwrap().event() { panic("compound assignment issued a new refusal") }
+    val original = raw.arena.exprs[target]
+    raw.arena.exprs.set(i: target, value: <Expr.Ident start=0U64 len=1U64 />)
+    if raw.sourceFailureHasOwner(diagnostic: first) { panic("replacement destination retained source authority") }
+    raw.arena.exprs.set(i: target, value: original)
+    if !raw.sourceFailureHasOwner(diagnostic: first) { panic("restored destination did not recover source identity") }
+}
+
 fn checkOperandRefusals() {
+    checkAssignmentPlaceRefusal()
     checkDefaultValueDestinationRefusal(fixture: "default_parameter_scalar_as_array")
     checkDefaultValueDestinationRefusal(fixture: "default_field_scalar_as_array")
     checkDefaultValueDestinationRefusal(fixture: "default_field_unit_as_i64")

@@ -1,0 +1,14 @@
+use @Std/Core only { From }
+
+struct Value { pub mut val n: I64 }
+pub impl Value { factory }
+struct Wrapper { val n: I64 }
+
+pub impl Value as From[Wrapper] {
+    factory(from: Wrapper) { return <Value n=from.n /> }
+}
+
+fn main() {
+    mut val wrapped = <Wrapper n=7I64 />
+    (wrapped as Value).n = 8I64
+}

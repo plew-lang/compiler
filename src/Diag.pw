@@ -751,6 +751,7 @@ pub enum OperandRefusalKind {
     CastIntegerRange
     CastAmbiguousFrom
     IncompatibleValue
+    AssignmentDestinationNotPlace
 }
 pub impl OperandRefusalKind {
     fn same(other: OperandRefusalKind) -> Bool {
@@ -772,6 +773,7 @@ pub impl OperandRefusalKind {
             OperandRefusalKind.CastIntegerRange => "`as` would lose information (narrowing or signedness change); use a fallible TryFrom conversion",
             OperandRefusalKind.CastAmbiguousFrom => "ambiguous call: multiple From conversions match the operand of `as` (spec/12)",
             OperandRefusalKind.IncompatibleValue => valueCompatibilityMessage(),
+            OperandRefusalKind.AssignmentDestinationNotPlace => "cannot assign to this expression: the left side must be a writable place (spec/03)",
         }
     }
 }
@@ -793,6 +795,7 @@ impl OperandRefusalKind {
             OperandRefusalKind.CastIntegerRange => 12U8,
             OperandRefusalKind.CastAmbiguousFrom => 13U8,
             OperandRefusalKind.IncompatibleValue => 14U8,
+            OperandRefusalKind.AssignmentDestinationNotPlace => 15U8,
         }
     }
 }

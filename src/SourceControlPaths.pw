@@ -43,6 +43,10 @@ impl Comp {
 
     fn sourceControlNodePath(owner: SemanticCompletionOwner, target: SourceControlNode) -> Optional[SourceNodePath] {
         val root = match self.sourceControlRoot(owner: owner) { Optional.Some(v: val root) => root Optional.None => { return <Optional.None /> } }
+        return self.sourceControlPathFrom(owner: owner, root: root, target: target)
+    }
+
+    fn sourceControlPathFrom(owner: SemanticCompletionOwner, root: SourceControlNode, target: SourceControlNode) -> Optional[SourceNodePath] {
         mut val frames = [<SourceControlPathFrame node=root children=self.sourceControlChildren(node: root) />]
         mut val path: Array[SourceControlPathLink] = []
         mut val found: Optional[SourceNodePath] = <Optional.None />
@@ -76,6 +80,12 @@ impl Comp {
     }
 
     fn sourceControlNodePathMatches(path: SourceNodePath) -> Bool {
+        val root = match self.sourceControlRoot(owner: path.owner) { Optional.Some(v: val root) => root Optional.None => { return false } }
+        if !root.same(other: path.root) { return false }
+        return self.sourceControlPathEdgesMatch(path: path)
+    }
+
+    fn sourceControlPathEdgesMatch(path: SourceNodePath) -> Bool {
         match path.targetShape {
             Optional.Some(v: val shape) => {
                 val current = match self.sourceControlShape(node: path.target) { Optional.Some(v: val current) => current Optional.None => { return false } }
@@ -83,9 +93,7 @@ impl Comp {
             }
             Optional.None => {}
         }
-        val root = match self.sourceControlRoot(owner: path.owner) { Optional.Some(v: val root) => root Optional.None => { return false } }
-        if !root.same(other: path.root) { return false }
-        mut val parent = root
+        mut val parent = path.root
         for link in path.links {
             if !parent.same(other: link.parent) { return false }
             val shape = match self.sourceControlShape(node: parent) { Optional.Some(v: val shape) => shape Optional.None => { return false } }
@@ -319,6 +327,7 @@ impl SourceControlShape {
             SourceControlShape.ExpressionCast(value: val aValue, term: val aTerm) => match other { SourceControlShape.ExpressionCast(value: val bValue, term: val bTerm) => aValue == bValue && aTerm == bTerm _ => false }
             SourceControlShape.ExpressionTry(value: val aValue) => match other { SourceControlShape.ExpressionTry(value: val bValue) => aValue == bValue _ => false }
             SourceControlShape.ExpressionArrow(value: val aValue, nameStart: val aNamestart, nameLength: val aNamelength) => match other { SourceControlShape.ExpressionArrow(value: val bValue, nameStart: val bNamestart, nameLength: val bNamelength) => aValue == bValue && aNamestart == bNamestart && aNamelength == bNamelength _ => false }
+            SourceControlShape.ExpressionClosure(body: val aBody) => match other { SourceControlShape.ExpressionClosure(body: val bBody) => aBody == bBody _ => false }
             SourceControlShape.ExpressionDeref(value: val aValue) => match other { SourceControlShape.ExpressionDeref(value: val bValue) => aValue == bValue _ => false }
             SourceControlShape.ExpressionMove(value: val aValue) => match other { SourceControlShape.ExpressionMove(value: val bValue) => aValue == bValue _ => false }
             SourceControlShape.ExpressionAwait(value: val aValue) => match other { SourceControlShape.ExpressionAwait(value: val bValue) => aValue == bValue _ => false }
@@ -426,7 +435,8 @@ impl Comp {
                     Expr.Float(start: _, len: _, tyStart: val start, tyLen: val length) => <Optional.Some v=<SourceControlShape.ExpressionFloat typeStart=start typeLength=length /> />
                     Expr.Ident(start: val start, len: val length) => <Optional.Some v=<SourceControlShape.ExpressionIdentifier start=start length=length /> />
                     Expr.Str(start: val start, len: val length) => <Optional.Some v=<SourceControlShape.ExpressionString start=start length=length /> />
-                    Expr.MatchSubject(scrut: _) | Expr.Closure(params: _, hasRet: _, retStart: _, retLen: _, retIsArray: _, retTy: _, body: _, isDiverging: _) | Expr.ChainHole => <Optional.None />
+                    Expr.Closure(params: _, hasRet: _, retStart: _, retLen: _, retIsArray: _, retTy: _, body: val body, isDiverging: _) => <Optional.Some v=<SourceControlShape.ExpressionClosure body=body /> />
+                    Expr.MatchSubject(scrut: _) | Expr.ChainHole => <Optional.None />
                 }
             }
             SourceControlNode.Arguments(range: val range) => <Optional.Some v=<SourceControlShape.Arguments start=range.start length=range.len /> />

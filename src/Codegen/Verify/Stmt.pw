@@ -280,6 +280,16 @@ impl Comp {
     }
 
     inout fn verifyAssignOperation(target: U64, value: U64, assignment: Optional[U64]) -> Result[(), CompileDiagnostic] {
+        val checked = match assignment {
+            Optional.Some(v: val statement) => match self.currentSourceOwner() {
+                Optional.Some(v: val owner) => self.sourceFacts.checkedAssignmentPlace(owner: owner, statement: statement)
+                Optional.None => <Optional.None />
+            }
+            Optional.None => <Optional.None />
+        }
+        if (checked.isNone() || checked.unwrap() != target) && !self.exprIsPlace(id: target) {
+            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: (<OperandRefusalKind.AssignmentDestinationNotPlace />).message()) />
+        }
         match self.arena.exprs[target] {
             Expr.Index(val base, val index) => {
                 if !((try self.placeIsMutable(id: base))) {
