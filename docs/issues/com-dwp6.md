@@ -1,6 +1,6 @@
 ---
 id: com-dwp6
-status: open
+status: closed
 deps: []
 links: [com-mmk9]
 created: 2026-10-30T14:45:42Z
