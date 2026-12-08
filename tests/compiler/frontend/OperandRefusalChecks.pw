@@ -148,6 +148,41 @@ fn checkActiveRawCastRefusal() {
     if compiler.sourceOperandFailures.count() != before { panic("raw cast published a refusal receipt") }
 }
 
+fn checkDeferredCastRefusal() {
+    mut val compiler = <Comp />
+    val text = "use @Std/Core only {{ From }}\nstruct Slot {{}}\nimpl Slot as From[Array[I64]] {{ factory(from: Array[I64]) {{ return <Slot /> }} }}\nimpl Slot as From[Array[I32]] {{ factory(from: Array[I32]) {{ return <Slot /> }} }}\nfn sample() {{ val value = [] as Slot }}"
+    val input = <FrontendInput.Text path="deferred-cast.pw" text=text />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)
+    val block = compiler.arena.functionAt(index: function).body
+    val slot = compiler.arena.blocks[block].stmtStart
+    val statement = compiler.blockStmtAt(blkId: block, index: 0U64)
+    mut val cached: Optional[U64] = <Optional.None />
+    for unused in 0U64..<2U64 {
+        match compiler.prepareLexicalBody(fnIdx: function) {
+            Result.Ok(value: _) => { panic("untyped array chose an ambiguous From conversion") }
+            Result.Err(error: val failure) => {
+                val refusal = failure.operand().unwrap()
+                if failure.isSourceRejection() || !compiler.sourceFailureHasOwner(diagnostic: failure) || !refusal.kind().same(other: <OperandRefusalKind.CastAmbiguousFrom />) {
+                    panic("deferred cast lost its typed refusal")
+                }
+                if cached.isSome() && cached.unwrap() != refusal.event() { panic("deferred cast retry replaced its refusal") }
+                cached = <Optional.Some v=refusal.event() />
+                match compiler.sourceOperandFailures[refusal.event()].evidence {
+                    OperandRefusalEvidence.Cast(expression: _, operation: _, owner: _, val path) => {
+                        if path.isNone() { panic("deferred cast lacks its lexical proof") }
+                    }
+                    _ => { panic("deferred cast lost its authored operation") }
+                }
+                val copy = compiler.pushStmt(s: compiler.arena.stmts[statement])
+                compiler.arena.blockStmtPool[slot] = copy
+                if compiler.sourceFailureHasOwner(diagnostic: failure) { panic("moved statement retained cast authority") }
+                compiler.arena.blockStmtPool[slot] = statement
+            }
+        }
+    }
+}
+
 fn checkValueTryRefusal() {
     mut val compiler = <Comp />
     val input = <FrontendInput.File path="tests/fixtures/reject/try_non_result_return.pw" />
@@ -192,6 +227,7 @@ fn checkOperandRefusals() {
     checkActiveTryRefusal()
     checkCastRefusal()
     checkActiveRawCastRefusal()
+    checkDeferredCastRefusal()
     checkValueTryRefusal()
     print("operand-refusal-source-authority")
 }

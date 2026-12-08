@@ -15,6 +15,8 @@ impl Slot as From[Array[I64]] {
 fn main() {
     val number = 42 as Slot
     val array = [] as Slot
+    val nonempty = [1, 2] as Slot
     print(number.value)
     print(array.value)
+    print(nonempty.value)
 }

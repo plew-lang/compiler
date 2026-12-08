@@ -3213,7 +3213,7 @@ impl Comp {
                 val normalizedTarget = try self.normalizedSourceTypeContext(expectedTerm: castTarget)
                 val operandContext = self.castLiteralContextTerm(operand: operand, targetTerm: normalizedTarget)
                 try self.recordExprWithOrigin(exprId: operand, chainHoleRef: chainHoleRef, expectedTerm: operandContext, deferContext: operandContext == 0U64, origin: origin, expectedOrigin: contextOrigin.projected(term: operandContext))
-                if operandContext == 0U64 && self.parametricExprTerm(exprId: operand) == 0U64 && self.castOperandNeedsContext(operand: operand) {
+                if operandContext == 0U64 && (try self.argumentRequiresResultContext(exprId: operand)) {
                     val factoryContext = try self.contextualCastOperand(expression: exprId, operand: operand, target: normalizedTarget, request: origin.request)
                     try self.recordExprWithOrigin(exprId: operand, chainHoleRef: chainHoleRef, expectedTerm: factoryContext, origin: origin, expectedOrigin: <SourceExpectedContext.Contract term=factoryContext />)
                     try self.tcCheckValue(expectedRef: factoryContext, valueExpr: operand, pos: "cast operand")

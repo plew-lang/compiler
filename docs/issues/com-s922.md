@@ -14,6 +14,14 @@ tags: [frontend, verification]
 
 ## Finite Supplemental Source Repair
 
+The explicit `as` review on `ba24dc09b` reproduced another ordinary
+decimal-literal context contrast. For `val result = 2.5 as Box` with
+`Box: From[F32]`, both the pre-cast-change carrier and the reviewed
+candidate reject by first committing to `F64`. With both
+`From[F32]` and `From[F64]`, both select `F64`. Use this as a consumer
+of the existing shared decimal-literal and overload contract when
+reconciling its source cases. [Cast review context](com-q6xg.md#implementation-checkpoint).
+
 Source-only batch0015 audit at9665094d/spec5bd65a5 reads exactly run/float_arith.pw/.out and run/float_f32.pw/.out. Spec02 provides F32/F64-polymorphic decimal literals with no default numeric type. float_arith passes bare-literal arithmetic/comparisons into generic print without a unique floating context; float_f32 ends with print(3.14e0). Both F32 and F64 provide ordinary arithmetic, so current historical output does not certify adopted source admission. Earlier batch0084 read float_arith as a supplemental contrast, not an executed green or a primary admission; retain that evidence snapshot with this later qualification.
 
 ## Guarantees and Completion

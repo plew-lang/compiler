@@ -1723,14 +1723,6 @@ impl Comp {
         return <Result.Ok value=selected />
     }
 
-    inout fn castOperandNeedsContext(operand: U64) -> Bool {
-        return match self.arena.exprs[operand] {
-            Expr.Int(value: _, offset: _, val isBool, tyStart: _, tyLen: val suffixLength, isNeg: _) => !isBool && suffixLength == 0U64
-            Expr.Float(start: _, len: _, tyStart: _, tyLen: val suffixLength) => suffixLength == 0U64
-            _ => self.expressionNeedsTypeContext(exprId: operand)
-        }
-    }
-
     inout fn recordExplicitCast(expression: U64, operand: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
         val source = try self.normalizedSourceTypeContext(expectedTerm: self.parametricExprTerm(exprId: operand))
         if source == 0U64 || target == 0U64 || source >= self.arena.typeCount() || target >= self.arena.typeCount() {

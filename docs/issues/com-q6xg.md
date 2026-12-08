@@ -140,6 +140,14 @@ Controls cover both contexts and ambiguous compatible integer types.
 Deferred refusal provenance holds the authored lexical path if the
 operand does not yet have an expression owner.
 
+The contextual path uses the same demand predicate as ordinary call
+arguments. A second independent review caught the regression for
+`[1, 2] as Slot` with `Slot: From[Array[I64]]`, which the previous
+literal-or-deferred-shape test missed. The ordinary argument fact covers
+this case without inventing a cast-specific list of expression shapes.
+The pre-existing early `F64` choice for decimal literals is tracked with
+[the numeric-context work](com-s922.md).
+
 ## Projected target control
 
 On the compiler pinned for newtype removal (`6973b554c`), `I32 as T#Project.Item` executes in native and JIT when `T#Project.Item = I64`. Substituting `Bool` for `I64` in the binding, where-clause, and result allows `--check`, but AOT and ORC fail during Mid preparation (cast rvalue tag 7). Writing `as Bool` directly rejects at the source boundary. Retain these three contrasts when centralizing conversion selection for the existing unsupported-conversion task. The ordinary projected positive is registered in `projected_selector_view.pw`.
