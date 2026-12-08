@@ -84,6 +84,12 @@ undemanded closure or function in ORC. Keep diagnostics and timing under the
 Declaration-owned parameter and field defaults also retain their authored
 scope through the generated body. A detached statement check, even in a
 live source request, cannot issue a refusal on behalf of a direct block.
+The independent review verified both fixes on `263a2126b`. Check, AOT and ORC
+matched all 30 scoped controls including the generator cases. The private
+frontend suite and direct stored-target execution also passed. See the
+[give verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/give-target-verification.json).
+Continue residual reconciliation. The two pre-existing give fixtures are
+now green in the normal dispatcher.
 
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
