@@ -105,6 +105,19 @@ and `cast_int_to_bool`.
 those six fixtures and for the additional cast admission controls.
 Continue the remaining groups from the residual suite evidence.
 
+The `8b4f05db3` carrier reports Source in both check and demanded ORC
+for `val v: I64 = [1I64]` and `val v: Dictionary[String, I64] = []`.
+The same dictionary annotation with `[:]` succeeds in both modes.
+The reverse mismatches `let_scalar_as_array` and `return_scalar_as_array`
+both return Unclassified in both modes. They exit from the two
+`valueIsReliablyNonArray` guards in the legacy statement verifier, before
+the shared value check. Coordinate with the existing helper input audit
+[com-dwp6](com-dwp6.md). Trace which source compatibility operation admits
+each scalar before moving the refusal to that owner. Transport its typed
+failure to the owning consumer, preserving raw verifier behavior.
+Keep the array and dictionary controls and cover both statement forms,
+native emission and lazy demand during verification.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
