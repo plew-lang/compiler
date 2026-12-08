@@ -285,10 +285,7 @@ pub impl Comp {
     // Register a synthetic origin now, while the call is still part of the
     // frontend tree, so Record and Mono share one semantic key.
     inout fn lowerIndexSetAssign(recv: U64, key: U64, value: U64) -> Result[U64, CompileDiagnostic] {
-        val call: U64 = self.synthMethodCall(recv: recv, name: "indexSet", arg0Label: "key", arg0: key, arg0HasLabel: true, hasArg1: true, arg1Label: "value", arg1: value, arg1HasLabel: false)
-        val originSerial: U64 = self.arena.exprOriginSerial[call]
-        try self.recordSyntheticCallSite(site: <SyntheticCallSite exprId=call kind=<SyntheticCallKind.IndexWrite /> originSerial=originSerial receiverTerm=0U64 />)
-        return <Result.Ok value=self.pushStmt(s: <Stmt.ExprStmt expr=call />) />
+        return self.lowerIndexSetAssignWithOrigin(recv: recv, key: key, value: value, authored: false)
     }
 
     // Only source body annotations belong to this admission path.
@@ -475,29 +472,8 @@ pub impl Comp {
                 val iv: U64 = (try self.lowerExpr(e: init))
                 result = self.pushStmt(s: <Stmt.Let mutable=mutable nameStart=nm.nameStart nameLen=nm.nameLen tyStart=tyStart tyLen=tyLen tyIsArray=tyIsArray ty=tyRef init=iv annotationOccurrence=annotation />)
             }
-            StmtAst.Assign(val op, val target, val value, val span) => {
-                // The block path (lowerBlock) desugars a compound `place OP= v` with
-                // place-once temps; this direct path (only reached for a plain top-level
-                // assign today) also desugars any compound inline as `place = place OP v`
-                // — no place-once temps here, but a temp-free target has none to bind — so
-                // NO compound Stmt.Assign ever reaches verify / codegen (single desugar model).
-                if op == opAssign() {
-                    val v: U64 = (try self.lowerExpr(e: value))
-                    match target {
-                        ExprAst.Index(val base, val index, span: _) => {
-                            result = (try self.lowerIndexSetAssign(recv: (try self.lowerExpr(e: base)), key: (try self.lowerExpr(e: index)), value: v))
-                            self.retainAssignmentIndexWrites(statements: [result], first: 0U64)
-                        }
-                        _ => {
-                            val t: U64 = (try self.lowerExpr(e: target))
-                            result = self.pushStmt(s: <Stmt.Assign target=t value=v />)
-                        }
-                    }
-                } else {
-                    val t: U64 = (try self.lowerExpr(e: target))
-                    val binE: U64 = self.pushAuthoredBinaryExpression(op: compoundBinOp(op: op), lhs: t, rhs: (try self.lowerExpr(e: value)), start: exprAstSpan(e: target).start, end: exprAstSpan(e: value).end)
-                    result = self.pushStmt(s: <Stmt.Assign target=t value=binE />)
-                }
+            StmtAst.Assign(op: _, target: _, value: _, val span) => {
+                return <Result.Err error=self.diagnosticAt(offset: span.start, msg: "assignment construction requires a statement list", failureDomain: <FailureDomain.Internal />) />
             }
             StmtAst.ExprStmt(val expr, val span) => {
                 val e: U64 = (try self.lowerExpr(e: expr))
@@ -835,9 +811,8 @@ pub impl Comp {
                 StmtAst.Destructure(val binds, val typeName, typeNameSpan: _, val init, val span) => {
                     try self.lowerDestructureInto(binds: binds, typeName: typeName, init: init, offset: span.start, stmts: inout stmts)
                 }
-                // a compound assign `place OP= v` expands to the temp bindings for its
-                // place's side-effecting index keys plus the desugared `place = place OP v`
-                // (place evaluated once, spec/12). A plain `=` falls to lowerStmt below.
+                // Both assignment forms prepare the place and its writeback
+                // before emitting the final statements.
                 StmtAst.Assign(val op, val target, val value, val span) => {
                     if op == opAssign() {
                         try self.lowerPlainAssignInto(target: target, value: value, stmts: inout stmts)
@@ -876,37 +851,6 @@ impl Comp {
             }
         }
         return result
-    }
-}
-
-// Source assignment entry points own these generated statements. The public
-// raw index-set builder and detached write facets cannot issue this receipt.
-impl Comp {
-    inout fn retainAssignmentIndexWrites(statements: Array[U64], first: U64) {
-        for position in first..<statements.count() {
-            match self.arena.stmts[statements[position]] {
-                Stmt.ExprStmt(expr: val expression) => {
-                    val index = self.syntheticCallSiteIndex(exprId: expression)
-                    if index >= self.decls.syntheticCallSites.count() { continue }
-                    val origin = self.decls.syntheticCallSites[index]
-                    match origin.kind {
-                        SyntheticCallKind.IndexWrite => {
-                            match self.arena.exprs[expression] {
-                                Expr.Method(recv: val receiver, nameStart: val selectorStart, nameLen: val selectorLength, args: val arguments) => {
-                                    if arguments.start > self.arena.argPool.count() || arguments.len > self.arena.argPool.count() - arguments.start { continue }
-                                    mut val written: Array[Arg] = []
-                                    for index in 0U64..<arguments.len { written.append(self.argAt(args: arguments, index: index)) }
-                                    self.authoredIndexWrites[expression] = <AuthoredIndexWrite serial=origin.originSerial receiver=receiver arguments=arguments selectorStart=selectorStart selectorLength=selectorLength written=written />
-                                }
-                                _ => {}
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                _ => {}
-            }
-        }
     }
 }
 
@@ -977,6 +921,22 @@ impl Comp {
 
 
 impl Comp {
+    inout fn lowerIndexSetAssignWithOrigin(recv: U64, key: U64, value: U64, authored: Bool) -> Result[U64, CompileDiagnostic] {
+        val call: U64 = self.synthMethodCall(recv: recv, name: "indexSet", arg0Label: "key", arg0: key, arg0HasLabel: true, hasArg1: true, arg1Label: "value", arg1: value, arg1HasLabel: false)
+        val originSerial: U64 = self.arena.exprOriginSerial[call]
+        try self.recordSyntheticCallSite(site: <SyntheticCallSite exprId=call kind=<SyntheticCallKind.IndexWrite /> originSerial=originSerial receiverTerm=0U64 />)
+        if authored {
+            match self.arena.exprs[call] {
+                Expr.Method(recv: _, nameStart: val selectorStart, nameLen: val selectorLength, args: val args) => {
+                    val operands = [self.argAt(args: args, index: 0U64), self.argAt(args: args, index: 1U64)]
+                    self.authoredIndexWrites[call] = <AuthoredIndexWrite serial=originSerial receiver=recv arguments=args selectorStart=selectorStart selectorLength=selectorLength written=operands />
+                }
+                _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: recv), msg: "index assignment construction lost its setter", failureDomain: <FailureDomain.Internal />) /> }
+            }
+        }
+        return <Result.Ok value=self.pushStmt(s: <Stmt.ExprStmt expr=call />) />
+    }
+
     // Open the indexed parents from the outside in. Both the actual update
     // and subsequent setters refer to these locals, so writeback does not
     // evaluate any getter again.
@@ -992,14 +952,14 @@ impl Comp {
                 give self.pushAuthoredBinaryExpression(op: operation.op, lhs: read, rhs: value, start: operation.start, end: operation.end)
             }
         }
-        try self.lowerAssignmentStore(place: place, value: updated, stmts: inout stmts)
+        val authored = sourceStart.isSome()
+        try self.lowerAssignmentStore(place: place, value: updated, authored: authored, stmts: inout stmts)
         mut val remaining = writebacks.count()
         while remaining != 0U64 {
             remaining -= 1U64
             val writeback = writebacks[remaining]
-            try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, stmts: inout stmts)
+            try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, stmts: inout stmts)
         }
-        if sourceStart.isSome() { self.retainAssignmentIndexWrites(statements: stmts, first: scopeStart) }
         if hasReferenceOwner {
             // The evaluated cell must survive the writeback. Its extra strong
             // reference ends at this assignment, before the next user statement.
@@ -1013,9 +973,9 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn lowerAssignmentStore(place: U64, value: U64, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
+    inout fn lowerAssignmentStore(place: U64, value: U64, authored: Bool, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val statement = match self.arena.exprs[place] {
-            Expr.Index(val base, val index) => { give try self.lowerIndexSetAssign(recv: base, key: index, value: value) }
+            Expr.Index(val base, val index) => { give try self.lowerIndexSetAssignWithOrigin(recv: base, key: index, value: value, authored: authored) }
             _ => self.pushStmt(s: <Stmt.Assign target=place value=value />)
         }
         stmts.append(statement)
