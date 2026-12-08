@@ -168,6 +168,25 @@ call-inference profile, and four execution fixtures passed. Independent
 review confirmed the scoped ownership and removal of a duplicate block read.
 The separate audit of the legacy default checker input grants stays open.
 
+The Unit mismatch behind `assign_void_result` is another value-destination
+refusal. `tcCheckValue` reads a recorded Unit result but decides compatibility
+before the shared type relation and therefore skips the retained refusal.
+Removing the early branch reaches the common relation, but also lets direct
+raw checks report `Source` via the legacy no-destination fallback. The
+deletion-only trial is unsuitable for adoption. The Raw Dictionary latch test
+must preserve the first failure's location and unclassified domain through
+the shared checker when the input has no authored operation.
+
+Use the completed result type, including the ordinary Unit term, in the
+common compatibility operation. Retain source classification with the exact
+destination and its owning request. Check binding and return receipts first,
+including inferred closure results, then trace the callers that reach the
+no-destination branch. Default generators must retain the original declaration
+slot and scope before legacy default checking can discard them. Existing
+[value-checker authority work](com-mq3s.md) owns the shared API boundary and
+[default-checker authority work](com-37u0.md) owns the sibling default APIs.
+[Trial and follow-up evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/unit-destination-compatibility-prototype.json).
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
