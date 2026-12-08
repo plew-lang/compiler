@@ -527,17 +527,12 @@ impl Comp {
         mut val index = 0U64
         while index < arms.len {
             val arm = self.matchArmAt(arms: arms, index: index)
-            if arm.isWildcard || arm.isStruct { return <Result.Ok value=() /> }
-            if arm.isValuePattern {
-                match self.arena.exprs[arm.valueExpr] {
-                    Expr.Int(val value, offset: _, val isBool, tyStart: _, tyLen: _, isNeg: _) => {
-                        if isBool {
-                            if value == 0U64 { sawFalse = true }
-                            if value == 1U64 { sawTrue = true }
-                        }
-                    }
-                    _ => {}
+            match self.coveragePattern(arm: arm) {
+                MatchCoveragePattern.CatchAll => { return <Result.Ok value=() /> }
+                MatchCoveragePattern.BooleanCase(value: val value) => {
+                    if value { sawTrue = true } else { sawFalse = true }
                 }
+                _ => {}
             }
             index += 1U64
         }
@@ -559,17 +554,17 @@ impl Comp {
             }
             if missing.count() == 0U64 { return <Result.Ok value=() /> }
             val typeName = stringFromBytesUnchecked(extractSpan(buf: self.arena.bytes, start: declaration.nameStart, len: declaration.nameLen))
-            return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.EnumCases typeName=typeName variants=missing /> /> />
+            return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.EnumCases typeName=typeName variants=missing /> subjectTerm=type /> />
         }
         val name = self.kwSpan(kw: "Bool", kwLen: 4U64)
         if self.typeRefEq(a: type, b: self.langTypeRefAt(nameStart: name.nameStart, nameLen: name.nameLen, args: [])) {
             if sawTrue && sawFalse { return <Result.Ok value=() /> }
             if sawTrue || sawFalse {
-                return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.BooleanCase value=sawFalse /> /> />
+                return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.BooleanCase value=sawFalse /> subjectTerm=type /> />
             }
-            return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.BothBooleanCases /> /> />
+            return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.BothBooleanCases /> subjectTerm=type /> />
         }
-        return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.Fallback /> /> />
+        return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.Fallback /> subjectTerm=type /> />
     }
 
 }

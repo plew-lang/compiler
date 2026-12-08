@@ -210,12 +210,58 @@ pub impl Comp {
 }
 
 
+impl MatchCoveragePattern {
+    fn same(other: MatchCoveragePattern) -> Bool {
+        return match self {
+            MatchCoveragePattern.CatchAll => match other { MatchCoveragePattern.CatchAll => true _ => false }
+            MatchCoveragePattern.BooleanCase(value: val value) => match other {
+                MatchCoveragePattern.BooleanCase(value: val otherValue) => value == otherValue
+                _ => false
+            }
+            MatchCoveragePattern.Variant(start: val start, length: val length) => match other {
+                MatchCoveragePattern.Variant(start: val otherStart, length: val otherLength) => start == otherStart && length == otherLength
+                _ => false
+            }
+            MatchCoveragePattern.Other => match other { MatchCoveragePattern.Other => true _ => false }
+        }
+    }
+}
+
 impl Comp {
+    fn coveragePattern(arm: MatchArm) -> MatchCoveragePattern {
+        if arm.isWildcard || arm.isStruct { return <MatchCoveragePattern.CatchAll /> }
+        if !arm.isValuePattern { return <MatchCoveragePattern.Variant start=arm.variantStart length=arm.variantLen /> }
+        if arm.valueExpr < self.arena.exprs.count() {
+            match self.arena.exprs[arm.valueExpr] {
+                Expr.Int(value: val value, offset: _, isBool: val isBool, tyStart: _, tyLen: _, isNeg: _) => {
+                    if isBool && value <= 1U64 { return <MatchCoveragePattern.BooleanCase value=value == 1U64 /> }
+                }
+                _ => {}
+            }
+        }
+        return <MatchCoveragePattern.Other />
+    }
+
+    fn coverageSubjectIdentifier(subject: U64) -> Optional[(start: U64, length: U64)] {
+        return match self.arena.exprs[subject] {
+            Expr.Ident(start: val start, len: val length) => <Optional.Some v=(start: start, length: length) />
+            _ => <Optional.None />
+        }
+    }
+
+    fn coverageSubjectLiteral(subject: U64) -> Optional[(value: U64, isBool: Bool, typeStart: U64, typeLength: U64, negative: Bool)] {
+        return match self.arena.exprs[subject] {
+            Expr.Int(value: val value, offset: _, isBool: val isBool, tyStart: val start, tyLen: val length, isNeg: val negative) =>
+                <Optional.Some v=(value: value, isBool: isBool, typeStart: start, typeLength: length, negative: negative) />
+            _ => <Optional.None />
+        }
+    }
+
     inout fn verifyMatchCoverage(matchSource: MatchSource, scrut: U64, arms: MatchArmRange) -> Result[(), CompileDiagnostic] {
         // Preserve the verifier's subject-type obligations even when the
         // coverage decision already exists for this lexical match.
         try self.typeOf(id: scrut)
-        if self.cur.bodyId == 0U64 {
+        if self.lexicalMatchVerification && self.cur.bodyId == 0U64 {
             match self.constructionMatch(source: matchSource) {
                 Optional.Some(v: val matchFact) => {
                     if matchFact.coverageChecked && matchFact.scrutineeTerm != 0U64 && matchFact.scrutineeTerm == self.semanticExprTerm(exprId: scrut) {
@@ -234,16 +280,16 @@ impl Comp {
             Result.Err(error: val error) => {
                 match error {
                     MatchCoverageFailure.Subject(diagnostic: val diagnostic) => { return <Result.Err error=diagnostic /> }
-                    MatchCoverageFailure.Uncovered(gap: val gap) => {
-                        return <Result.Err error=self.matchCoverageDiagnostic(matchSource: matchSource, offset: self.exprOffset(id: scrut), gap: gap, origin: origin) />
+                    MatchCoverageFailure.Uncovered(gap: val gap, subjectTerm: val subjectTerm) => {
+                        return <Result.Err error=self.matchCoverageDiagnostic(matchSource: matchSource, subject: scrut, subjectTerm: subjectTerm, arms: arms, gap: gap, origin: origin) />
                     }
                 }
             }
         }
     }
 
-    inout fn matchCoverageDiagnostic(matchSource: MatchSource, offset: U64, gap: MatchCoverageGap, origin: SourceRecordOrigin) -> CompileDiagnostic {
-        val location = self.diagnosticLocationAt(offset: offset)
+    inout fn matchCoverageDiagnostic(matchSource: MatchSource, subject: U64, subjectTerm: U64, arms: MatchArmRange, gap: MatchCoverageGap, origin: SourceRecordOrigin) -> CompileDiagnostic {
+        val location = self.diagnosticLocationAt(offset: self.exprOffset(id: subject))
         val owner = match self.sourceRecordOwner(request: origin) {
             Optional.Some(v: val owner) => owner
             Optional.None => { return <CompileDiagnostic.matchCoverage refusal=<MatchCoverageRefusal gap=gap location=location /> /> }
@@ -257,8 +303,16 @@ impl Comp {
             Optional.Some(v: val path) => path
             Optional.None => { return <CompileDiagnostic.matchCoverage refusal=<MatchCoverageRefusal gap=gap location=location /> /> }
         }
+        if subject >= self.arena.exprOriginSerial.count() { return <CompileDiagnostic.matchCoverage refusal=<MatchCoverageRefusal gap=gap location=location /> /> }
+        mut val patterns: Array[MatchCoveragePattern] = []
+        for index in 0U64..<arms.len {
+            patterns.append(self.coveragePattern(arm: self.matchArmAt(arms: arms, index: index)))
+        }
         val refusal = <MatchCoverageRefusal session=self.sourceFactSession() event=<Optional.Some v=self.failedMatchCoverage.count() /> gap=gap location=location />
-        self.failedMatchCoverage.append(<SourceMatchCoverageFailure refusal=refusal path=path />)
+        self.failedMatchCoverage.append(<SourceMatchCoverageFailure refusal=refusal path=path subject=subject subjectSerial=self.arena.exprOriginSerial[subject] subjectTerm=subjectTerm
+            subjectIdentifier=self.coverageSubjectIdentifier(subject: subject)
+            subjectShape=self.sourceControlShape(node: <SourceControlNode.Expression id=subject />)
+            subjectLiteral=self.coverageSubjectLiteral(subject: subject) arms=arms patterns=patterns />)
         return <CompileDiagnostic.matchCoverage refusal=refusal />
     }
 
@@ -270,8 +324,39 @@ impl Comp {
         }
         if event >= self.failedMatchCoverage.count() { return false }
         val proof = self.failedMatchCoverage[event]
-        return proof.refusal.session == refusal.session &&
-            proof.refusal.gap.same(other: refusal.gap) && proof.refusal.location.same(other: refusal.location) &&
-            self.sourceControlNodePathMatches(path: proof.path)
+        if proof.refusal.session != refusal.session ||
+            !proof.refusal.gap.same(other: refusal.gap) || !proof.refusal.location.same(other: refusal.location) ||
+            !self.sourceControlNodePathMatches(path: proof.path) {
+            return false
+        }
+        if proof.subjectTerm >= self.arena.typeCount() || proof.subject >= self.arena.exprOriginSerial.count() || proof.subject >= self.arena.exprs.count() ||
+            self.arena.exprOriginSerial[proof.subject] != proof.subjectSerial {
+            return false
+        }
+        val shape = self.sourceControlShape(node: <SourceControlNode.Expression id=proof.subject />)
+        if shape.isSome() != proof.subjectShape.isSome() { return false }
+        if shape.isSome() && !shape.unwrap().same(other: proof.subjectShape.unwrap()) { return false }
+        val identifier = self.coverageSubjectIdentifier(subject: proof.subject)
+        if identifier.isSome() != proof.subjectIdentifier.isSome() { return false }
+        if identifier.isSome() {
+            val current = identifier.unwrap()
+            val recorded = proof.subjectIdentifier.unwrap()
+            if current.start != recorded.start || current.length != recorded.length { return false }
+        }
+        val current = self.coverageSubjectLiteral(subject: proof.subject)
+        if current.isSome() != proof.subjectLiteral.isSome() { return false }
+        if current.isSome() {
+            val recorded = proof.subjectLiteral.unwrap()
+            val literal = current.unwrap()
+            if literal.value != recorded.value || literal.isBool != recorded.isBool || literal.typeStart != recorded.typeStart ||
+                literal.typeLength != recorded.typeLength || literal.negative != recorded.negative {
+                return false
+            }
+        }
+        if proof.arms.start > self.arena.matchArmPool.count() || proof.arms.len > self.arena.matchArmPool.count() - proof.arms.start { return false }
+        for index in 0U64..<proof.arms.len {
+            if !proof.patterns[index].same(other: self.coveragePattern(arm: self.matchArmAt(arms: proof.arms, index: index))) { return false }
+        }
+        return true
     }
 }

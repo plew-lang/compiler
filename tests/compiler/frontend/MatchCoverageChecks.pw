@@ -1,0 +1,34 @@
+fn checkMatchCoverageRefusalEvidence() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.Text path="coverage-evidence.pw" text="fn probe(flag: Bool, number: I64) {{ match flag {{ true => {{}} }} }}" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "probe").nameId)
+    mut val firstEvent: Optional[U64] = <Optional.None />
+    for attempt in 0U64..<2U64 {
+        val diagnostic = match compiler.prepareLexicalBody(fnIdx: owner) {
+            Result.Err(error: val diagnostic) => diagnostic
+            Result.Ok(value: _) => { panic("nonexhaustive match was accepted") }
+        }
+        if diagnostic.isSourceRejection() || !compiler.sourceFailureHasOwner(diagnostic: diagnostic) {
+            panic("caller-owned match refusal lost its precise evidence or gained source classification")
+        }
+        val refusal = diagnostic.matchCoverage().unwrap()
+        val event = refusal.event.unwrap()
+        if firstEvent.isSome() && firstEvent.unwrap() != event { panic("repeated request constructed another coverage failure") }
+        firstEvent = <Optional.Some v=event />
+        val changed = <CompileDiagnostic.matchCoverage refusal=<MatchCoverageRefusal session=refusal.session event=refusal.event gap=<MatchCoverageGap.BooleanCase value=true /> location=refusal.location /> />
+        if compiler.sourceFailureHasOwner(diagnostic: changed) { panic("mismatching uncovered case acquired source authority") }
+        val proof = compiler.failedMatchCoverage[event]
+        val arm = compiler.matchArmAt(arms: proof.arms, index: 0U64)
+        val previousPattern = compiler.arena.exprs[arm.valueExpr]
+        compiler.arena.exprs.set(i: arm.valueExpr, value: <Expr.Int value=0U64 offset=0U64 isBool=true tyStart=0U64 tyLen=0U64 isNeg=false />)
+        if compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("changed Boolean pattern retained an earlier gap") }
+        compiler.arena.exprs.set(i: arm.valueExpr, value: previousPattern)
+        val previousSubject = compiler.arena.exprs[proof.subject]
+        val number = compiler.funcParamAt(params: compiler.arena.functionAt(index: owner).params, index: 1U64)
+        compiler.arena.exprs.set(i: proof.subject, value: <Expr.Ident start=number.nameStart len=number.nameLen />)
+        if compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("changed match subject retained an earlier gap") }
+        compiler.arena.exprs.set(i: proof.subject, value: previousSubject)
+        if !compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("restored match did not recover its failure evidence") }
+    }
+}

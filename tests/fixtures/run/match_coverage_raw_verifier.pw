@@ -1,0 +1,33 @@
+use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use /SourceAccess only { SourceAccess }
+use /Ir only { MatchArmRange, Stmt }
+use /Diag only { MatchCoverageGap }
+use @Std/Io only { print }
+
+fn main() {
+    mut val compiler = <Comp />
+    analyzeFrontendForRequests(c: inout compiler,
+        input: <FrontendInput.Text path="coverage.pw" text="fn probe(flag: Bool) {{ match flag {{ true => {{}} false => {{}} }} }} fn main() {{}}" />, sources: <SourceAccess />).unwrap()
+    val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "probe").nameId)
+    compiler.prepareLexicalBody(fnIdx: owner).unwrap()
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: owner).body, index: 0U64)
+    match compiler.arena.stmts[statement] {
+        Stmt.Match(scrut: val subject, arms: val arms) => {
+            compiler.arena.stmts.set(i: statement, value: <Stmt.Match scrut=subject arms=<MatchArmRange start=arms.start len=1U64 /> />)
+        }
+        _ => { panic("missing match statement") }
+    }
+    match compiler.verifyFunctionDeclaration(fnIdx: owner) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.isSourceRejection() { panic("raw verification acquired source authority") }
+            val refusal = diagnostic.matchCoverage().unwrap()
+            if refusal.event.isSome() { panic("raw verification retained owned evidence") }
+            match refusal.gap {
+                MatchCoverageGap.BooleanCase(value: val value) => { if value { panic("wrong uncovered Bool case") } }
+                _ => { panic("raw verification discarded its uncovered case") }
+            }
+        }
+        Result.Ok(value: _) => { panic("raw verification reused coverage after pattern replacement") }
+    }
+    print("raw-match-coverage-ok")
+}

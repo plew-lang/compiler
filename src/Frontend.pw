@@ -1834,6 +1834,7 @@ pub struct Comp {
     mut val authoredReturns: Array[AuthoredReturn] = []
     mut val lowerReturnClosure: U64 = 0U64
     mut val nextReturnClosure: U64 = 0U64
+    mut val lexicalMatchVerification: Bool = false
     mut val failedMatchCoverage: Array[SourceMatchCoverageFailure] = []
     mut val failedReturnTargets: Array[SourceReturnTargetFailure] = []
     mut val namespaceFieldNormalizations: Dictionary[U64, NamespaceFieldNormalization] = [:]
@@ -4262,12 +4263,27 @@ impl AuthoredReturn { factory }
 
 enum MatchCoverageFailure {
     Subject(diagnostic: CompileDiagnostic)
-    Uncovered(gap: MatchCoverageGap)
+    Uncovered(gap: MatchCoverageGap, subjectTerm: U64)
+}
+
+enum MatchCoveragePattern {
+    CatchAll
+    BooleanCase(value: Bool)
+    Variant(start: U64, length: U64)
+    Other
 }
 
 struct SourceMatchCoverageFailure {
     val refusal: MatchCoverageRefusal
     val path: SourceNodePath
+    val subject: U64
+    val subjectSerial: U64
+    val subjectTerm: U64
+    val subjectIdentifier: Optional[(start: U64, length: U64)]
+    val subjectShape: Optional[SourceControlShape]
+    val subjectLiteral: Optional[(value: U64, isBool: Bool, typeStart: U64, typeLength: U64, negative: Bool)]
+    val arms: MatchArmRange
+    val patterns: Array[MatchCoveragePattern]
 }
 impl SourceMatchCoverageFailure { factory }
 

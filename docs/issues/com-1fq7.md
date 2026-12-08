@@ -30,16 +30,23 @@ Partial-Bool RED confirmed at the pinned carrier in all three modes. Matching
 the missing value `false`. Ordinary rejection fixtures now require the
 specific detail for enum, Bool and fallback cases.
 
-Implementation checkpoint. Raw refusals retain the same structured gap with
-no owned event. The enum gap retains the missing variants in declaration
-order. A successful lexical decision already carried by the existing
-`SemanticMatch` is reused only with its recorded scrutinee term; verification
-with a concrete body environment still checks the applicable term. The
-pinned carrier's whole-compiler source check accepted these changes.
-Fresh-candidate CLI tests, typed retention controls, final re-review and
-performance checks remain open. The initial isolated build
-`20261208T100934-build-ca3131` predates the raw, multiple-variant and
-success-reuse fixes and cannot certify the final source.
+Implementation checkpoint. Raw refusals retain the structured gap with no
+owned event. The enum gap retains missing variants in declaration order.
+The existing `SemanticMatch` carries successful coverage into private
+lexical verification with the recorded scrutinee term. Public verification
+and concrete body verification still run the applicable check.
+
+Independent review found that the first implementation could reuse a
+successful check after caller-owned arm replacement. The raw verifier
+fixture reproduced it against `b7cb294c5` and passed after reuse was scoped
+to the private lexical verification call. A targeted native evidence probe
+passed for repeated failure, changed gap, same-slot Boolean pattern
+replacement, and scrutinee identifier replacement. The pinned carrier's
+whole-compiler source check passed. The initial isolated build
+`20261208T100934-build-ca3131` demonstrated Source classification and the
+expected enum and Bool witness through all three CLI modes, plus positive
+controls. Final candidate CLI gates, re-review and performance checks are
+still required.
 
 ## Acceptance Criteria
 
