@@ -1,0 +1,16 @@
+use @Std/Core only { From }
+use @Std/Io only { print }
+
+struct Slot { val item: I64 }
+pub impl Slot as From[I64] {
+    factory(from: I64) { return <Slot item=from /> }
+}
+
+fn wrap[T](value: I64) -> T where T: From[I64] {
+    return value as T
+}
+
+fn main() {
+    val item: Slot = wrap(value: 42I64)
+    print(item.item)
+}

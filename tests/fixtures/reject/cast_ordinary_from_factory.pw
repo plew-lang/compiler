@@ -1,0 +1,9 @@
+struct Slot { val item: Bool }
+pub impl Slot {
+    factory(from: Bool) { return <Slot item=from /> }
+}
+
+fn main() {
+    val direct = <Slot from=true />
+    val converted = direct.item as Slot
+}

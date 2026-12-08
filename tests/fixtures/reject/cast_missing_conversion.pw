@@ -1,0 +1,8 @@
+use @Std/Io only { print }
+
+struct Slot[T] { val item: T }
+
+fn main() {
+    val converted = true as Slot[I64]
+    print(converted.item)
+}

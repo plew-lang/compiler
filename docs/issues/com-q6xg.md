@@ -51,6 +51,52 @@ identity behavior from the spec before assigning that case an oracle.
   [conversion-evidence audit](com-loyb.md).
 - Verify the source-to-Mid boundary and obtain independent completion review.
 
+## Current controls and ownership
+
+The `263a2126b` candidate still accepts the missing nominal conversion,
+the `Bool` associated destination, and a fixed `1I64 as I8` under
+`--check`, then fails Mid instantiation in emission and demanded ORC.
+The fixed literal bypasses the old verifier's type-wide range rule because
+the verifier only tests its magnitude. An unsuffixed `42 as I8` remains
+contextually typed and succeeds. The existing `cast` and
+`projected_selector_view` fixtures still succeed.
+
+The source checker owns explicit conversion selection after its operand is
+checked against the cast's permitted literal context. Opposite Boolean and
+numeric endpoints, a non-total primitive conversion, and absence of a
+declared conversion are source decisions. A symbolic destination must use
+the declaration's saved equality or conversion evidence. A captured raw
+or fabricated request cannot gain Source classification from the same
+diagnostic. Accepted operations retain the cast kind or selected factory
+and the endpoint terms. Mid reads that evidence and verifies representation
+invariants without repeating source applicability. Preserve `From` dispatch
+and the distinct explicit view operation. The legacy verifier and canonical
+instantiator should no longer independently decide primitive applicability.
+
+Use [com-yeua](com-yeua.md#current-boundary) for propagation of typed
+failure and [com-bvfx](com-bvfx.md) for the remaining verifier input audit.
+The fix must demonstrate whole-source check and demanded AOT/ORC on
+the negative controls, retain ORC's untaken-body behavior, and cover raw
+classification, cached refusals, numeric context, and positive nominal,
+symbolic and view conversions.
+
+`cast_from_generic_bound` is the positive control. The current compiler
+accepts the declared `T: From[I64]` in check, but converts neither native
+nor ORC. A local primitive-only experiment rejected the three negative
+cases at body checking and preserved the concrete numeric, projected
+numeric, and concrete factory positives. It also rejected this valid
+generic case. Source Record needs the canonical Core `From` requirement
+selection already used by `try`. The cast supplies its evaluated operand
+to the ordinary static-call template. The `try` adapter separately supplies
+the error payload. Both use the retained proof rather than a factory
+name query or a concrete instance fallback.
+
+The inverse control is a `factory(from: Bool)` on a nominal target
+without `From[Bool]`. The baseline accepts the cast in all three modes,
+even though the factory label supplies no trait conformance. Preserve
+ordinary JSX factory calls while making `as` select the Core requirement.
+[Baseline and prototype evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/explicit-cast-source-check-baseline.json).
+
 ## Projected target control
 
 On the compiler pinned for newtype removal (`6973b554c`), `I32 as T#Project.Item` executes in native and JIT when `T#Project.Item = I64`. Substituting `Bool` for `I64` in the binding, where-clause, and result allows `--check`, but AOT and ORC fail during Mid preparation (cast rvalue tag 7). Writing `as Bool` directly rejects at the source boundary. Retain these three contrasts when centralizing conversion selection for the existing unsupported-conversion task. The ordinary projected positive is registered in `projected_selector_view.pw`.

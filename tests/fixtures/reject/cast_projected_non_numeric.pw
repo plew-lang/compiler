@@ -1,0 +1,13 @@
+trait Project { type Item }
+
+struct Projector {}
+impl Projector as Project { type Item = Bool }
+
+fn convert[T](projector: T) -> Bool where T: Project[Item=Bool] {
+    val source: I32 = 42I32
+    return source as T#Project.Item
+}
+
+fn main() {
+    convert(projector: <Projector />)
+}
