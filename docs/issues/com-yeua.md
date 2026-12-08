@@ -91,6 +91,12 @@ frontend suite and direct stored-target execution also passed. See the
 Continue residual reconciliation. The two pre-existing give fixtures are
 now green in the normal dispatcher.
 
+The residual conversion cases for Boolean, float-to-integer and narrowing
+casts reach `verifyCastLossless`, which returns ordinary reports for these
+refusals. [com-bvfx](com-bvfx.md) owns that verifier's input authority.
+Reconcile the source conversion decision, the saved cast evidence and the
+diagnostic consumer with that task before moving or duplicating the check.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
