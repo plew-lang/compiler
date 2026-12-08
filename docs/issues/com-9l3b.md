@@ -26,6 +26,15 @@ fixed-point, performance, gen/deps and LLVM22 sanitizer requirements are unchang
 
 ## Boundary
 
+The older normal run `20261208T140834-test-896fd9` stopped after control 38
+of `missing-operator-origin`. Its next ORC case, `syntax_lower_compound_assign`,
+completed in 83 seconds on the same frozen candidate. Enabling real ORC
+progress in an isolated run passed the existing 60-second idle watchdog and
+matched the golden. The `missing-operator-origin` subprocess reader must
+deliver that progress to the normal supervisor while preserving the private
+failure receipt and the test's assertions.
+[Progress evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/operator-origin-silent-orc-verification.json).
+
 Phase 3G / G2b. **Final standard gates.** Parent criteria: 10.
 This is a bounded child of [met-si6j](met-si6j.md); the
 [execution policy](met-si6j.md#bounded-task-policy) applies. Active human effort

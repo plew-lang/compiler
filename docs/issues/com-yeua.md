@@ -210,6 +210,21 @@ review passed. Remaining `tcCheckValue` callers include assignment and
 block yields without a destination receipt.
 [Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/default-single-value-check-verification.json).
 
+Assignment inspection found two connected failures. The shared checker rejects
+Unit on a mutable `I64` destination but returns an unclassified report. An
+invalid destination such as `1I64 = 2I64` or a member of a temporary value
+reaches Mid even when the RHS matches. The isolated receipt trial fixed 11
+ordinary verdicts but also promoted RHS rejection for six invalid-place
+controls. It is not adopted. Establish writable-place admission at the
+source owner before attaching a compatibility refusal. Retain the checked
+owner-bound place, exact projection/operand evidence and RHS; an outer
+expression shape or reachable `Stmt.Assign` alone is insufficient. Exercise
+detached verification, cache replay, in-place changes to a nested receiver,
+generic preparation and lowered compound/index forms as applicable. Coordinate
+the place query with [com-k3i6](com-k3i6.md) and the shared checker with
+[com-mq3s](com-mq3s.md).
+[Assignment admission evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-place-admission-investigation.json).
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
