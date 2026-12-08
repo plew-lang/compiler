@@ -267,6 +267,27 @@ separate opaque-literal refusal retains Source only after the RHS has acquired
 its authored expression owner. Neither trial is adopted.
 [Assignment compatibility evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-compatibility-investigation.json).
 
+Two subsequent trials preserved the Unit mismatch through shared Verify.
+The write-permission trial also rejected an immutable generic destination
+before interpreting its opaque numeric RHS in all three modes. The native
+counterexample from independent review still fails: replace the selected
+local declaration at the same statement ID with an immutable declaration
+after the failed owner is discarded. The suggested assignment evidence
+still authorizes the stale type mismatch. A path from the assignment to the
+LHS expression identifies the use, but does not identify the checked
+declaration and its write capability. Both trials remain isolated.
+
+Capture the selected storage authority where the lexical cursor is valid.
+Reuse binding identity and the binding statement from resolution, field
+projection identity from its checked selection, and Lower's original
+getter/setter and owner path for indexed writeback. Retain a failure witness
+tied to the declaration, the used projection/operand and the chain of
+enclosing lexical owners. A closure's own arena ID and body do not establish
+its attachment to the enclosing source. Verify direct Raw and cached replay
+with the existing diagnostic interpretation boundary. Also cover closure
+diagnostics queued by `--tc-log`, since the nested owner drain is distinct
+from the root owner's continuation.
+
 Next guarantee: after the verifier admits the destination, preserve the
 selected binding or reference root, the exact semantic field/index projection
 and its Lower provenance, and the destination term used by the single
