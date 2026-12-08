@@ -288,6 +288,26 @@ with the existing diagnostic interpretation boundary. Also cover closure
 diagnostics queued by `--tc-log`, since the nested owner drain is distinct
 from the root owner's continuation.
 
+The binding-authority trial now invalidates same-ID changes to the
+selected local declaration and detachment of its enclosing closure. Both
+native mutation controls pass, and all 81 preceding mode observations
+match. Keep the existing coverage for mutable locals and closure attachment.
+
+The indexed control exposes the limit of that proof. Lower creates a
+mutable `__gm` temporary for `boxes[0U64].n = value`. With an immutable
+`boxes` and a compatible value, setter verification rejects the writeback.
+With a Unit RHS, the trial instead promotes the inner temporary's type
+mismatch to Source before proving the authored destination writable. Connect
+the original place, evaluated key, generated temporary modification and
+ordered writeback in the Lower producer. Consume that relationship when
+admitting the destination, and pass the selected operations to Mid. A proof
+of the temporary's write permission alone is insufficient. Retain the
+source deltas and repros in the same
+[verification record](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-compatibility-investigation.json).
+The trial stays isolated. Receiver/parameter/global authority, inferred
+initializer and RHS operand identity, and nested diagnostic continuation
+also remain open.
+
 Next guarantee: after the verifier admits the destination, preserve the
 selected binding or reference root, the exact semantic field/index projection
 and its Lower provenance, and the destination term used by the single
