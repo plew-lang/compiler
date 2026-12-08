@@ -28,6 +28,13 @@ ExistingmainC/unused/optional/J/O and otheroriginalscopes, source/language/solve
 
 ## Adopted Implementation Intake
 
+`69ea4c729` retires `checkFieldDefaultValue` and `checkParamDefaultValue`
+with their only callers. Default literal and value compatibility checking
+now follow the generator's ordinary return and retain its authored slot.
+The [com-yeua evidence](com-yeua.md#current-boundary) covers eager and
+deferred demand, literal bounds, and raw and retained failure paths. The
+`checkParamModes` and `checkAllParamModes` input-authority work remains open.
+
 [com-yjyu](com-yjyu.md) classifies the exact confirmed scope as required existing-feature phase3 conformance. Required admission owner(s): met-acfl, met-ia09; actual tk prerequisites retain this open repair.
 
 [Scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-defaults-and-literals.json) retains all main/mixed roles and normative grounds. Existing field/parameter default checking and declaration passing-mode validation are source-owner and callable-signature contracts. Keep per-entry writer profiles instead of importing neighboring checker authority.

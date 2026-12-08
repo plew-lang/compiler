@@ -197,6 +197,19 @@ still need their own authored operation. Start with the existing generator
 slot contract and compare the non-array precheck with its verified return;
 keep literal bounds and lazy demand while removing the duplicate check.
 
+`69ea4c729` removes Record's post-record default value dispatcher and both
+slot checkers. Raw Record constructs; lexical preparation verifies the
+generator's ordinary return and retains a mismatch with the original slot.
+Abstract default checking preserves bounds validation on the expression
+and sends result compatibility through its existing abstract verification.
+Unit returns now also range-check their expressions. The scoped comparison
+covered 123 modes, with 19 newly classified default refusals and three
+correctly rejected ordinary Unit returns with an overflowing match
+scrutinee. The real Raw/retained native controls, linked AOT and independent
+review passed. Remaining `tcCheckValue` callers include assignment and
+block yields without a destination receipt.
+[Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/default-single-value-check-verification.json).
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
