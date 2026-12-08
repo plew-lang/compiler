@@ -208,3 +208,70 @@ pub impl Comp {
         return true
     }
 }
+
+
+impl Comp {
+    inout fn verifyMatchCoverage(matchSource: MatchSource, scrut: U64, arms: MatchArmRange) -> Result[(), CompileDiagnostic] {
+        // Preserve the verifier's subject-type obligations even when the
+        // coverage decision already exists for this lexical match.
+        try self.typeOf(id: scrut)
+        if self.cur.bodyId == 0U64 {
+            match self.constructionMatch(source: matchSource) {
+                Optional.Some(v: val matchFact) => {
+                    if matchFact.coverageChecked && matchFact.scrutineeTerm != 0U64 && matchFact.scrutineeTerm == self.semanticExprTerm(exprId: scrut) {
+                        return <Result.Ok value=() />
+                    }
+                }
+                Optional.None => {}
+            }
+        }
+        return self.checkMatchCoverage(matchSource: matchSource, scrut: scrut, arms: arms)
+    }
+
+    inout fn checkMatchCoverage(matchSource: MatchSource, scrut: U64, arms: MatchArmRange, origin: SourceRecordOrigin = <SourceRecordOrigin.Raw />) -> Result[(), CompileDiagnostic] {
+        match self.matchCoverage(scrut: scrut, arms: arms) {
+            Result.Ok(value: _) => { return <Result.Ok value=() /> }
+            Result.Err(error: val error) => {
+                match error {
+                    MatchCoverageFailure.Subject(diagnostic: val diagnostic) => { return <Result.Err error=diagnostic /> }
+                    MatchCoverageFailure.Uncovered(gap: val gap) => {
+                        return <Result.Err error=self.matchCoverageDiagnostic(matchSource: matchSource, offset: self.exprOffset(id: scrut), gap: gap, origin: origin) />
+                    }
+                }
+            }
+        }
+    }
+
+    inout fn matchCoverageDiagnostic(matchSource: MatchSource, offset: U64, gap: MatchCoverageGap, origin: SourceRecordOrigin) -> CompileDiagnostic {
+        val location = self.diagnosticLocationAt(offset: offset)
+        val owner = match self.sourceRecordOwner(request: origin) {
+            Optional.Some(v: val owner) => owner
+            Optional.None => { return <CompileDiagnostic.matchCoverage refusal=<MatchCoverageRefusal gap=gap location=location /> /> }
+        }
+        val target = match matchSource {
+            MatchSource.Statement(stmtId: val statement) => <SourceControlNode.Statement id=statement />
+            MatchSource.Expression(exprId: val expression) => <SourceControlNode.Expression id=expression />
+            MatchSource.Condition(clauseIndex: _) => { return <CompileDiagnostic.matchCoverage refusal=<MatchCoverageRefusal gap=gap location=location /> /> }
+        }
+        val path = match self.sourceControlNodePath(owner: owner, target: target) {
+            Optional.Some(v: val path) => path
+            Optional.None => { return <CompileDiagnostic.matchCoverage refusal=<MatchCoverageRefusal gap=gap location=location /> /> }
+        }
+        val refusal = <MatchCoverageRefusal session=self.sourceFactSession() event=<Optional.Some v=self.failedMatchCoverage.count() /> gap=gap location=location />
+        self.failedMatchCoverage.append(<SourceMatchCoverageFailure refusal=refusal path=path />)
+        return <CompileDiagnostic.matchCoverage refusal=refusal />
+    }
+
+    fn sourceMatchCoverageHasOwner(refusal: MatchCoverageRefusal) -> Bool {
+        if refusal.session != self.sourceFactSession() { return false }
+        val event = match refusal.event {
+            Optional.Some(v: val event) => event
+            Optional.None => { return false }
+        }
+        if event >= self.failedMatchCoverage.count() { return false }
+        val proof = self.failedMatchCoverage[event]
+        return proof.refusal.session == refusal.session &&
+            proof.refusal.gap.same(other: refusal.gap) && proof.refusal.location.same(other: refusal.location) &&
+            self.sourceControlNodePathMatches(path: proof.path)
+    }
+}

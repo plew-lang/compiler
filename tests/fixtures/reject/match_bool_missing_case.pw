@@ -1,0 +1,9 @@
+fn number(flag: Bool) -> I64 {
+    return match flag {
+        true => 1I64
+    }
+}
+
+fn main() {
+    number(flag: false)
+}

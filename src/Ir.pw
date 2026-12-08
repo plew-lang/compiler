@@ -908,6 +908,9 @@ pub struct SemanticMatch {
     pub val isConsuming: Bool = false
     pub val ownerFnIdx: U64 = 0U64
     pub val matchSource: MatchSource
+    // Lexical recording checked coverage with the saved subject term.
+    // Concrete verification may have a different subject environment.
+    pub val coverageChecked: Bool = false
     pub val scrutineeTerm: U64 = 0U64
     pub val kind: SemanticMatchKind
     pub val arms: Array[SemanticMatchArm] = []

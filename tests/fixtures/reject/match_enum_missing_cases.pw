@@ -1,0 +1,11 @@
+enum Color { Red Green Blue }
+
+fn number(color: Color) -> I64 {
+    return match color {
+        Color.Red => 1I64
+    }
+}
+
+fn main() {
+    number(color: <Color.Red />)
+}

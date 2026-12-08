@@ -4,6 +4,7 @@
 // module functions, NOT ambient builtins, so the compiler source stays spec-valid:
 // they report on stderr via @Std/Io `eprint` and stop via @Std/Process `exit`.
 
+use @Std/Core only { stringFromBytesUnchecked }
 use @Std/Io only { eprint }
 use @Std/Process only { exit }
 
@@ -511,6 +512,68 @@ pub impl LoopTargetRefusal {
     fn location() -> DiagnosticLocation { return self.location }
 }
 
+pub enum MatchCoverageGap {
+    EnumCases(typeName: String, variants: Array[String])
+    BooleanCase(value: Bool)
+    BothBooleanCases
+    Fallback
+}
+
+pub impl MatchCoverageGap {
+    fn message() -> String {
+        val prefix = "match must be exhaustive: cover all variants or add a wildcard"
+        match self {
+            MatchCoverageGap.EnumCases(typeName: val typeName, variants: val variants) => {
+                if variants.count() == 1U64 { return "{prefix}; missing case: {typeName}.{variants[0U64]}" }
+                mut val message = "{prefix}; missing cases: ".bytes()
+                for index in 0U64..<variants.count() {
+                    if index != 0U64 {
+                        message.append(',')
+                        message.append(' ')
+                    }
+                    for byte in "{typeName}.{variants[index]}".bytes() { message.append(byte) }
+                }
+                return stringFromBytesUnchecked(message)
+            }
+            MatchCoverageGap.BooleanCase(value: val value) => {
+                if value { return "{prefix}; missing case: true" }
+                return "{prefix}; missing case: false"
+            }
+            MatchCoverageGap.BothBooleanCases => { return "{prefix}; missing cases: true and false" }
+            MatchCoverageGap.Fallback => { return "{prefix}; a fallback pattern must cover remaining values" }
+        }
+    }
+
+    fn same(other: MatchCoverageGap) -> Bool {
+        return match self {
+            MatchCoverageGap.EnumCases(typeName: val name, variants: val variants) => match other {
+                MatchCoverageGap.EnumCases(typeName: val otherName, variants: val otherVariants) => {
+                    if name != otherName || variants.count() != otherVariants.count() { return false }
+                    for index in 0U64..<variants.count() {
+                        if variants[index] != otherVariants[index] { return false }
+                    }
+                    return true
+                }
+                _ => false
+            }
+            MatchCoverageGap.BooleanCase(value: val value) => match other {
+                MatchCoverageGap.BooleanCase(value: val otherValue) => value == otherValue
+                _ => false
+            }
+            MatchCoverageGap.BothBooleanCases => match other { MatchCoverageGap.BothBooleanCases => true _ => false }
+            MatchCoverageGap.Fallback => match other { MatchCoverageGap.Fallback => true _ => false }
+        }
+    }
+}
+
+pub struct MatchCoverageRefusal {
+    pub val session: U64 = 0U64
+    pub val event: Optional[U64] = <Optional.None />
+    pub val gap: MatchCoverageGap
+    pub val location: DiagnosticLocation
+}
+pub impl MatchCoverageRefusal { factory }
+
 pub enum ReturnTargetRefusalKind { GlobalInitializer DivergingInvocation MissingResultValue }
 pub impl ReturnTargetRefusalKind {
     fn message() -> String {
@@ -717,6 +780,7 @@ enum DiagnosticData {
     ProjectionMember(refusal: ProjectionMemberRefusal)
     ClosureSignature(refusal: ClosureSignatureRefusal)
     LoopTarget(refusal: LoopTargetRefusal)
+    MatchCoverage(refusal: MatchCoverageRefusal)
     ReturnTarget(refusal: ReturnTargetRefusal)
     SourceTyping(refusal: SourceTypingRefusal)
     OpaqueNumeric(refusal: OpaqueNumericRefusal)
@@ -791,6 +855,15 @@ pub impl CompileDiagnostic {
     fn loopTarget() -> Optional[LoopTargetRefusal] {
         return match self.storage[0U64] {
             DiagnosticData.LoopTarget(refusal: val refusal) => <Optional.Some v=refusal />
+            _ => <Optional.None />
+        }
+    }
+    factory matchCoverage(refusal: MatchCoverageRefusal) {
+        return <CompileDiagnostic storage=[<DiagnosticData.MatchCoverage refusal=refusal />] />
+    }
+    fn matchCoverage() -> Optional[MatchCoverageRefusal] {
+        return match self.storage[0U64] {
+            DiagnosticData.MatchCoverage(refusal: val refusal) => <Optional.Some v=refusal />
             _ => <Optional.None />
         }
     }
@@ -964,6 +1037,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ClosureSignature(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.LoopTarget(refusal: _) => <DiagnosticSeverity.Error />
+            DiagnosticData.MatchCoverage(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ReturnTarget(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.SourceTyping(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.OpaqueNumeric(refusal: _) => <DiagnosticSeverity.Error />
@@ -992,6 +1066,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ClosureSignature(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.LoopTarget(refusal: _) => <FailureDomain.Unclassified />
+            DiagnosticData.MatchCoverage(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ReturnTarget(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.SourceTyping(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.OpaqueNumeric(refusal: _) => <FailureDomain.Unclassified />
@@ -1020,6 +1095,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.location()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.location()
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.location()
+            DiagnosticData.MatchCoverage(refusal: val refusal) => refusal.location
             DiagnosticData.ReturnTarget(refusal: val refusal) => refusal.location()
             DiagnosticData.SourceTyping(refusal: val refusal) => refusal.location()
             DiagnosticData.OpaqueNumeric(refusal: val refusal) => refusal.location()
@@ -1047,6 +1123,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.message()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.message()
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.kind().message()
+            DiagnosticData.MatchCoverage(refusal: val refusal) => refusal.gap.message()
             DiagnosticData.ReturnTarget(refusal: val refusal) => refusal.kind().message()
             DiagnosticData.SourceTyping(refusal: _) => "cannot infer this expression's type; add a type annotation or provide an expected type"
             DiagnosticData.OpaqueNumeric(refusal: _) => opaqueNumericMessage()
@@ -1076,6 +1153,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.notes()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.notes()
             DiagnosticData.LoopTarget(refusal: _) => []
+            DiagnosticData.MatchCoverage(refusal: _) => []
             DiagnosticData.ReturnTarget(refusal: _) => []
             DiagnosticData.SourceTyping(refusal: _) => []
             DiagnosticData.OpaqueNumeric(refusal: _) => []

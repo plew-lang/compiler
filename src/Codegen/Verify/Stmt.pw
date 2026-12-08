@@ -218,10 +218,7 @@ pub impl Comp {
             Stmt.Match(val scrut, val arms) => {
                 try self.checkMatchAccessMode(scrut: scrut, arms: arms)
                 try self.verifyExpr(id: scrut)
-                try self.checkEmptyMatchSubject(scrut: scrut, arms: arms)
-                if !((try self.matchExhaustive(scrut: scrut, arms: arms))) {
-                    return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: scrut), msg: "match must be exhaustive: cover all variants or add a wildcard") />
-                }
+                try self.verifyMatchCoverage(matchSource: <MatchSource.Statement stmtId=stmtId />, scrut: scrut, arms: arms)
                 mut val branchMoves: Array[U64] = []
                 mut val ai: U64 = 0
                 while ai < arms.len {

@@ -1298,6 +1298,10 @@ pub impl Comp {
             Optional.Some(v: val refusal) => { return self.sourceLoopTargetFailureHasOwner(refusal: refusal) }
             Optional.None => {}
         }
+        match diagnostic.matchCoverage() {
+            Optional.Some(v: val refusal) => { return self.sourceMatchCoverageHasOwner(refusal: refusal) }
+            Optional.None => {}
+        }
         match diagnostic.returnTarget() {
             Optional.Some(v: val refusal) => { return self.sourceReturnTargetFailureHasOwner(refusal: refusal) }
             Optional.None => {}

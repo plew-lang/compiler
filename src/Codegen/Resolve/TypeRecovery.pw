@@ -516,15 +516,18 @@ pub impl Comp {
         return false
     }
 
+}
+
+impl Comp {
     // Coverage follows the subject's type and each pattern's meaning. Runtime
     // Eq tests do not cover an enum variant merely because their names match.
-    inout fn matchExhaustive(scrut: U64, arms: MatchArmRange) -> Result[Bool, CompileDiagnostic] {
+    inout fn matchCoverage(scrut: U64, arms: MatchArmRange) -> Result[(), MatchCoverageFailure] {
         mut val sawTrue = false
         mut val sawFalse = false
         mut val index = 0U64
         while index < arms.len {
             val arm = self.matchArmAt(arms: arms, index: index)
-            if arm.isWildcard || arm.isStruct { return <Result.Ok value=true /> }
+            if arm.isWildcard || arm.isStruct { return <Result.Ok value=() /> }
             if arm.isValuePattern {
                 match self.arena.exprs[arm.valueExpr] {
                     Expr.Int(val value, offset: _, val isBool, tyStart: _, tyLen: _, isNeg: _) => {
@@ -539,23 +542,35 @@ pub impl Comp {
             index += 1U64
         }
         mut val type = self.semanticExprTerm(exprId: scrut)
-        if type == 0U64 { type = self.typedIrRefOfInfo(ti: (try self.typeOf(id: scrut))) }
+        if type == 0U64 {
+            match self.typeOf(id: scrut) {
+                Result.Ok(value: val info) => { type = self.typedIrRefOfInfo(ti: info) }
+                Result.Err(error: val diagnostic) => { return <Result.Err error=<MatchCoverageFailure.Subject diagnostic=diagnostic /> /> }
+            }
+        }
         val enumIndex = self.enumIndexForType(ref: self.lexicalLayoutReceiver(receiverTerm: type))
         if enumIndex < self.arena.enumCount() {
-            val variants = self.arena.enumAt(index: enumIndex).variants
-            for val variant in variants {
-                if !self.armCovers(arms: arms, variantStart: variant.nameStart, variantLen: variant.nameLen) { return <Result.Ok value=false /> }
+            val declaration = self.arena.enumAt(index: enumIndex)
+            mut val missing: Array[String] = []
+            for variant in declaration.variants {
+                if !self.armCovers(arms: arms, variantStart: variant.nameStart, variantLen: variant.nameLen) {
+                    missing.append(stringFromBytesUnchecked(extractSpan(buf: self.arena.bytes, start: variant.nameStart, len: variant.nameLen)))
+                }
             }
-            return <Result.Ok value=true />
+            if missing.count() == 0U64 { return <Result.Ok value=() /> }
+            val typeName = stringFromBytesUnchecked(extractSpan(buf: self.arena.bytes, start: declaration.nameStart, len: declaration.nameLen))
+            return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.EnumCases typeName=typeName variants=missing /> /> />
         }
-        if sawTrue && sawFalse {
-            val name = self.kwSpan(kw: "Bool", kwLen: 4U64)
-            return <Result.Ok value=self.typeRefEq(a: type, b: self.langTypeRefAt(nameStart: name.nameStart, nameLen: name.nameLen, args: [])) />
+        val name = self.kwSpan(kw: "Bool", kwLen: 4U64)
+        if self.typeRefEq(a: type, b: self.langTypeRefAt(nameStart: name.nameStart, nameLen: name.nameLen, args: [])) {
+            if sawTrue && sawFalse { return <Result.Ok value=() /> }
+            if sawTrue || sawFalse {
+                return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.BooleanCase value=sawFalse /> /> />
+            }
+            return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.BothBooleanCases /> /> />
         }
-        return <Result.Ok value=false />
+        return <Result.Err error=<MatchCoverageFailure.Uncovered gap=<MatchCoverageGap.Fallback /> /> />
     }
-
-    // Tag index of `Enum.Variant` (the variant's position in its enum declaration).
 
 }
 

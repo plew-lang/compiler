@@ -3936,8 +3936,9 @@ impl Comp {
             index += 1U64
         }
         try self.recordSemanticPatterns(matchSource: matchSource, scrut: scrut, arms: patterns)
-        if self.cur.recordCallTemplates {
-            if !(try self.matchExhaustive(scrut: scrut, arms: arms)) { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: scrut), msg: "match must be exhaustive: cover all variants or add a wildcard") /> }
+        val coverageChecked = self.cur.recordCallTemplates
+        if coverageChecked {
+            try self.checkMatchCoverage(matchSource: matchSource, scrut: scrut, arms: arms, origin: origin.request)
         }
         try self.recordMatchCoverage(scrut: scrut, arms: arms)
         match self.constructionMatch(source: matchSource) {
@@ -3950,7 +3951,7 @@ impl Comp {
                 selectedArms.set(i: index, value: selected)
                 index += 1U64
             }
-            try self.putSemanticMatch(fact: <SemanticMatch isConsuming=fact.isConsuming ownerFnIdx=fact.ownerFnIdx matchSource=fact.matchSource scrutineeTerm=fact.scrutineeTerm kind=fact.kind arms=selectedArms />)
+            try self.putSemanticMatch(fact: <SemanticMatch isConsuming=fact.isConsuming ownerFnIdx=fact.ownerFnIdx matchSource=fact.matchSource coverageChecked=coverageChecked && fact.scrutineeTerm == self.semanticExprTerm(exprId: scrut) scrutineeTerm=fact.scrutineeTerm kind=fact.kind arms=selectedArms />)
         }
         Optional.None => {}
         }
