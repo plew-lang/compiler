@@ -130,7 +130,7 @@ pub impl Comp {
     // temp.
     inout fn lowerCompoundAssignInto(op: I64, target: ExprAst, value: ExprAst, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val firstGenerated = stmts.count()
-        val pid: U64 = (try self.rebuildPlaceTemping(e: target, stmts: inout stmts))
+        val pid: U64 = (try self.rebuildPlaceTemping(e: target, stmts: inout stmts, readAgain: true))
         val vid: U64 = (try self.lowerExpr(e: value))
         val read: U64 = (try self.loweredPlaceRead(id: pid))
         val binE: U64 = self.pushAuthoredBinaryExpression(op: compoundBinOp(op: op), lhs: read, rhs: vid, start: exprAstSpan(e: target).start, end: exprAstSpan(e: value).end)
@@ -227,39 +227,34 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    // SyntaxFile counterpart of the place rebuild.  It retains the same
-    // place-once guarantee as the value-AST lowering: only side-effecting
-    // index keys become temporaries, and the resulting lowered place is shared
-    // by the read and write sides of a compound assignment.
-    inout fn rebuildSyntaxPlaceTemping(id: ExprId, stmts: inout Array[U64]) -> Result[U64, CompileDiagnostic] {
+    // Field and index writes through an indexed base read that base before
+    // modifying it. Carry this requirement into each decoder as the path is
+    // built, so earlier key reads take place before later key expressions.
+    inout fn rebuildSyntaxPlaceTemping(id: ExprId, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
         val e: SyntaxExpr = syntaxExpr(file: self.syntax, id: id)
         match e.kind {
             SyntaxExprKind.Field => {
-                return <Result.Ok value=self.pushExpr(e: <Expr.Field base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts)) nameStart=e.name.start nameLen=e.name.end - e.name.start />) />
+                return <Result.Ok value=self.pushExpr(e: <Expr.Field base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts, readAgain: true)) nameStart=e.name.start nameLen=e.name.end - e.name.start />) />
             }
             SyntaxExprKind.Arrow => {
-                return <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts)) nameStart=e.name.start nameLen=e.name.end - e.name.start />) />
+                return <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts, readAgain: readAgain)) nameStart=e.name.start nameLen=e.name.end - e.name.start />) />
             }
             SyntaxExprKind.Index => {
-                return <Result.Ok value=self.pushExpr(e: <Expr.Index base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts)) index=(try self.tempSyntaxIndexKey(id: e.child1, stmts: inout stmts)) />) />
+                return <Result.Ok value=self.pushExpr(e: <Expr.Index base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts, readAgain: true)) index=(try self.tempSyntaxIndexKey(id: e.child1, stmts: inout stmts, readAgain: readAgain)) />) />
             }
             _ => { return <Result.Ok value=(try self.lowerSyntaxExpr(id: id)) />}
         }
     }
 
-    inout fn tempSyntaxIndexKey(id: ExprId, stmts: inout Array[U64]) -> Result[U64, CompileDiagnostic] {
-        val e: SyntaxExpr = syntaxExpr(file: self.syntax, id: id)
-        match e.kind {
-            SyntaxExprKind.Ident => { return <Result.Ok value=(try self.lowerSyntaxExpr(id: id)) />}
-            SyntaxExprKind.IntLit => { return <Result.Ok value=(try self.lowerSyntaxExpr(id: id)) />}
-            _ => {
-                val value: U64 = (try self.lowerSyntaxExpr(id: id))
-                self.cur.lowerTmpSeq += 1U64
-                val tmp: Bind = self.internTmpName(prefix: "__ce", n: self.cur.lowerTmpSeq)
-                stmts.append(self.pushStmt(s: <Stmt.Let mutable=false nameStart=tmp.nameStart nameLen=tmp.nameLen tyStart=0U64 tyLen=0U64 tyIsArray=false ty=0U64 init=value annotationOccurrence=<Optional.None /> />))
-                return <Result.Ok value=self.pushExpr(e: <Expr.Ident start=tmp.nameStart len=tmp.nameLen />) />
-            }
+    inout fn tempSyntaxIndexKey(id: ExprId, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
+        val expression = syntaxExpr(file: self.syntax, id: id)
+        val value = try self.lowerSyntaxExpr(id: id)
+        match expression.kind {
+            SyntaxExprKind.Ident => { if !readAgain { return <Result.Ok value=value /> } }
+            SyntaxExprKind.IntLit => { return <Result.Ok value=value /> }
+            _ => {}
         }
+        return <Result.Ok value=self.saveAssignmentKey(value: value, stmts: inout stmts) />
     }
 
     inout fn lowerSyntaxPlainAssignInto(stmt: SyntaxStmt, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
@@ -273,7 +268,7 @@ pub impl Comp {
 
     inout fn lowerSyntaxCompoundAssignInto(stmt: SyntaxStmt, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val firstGenerated = stmts.count()
-        val target: U64 = (try self.rebuildSyntaxPlaceTemping(id: stmt.child0, stmts: inout stmts))
+        val target: U64 = (try self.rebuildSyntaxPlaceTemping(id: stmt.child0, stmts: inout stmts, readAgain: true))
         val value: U64 = (try self.lowerSyntaxExpr(id: stmt.child1))
         val read: U64 = (try self.loweredPlaceRead(id: target))
         val combined: U64 = self.pushAuthoredBinaryExpression(op: compoundBinOp(op: stmt.op), lhs: read, rhs: value, start: stmt.span.start, end: stmt.span.end)
@@ -291,23 +286,21 @@ pub impl Comp {
         }
     }
 
-    // Lower a place ExprAst to an IR expr id, binding each side-effecting index key to a
-    // fresh temp local (pushed into `stmts`) so the place is evaluated once (spec/12). The
-    // returned id is reused for both the read and the write of the desugared compound assign.
-    inout fn rebuildPlaceTemping(e: ExprAst, stmts: inout Array[U64]) -> Result[U64, CompileDiagnostic] {
+    // Value-AST decoder for the same indexed assignment evaluation plan.
+    inout fn rebuildPlaceTemping(e: ExprAst, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
         match e {
             ExprAst.Field(val base, val name, val nameSpan, span: _) => {
                 // SOURCE span for the name (see lowerExpr's Field arm).
-                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts))
+                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts, readAgain: true))
                 return <Result.Ok value=self.pushExpr(e: <Expr.Field base=b nameStart=nameSpan.start nameLen=name.bytes().count() />) />
             }
             ExprAst.Arrow(val base, val name, val nameSpan, span: _) => {
-                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts))
+                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts, readAgain: readAgain))
                 return <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=b nameStart=nameSpan.start nameLen=name.bytes().count() />) />
             }
             ExprAst.Index(val base, val index, span: _) => {
-                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts))
-                val idx: U64 = (try self.tempIndexKey(e: index, stmts: inout stmts))
+                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts, readAgain: true))
+                val idx: U64 = (try self.tempIndexKey(e: index, stmts: inout stmts, readAgain: readAgain))
                 return <Result.Ok value=self.pushExpr(e: <Expr.Index base=b index=idx />) />
             }
             _ => {
@@ -317,22 +310,23 @@ pub impl Comp {
         }
     }
 
-    // An index key that might have a side effect (anything but a bare Ident or int literal)
-    // is bound to a fresh temp local and returned as an Ident to it, so the key is evaluated
-    // exactly once. A literal is kept inline (it needs its index-position type context); an
-    // Ident is a pure re-readable local.
-    inout fn tempIndexKey(e: ExprAst, stmts: inout Array[U64]) -> Result[U64, CompileDiagnostic] {
+    inout fn tempIndexKey(e: ExprAst, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
+        val value = try self.lowerExpr(e: e)
         match e {
-            ExprAst.Ident(name: _, span: _) => { return <Result.Ok value=(try self.lowerExpr(e: e)) />}
-            ExprAst.IntLit(value: _, isBool: _, tySuffix: _, literalSpan: _, tySuffixSpan: _, span: _) => { return <Result.Ok value=(try self.lowerExpr(e: e)) />}
-            _ => {
-                val iv: U64 = (try self.lowerExpr(e: e))
-                self.cur.lowerTmpSeq += 1U64
-                val tmp: Bind = self.internTmpName(prefix: "__ce", n: self.cur.lowerTmpSeq)
-                stmts.append(self.pushStmt(s: <Stmt.Let mutable=false nameStart=tmp.nameStart nameLen=tmp.nameLen tyStart=0 tyLen=0 tyIsArray=false ty=0 init=iv annotationOccurrence=<Optional.None /> />))
-                return <Result.Ok value=self.pushExpr(e: <Expr.Ident start=tmp.nameStart len=tmp.nameLen />) />
-            }
+            ExprAst.Ident(name: _, span: _) => { if !readAgain { return <Result.Ok value=value /> } }
+            ExprAst.IntLit(value: _, isBool: _, tySuffix: _, literalSpan: _, tySuffixSpan: _, span: _) => { return <Result.Ok value=value /> }
+            _ => {}
         }
+        return <Result.Ok value=self.saveAssignmentKey(value: value, stmts: inout stmts) />
+    }
+
+    // Even an identifier read can change before writeback. Save its value
+    // whenever the operation reuses it. Keep integer literals contextual.
+    inout fn saveAssignmentKey(value: U64, stmts: inout Array[U64]) -> U64 {
+        self.cur.lowerTmpSeq += 1U64
+        val temporary = self.internTmpName(prefix: "__ce", n: self.cur.lowerTmpSeq)
+        stmts.append(self.pushStmt(s: <Stmt.Let mutable=false nameStart=temporary.nameStart nameLen=temporary.nameLen tyStart=0U64 tyLen=0U64 tyIsArray=false ty=0U64 init=value annotationOccurrence=<Optional.None /> />))
+        return self.pushExpr(e: <Expr.Ident start=temporary.nameStart len=temporary.nameLen />)
     }
 
     // A whole-element index assignment has no remaining place operation after

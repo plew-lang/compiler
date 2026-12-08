@@ -1,4 +1,5 @@
 use @Plew/Syntax only { parseItem }
+use @Plew/Syntax as AssignmentProbeSyntax
 
 fn checkOperandRefusal(path: String, kind: OperandRefusalKind, expectsTry: Bool = false) {
     mut val compiler = <Comp />
@@ -428,7 +429,57 @@ fn checkAssignmentPlaceRefusal() {
     if !raw.sourceFailureHasOwner(diagnostic: first) { panic("restored destination did not recover source identity") }
 }
 
+fn checkValueAstAssignmentKeys() {
+    val source = "fn plain() {{ items[key].n = 9I64 }}\nfn compound() {{ items[key].n += 9I64 }}\nfn whole() {{ items[key] = 9I64 }}\n"
+    mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
+    lex(lx: inout lexer)
+    mut val parser = <P bytes=source.bytes() toks=lexer.toks pos=0U64 base=0U64 />
+    val items = AssignmentProbeSyntax.parseProgramAst(p: inout parser)
+    mut val compiler = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    compiler.appendSrc(from: source.bytes())
+    for item in items { compiler.lowerTopItem(item: item).unwrap() }
+    for name in ["plain", "compound"] {
+        val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: name).nameId)
+        val body = compiler.arena.functionAt(index: function).body
+        if compiler.blockStmtCount(blkId: body) != 4U64 { panic("read-modify-write did not save its key before reading") }
+        val snapshot = compiler.arena.stmts[compiler.blockStmtAt(blkId: body, index: 0U64)]
+        val read = compiler.arena.stmts[compiler.blockStmtAt(blkId: body, index: 1U64)]
+        val write = compiler.arena.stmts[compiler.blockStmtAt(blkId: body, index: 3U64)]
+        val keyName = match snapshot {
+            Stmt.Let(val mutable, val nameStart, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: _, annotationOccurrence: _) => { if mutable { panic("key binding is mutable") } give nameStart }
+            _ => { panic("first statement did not save an immutable key") }
+        }
+        val getter = match read {
+            Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+            _ => { panic("missing getter temporary") }
+        }
+        val setter = match write {
+            Stmt.ExprStmt(val expr) => expr
+            _ => { panic("missing final setter") }
+        }
+        val readsKey = match compiler.arena.exprs[getter] {
+            Expr.Method(recv: _, nameStart: _, nameLen: _, val args) => compiler.argAt(args: args, index: 0U64).expr
+            _ => { panic("getter is not a method") }
+        }
+        val writesKey = match compiler.arena.exprs[setter] {
+            Expr.Method(recv: _, nameStart: _, nameLen: _, val args) => compiler.argAt(args: args, index: 0U64).expr
+            _ => { panic("setter is not a method") }
+        }
+        if readsKey != writesKey { panic("getter and setter use different evaluation occurrences") }
+        match compiler.arena.exprs[readsKey] {
+            Expr.Ident(val start, len: _) => { if start != keyName { panic("getter did not use the saved key") } }
+            _ => { panic("getter key is not a saved binding") }
+        }
+    }
+    val whole = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "whole").nameId)
+    if compiler.blockStmtCount(blkId: compiler.arena.functionAt(index: whole).body) != 1U64 {
+        panic("whole-element assignment synthesized a redundant key read")
+    }
+}
+
 fn checkOperandRefusals() {
+    checkValueAstAssignmentKeys()
     checkAssignmentPlaceRefusal()
     checkDefaultValueDestinationRefusal(fixture: "default_parameter_scalar_as_array")
     checkDefaultValueDestinationRefusal(fixture: "default_field_scalar_as_array")

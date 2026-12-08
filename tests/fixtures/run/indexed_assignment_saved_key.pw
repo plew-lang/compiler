@@ -1,0 +1,33 @@
+// An indexed update must reuse the key value selected before later effects.
+use @Std/Io only { print }
+
+struct Box { mut val n: I64 }
+
+fn main() {
+    mut val key = 0U64
+    mut val boxes = [<Box n=1I64 />, <Box n=2I64 />]
+    val makeValue = fn() -> I64 {
+        key = 1U64
+        return 9I64
+    }
+
+    boxes[key].n = makeValue()
+    print(boxes[0U64].n)
+    print(boxes[1U64].n)
+
+    key = 0U64
+    boxes[key].n += makeValue()
+    print(boxes[0U64].n)
+    print(boxes[1U64].n)
+
+    mut val row = 0U64
+    mut val rows: Array[Array[Box]] = [[<Box n=3I64 />], [<Box n=4I64 />]]
+    val column = fn() -> U64 {
+        row = 1U64
+        return 0U64
+    }
+
+    rows[row][column()].n = 7I64
+    print(rows[0U64][0U64].n)
+    print(rows[1U64][0U64].n)
+}
