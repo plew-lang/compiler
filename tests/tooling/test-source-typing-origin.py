@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Owned unresolved-array refusals; preserve unused lazy bodies and typed arrays."""
+"""Source-typing refusals; preserve unused lazy bodies and typed arrays."""
 import argparse
 import json
 from pathlib import Path
@@ -17,11 +17,23 @@ def main():
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    cases = ['source_typing_empty_array', 'source_typing_empty_array_wrapped',
-             'source_typing_nested_array', 'source_typing_discarded_empty_array',
-             'source_typing_global_empty_array']
+    inference_message = b"cannot infer this expression's type"
+    mismatch_message = b"type mismatch: this value's type does not match the type required here"
+    cases = {
+        'source_typing_empty_array': (inference_message, False),
+        'source_typing_empty_array_wrapped': (inference_message, False),
+        'source_typing_nested_array': (inference_message, False),
+        'source_typing_discarded_empty_array': (inference_message, False),
+        'source_typing_global_empty_array': (inference_message, True),
+        # The complete I64 term cannot satisfy the Array[I64] destination.
+        'let_scalar_as_array': (mismatch_message, True),
+        'return_scalar_as_array': (mismatch_message, True),
+        'let_nominal_call_as_array': (mismatch_message, True),
+        'let_nominal_field_as_array': (mismatch_message, True),
+        'let_extension_result_as_array': (mismatch_message, True),
+    }
     rows, errors = [], []
-    for name in cases:
+    for name, (message, demanded) in cases.items():
         fixture = ROOT / 'tests/fixtures/reject' / (name + '.pw')
         for mode, flags in [('check', ['--check']), ('aot', []), ('orc', ['--run'])]:
             label = name + '-' + mode
@@ -29,13 +41,13 @@ def main():
                                   capture_output=True, timeout=60, cwd=ROOT)
             (out / (label + '.stdout')).write_bytes(result.stdout)
             (out / (label + '.stderr')).write_bytes(result.stderr)
-            rejected = mode != 'orc' or name == 'source_typing_global_empty_array'
+            rejected = mode != 'orc' or demanded
             rows.append({'case': name, 'mode': mode, 'expected_rejection': rejected,
                          **result.record()})
             if rejected:
                 if (result.returncode != 1 or result.channel != 'complete'
                         or result.failure_domain != 'source'
-                        or b"cannot infer this expression's type" not in result.stderr):
+                        or message not in result.stderr):
                     errors.append(label + ': expected owned source typing refusal')
             elif result.returncode != 0 or result.stderr or result.stdout or result.failure_domain is not None:
                 errors.append(label + ': unused lazy body was inspected')

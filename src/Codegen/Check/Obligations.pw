@@ -557,13 +557,116 @@ impl Comp {
     inout fn checkRecordedDeclarationConversion(index: U64) -> Result[(), CompileDiagnostic] {
         val conversion = self.decls.declarationConversions[index]
         if self.sourceConversionReceipts.count() != 0U64 && self.hasSourceConversionReceipt(index: index) {
-            val scope = try self.declarationTypeScope(owner: conversion.site.ownerFnIdx)
-            try self.declarationTypeDependency(ref: conversion.source, scope: scope, offset: conversion.site.originStart)
-            try self.declarationTypeDependency(ref: conversion.target, scope: scope, offset: conversion.site.originStart)
+            try self.checkSourceConversionEndpointDependencies(conversion: conversion)
             val location = self.diagnosticLocationAt(offset: conversion.site.originStart)
             return <Result.Err error=self.retainOperandRefusal(kind: <OperandRefusalKind.IncompatibleConversion />, location: location, evidence: <OperandRefusalEvidence.Conversion index=index />) />
         }
         return self.checkDeclarationConversionEvidence(conversion: conversion)
+    }
+
+    inout fn checkSourceConversionEndpointDependencies(conversion: DeclarationConversion) -> Result[(), CompileDiagnostic] {
+        val scope = try self.declarationTypeScope(owner: conversion.site.ownerFnIdx)
+        try self.declarationTypeDependency(ref: conversion.source, scope: scope, offset: conversion.site.originStart)
+        try self.declarationTypeDependency(ref: conversion.target, scope: scope, offset: conversion.site.originStart)
+        return <Result.Ok value=() />
+    }
+
+    // A detached check returns the mismatch without an owned event. The
+    // lexical preparation that recorded the destination may retain it.
+    inout fn retainCheckedValueMismatch(result: Result[(), CompileDiagnostic], root: SemanticCompletionOwner) -> Result[(), CompileDiagnostic] {
+        val diagnostic = match result {
+            Result.Ok(value: _) => { return result }
+            Result.Err(error: val diagnostic) => diagnostic,
+        }
+        val refusal = match diagnostic.valueCompatibility() {
+            Optional.Some(v: val refusal) => refusal,
+            Optional.None => { return result }
+        }
+        val owner = match self.sourceFacts.expressionOwners.get(key: refusal.expression) {
+            Optional.Some(v: val owner) => owner,
+            Optional.None => { return result }
+        }
+        if !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: owner), prepared: root) { return result }
+        val destination = match self.sourceFacts.binding(owner: owner, stmtId: refusal.statement) {
+            Optional.Some(v: val binding) => {
+                if binding.annotation.isNone() || binding.annotation.unwrap().sourceTerm != refusal.expected { return result }
+                give <SourceValueDestination.Binding occurrence=binding.annotation.unwrap().occurrence />
+            }
+            Optional.None => {
+                val written = self.sourceWrittenReturnContract(owner: owner)
+                if written.isNone() { return result }
+                give <SourceValueDestination.Return written=written.unwrap() />
+            }
+        }
+        if !self.sourceValueDestinationMatches(refusal: refusal, owner: owner, destination: destination) { return result }
+        val indices = match root {
+            SemanticCompletionOwner.Function(index: val function) => self.decls.declarationConversionOwners.getOr(key: function, fallback: []),
+            SemanticCompletionOwner.Global(target: val target) => self.decls.globalDeclarationConversionOwners.getOr(key: target, fallback: []),
+            SemanticCompletionOwner.Closure(expression: _) => { return result }
+        }
+        for index in indices {
+            val receipt = match self.sourceConversionReceipts.get(key: index) {
+                Optional.Some(v: val receipt) => receipt,
+                Optional.None => { continue }
+            }
+            if receipt.expression != refusal.expression || !self.hasSourceConversionReceipt(index: index) { continue }
+            if !self.typeRefEq(a: receipt.conversion.source, b: refusal.inferred) || !self.typeRefEq(a: receipt.conversion.target, b: refusal.expected) { continue }
+            val path = match self.sourceControlNodePath(owner: owner, target: <SourceControlNode.Expression id=refusal.expression />) {
+                Optional.Some(v: val path) => path,
+                Optional.None => { return result }
+            }
+            if path.links.count() == 0U64 || !path.links[path.links.count() - 1U64].parent.same(other: <SourceControlNode.Statement id=refusal.statement />) { return result }
+            try self.checkSourceConversionEndpointDependencies(conversion: receipt.conversion)
+            return <Result.Err error=self.retainOperandRefusal(kind: <OperandRefusalKind.IncompatibleValue />, location: refusal.location, evidence: <OperandRefusalEvidence.ValueDestination index=index refusal=refusal path=path destination=destination />) />
+        }
+        return result
+    }
+
+    fn sourceWrittenReturnContract(owner: SemanticCompletionOwner) -> Optional[(term: U64, hasReturn: Bool, isAsync: Bool, diverging: Bool)] {
+        return match owner {
+            SemanticCompletionOwner.Function(index: val index) => {
+                if index >= self.arena.functionCount() { return <Optional.None /> }
+                val function = self.arena.functionAt(index: index)
+                give <Optional.Some v=(term: function.retTy, hasReturn: function.hasRet, isAsync: function.isAsync, diverging: function.isDiverging) />
+            }
+            SemanticCompletionOwner.Closure(expression: val expression) => {
+                if expression >= self.arena.exprs.count() { return <Optional.None /> }
+                give match self.arena.exprs[expression] {
+                    Expr.Closure(params: _, hasRet: val hasReturn, retStart: _, retLen: _, retIsArray: _, retTy: val term, body: _, isDiverging: val diverging) =>
+                        <Optional.Some v=(term: term, hasReturn: hasReturn, isAsync: false, diverging: diverging) />,
+                    _ => <Optional.None />,
+                }
+            }
+            SemanticCompletionOwner.Global(target: _) => <Optional.None />,
+        }
+    }
+
+    fn sourceValueDestinationMatches(refusal: ValueCompatibilityRefusal, owner: SemanticCompletionOwner, destination: SourceValueDestination) -> Bool {
+        if refusal.statement >= self.arena.stmts.count() { return false }
+        return match self.arena.stmts[refusal.statement] {
+            Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: val written, init: val init, annotationOccurrence: val occurrence) => {
+                give match destination {
+                    SourceValueDestination.Binding(occurrence: val annotation) => {
+                        if init != refusal.expression || occurrence.isNone() || annotation == 0U64 || annotation != occurrence.unwrap() { return false }
+                        val typeUse = self.sourceTypeUses.useAt(index: annotation - 1U64)
+                        give typeUse.isSome() && typeUse.unwrap().term == written
+                    }
+                    SourceValueDestination.Return(written: _) => false,
+                }
+            }
+            Stmt.Return(value: val value, hasValue: val hasValue, offset: val offset) => match destination {
+                SourceValueDestination.Binding(occurrence: _) => false,
+                SourceValueDestination.Return(written: val written) => {
+                    val current = self.sourceWrittenReturnContract(owner: owner)
+                    if current.isNone() { return false }
+                    val actual = current.unwrap()
+                    give hasValue && value == refusal.expression && actual.term == written.term && actual.hasReturn == written.hasReturn &&
+                        actual.isAsync == written.isAsync && actual.diverging == written.diverging &&
+                        self.sourceAuthoredReturnMatches(owner: owner, statement: refusal.statement, offset: offset)
+                }
+            }
+            _ => false,
+        }
     }
 
     inout fn checkSourceConversionEvidence(owner: SemanticCompletionOwner) -> Result[(), CompileDiagnostic] {

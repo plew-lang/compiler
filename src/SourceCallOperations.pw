@@ -95,6 +95,9 @@ impl Comp {
             !saved.refusal.kind().same(other: refusal.kind()) { return false }
         match saved.evidence {
             OperandRefusalEvidence.Conversion(val index) => { return self.hasSourceConversionReceipt(index: index) }
+            OperandRefusalEvidence.ValueDestination(val index, refusal: val mismatch, val path, val destination) => {
+                return self.hasSourceConversionReceipt(index: index) && self.sourceValueDestinationMatches(refusal: mismatch, owner: path.owner, destination: destination) && self.sourceControlNodePathMatches(path: path)
+            }
             OperandRefusalEvidence.Try(val expression, val operation, val owner) => {
                 return self.sourceTryOperationMatches(expression: expression, operation: operation, owner: owner)
             }

@@ -70,7 +70,7 @@ use ./Manifest only { Dep, loadManifestDeps, resolveDepImport, resolveGitDepImpo
 use ./Lock only { Lock }
 use ./Diag only { ReturnTargetRefusal, ReturnTargetRefusalKind, GiveTargetRefusal, giveTargetMessage, MatchCoverageGap, MatchCoverageRefusal }
 use ./Cache only { cacheRoot }
-use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, OperandRefusalKind, OperandRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
+use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, ValueCompatibilityRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, OperandRefusalKind, OperandRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
 use ./Ops only { opEq, opNe, opLt, opLe, opGt, opGe, opAdd, opSub, opMul, opDiv, opRem, opAnd, opOr, opNot, opBitAnd, opBitOr, opBitXor, opShl, opShr, opBitNot, opAssign, compoundBinOp, isBinTraitOp, binTraitName, binTraitMethodName, unaryMethodName }
 
 // Only an entirely unsuffixed numeric expression accepts a sibling's
@@ -162,8 +162,13 @@ impl SourceConversionReceipt { factory }
 enum OperandRefusalEvidence {
     Call(expression: U64, args: ArgRange, operation: SourceCallOperation, written: Array[Arg], factoryReceiver: U64)
     Conversion(index: U64)
+    ValueDestination(index: U64, refusal: ValueCompatibilityRefusal, path: SourceNodePath, destination: SourceValueDestination)
     Try(expression: U64, operation: AuthoredTryExpression, owner: SemanticCompletionOwner)
     Cast(expression: U64, operation: AuthoredCastExpression, owner: SemanticCompletionOwner, path: Optional[SourceNodePath])
+}
+enum SourceValueDestination {
+    Binding(occurrence: U64)
+    Return(written: (term: U64, hasReturn: Bool, isAsync: Bool, diverging: Bool))
 }
 struct AuthoredCastExpression {
     val serial: U64
@@ -4379,23 +4384,27 @@ enum SourceControlShape {
     StatementMatch(value: U64, start: U64, length: U64)
     StatementPanic(value: U64)
     StatementGive(value: U64)
-    ExpressionUnary(value: U64)
-    ExpressionField(value: U64)
-    ExpressionExtView(value: U64)
-    ExpressionCast(value: U64)
+    ExpressionUnary(value: U64, op: I64)
+    ExpressionField(value: U64, nameStart: U64, nameLength: U64)
+    ExpressionExtView(value: U64, source: ResolvedViewSource, strip: Bool)
+    ExpressionCast(value: U64, term: U64)
     ExpressionTry(value: U64)
-    ExpressionArrow(value: U64)
+    ExpressionArrow(value: U64, nameStart: U64, nameLength: U64)
     ExpressionDeref(value: U64)
     ExpressionMove(value: U64)
     ExpressionAwait(value: U64)
-    ExpressionBinary(first: U64, second: U64)
+    ExpressionBinary(first: U64, second: U64, op: I64)
     ExpressionIndex(first: U64, second: U64)
     ExpressionOptChain(first: U64, second: U64)
-    ExpressionCall(start: U64, length: U64)
-    ExpressionMethod(receiver: U64, start: U64, length: U64)
-    ExpressionExtMethod(receiver: U64, start: U64, length: U64)
+    ExpressionCall(start: U64, length: U64, nameStart: U64, nameLength: U64)
+    ExpressionMethod(receiver: U64, start: U64, length: U64, nameStart: U64, nameLength: U64, receiverView: Optional[(subject: U64, source: ResolvedViewSource, strip: Bool)])
+    ExpressionExtMethod(receiver: U64, start: U64, length: U64, nameStart: U64, nameLength: U64, source: ResolvedViewSource)
     ExpressionMake(start: U64, length: U64)
     ExpressionConstruction(head: U64, offset: U64)
+    ExpressionInteger(typeStart: U64, typeLength: U64, isBool: Bool)
+    ExpressionFloat(typeStart: U64, typeLength: U64)
+    ExpressionIdentifier(start: U64, length: U64)
+    ExpressionString(start: U64, length: U64)
     ExpressionArray(start: U64, length: U64)
     ExpressionDictionary(start: U64, length: U64)
     ExpressionRange(start: U64, length: U64)

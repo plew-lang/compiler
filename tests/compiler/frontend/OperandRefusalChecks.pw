@@ -218,7 +218,131 @@ fn checkValueTryRefusal() {
     }
 }
 
+fn checkArrayDestinationRefusal(fixture: String, functionName: String, replacementSelector: String = "", usePriorView: Bool = false) {
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    val input = <FrontendInput.File path="tests/fixtures/reject/" + fixture + ".pw" />
+    mut val raw = <Comp />
+    analyzeFrontendForRequests(c: inout raw, input: input, sources: sources).unwrap()
+    val function = raw.arena.firstFunctionNamed(nameId: raw.internBytes(s: functionName).nameId)
+    val first = match raw.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => { panic("array destination accepted a scalar") }
+        Result.Err(error: val diagnostic) => diagnostic,
+    }
+    match first.failureDomain() {
+        FailureDomain.Unclassified => {}
+        _ => { panic("raw array destination granted source classification") }
+    }
+    if !raw.sourceFailureHasOwner(diagnostic: first) { panic("array destination lost the authored mismatch in " + fixture) }
+    match raw.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => { panic("failed array destination published a successful body") }
+        Result.Err(error: val repeated) => {
+            if !raw.sourceFailureHasOwner(diagnostic: repeated) || repeated.operand().unwrap().event() != first.operand().unwrap().event() {
+                panic("array destination replaced its retained mismatch")
+            }
+        }
+    }
+    match raw.sourceOperandFailures[first.operand().unwrap().event()].evidence {
+        OperandRefusalEvidence.ValueDestination(index: _, refusal: val mismatch, path: _, destination: _) => {
+            val statement = raw.arena.stmts[mismatch.statement]
+            raw.arena.stmts.set(i: mismatch.statement, value: <Stmt.ExprStmt expr=mismatch.expression />)
+            if raw.sourceFailureHasOwner(diagnostic: first) { panic("altered destination retained source authority") }
+            raw.arena.stmts.set(i: mismatch.statement, value: statement)
+            if !raw.sourceFailureHasOwner(diagnostic: first) { panic("restored destination lost source authority") }
+            val operand = raw.arena.exprs[mismatch.expression]
+            val empty = raw.pushExprs(exprs: [])
+            raw.arena.exprs.set(i: mismatch.expression, value: <Expr.Array elems=empty />)
+            if raw.sourceFailureHasOwner(diagnostic: first) { panic("replaced operand retained source authority") }
+            raw.arena.exprs.set(i: mismatch.expression, value: operand)
+            if !raw.sourceFailureHasOwner(diagnostic: first) { panic("restored operand lost source authority") }
+            if replacementSelector != "" {
+                val name = raw.internBytes(s: replacementSelector)
+                val changed = match operand {
+                    Expr.Call(nameStart: _, nameLen: _, val args) => <Expr.Call nameStart=name.nameStart nameLen=name.nameLen args=args />,
+                    Expr.Field(val base, nameStart: _, nameLen: _) => <Expr.Field base=base nameStart=name.nameStart nameLen=name.nameLen />,
+                    _ => { panic("destination test has no selector operand") }
+                }
+                raw.arena.exprs.set(i: mismatch.expression, value: changed)
+                if raw.sourceFailureHasOwner(diagnostic: first) { panic("changed selector retained source authority") }
+                raw.arena.exprs.set(i: mismatch.expression, value: operand)
+            }
+            if usePriorView {
+                val body = raw.arena.functionAt(index: function).body
+                val prior = raw.arena.stmts[raw.blockStmtAt(blkId: body, index: 1U64)]
+                val expression = match prior {
+                    Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init,
+                    _ => { panic("view destination test has no positive binding") }
+                }
+                val source = match raw.arena.exprs[expression] {
+                    Expr.ExtMethod(recv: _, val source, nameStart: _, nameLen: _, args: _) => source,
+                    Expr.Method(val recv, nameStart: _, nameLen: _, args: _) => {
+                        val view = raw.sourceControlReceiverView(receiver: recv)
+                        if view.isNone() { panic("view destination test has no resolved receiver view") }
+                        give view.unwrap().source
+                    }
+                    _ => { panic("view destination test has no resolved extension call at " + raw.tcExprKind(id: expression)) }
+                }
+                match operand {
+                    Expr.ExtMethod(val recv, source: val originalSource, val nameStart, val nameLen, val args) => {
+                        val changed = <ResolvedViewSource writtenStart=originalSource.writtenStart writtenLen=originalSource.writtenLen surfaceId=source.surfaceId traitInstance=source.traitInstance />
+                        raw.arena.exprs.set(i: mismatch.expression, value: <Expr.ExtMethod recv=recv source=changed nameStart=nameStart nameLen=nameLen args=args />)
+                        if raw.sourceFailureHasOwner(diagnostic: first) { panic("changed extension source retained source authority") }
+                        raw.arena.exprs.set(i: mismatch.expression, value: operand)
+                    }
+                    Expr.Method(val recv, nameStart: _, nameLen: _, args: _) => {
+                        val current = raw.arena.exprs[recv]
+                        match current {
+                            Expr.ExtView(recv: val subject, source: val originalSource, val strip) => {
+                                val changed = <ResolvedViewSource writtenStart=originalSource.writtenStart writtenLen=originalSource.writtenLen surfaceId=source.surfaceId traitInstance=source.traitInstance />
+                                raw.arena.exprs.set(i: recv, value: <Expr.ExtView recv=subject source=changed strip=strip />)
+                                if raw.sourceFailureHasOwner(diagnostic: first) { panic("changed receiver view retained source authority") }
+                                raw.arena.exprs.set(i: recv, value: current)
+                            }
+                            _ => { panic("view destination test has no extension receiver") }
+                        }
+                    }
+                    _ => { panic("view destination test has no extension operand") }
+                }
+            }
+        }
+        _ => { panic("array destination lost its exact statement edge") }
+    }
+}
+
+fn checkDetachedArrayDestination() {
+    val input = <FrontendInput.File path="tests/fixtures/reject/let_scalar_as_array.pw" />
+    val sources = <SourceAccess stdRoot="std/".bytes() />
+    mut val raw = <Comp />
+    analyzeFrontendForRequests(c: inout raw, input: input, sources: sources).unwrap()
+    val function = raw.arena.firstFunctionNamed(nameId: raw.internBytes(s: "main").nameId)
+    val body = raw.arena.blocks[raw.arena.functionAt(index: function).body]
+    val statement = raw.arena.blockStmtPool[body.stmtStart]
+    match raw.arena.stmts[statement] {
+        Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, tyLen: _, val tyIsArray, val ty, val init, annotationOccurrence: _) => {
+            raw.arena.stmts.set(i: statement, value: <Stmt.Let mutable=mutable nameStart=nameStart nameLen=nameLen tyStart=tyStart tyLen=0U64 tyIsArray=tyIsArray ty=ty init=init annotationOccurrence=<Optional.None /> />)
+        }
+        _ => { panic("array destination fixture lost its binding") }
+    }
+    match raw.verifyStmt(stmtId: statement) {
+        Result.Ok(value: _) => { panic("detached complete array destination accepted a scalar") }
+        Result.Err(error: val diagnostic) => {
+            match diagnostic.failureDomain() {
+                FailureDomain.Unclassified => {}
+                _ => { panic("detached array destination granted source classification") }
+            }
+            if diagnostic.valueCompatibility().isNone() || diagnostic.operand().isSome() || raw.sourceFailureHasOwner(diagnostic: diagnostic) {
+                panic("detached array destination minted an owned mismatch")
+            }
+        }
+    }
+}
+
 fn checkOperandRefusals() {
+    checkArrayDestinationRefusal(fixture: "let_scalar_as_array", functionName: "main")
+    checkArrayDestinationRefusal(fixture: "return_scalar_as_array", functionName: "f")
+    checkArrayDestinationRefusal(fixture: "let_nominal_call_as_array", functionName: "main", replacementSelector: "items")
+    checkArrayDestinationRefusal(fixture: "let_nominal_field_as_array", functionName: "main", replacementSelector: "items")
+    checkArrayDestinationRefusal(fixture: "let_extension_result_as_array", functionName: "main", usePriorView: true)
+    checkDetachedArrayDestination()
     checkOperandRefusal(path: "abstract_provided_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableTraitMember />)
     checkOperandRefusal(path: "direct_method_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableMethod />)
     checkOperandRefusal(path: "direct_projected_operand_wrong_type", kind: <OperandRefusalKind.IncompleteCallArguments />)

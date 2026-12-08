@@ -723,6 +723,19 @@ pub impl ArrayContextRefusal {
     fn location() -> DiagnosticLocation { return self.location }
 }
 
+pub struct ValueCompatibilityRefusal {
+    pub val statement: U64
+    pub val expression: U64
+    pub val expected: U64
+    pub val inferred: U64
+    pub val location: DiagnosticLocation
+}
+pub impl ValueCompatibilityRefusal { factory }
+
+fn valueCompatibilityMessage() -> String {
+    return "type mismatch: this value's type does not match the type required here (Plew has no implicit conversion — spec/12)"
+}
+
 pub enum OperandRefusalKind {
     IncompleteCallArguments
     InapplicableMethod
@@ -737,6 +750,7 @@ pub enum OperandRefusalKind {
     CastFloatToInteger
     CastIntegerRange
     CastAmbiguousFrom
+    IncompatibleValue
 }
 pub impl OperandRefusalKind {
     fn same(other: OperandRefusalKind) -> Bool {
@@ -757,6 +771,7 @@ pub impl OperandRefusalKind {
             OperandRefusalKind.CastFloatToInteger => "`as` cannot convert a float to an integer (it would truncate the fractional part); use a fallible TryFrom conversion (spec/12)",
             OperandRefusalKind.CastIntegerRange => "`as` would lose information (narrowing or signedness change); use a fallible TryFrom conversion",
             OperandRefusalKind.CastAmbiguousFrom => "ambiguous call: multiple From conversions match the operand of `as` (spec/12)",
+            OperandRefusalKind.IncompatibleValue => valueCompatibilityMessage(),
         }
     }
 }
@@ -777,6 +792,7 @@ impl OperandRefusalKind {
             OperandRefusalKind.CastFloatToInteger => 11U8,
             OperandRefusalKind.CastIntegerRange => 12U8,
             OperandRefusalKind.CastAmbiguousFrom => 13U8,
+            OperandRefusalKind.IncompatibleValue => 14U8,
         }
     }
 }
@@ -823,6 +839,7 @@ enum DiagnosticData {
     OperatorRequirement(refusal: OperatorRequirementRefusal)
     GenericCallConflict(refusal: GenericCallConflictRefusal)
     Operand(refusal: OperandRefusal)
+    ValueCompatibility(refusal: ValueCompatibilityRefusal)
     ArrayContext(refusal: ArrayContextRefusal)
 }
 pub struct CompileDiagnostic {
@@ -830,6 +847,15 @@ pub struct CompileDiagnostic {
 }
 
 pub impl CompileDiagnostic {
+    factory valueCompatibility(refusal: ValueCompatibilityRefusal) {
+        return <CompileDiagnostic storage=[<DiagnosticData.ValueCompatibility refusal=refusal />] />
+    }
+    fn valueCompatibility() -> Optional[ValueCompatibilityRefusal] {
+        return match self.storage[0U64] {
+            DiagnosticData.ValueCompatibility(refusal: val refusal) => <Optional.Some v=refusal />
+            _ => <Optional.None />
+        }
+    }
     factory namedDeclaration(refusal: NamedDeclarationRefusal) {
         return <CompileDiagnostic storage=[<DiagnosticData.NamedDeclaration refusal=refusal />] />
     }
@@ -1090,6 +1116,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.OperatorRequirement(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.GenericCallConflict(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.Operand(refusal: _) => <DiagnosticSeverity.Error />
+            DiagnosticData.ValueCompatibility(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ArrayContext(refusal: _) => <DiagnosticSeverity.Error />
         }
     }
@@ -1120,6 +1147,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.OperatorRequirement(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.GenericCallConflict(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.Operand(refusal: _) => <FailureDomain.Unclassified />
+            DiagnosticData.ValueCompatibility(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ArrayContext(refusal: _) => <FailureDomain.Unclassified />
         }
     }
@@ -1150,6 +1178,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.OperatorRequirement(refusal: val refusal) => refusal.location()
             DiagnosticData.GenericCallConflict(refusal: val refusal) => refusal.location()
             DiagnosticData.Operand(refusal: val refusal) => refusal.location()
+            DiagnosticData.ValueCompatibility(refusal: val refusal) => refusal.location
             DiagnosticData.ArrayContext(refusal: val refusal) => refusal.location()
         }
     }
@@ -1179,6 +1208,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.OperatorRequirement(refusal: _) => "arithmetic operator needs Add/Sub/Mul/Div/Rem; not implemented for this type"
             DiagnosticData.GenericCallConflict(refusal: _) => genericCallConflictMessage()
             DiagnosticData.Operand(refusal: val refusal) => refusal.kind().message()
+            DiagnosticData.ValueCompatibility(refusal: _) => valueCompatibilityMessage()
             DiagnosticData.ArrayContext(refusal: _) => "cannot infer an empty array's element type from a non-array context (spec/02)"
             DiagnosticData.UseAfterMove(refusal: _) => "use of a value after it was moved (`move` transfers ownership away — the variable is dead; bind a fresh value to use it again) (spec/03)"
         }
@@ -1210,6 +1240,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.OperatorRequirement(refusal: _) => []
             DiagnosticData.GenericCallConflict(refusal: _) => []
             DiagnosticData.Operand(refusal: _) => []
+            DiagnosticData.ValueCompatibility(refusal: _) => []
             DiagnosticData.ArrayContext(refusal: _) => []
         }
     }

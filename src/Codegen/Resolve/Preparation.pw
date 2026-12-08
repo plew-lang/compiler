@@ -13,12 +13,13 @@ impl Comp {
         // them. Later validation must not reconstruct the chosen member.
         try self.recordParametricFunctionWithOrigin(fnIdx: owner, recordCallTemplates: true, origin: <SourceRecordingScope request=<SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Function index=owner /> /> returnContext=<SourceExpectedContext.None /> />, expectedOrigin: <SourceExpectedContext.None />)
         self.cur.recordCallTemplates = false
-        try self.checkGenericFunctionWithOrigin(origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Function index=owner /> />, fnIdx: owner)
+        val generic = self.checkGenericFunctionWithOrigin(origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Function index=owner /> />, fnIdx: owner)
+        try self.retainCheckedValueMismatch(result: generic, root: <SemanticCompletionOwner.Function index=owner />)
         val previousMatchVerification = self.lexicalMatchVerification
         self.lexicalMatchVerification = true
         val verification = self.verifyFunctionDeclaration(fnIdx: owner)
         self.lexicalMatchVerification = previousMatchVerification
-        try verification
+        try self.retainCheckedValueMismatch(result: verification, root: <SemanticCompletionOwner.Function index=owner />)
         if (try self.completeRecordedBodyDefaultCalls(owner: owner)) != 0U64 {
             return <Result.Err error=self.diagnosticAt(offset: self.arena.functionAt(index: owner).defOffset, msg: "internal error: lexical body has incomplete default argument plans") />
         }
@@ -31,7 +32,8 @@ impl Comp {
             }
         }
         try self.checkSourceConversionEvidence(owner: <SemanticCompletionOwner.Function index=owner />)
-        try self.checkSourceDiagnosticFailures(owner: <SemanticCompletionOwner.Function index=owner />)
+        val diagnostics = self.checkSourceDiagnosticFailures(owner: <SemanticCompletionOwner.Function index=owner />)
+        try self.retainCheckedValueMismatch(result: diagnostics, root: <SemanticCompletionOwner.Function index=owner />)
         try self.checkSourceTypingObligationsWithOrigin(owner: <SemanticCompletionOwner.Function index=owner />, origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Function index=owner /> />)
         try self.checkNestedSourceFactsWithOrigin(owner: <SemanticCompletionOwner.Function index=owner />, origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Function index=owner /> />)
         self.finalizeLexicalCallStorage(owner: owner)
@@ -129,7 +131,7 @@ impl Comp {
         self.lexicalMatchVerification = true
         val verification = self.verifyStmt(stmtId: stmt)
         self.lexicalMatchVerification = previousMatchVerification
-        try verification
+        try self.retainCheckedValueMismatch(result: verification, root: <SemanticCompletionOwner.Global target=target />)
         self.cur.recordCallTemplates = false
         if (try self.completeRecordedGlobalDefaultCalls(target: target)) != 0U64 {
             return <Result.Err error=self.diagnosticAt(offset: target, msg: "internal error: global default argument plans are incomplete") />
@@ -138,7 +140,8 @@ impl Comp {
         try self.prepareGlobalCallTemplateConstraints(target: target)
         val admitted = try self.admitGlobalCallConstraints(target: target)
         try self.checkSourceConversionEvidence(owner: <SemanticCompletionOwner.Global target=target />)
-        try self.checkSourceDiagnosticFailures(owner: <SemanticCompletionOwner.Global target=target />)
+        val diagnostics = self.checkSourceDiagnosticFailures(owner: <SemanticCompletionOwner.Global target=target />)
+        try self.retainCheckedValueMismatch(result: diagnostics, root: <SemanticCompletionOwner.Global target=target />)
         try self.checkSourceTypingObligationsWithOrigin(owner: <SemanticCompletionOwner.Global target=target />, checkGenericOwnership: true, origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Global target=target /> />)
         try self.checkNestedSourceFactsWithOrigin(owner: <SemanticCompletionOwner.Global target=target />, checkGenericOwnership: true, origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Global target=target /> />)
         self.finalizeGlobalCallStorage(target: target)

@@ -1,0 +1,16 @@
+struct Item {}
+struct Shelf {}
+
+extension Scalar {
+    impl Shelf { fn choose() -> Item { return <Item /> } }
+}
+
+extension Collection {
+    impl Shelf { fn choose() -> Array[I64] { return [1I64] } }
+}
+
+fn main() {
+    val shelf = <Shelf />
+    val valid: Array[I64] = shelf#Collection.choose()
+    val invalid: Array[I64] = shelf#Scalar.choose()
+}

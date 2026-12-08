@@ -29,15 +29,16 @@ pub impl Comp {
                 // first attempt — fn_value / dict / a call false-rejected). Skip arrays
                 // (separate machinery) and floats (typeOf wobbles float literal vs local).
                 try self.checkGenericArity(ref: ty, offset: nameStart)
-                // declared an array but initialized with a non-array (`val a: Array[I64] =
-                // 5I64`) reinterprets the scalar bits as an array — a definite mismatch.
-                if tyIsArray {
-                    if (try self.valueIsReliablyNonArray(value: init)) {
-                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: init), msg: "this binding is declared as an array, but the value is not an array (Plew has no implicit conversion — spec/12)") />
+                if tyLen > 0U64 || tyIsArray || annotationOccurrence.isSome() {
+                    if expected == 0U64 {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: init), msg: "typed binding has no established destination type") />
                     }
+                    if tyIsArray && annotationOccurrence.isNone() && !self.isLangArrayType(ref: expected) {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: init), msg: "array binding has an inconsistent destination type") />
+                    }
+                    try self.tcCheckValue(expectedRef: expected, valueExpr: init, pos: "let", destinationStatement: <Optional.Some v=stmtId />)
                 }
                 if tyLen > 0U64 {
-                    try self.tcCheckValue(expectedRef: expected, valueExpr: init, pos: "let")
                     // an array binding's literal elements (`Array[I64] = ["a", "b"]`):
                     // category-check each element against the declared element type (tyStart
                     // names the element for an array annotation).
@@ -135,10 +136,7 @@ pub impl Comp {
                         }
                     } else {
                         try self.checkLitSpanCtx(id: value, tyStart: self.cur.retStart, tyLen: self.cur.retLen, isArray: self.cur.retIsArray, ctxRef: resultTerm)
-                        if self.cur.retIsArray && (try self.valueIsReliablyNonArray(value: value)) {
-                            return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: value), msg: "this function returns an array, but the returned value is not an array (Plew has no implicit conversion — spec/12)") />
-                        }
-                        try self.tcCheckValue(expectedRef: resultTerm, valueExpr: value, pos: "return")
+                        try self.tcCheckValue(expectedRef: resultTerm, valueExpr: value, pos: "return", destinationStatement: <Optional.Some v=stmtId />)
                     }
                     try self.verifyExpr(id: value)
                 } else if !returnsUnit {

@@ -282,6 +282,20 @@ impl Comp {
 }
 
 impl SourceControlShape {
+    assoc fn samePathViewSource(first: ResolvedViewSource, second: ResolvedViewSource) -> Bool {
+        return first.writtenStart == second.writtenStart && first.writtenLen == second.writtenLen &&
+            first.surfaceId == second.surfaceId && first.traitInstance.owner == second.traitInstance.owner &&
+            first.traitInstance.positionalArgs == second.traitInstance.positionalArgs
+    }
+
+    assoc fn sameReceiverView(first: Optional[(subject: U64, source: ResolvedViewSource, strip: Bool)], second: Optional[(subject: U64, source: ResolvedViewSource, strip: Bool)]) -> Bool {
+        if first.isNone() { return second.isNone() }
+        if second.isNone() { return false }
+        val left = first.unwrap()
+        val right = second.unwrap()
+        return left.subject == right.subject && left.strip == right.strip && SourceControlShape.samePathViewSource(first: left.source, second: right.source)
+    }
+
     fn same(other: SourceControlShape) -> Bool {
         return match self {
             SourceControlShape.Block(start: val aStart, length: val aLength) => match other { SourceControlShape.Block(start: val bStart, length: val bLength) => aStart == bStart && aLength == bLength _ => false }
@@ -296,22 +310,37 @@ impl SourceControlShape {
             SourceControlShape.StatementMatch(value: val aValue, start: val aStart, length: val aLength) => match other { SourceControlShape.StatementMatch(value: val bValue, start: val bStart, length: val bLength) => aValue == bValue && aStart == bStart && aLength == bLength _ => false }
             SourceControlShape.StatementPanic(value: val aValue) => match other { SourceControlShape.StatementPanic(value: val bValue) => aValue == bValue _ => false }
             SourceControlShape.StatementGive(value: val aValue) => match other { SourceControlShape.StatementGive(value: val bValue) => aValue == bValue _ => false }
-            SourceControlShape.ExpressionUnary(value: val aValue) => match other { SourceControlShape.ExpressionUnary(value: val bValue) => aValue == bValue _ => false }
-            SourceControlShape.ExpressionField(value: val aValue) => match other { SourceControlShape.ExpressionField(value: val bValue) => aValue == bValue _ => false }
-            SourceControlShape.ExpressionExtView(value: val aValue) => match other { SourceControlShape.ExpressionExtView(value: val bValue) => aValue == bValue _ => false }
-            SourceControlShape.ExpressionCast(value: val aValue) => match other { SourceControlShape.ExpressionCast(value: val bValue) => aValue == bValue _ => false }
+            SourceControlShape.ExpressionUnary(value: val aValue, op: val aOp) => match other { SourceControlShape.ExpressionUnary(value: val bValue, op: val bOp) => aValue == bValue && aOp == bOp _ => false }
+            SourceControlShape.ExpressionField(value: val aValue, nameStart: val aNamestart, nameLength: val aNamelength) => match other { SourceControlShape.ExpressionField(value: val bValue, nameStart: val bNamestart, nameLength: val bNamelength) => aValue == bValue && aNamestart == bNamestart && aNamelength == bNamelength _ => false }
+            SourceControlShape.ExpressionExtView(value: val aValue, source: val aSource, strip: val aStrip) => match other {
+                SourceControlShape.ExpressionExtView(value: val bValue, source: val bSource, strip: val bStrip) => aValue == bValue && aStrip == bStrip && SourceControlShape.samePathViewSource(first: aSource, second: bSource),
+                _ => false,
+            }
+            SourceControlShape.ExpressionCast(value: val aValue, term: val aTerm) => match other { SourceControlShape.ExpressionCast(value: val bValue, term: val bTerm) => aValue == bValue && aTerm == bTerm _ => false }
             SourceControlShape.ExpressionTry(value: val aValue) => match other { SourceControlShape.ExpressionTry(value: val bValue) => aValue == bValue _ => false }
-            SourceControlShape.ExpressionArrow(value: val aValue) => match other { SourceControlShape.ExpressionArrow(value: val bValue) => aValue == bValue _ => false }
+            SourceControlShape.ExpressionArrow(value: val aValue, nameStart: val aNamestart, nameLength: val aNamelength) => match other { SourceControlShape.ExpressionArrow(value: val bValue, nameStart: val bNamestart, nameLength: val bNamelength) => aValue == bValue && aNamestart == bNamestart && aNamelength == bNamelength _ => false }
             SourceControlShape.ExpressionDeref(value: val aValue) => match other { SourceControlShape.ExpressionDeref(value: val bValue) => aValue == bValue _ => false }
             SourceControlShape.ExpressionMove(value: val aValue) => match other { SourceControlShape.ExpressionMove(value: val bValue) => aValue == bValue _ => false }
             SourceControlShape.ExpressionAwait(value: val aValue) => match other { SourceControlShape.ExpressionAwait(value: val bValue) => aValue == bValue _ => false }
-            SourceControlShape.ExpressionBinary(first: val aFirst, second: val aSecond) => match other { SourceControlShape.ExpressionBinary(first: val bFirst, second: val bSecond) => aFirst == bFirst && aSecond == bSecond _ => false }
+            SourceControlShape.ExpressionBinary(first: val aFirst, second: val aSecond, op: val aOp) => match other { SourceControlShape.ExpressionBinary(first: val bFirst, second: val bSecond, op: val bOp) => aFirst == bFirst && aSecond == bSecond && aOp == bOp _ => false }
             SourceControlShape.ExpressionIndex(first: val aFirst, second: val aSecond) => match other { SourceControlShape.ExpressionIndex(first: val bFirst, second: val bSecond) => aFirst == bFirst && aSecond == bSecond _ => false }
             SourceControlShape.ExpressionOptChain(first: val aFirst, second: val aSecond) => match other { SourceControlShape.ExpressionOptChain(first: val bFirst, second: val bSecond) => aFirst == bFirst && aSecond == bSecond _ => false }
-            SourceControlShape.ExpressionCall(start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionCall(start: val bStart, length: val bLength) => aStart == bStart && aLength == bLength _ => false }
-            SourceControlShape.ExpressionMethod(receiver: val aReceiver, start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionMethod(receiver: val bReceiver, start: val bStart, length: val bLength) => aReceiver == bReceiver && aStart == bStart && aLength == bLength _ => false }
-            SourceControlShape.ExpressionExtMethod(receiver: val aReceiver, start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionExtMethod(receiver: val bReceiver, start: val bStart, length: val bLength) => aReceiver == bReceiver && aStart == bStart && aLength == bLength _ => false }
+            SourceControlShape.ExpressionCall(start: val aStart, length: val aLength, nameStart: val aName, nameLength: val aNameLength) => match other { SourceControlShape.ExpressionCall(start: val bStart, length: val bLength, nameStart: val bName, nameLength: val bNameLength) => aStart == bStart && aLength == bLength && aName == bName && aNameLength == bNameLength _ => false }
+            SourceControlShape.ExpressionMethod(receiver: val aReceiver, start: val aStart, length: val aLength, nameStart: val aName, nameLength: val aNameLength, receiverView: val aView) => match other {
+                SourceControlShape.ExpressionMethod(receiver: val bReceiver, start: val bStart, length: val bLength, nameStart: val bName, nameLength: val bNameLength, receiverView: val bView) =>
+                    aReceiver == bReceiver && aStart == bStart && aLength == bLength && aName == bName && aNameLength == bNameLength && SourceControlShape.sameReceiverView(first: aView, second: bView),
+                _ => false,
+            }
+            SourceControlShape.ExpressionExtMethod(receiver: val aReceiver, start: val aStart, length: val aLength, nameStart: val aName, nameLength: val aNameLength, source: val aSource) => match other {
+                SourceControlShape.ExpressionExtMethod(receiver: val bReceiver, start: val bStart, length: val bLength, nameStart: val bName, nameLength: val bNameLength, source: val bSource) =>
+                    aReceiver == bReceiver && aStart == bStart && aLength == bLength && aName == bName && aNameLength == bNameLength && SourceControlShape.samePathViewSource(first: aSource, second: bSource),
+                _ => false,
+            }
             SourceControlShape.ExpressionConstruction(head: val aHead, offset: val aOffset) => match other { SourceControlShape.ExpressionConstruction(head: val bHead, offset: val bOffset) => aHead == bHead && aOffset == bOffset _ => false }
+            SourceControlShape.ExpressionInteger(typeStart: val aStart, typeLength: val aLength, isBool: val aBool) => match other { SourceControlShape.ExpressionInteger(typeStart: val bStart, typeLength: val bLength, isBool: val bBool) => aStart == bStart && aLength == bLength && aBool == bBool _ => false }
+            SourceControlShape.ExpressionFloat(typeStart: val aStart, typeLength: val aLength) => match other { SourceControlShape.ExpressionFloat(typeStart: val bStart, typeLength: val bLength) => aStart == bStart && aLength == bLength _ => false }
+            SourceControlShape.ExpressionIdentifier(start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionIdentifier(start: val bStart, length: val bLength) => aStart == bStart && aLength == bLength _ => false }
+            SourceControlShape.ExpressionString(start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionString(start: val bStart, length: val bLength) => aStart == bStart && aLength == bLength _ => false }
             SourceControlShape.ExpressionMake(start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionMake(start: val bStart, length: val bLength) => aStart == bStart && aLength == bLength _ => false }
             SourceControlShape.ExpressionArray(start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionArray(start: val bStart, length: val bLength) => aStart == bStart && aLength == bLength _ => false }
             SourceControlShape.ExpressionDictionary(start: val aStart, length: val aLength) => match other { SourceControlShape.ExpressionDictionary(start: val bStart, length: val bLength) => aStart == bStart && aLength == bLength _ => false }
@@ -330,6 +359,14 @@ impl SourceControlShape {
     }
 }
 impl Comp {
+    fn sourceControlReceiverView(receiver: U64) -> Optional[(subject: U64, source: ResolvedViewSource, strip: Bool)] {
+        if receiver >= self.arena.exprs.count() { return <Optional.None /> }
+        return match self.arena.exprs[receiver] {
+            Expr.ExtView(recv: val subject, val source, val strip) => <Optional.Some v=(subject: subject, source: source, strip: strip) />,
+            _ => <Optional.None />,
+        }
+    }
+
     fn sourceControlShape(node: SourceControlNode) -> Optional[SourceControlShape] {
         return match node {
             SourceControlNode.Block(id: val index) => {
@@ -361,21 +398,21 @@ impl Comp {
                     Optional.None => {}
                 }
                 give match self.arena.exprs[index] {
-                    Expr.Unary(op: _, operand: val value) => <Optional.Some v=<SourceControlShape.ExpressionUnary value=value /> />
-                    Expr.Field(base: val value, nameStart: _, nameLen: _) => <Optional.Some v=<SourceControlShape.ExpressionField value=value /> />
-                    Expr.ExtView(recv: val value, source: _, strip: _) => <Optional.Some v=<SourceControlShape.ExpressionExtView value=value /> />
-                    Expr.Cast(operand: val value, tyStart: _, tyLen: _, ty: _) => <Optional.Some v=<SourceControlShape.ExpressionCast value=value /> />
+                    Expr.Unary(op: val op, operand: val value) => <Optional.Some v=<SourceControlShape.ExpressionUnary value=value op=op /> />
+                    Expr.Field(base: val value, nameStart: val nameStart, nameLen: val nameLength) => <Optional.Some v=<SourceControlShape.ExpressionField value=value nameStart=nameStart nameLength=nameLength /> />
+                    Expr.ExtView(recv: val value, val source, val strip) => <Optional.Some v=<SourceControlShape.ExpressionExtView value=value source=source strip=strip /> />
+                    Expr.Cast(operand: val value, tyStart: _, tyLen: _, ty: val term) => <Optional.Some v=<SourceControlShape.ExpressionCast value=value term=term /> />
                     Expr.Try(expr: val value) => <Optional.Some v=<SourceControlShape.ExpressionTry value=value /> />
-                    Expr.Arrow(base: val value, nameStart: _, nameLen: _) => <Optional.Some v=<SourceControlShape.ExpressionArrow value=value /> />
+                    Expr.Arrow(base: val value, nameStart: val nameStart, nameLen: val nameLength) => <Optional.Some v=<SourceControlShape.ExpressionArrow value=value nameStart=nameStart nameLength=nameLength /> />
                     Expr.Deref(base: val value) => <Optional.Some v=<SourceControlShape.ExpressionDeref value=value /> />
                     Expr.Move(operand: val value, isBorrow: _) => <Optional.Some v=<SourceControlShape.ExpressionMove value=value /> />
                     Expr.Await(operand: val value) => <Optional.Some v=<SourceControlShape.ExpressionAwait value=value /> />
-                    Expr.Binary(op: _, lhs: val first, rhs: val second) => <Optional.Some v=<SourceControlShape.ExpressionBinary first=first second=second /> />
+                    Expr.Binary(op: val op, lhs: val first, rhs: val second) => <Optional.Some v=<SourceControlShape.ExpressionBinary first=first second=second op=op /> />
                     Expr.Index(base: val first, index: val second) => <Optional.Some v=<SourceControlShape.ExpressionIndex first=first second=second /> />
                     Expr.OptChain(base: val first, cont: val second) => <Optional.Some v=<SourceControlShape.ExpressionOptChain first=first second=second /> />
-                    Expr.Call(nameStart: _, nameLen: _, args: val range) => <Optional.Some v=<SourceControlShape.ExpressionCall start=range.start length=range.len /> />
-                    Expr.Method(recv: val receiver, nameStart: _, nameLen: _, args: val range) => <Optional.Some v=<SourceControlShape.ExpressionMethod receiver=receiver start=range.start length=range.len /> />
-                    Expr.ExtMethod(recv: val receiver, source: _, nameStart: _, nameLen: _, args: val range) => <Optional.Some v=<SourceControlShape.ExpressionExtMethod receiver=receiver start=range.start length=range.len /> />
+                    Expr.Call(nameStart: val nameStart, nameLen: val nameLength, args: val range) => <Optional.Some v=<SourceControlShape.ExpressionCall start=range.start length=range.len nameStart=nameStart nameLength=nameLength /> />
+                    Expr.Method(recv: val receiver, nameStart: val nameStart, nameLen: val nameLength, args: val range) => <Optional.Some v=<SourceControlShape.ExpressionMethod receiver=receiver start=range.start length=range.len nameStart=nameStart nameLength=nameLength receiverView=self.sourceControlReceiverView(receiver: receiver) /> />
+                    Expr.ExtMethod(recv: val receiver, val source, nameStart: val nameStart, nameLen: val nameLength, args: val range) => <Optional.Some v=<SourceControlShape.ExpressionExtMethod receiver=receiver start=range.start length=range.len nameStart=nameStart nameLength=nameLength source=source /> />
                     Expr.Make(typeStart: _, typeLen: _, variantStart: _, variantLen: _, isEnum: _, ty: _, fields: val range) => <Optional.Some v=<SourceControlShape.ExpressionMake start=range.start length=range.len /> />
                     Expr.Array(elems: val range) => <Optional.Some v=<SourceControlShape.ExpressionArray start=range.start length=range.len /> />
                     Expr.Dictionary(entries: val range) => <Optional.Some v=<SourceControlShape.ExpressionDictionary start=range.start length=range.len /> />
@@ -385,7 +422,11 @@ impl Comp {
                     Expr.MatchExpr(scrut: val value, arms: val range) => <Optional.Some v=<SourceControlShape.ExpressionMatch value=value start=range.start length=range.len /> />
                     Expr.IfExpr(cond: val condition, thenBlk: val yes, elseBlk: val no) => <Optional.Some v=<SourceControlShape.ExpressionIf condition=condition yes=yes no=no /> />
                     Expr.IfChain(conditions: val range, thenBlk: val yes, elseBlk: val no) => <Optional.Some v=<SourceControlShape.ExpressionIfChain start=range.start length=range.len yes=yes no=no /> />
-                    Expr.MatchSubject(scrut: _) | Expr.Closure(params: _, hasRet: _, retStart: _, retLen: _, retIsArray: _, retTy: _, body: _, isDiverging: _) | Expr.Int(value: _, offset: _, isBool: _, tyStart: _, tyLen: _, isNeg: _) | Expr.Float(start: _, len: _, tyStart: _, tyLen: _) | Expr.Ident(start: _, len: _) | Expr.Str(start: _, len: _) | Expr.ChainHole => <Optional.None />
+                    Expr.Int(value: _, offset: _, isBool: val isBool, tyStart: val start, tyLen: val length, isNeg: _) => <Optional.Some v=<SourceControlShape.ExpressionInteger typeStart=start typeLength=length isBool=isBool /> />
+                    Expr.Float(start: _, len: _, tyStart: val start, tyLen: val length) => <Optional.Some v=<SourceControlShape.ExpressionFloat typeStart=start typeLength=length /> />
+                    Expr.Ident(start: val start, len: val length) => <Optional.Some v=<SourceControlShape.ExpressionIdentifier start=start length=length /> />
+                    Expr.Str(start: val start, len: val length) => <Optional.Some v=<SourceControlShape.ExpressionString start=start length=length /> />
+                    Expr.MatchSubject(scrut: _) | Expr.Closure(params: _, hasRet: _, retStart: _, retLen: _, retIsArray: _, retTy: _, body: _, isDiverging: _) | Expr.ChainHole => <Optional.None />
                 }
             }
             SourceControlNode.Arguments(range: val range) => <Optional.Some v=<SourceControlShape.Arguments start=range.start length=range.len /> />

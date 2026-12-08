@@ -229,28 +229,4 @@ pub impl Comp {
         }
         return <Result.Ok value=() />
     }
-
-    inout fn valueIsReliablyNonArray(value: U64) -> Result[Bool, CompileDiagnostic] {
-        match self.arena.exprs[value] {
-            Expr.Array(elems: _) => { return <Result.Ok value=false />}
-            Expr.Int(value: _, offset: _, isBool: _, tyStart: _, tyLen: _, isNeg: _) => { return <Result.Ok value=true />}
-            Expr.Str(start: _, len: _) => { return <Result.Ok value=true />}
-            // `<Array data=buf />` constructs the array struct directly (the only way to
-            // wrap an existing `Buffer` as an `Array`, e.g. `String.bytes()`): it IS an
-            // array value, so it satisfies an `-> Array[T]` return.
-            Expr.Make(val typeStart, val typeLen, variantStart: _, variantLen: _, isEnum: _, ty: _, fields: _) => {
-                if rangeEquals(bytes: self.arena.bytes, start: typeStart, len: typeLen, kw: "Array") {
-                    return <Result.Ok value=false />
-                }
-                return <Result.Ok value=true />
-            }
-            _ => {
-                val it: TypeInfo = (try self.typeOf(id: value))
-                if it.kind == 2 {
-                    return <Result.Ok value=true />
-                }
-                return <Result.Ok value=false />
-            }
-        }
-    }
 }

@@ -14,12 +14,27 @@ tags: [verification, frontend]
 Evidence: [input-authority answer](../../../evidence/compiler-api-audit/resolutions/boolean-shape-inputs.json) and [independent review](../../../evidence/compiler-api-audit/review-resolution-boolean-shape-inputs.json), source 9665094dcec8aa63ed20573b1306a0015058f595. Linked audit [com-mmk9](com-mmk9.md). This issue owns product repair; implementing it is not a prerequisite for the source-only input investigation.
 
 ## Guarantee and Scope
-Exact APIs: exprIsUnit, checkIndexKeyType, valueIsReliablyNonArray. Product calls 5, fixture calls 0. One complete original-family repair owner, coherent source verification/type query owner permitted. Per-entry grants remain distinct; no wholeComp hidden through facade/callback/capture.
+Narrow the input authority of `exprIsUnit` and `checkIndexKeyType`. The former reads the unit construction shape only. The latter queries the base and checks a key against the established Dictionary key term. Per-entry grants remain distinct; no whole Comp hidden through facade, callback, or capture.
 
-UN exprIsUnit only AST Make.typeLen/fields.len readonly. IK checkIndexKeyType always base typeOf then valid Dictionary ref/args gate invokes exactkey tcCheckValue; TC failurelatch retained but no LC/V grant. NA valueIsReliablyNonArray keeps direct Array/Int/Str/Make-name branches, onlyremaining fallbacktypeOf; no TC/V. Onefamily owner preserves these three distinct grants; no blanket union from BC or the same file. Keep actual source/session/lexical owner/binder/type/proof/callsite/constraint/closure/capture/control/ownership/default identity and output lifetime, exact branch/error/default/cache/source-writer conditions and ordering. Bool fullhigher-order verifier/literal effects retained; Unit AST-only; Index gatedTC but noLC; nonArray fallbackquery but noTC. No source owner/bodyready/executable success fabricated. Existing success-only temporary restoration remains observed gap versus all-exitdesign; valid persistentderivedprefix not rolledback.
+The two audited `valueIsReliablyNonArray` callers must use the ordinary
+compatibility check for the complete source value and destination types.
+Retire the helper and its syntax and coarse type fallbacks. The affected
+local/global binding and return refusals belong to
+[com-yeua](com-yeua.md#current-boundary), with check, AOT, demanded ORC,
+unused lazy bodies, and valid array/dictionary controls. Preserve the raw
+verification boundary and distinction between incompatible and unresolved
+types. The [body checking contract](../design/body-checking.md#3-contextual-inference-and-commitment)
+owns the compatibility rule.
+
+Keep source, session, owner, binder, proof, cache, and output lifetimes.
+Retain the index check's failure latch at its actual key check. Do not
+union its authority with the surrounding verifier or literal checker.
 
 ## Completion
-Real API/delegate/caller/capture boundary changes covering all8 actualcalls, meaningful normal/reject/boundary/no-op/missingBool/shape/cachewarm-cold/instance/owner/failure/noninterference cases plus independent structure and appropriatefuturegates. No unread requiredquestion transferred into thisproposal. Preserve all per-entry actual source/session/owner/ParamId/proof/control/closure/cache/default/guard/errorprefix/lifetime. Narrow real signatures/allconsumers and remove unrelated Comp facade/capture; keep legitimate verifier/synthetic writers, all-exit temporary scope endpoint versus existing gap, persistent valid prefixes distinct.
+Change the real signatures and every remaining caller for the Unit and
+index APIs, and verify removal of the separate non-array decision at both
+former callers. Preserve legitimate writes, restore temporary state on
+all exits, and keep valid persistent prefixes distinct.
 
 Preserve exact actual caller and source/session/type/proof/pool lifetimes, ordering/defaults, diagnostic provenance, legitimate mutation and error prefixes in the pinned answer. A wrapper or callback retaining unrelated whole compiler authority is not a narrowing. Readonly grants are not writers. Cover relevant normal, rejected, boundary and failure-prefix controls, verify the real producer-to-final-consumer path and remove competing broad signatures. No statement of future GREEN is evidence that the repair has passed.
 
@@ -30,6 +45,12 @@ Other families/J/C/O/optional/mainC/components; source/type/literal/ownership/ar
 
 [com-8ttz](com-8ttz.md) classifies the exact confirmed scope as required existing-feature phase3 conformance. Required admission owner(s): met-6e6k, met-acfl; actual tk prerequisites retain this open repair.
 
-[Scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-source-verification.json) retains all main/mixed roles and normative grounds. Unit AST predicate, gated Dictionary key compatibility and fallback nonarray query are three distinct source typing lanes. TC failure latch exists only at reached key checks; no blanket LC/verifier union.
+[Scoped outcome](../../../evidence/existing-feature-conformance/audit-intake/api-source-verification.json) records the original audit. Unit shape and gated Dictionary key compatibility have distinct input requirements.
 
-Original audit-time independence does not waive this implementation admission. Preserve the original finite guarantee, actual callers/delegates, controls and excluded optional/new-feature scopes. Assignment is not product repair/GREEN.
+Original audit-time independence does not waive implementation admission.
+Preserve the retained Unit and index guarantees and the unaffected callers,
+controls, and exclusions. Assignment does not establish implementation success.
+
+The non-array helper removal and its typed refusal verification are recorded
+in [com-yeua](com-yeua.md#current-boundary). The Unit and Dictionary key
+input-authority changes are pending.

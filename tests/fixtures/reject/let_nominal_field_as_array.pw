@@ -1,0 +1,10 @@
+struct Item {}
+struct Group {
+    val scalar: Item
+    val items: Array[I64]
+}
+
+fn main() {
+    val group = <Group scalar=<Item /> items=[1I64] />
+    val values: Array[I64] = group.scalar
+}

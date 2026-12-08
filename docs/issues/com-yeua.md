@@ -125,10 +125,23 @@ ordinary mismatch diagnostic, including for the global initializer. All
 36 checked verdicts matched, compared with 25 at baseline. Unused lazy
 return and valid array/dictionary controls kept their previous verdicts.
 [Probe evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/array-compatibility-prototype.json).
-The current com-dwp6 guarantee explicitly preserves this helper's branch
-structure. Resolve that ticket requirement against the shared compatibility
-contract before adopting the deletion. Raw API and whole-suite effects
-have yet to be verified.
+The revised [com-dwp6 guarantee](com-dwp6.md#guarantee-and-scope) retires
+both guards. The implementation retains typed incompatibility from the
+shared value check. The preparing owner can attach the existing declaration
+conversion receipt and statement-to-operand path before caching; a detached
+verification cannot issue an owned event. Review identified the need to
+preserve binding evidence after the failed body is discarded, to reject
+inconsistent raw destination metadata, and to invalidate evidence when the
+statement, scalar operand, call/field selector, or explicit view changes.
+Local/global binding, authored return, and lazy demand are in scope.
+The exact native suite and all 33 scoped CLI assertions passed. The
+full normal suite still requires the optimized candidate; an unoptimized
+full run stalled on its first compiler-source fixture.
+
+Array-typed parameter and field defaults with a scalar still reproduce a
+separate Unclassified path through the default generator's synthesized
+return. Preserve the distinction between that declaration-owned origin and
+an authored `return`. Keep it in the residual producer reconciliation.
 
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative

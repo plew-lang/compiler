@@ -55,7 +55,7 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn tcCheckValue(expectedRef: U64, valueExpr: U64, pos: String) -> Result[(), CompileDiagnostic] {
+    inout fn tcCheckValue(expectedRef: U64, valueExpr: U64, pos: String, destinationStatement: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         if expectedRef == 0U64 {
             return <Result.Ok value=() />
         }
@@ -195,6 +195,13 @@ pub impl Comp {
             eprint(text: " line=")
             eprintInt(n: self.lineOf(offset: self.exprOffset(id: valueExpr)))
             eprint(text: "\n")
+        }
+        match destinationStatement {
+            Optional.Some(v: val statement) => {
+                val refusal = <ValueCompatibilityRefusal statement=statement expression=valueExpr expected=expectedRef inferred=inferred location=self.diagnosticLocationAt(offset: self.exprOffset(id: valueExpr)) />
+                return self.continueTypeDiagnostic(diagnostic: <CompileDiagnostic.valueCompatibility refusal=refusal />)
+            }
+            Optional.None => {}
         }
         return self.continueTypeDiagnostic(diagnostic: self.diagnosticAt(offset: self.exprOffset(id: valueExpr), msg: "type mismatch: this value's type does not match the type required here (Plew has no implicit conversion — spec/12)", failureDomain: <FailureDomain.Source />))
     }
