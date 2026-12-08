@@ -308,6 +308,29 @@ The trial stays isolated. Receiver/parameter/global authority, inferred
 initializer and RHS operand identity, and nested diagnostic continuation
 also remain open.
 
+A separate executable defect in the same path is fixed by `0bd2b9b75`.
+The old lowering treated an identifier key as safe to read again. An RHS
+closure could change the key after the getter and redirect the setter.
+The two decoders now save a key that a source write reuses, before later
+key expressions run, using the existing key-temporary construction.
+Integer literal context and the ordinary whole-element setter path
+remain intact. The regression exercises plain, compound and nested writes
+in linked AOT and ORC. A native control checks the Value-AST decoder.
+[Key verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-key-snapshot-verification.json).
+
+The Lower relationship between temporary modification and emitted setter
+was exercised with native and CLI controls. Checking the recorded setter's
+receiver before the inner value comparison preserves the current immutable
+receiver diagnosis and missing IndexSet results. That isolated trial does
+not prove the complete chain: it checks only the last setter, repeats
+receiver validation, and can still run after earlier RHS refusals.
+Extend the existing Access plan to an assignment update. Lower already
+creates an AccessCandidate with the getter, its detached setter facet
+and its original place, and Record has an entry to select that facet
+before a parent operation. Preserve the ordered chain and its selected
+permission and type evidence for Mid instead of attaching meaning to the
+synthetic local or prechecking the last call again.
+
 Next guarantee: after the verifier admits the destination, preserve the
 selected binding or reference root, the exact semantic field/index projection
 and its Lower provenance, and the destination term used by the single
