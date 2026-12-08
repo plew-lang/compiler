@@ -1,6 +1,6 @@
 ---
 id: com-q41h
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-08T16:53:54Z
@@ -29,3 +29,21 @@ Represent each storage step and its evaluation dependencies once. Reuse existing
 ## Acceptance Criteria
 
 Use the recorded custom getter inputs as RED. Confirm exactly one outer getter and one outer setter per update, the expected final value, and the saved key under later mutation in linked AOT and ORC. Cover plain and compound writes, nested steps, an ordinary whole-element setter with no getter, and unchanged reference access. Verify source selections through final Mid consumption, remove duplicate reads, and obtain independent review. Keep new standard-reference APIs outside this task.
+
+## Verification and Remaining Work
+
+Compiler revision `227d161d0` evaluates each indexed parent once, uses
+the saved result in the update and reverse writeback, and pins an evaluated
+reference owner through the assignment. The inserted scope releases the pin
+before the next statement or during an early exit. The visibility checks still
+apply to every writeback field.
+
+Linked AOT and ORC match the expected output for the three new run fixtures.
+Both visibility fixtures fail with a Source diagnostic in check, AOT, and ORC.
+The 45 related mode checks and the native frontend harness passed. Independent
+review accepted this runtime repair.
+[Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-getter-writeback-verification.json).
+
+The shared Access plan from source selection through the final Mid consumer
+and validation of the final candidate remain open. Ordinary assignment still
+passes separate selected calls for its getters and setters.
