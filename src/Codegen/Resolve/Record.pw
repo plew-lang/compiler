@@ -2361,12 +2361,12 @@ impl Comp {
 
     inout fn recordBlockContentsInRegionWithOrigin(blkId: U64, resultContext: BlockResultContext, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext) -> Result[SourceCompletion, CompileDiagnostic] {
         mut val expectedTerm = 0U64
-        val giveBlock = match resultContext {
-            BlockResultContext.Statement => <Optional[U64].None />
-            BlockResultContext.Discarded => <Optional.Some v=blkId />
+        val giveContext = match resultContext {
+            BlockResultContext.Statement => <SourceGiveContext.StatementBlock blockId=blkId />
+            BlockResultContext.Discarded => <SourceGiveContext.ResultBlock blockId=blkId />
             BlockResultContext.Value(expectedTerm: val expected) => {
                 expectedTerm = expected
-                give <Optional.Some v=blkId />
+                give <SourceGiveContext.ResultBlock blockId=blkId />
             }
         }
         match self.blockTypeUses.get(key: blkId) {
@@ -2387,9 +2387,9 @@ impl Comp {
                 self.warnUnreachableStatement(stmtId: statement)
                 warned = true
             }
-            val statementFlow = try self.recordStmtWithOrigin(stmtId: statement, expectedTerm: expectedTerm, explicitResult: !self.arena.blocks[blkId].implicitResult, origin: origin, expectedOrigin: expectedOrigin.projected(term: expectedTerm), giveBlock: giveBlock)
+            val statementFlow = try self.recordStmtWithOrigin(stmtId: statement, expectedTerm: expectedTerm, explicitResult: !self.arena.blocks[blkId].implicitResult, origin: origin, expectedOrigin: expectedOrigin.projected(term: expectedTerm), giveContext: giveContext)
             flow = completionThen(prefix: flow, next: statementFlow)
-            if giveBlock.isSome() && statementFlow.source.gives() {
+            if statementFlow.source.gives() {
                 match self.arena.stmts[statement] {
                     Stmt.Give(val value) => {
                         // Keep source-position binding identity, including gives
@@ -3948,7 +3948,8 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn recordStmtWithOrigin(stmtId: U64, expectedTerm: U64 = 0U64, explicitResult: Bool = true, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, giveBlock: Optional[U64] = <Optional.None />) -> Result[SourceCompletion, CompileDiagnostic] {
+    inout fn recordStmtWithOrigin(stmtId: U64, expectedTerm: U64 = 0U64, explicitResult: Bool = true, origin: SourceRecordingScope, expectedOrigin: SourceExpectedContext, giveContext: SourceGiveContext = <SourceGiveContext.OutsideBlock />) -> Result[SourceCompletion, CompileDiagnostic] {
+        mut val giveBlock: Optional[U64] = <Optional.None />
         if self.semanticStmtConstructionClosed(stmtId: stmtId) {
             return <Result.Err error=self.diagnosticAt(offset: self.stmtPrincipalOffset(sid: stmtId), msg: "internal error: completed source owner cannot record a statement") />
         }
@@ -4072,7 +4073,11 @@ impl Comp {
             }
             Stmt.Panic(val msg, offset: _) => { try self.recordExprWithOrigin(exprId: msg, origin: origin, expectedOrigin: <SourceExpectedContext.None />) }
             Stmt.Give(val value) => {
-                if giveBlock.isNone() { return <Result.Err error=self.giveTargetRefusal(statement: stmtId, origin: origin.request) /> }
+                match giveContext {
+                    SourceGiveContext.ResultBlock(blockId: val block) => { giveBlock = <Optional.Some v=block /> }
+                    SourceGiveContext.StatementBlock(blockId: val block) => { return <Result.Err error=self.giveTargetRefusal(statement: stmtId, block: block, origin: origin.request) /> }
+                    SourceGiveContext.OutsideBlock => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: value), msg: giveTargetMessage()) /> }
+                }
                 try self.recordExprWithOrigin(exprId: value, expectedTerm: expectedTerm, needsValue: explicitResult, origin: origin, expectedOrigin: expectedOrigin.projected(term: expectedTerm))
                 try self.recordValueOperandCall(exprId: value)
             }

@@ -1,0 +1,11 @@
+struct Entry {
+    val value: I64 = {
+        while false { give 1I64 }
+        give 2I64
+    }
+}
+impl Entry { factory }
+
+fn main() {
+    val entry = <Entry />
+}

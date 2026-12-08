@@ -4269,6 +4269,12 @@ struct AuthoredGive {
 }
 impl AuthoredGive { factory }
 
+enum SourceGiveContext {
+    OutsideBlock
+    StatementBlock(blockId: U64)
+    ResultBlock(blockId: U64)
+}
+
 enum MatchCoverageFailure {
     Subject(diagnostic: CompileDiagnostic)
     Uncovered(gap: MatchCoverageGap, subjectTerm: U64)
@@ -4304,6 +4310,7 @@ impl SourceReturnTargetFailure { factory }
 
 struct SourceGiveTargetFailure {
     val refusal: GiveTargetRefusal
+    val block: U64
     val path: SourceNodePath
 }
 impl SourceGiveTargetFailure { factory }

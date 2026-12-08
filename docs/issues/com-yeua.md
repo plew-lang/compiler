@@ -81,6 +81,9 @@ remain unclassified without authored ownership proof. Cover an invalid
 operand, a valid nested value block, a discarded block result and an
 undemanded closure or function in ORC. Keep diagnostics and timing under the
 [control-flow contract](../../../spec/spec/03-expressions/11-control-flow.md).
+Declaration-owned parameter and field defaults also retain their authored
+scope through the generated body. A detached statement check, even in a
+live source request, cannot issue a refusal on behalf of a direct block.
 
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative

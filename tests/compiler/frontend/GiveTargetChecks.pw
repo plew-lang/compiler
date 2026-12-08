@@ -22,12 +22,15 @@ fn checkGiveTargetAuthority() {
     val raw = <SourceRecordingScope request=<SourceRecordOrigin.Raw /> returnContext=expected />
     val request = <SourceRecordingScope request=origin returnContext=expected />
     val plain = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: statement, origin: raw, expectedOrigin: expected))
+    val detached = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: statement, origin: request, expectedOrigin: expected))
     val synthetic = compiler.pushStmt(s: compiler.arena.stmts[statement])
-    val copied = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: synthetic, origin: request, expectedOrigin: expected))
-    if plain.giveTarget().isSome() || copied.giveTarget().isSome() || compiler.failedGiveTargets.count() != 0U64 {
+    val context = <SourceGiveContext.StatementBlock blockId=block />
+    val copied = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: synthetic, origin: request, expectedOrigin: expected, giveContext: context))
+    val wrongBlock = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: statement, origin: request, expectedOrigin: expected, giveContext: <SourceGiveContext.StatementBlock blockId=0U64 />))
+    if plain.giveTarget().isSome() || detached.giveTarget().isSome() || copied.giveTarget().isSome() || wrongBlock.giveTarget().isSome() || compiler.failedGiveTargets.count() != 0U64 {
         panic("unowned give acquired Source authority")
     }
-    val failure = rejectedGive(result: compiler.recordStmtWithOrigin(stmtId: statement, origin: request, expectedOrigin: expected))
+    val failure = rejectedGive(result: compiler.recordBlockContentsWithOrigin(blkId: block, resultContext: <BlockResultContext.Statement />, origin: request, expectedOrigin: expected))
     val receipt = failure.giveTarget().unwrap()
     if failure.isSourceRejection() || !compiler.sourceFailureHasOwner(diagnostic: failure) || compiler.sourceFacts.activeBuilder.data.transferKeys.contains(key: statement) {
         panic("give refusal did not retain its exact owner")

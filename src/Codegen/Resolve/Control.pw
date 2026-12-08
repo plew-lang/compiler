@@ -140,7 +140,7 @@ impl Comp {
         return self.sourceAuthoredReturnMatches(owner: proof.path.owner, statement: refusal.statement(), offset: proof.offset) && self.sourceControlNodePathMatches(path: proof.path)
     }
 
-    inout fn giveTargetRefusal(statement: U64, origin: SourceRecordOrigin) -> CompileDiagnostic {
+    inout fn giveTargetRefusal(statement: U64, block: U64, origin: SourceRecordOrigin) -> CompileDiagnostic {
         val location = self.diagnosticLocationAt(offset: self.stmtPrincipalOffset(sid: statement))
         val owner = match self.sourceRecordOwner(request: origin) {
             Optional.Some(v: val owner) => owner
@@ -162,9 +162,17 @@ impl Comp {
             Optional.Some(v: val path) => path
             Optional.None => { return <CompileDiagnostic location=location message=giveTargetMessage() /> }
         }
+        if !self.sourceGivePathHasBlock(path: path, block: block) {
+            return <CompileDiagnostic location=location message=giveTargetMessage() />
+        }
         val refusal = <GiveTargetRefusal session=self.sourceFactSession() statement=statement event=self.failedGiveTargets.count() location=location />
-        self.failedGiveTargets.append(<SourceGiveTargetFailure refusal=refusal path=path />)
+        self.failedGiveTargets.append(<SourceGiveTargetFailure refusal=refusal block=block path=path />)
         return <CompileDiagnostic.giveTarget refusal=refusal />
+    }
+
+    fn sourceGivePathHasBlock(path: SourceNodePath, block: U64) -> Bool {
+        if path.links.count() == 0U64 { return false }
+        return path.links[path.links.count()-1U64].parent.same(other: <SourceControlNode.Block id=block />)
     }
 
     fn sourceAuthoredGiveMatches(owner: SemanticCompletionOwner, statement: U64) -> Bool {
@@ -177,7 +185,21 @@ impl Comp {
             Stmt.Give(value: val operand) => operand == written.operand && operand < self.arena.exprs.count()
             _ => false
         }
-        return shapeMatches && self.sourceTransferHasLexicalOwner(owner: owner, scopeToken: written.scope, closureToken: written.closure)
+        if !shapeMatches { return false }
+        match owner {
+            SemanticCompletionOwner.Function(index: val function) => {
+                match self.decls.defaultGeneratorOrigins.get(key: function) {
+                    Optional.Some(v: val origin) => {
+                        val expression = self.authoredDefaultExpression(origin: origin)
+                        if written.closure != 0U64 || written.scope == 0U64 || expression.isNone() || expression.unwrap() >= self.arena.exprOriginSerial.count() { return false }
+                        return self.sourceTypeUses.defaultExpressionScope(origin: self.arena.exprOriginSerial[expression.unwrap()]) == written.scope
+                    }
+                    Optional.None => {}
+                }
+            }
+            _ => {}
+        }
+        return self.sourceTransferHasLexicalOwner(owner: owner, scopeToken: written.scope, closureToken: written.closure)
     }
 
     fn sourceGiveTargetFailureHasOwner(refusal: GiveTargetRefusal) -> Bool {
@@ -185,7 +207,7 @@ impl Comp {
         val proof = self.failedGiveTargets[refusal.event()]
         if proof.refusal.statement() != refusal.statement() || !proof.refusal.location().same(other: refusal.location()) { return false }
         if !proof.path.target.same(other: <SourceControlNode.Statement id=refusal.statement() />) { return false }
-        return self.sourceAuthoredGiveMatches(owner: proof.path.owner, statement: refusal.statement()) && self.sourceControlNodePathMatches(path: proof.path)
+        return self.sourceGivePathHasBlock(path: proof.path, block: proof.block) && self.sourceAuthoredGiveMatches(owner: proof.path.owner, statement: refusal.statement()) && self.sourceControlNodePathMatches(path: proof.path)
     }
 
     inout fn recordSourceTransfer(stmtId: U64, owner: SemanticCompletionOwner, origin: SourceRecordOrigin, giveBlock: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
