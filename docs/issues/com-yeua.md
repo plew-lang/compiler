@@ -258,8 +258,9 @@ assignment value types. The generic function checker calls that same verifier
 with its abstract environment after the bounds walk. Remove the bounds walk's
 duplicate assignment compatibility only when the verifier retains its result
 under the admitted destination. In the frozen baseline, an unrelated generic
-parameter makes `val n = 1I64; n = perform()` report RHS incompatibility
-before immutable storage; the same occurs for a read-only reference projection.
+parameter makes `n = perform()` report RHS incompatibility before the
+immutability of the preceding `val n = 1I64` binding. A read-only reference
+projection behaves the same way.
 The trial routed both to the correct permission refusal in all modes. It still
 lost Source classification for a writable destination receiving Unit. A
 separate opaque-literal refusal retains Source only after the RHS has acquired
