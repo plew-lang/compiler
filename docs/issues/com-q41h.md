@@ -57,3 +57,18 @@ and selected write steps together. The generated mutable local describes the
 execution of one step and supplies no permission for the original storage.
 Share the frozen inputs with call-owned Access; keep the assignment occurrence
 and the call operand as different consumers of those inputs.
+
+The existing Mid call marker takes its identity from a call terminator and
+the verifier uses that terminator's inout operands to prove delegated
+writeback. An assignment does not have that parent. It evaluates its RHS
+before the normal writeback and may leave through `try` or `return` instead.
+Reuse the selected getter/setter and evaluated-place facts across both
+consumers. For an assignment, retain the original write permission and the
+normal writeback continuation from the authored statement. Never invent an
+inout call or infer delegation from a nearby setter.
+
+Exercise two same-typed destinations and two evaluations of the same key
+expression. A Mid consumer must reject a plan with a replaced destination,
+key occurrence, selected setter, or source owner even when types agree.
+Keep the early-exit control alongside the plain, compound and setter-only
+controls. Verify that an early exit runs cleanup and skips the setters.

@@ -25,6 +25,15 @@ fn initialShelf() -> Shelf {
     return <Shelf row=[<Cell n=1I64 />, <Cell n=2I64 />] />
 }
 
+fn stopUpdate() -> Result[I64, I64] {
+    return <Result.Err error=7I64 />
+}
+
+fn attemptUpdate(shelf: inout Shelf) -> Result[(), I64] {
+    shelf[0U64][1U64].n = try stopUpdate()
+    return <Result.Ok value=() />
+}
+
 fn main() {
     mut val shelf = initialShelf()
     shelf[0U64][1U64].n = 9I64
@@ -36,4 +45,12 @@ fn main() {
 
     shelf[0U64] = [<Cell n=42I64 />]
     print(shelf.row[0U64].n)
+
+    // Failure leaves through the RHS, before any indexed writeback.
+    shelf = initialShelf()
+    match attemptUpdate(shelf: inout shelf) {
+        Result.Err(error: val error) => { print(error) }
+        Result.Ok(value: _) => { panic("update should fail") }
+    }
+    print(shelf.row[1U64].n)
 }
