@@ -11,6 +11,13 @@ tags: [verification, frontend]
 ---
 # Narrow match exhaustiveness query inputs
 
+[com-1fq7](com-1fq7.md) changes the coverage entry from `matchExhaustive`
+to `matchCoverage`, with `checkMatchCoverage` as the shared diagnostic
+adapter. Apply this task's input-authority narrowing to the current coverage
+query. Preserve its distinction between subject failure and a coverage gap,
+and keep diagnostic retention outside the query's inputs. The original
+audit evidence below names the earlier API.
+
 Evidence: [input-authority answer](../../../evidence/compiler-api-audit/resolutions/candidate-recovery-inputs.json) and [independent review](../../../evidence/compiler-api-audit/review-resolution-candidate-recovery-inputs.json), source 9665094dcec8aa63ed20573b1306a0015058f595. Linked audit [com-mmk9](com-mmk9.md). This issue owns product repair; implementing it is not a prerequisite for the source-only input investigation.
 
 ## Guarantee and Scope

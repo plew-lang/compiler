@@ -58,6 +58,14 @@ and a demand-tested expression control both omit `Color.Blue` without
 naming it in any of the three modes. [com-1fq7](com-1fq7.md) tracks the
 coverage detail; this ticket retains the source-ownership handoff.
 
+The coverage handoff and rendering are now verified at `c02751121`.
+The shared coverage result retains exact uncovered cases through the
+owned observer. Check, AOT and demanded ORC reported Source on 26 scoped
+negative requests. Raw verification preserved the structured gap as
+Unclassified, and retry retained its original refusal. See
+[com-1fq7's verified outcome](com-1fq7.md#verified-outcome). Continue the
+remaining producer/consumer reconciliation against the prior whole suite.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.

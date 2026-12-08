@@ -45,8 +45,30 @@ replacement, and scrutinee identifier replacement. The pinned carrier's
 whole-compiler source check passed. The initial isolated build
 `20261208T100934-build-ca3131` demonstrated Source classification and the
 expected enum and Bool witness through all three CLI modes, plus positive
-controls. Final candidate CLI gates, re-review and performance checks are
-still required.
+controls.
+
+## Verified outcome
+
+The final product revision `c02751121` passed immutable-input build
+`20261208T102856-build-70ce19` (candidate SHA-256
+`c9e82a10ce90bc89f36fc5a24dd10b63b1ca1475ef61cc6e7d8227b4e71a889f`).
+All 33 CLI controls passed: 26 Source refusals with witnesses and seven
+successful or undemanded executions. These cover statement and expression
+enum cases, multiple missing variants, partial and empty Bool, open-ended
+integer fallback, closures, globals, exhaustive enum and empty enum.
+Six normal run fixtures passed, including the public verifier mutation
+control. The final candidate also passed the linked private evidence test
+for retained and restored refusals, a mismatching gap, replaced arm and
+replaced subject. Arbitrary arena rewrites are outside the owned CLI entry.
+
+Independent re-review accepted the fixes for raw structured transport,
+multiple missing cases, private lexical reuse, and the concrete evidence
+mutations. A warmed same-source three-pair LLVM-emission comparison held
+the source, pinned Syntax, and runtime conditions constant. Baseline
+`fcf526b9d`: 8.139849 / 8.268969 / 8.201616 seconds, median **8.201616**.
+Candidate: 8.138435 / 8.199204 / 8.188109 seconds, median **8.188109**.
+All six LLVM outputs were identical. This scoped comparison is separate from
+the latest official fixed point and the phase-wide suite.
 
 ## Acceptance Criteria
 

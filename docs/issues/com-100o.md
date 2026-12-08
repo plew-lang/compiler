@@ -11,6 +11,12 @@ tags: [verification, frontend]
 ---
 # Narrow arithmetic and empty match type query inputs
 
+[com-1fq7](com-1fq7.md) moves the empty-match coverage decision into the
+shared coverage query. The match-specific type query formerly in
+`checkEmptyMatchSubject` survives as the subject-type obligation in
+`verifyMatchCoverage`. Narrow that query alongside `arithIntType` and
+leave the shared coverage decision with its existing owner.
+
 Evidence: [input-authority answer](../../../evidence/compiler-api-audit/resolutions/arithmetic-empty-match-inputs.json) and [independent review](../../../evidence/compiler-api-audit/review-resolution-arithmetic-empty-match-inputs.json), source 9665094dcec8aa63ed20573b1306a0015058f595. Linked audit [com-mmk9](com-mmk9.md). This issue owns product repair; implementing it is not a prerequisite for the source-only input investigation.
 
 ## Guarantee and Scope
