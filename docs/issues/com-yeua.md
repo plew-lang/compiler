@@ -66,6 +66,22 @@ Unclassified, and retry retained its original refusal. See
 [com-1fq7's verified outcome](com-1fq7.md#verified-outcome). Continue the
 remaining producer/consumer reconciliation against the prior whole suite.
 
+The normal dispatcher reran the prior 229 failed fixture inputs on
+`c02751121`. Four match coverage cases resolved and 225 kept the same
+verdict. [Scoped evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/residual-after-match-coverage.json).
+
+The remaining direct `give` target diagnostic belongs to the existing
+control-transfer scope of this task. Check, AOT and demanded ORC reject the
+written `give` with an Unclassified diagnostic. Select the direct lexical block
+once before checking the operand, retain the good target for statement
+publication, and retain a typed refusal through the existing Result error
+path for the bad target. Authored function, loop and closure refusals must
+reach the Source consumer on demand. Raw or generated statements must
+remain unclassified without authored ownership proof. Cover an invalid
+operand, a valid nested value block, a discarded block result and an
+undemanded closure or function in ORC. Keep diagnostics and timing under the
+[control-flow contract](../../../spec/spec/03-expressions/11-control-flow.md).
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
