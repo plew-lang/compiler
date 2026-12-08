@@ -163,7 +163,7 @@ enum OperandRefusalEvidence {
     Call(expression: U64, args: ArgRange, operation: SourceCallOperation, written: Array[Arg], factoryReceiver: U64)
     Conversion(index: U64)
     Try(expression: U64, operation: AuthoredTryExpression, owner: SemanticCompletionOwner)
-    Cast(expression: U64, operation: AuthoredCastExpression, owner: SemanticCompletionOwner)
+    Cast(expression: U64, operation: AuthoredCastExpression, owner: SemanticCompletionOwner, path: Optional[SourceNodePath])
 }
 struct AuthoredCastExpression {
     val serial: U64

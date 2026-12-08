@@ -1,0 +1,20 @@
+use @Std/Core only { From }
+use @Std/Io only { print }
+
+struct Slot { val value: I64 }
+impl Slot as From[I64] {
+    factory(from: I64) { return <Slot value=from /> }
+}
+impl Slot as From[Array[I64]] {
+    factory(from: Array[I64]) {
+        val value = if from.count() == 0U64 { give 0I64 } else { give from[0U64] }
+        return <Slot value=value />
+    }
+}
+
+fn main() {
+    val number = 42 as Slot
+    val array = [] as Slot
+    print(number.value)
+    print(array.value)
+}

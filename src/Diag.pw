@@ -736,6 +736,7 @@ pub enum OperandRefusalKind {
     CastToBool
     CastFloatToInteger
     CastIntegerRange
+    CastAmbiguousFrom
 }
 pub impl OperandRefusalKind {
     fn same(other: OperandRefusalKind) -> Bool {
@@ -755,6 +756,7 @@ pub impl OperandRefusalKind {
             OperandRefusalKind.CastToBool => "`as` cannot cast to Bool (Bool is not numeric; spec/12)",
             OperandRefusalKind.CastFloatToInteger => "`as` cannot convert a float to an integer (it would truncate the fractional part); use a fallible TryFrom conversion (spec/12)",
             OperandRefusalKind.CastIntegerRange => "`as` would lose information (narrowing or signedness change); use a fallible TryFrom conversion",
+            OperandRefusalKind.CastAmbiguousFrom => "ambiguous call: multiple From conversions match the operand of `as` (spec/12)",
         }
     }
 }
@@ -774,6 +776,7 @@ impl OperandRefusalKind {
             OperandRefusalKind.CastToBool => 10U8,
             OperandRefusalKind.CastFloatToInteger => 11U8,
             OperandRefusalKind.CastIntegerRange => 12U8,
+            OperandRefusalKind.CastAmbiguousFrom => 13U8,
         }
     }
 }

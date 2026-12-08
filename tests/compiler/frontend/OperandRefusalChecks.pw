@@ -106,7 +106,7 @@ fn checkCastRefusal() {
                 if event.isSome() && event.unwrap() != refusal.event() { panic("cast retry changed its refusal") }
                 event = <Optional.Some v=refusal.event() />
                 match compiler.sourceOperandFailures[refusal.event()].evidence {
-                    OperandRefusalEvidence.Cast(val expression, val operation, owner: _) => {
+                    OperandRefusalEvidence.Cast(val expression, val operation, owner: _, path: _) => {
                         if compiler.sourceFacts.expressionOwners.contains(key: expression) { panic("failed cast published a successful expression") }
                         val original = compiler.arena.exprs[expression]
                         compiler.arena.exprs.set(i: expression, value: <Expr.Cast operand=operation.operand tyStart=operation.typeStart tyLen=operation.typeLength ty=0U64 />)
@@ -118,6 +118,34 @@ fn checkCastRefusal() {
             }
         }
     }
+}
+
+fn checkActiveRawCastRefusal() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.Text path="raw-cast.pw" text="fn sample() {{ val value = 1I64 as U8 }}" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: function).body, index: 0U64)
+    val expression = match compiler.arena.stmts[statement] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: val expression, annotationOccurrence: _) => expression
+        _ => { panic("raw cast setup lost the initializer") }
+    }
+    val written = compiler.authoredCastExpressions.get(key: expression).unwrap()
+    val owner = <SemanticCompletionOwner.Function index=function />
+    compiler.cur.checkFn = function
+    compiler.cur.recordCallTemplates = true
+    if !compiler.sourceFacts.begin(owner: owner) { panic("raw cast setup was already requested") }
+    compiler.recordExpr(exprId: written.operand).unwrap()
+    val before = compiler.sourceOperandFailures.count()
+    match compiler.recordExplicitCast(expression: expression, operand: written.operand, target: written.target, request: <SourceRecordOrigin.Raw />) {
+        Result.Err(error: val failure) => {
+            if failure.isSourceRejection() || failure.operand().isSome() || failure.message() != (<OperandRefusalKind.CastIntegerRange />).message() {
+                panic("active raw cast acquired Source authority")
+            }
+        }
+        Result.Ok(value: _) => { panic("raw cast admitted an out-of-range conversion") }
+    }
+    if compiler.sourceOperandFailures.count() != before { panic("raw cast published a refusal receipt") }
 }
 
 fn checkValueTryRefusal() {
@@ -163,6 +191,7 @@ fn checkOperandRefusals() {
     checkOperandRefusal(path: "try_from_generic_arg_mismatch", kind: <OperandRefusalKind.TryMissingFrom />, expectsTry: true)
     checkActiveTryRefusal()
     checkCastRefusal()
+    checkActiveRawCastRefusal()
     checkValueTryRefusal()
     print("operand-refusal-source-authority")
 }

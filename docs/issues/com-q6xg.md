@@ -123,6 +123,23 @@ The same-type shortcut in the `try` error path is specific to error
 propagation. A same-type nominal explicit cast still needs its own
 applicable `From` witness.
 
+## Implementation checkpoint
+
+`7c139c746` records the primitive operation and the Core `From` call site
+in the source owner's facts. The legacy cast factory name selection and
+the later source applicability check were removed. The ordinary
+initializer, nested argument, and generic call routes consume the saved
+call. Mid instantiation consumes the saved primitive kind.
+
+Independent review found that a nominal `From` also supplies ordinary
+argument context for an unsuffixed numeral or empty array. The follow-up
+uses Core instance discovery only when the operand is still contextual.
+It ranks with the existing requirement argument matcher, admits the exact
+instance once its operand is typed, and retains the chosen operation.
+Controls cover both contexts and ambiguous compatible integer types.
+Deferred refusal provenance holds the authored lexical path if the
+operand does not yet have an expression owner.
+
 ## Projected target control
 
 On the compiler pinned for newtype removal (`6973b554c`), `I32 as T#Project.Item` executes in native and JIT when `T#Project.Item = I64`. Substituting `Bool` for `I64` in the binding, where-clause, and result allows `--check`, but AOT and ORC fail during Mid preparation (cast rvalue tag 7). Writing `as Bool` directly rejects at the source boundary. Retain these three contrasts when centralizing conversion selection for the existing unsupported-conversion task. The ordinary projected positive is registered in `projected_selector_view.pw`.

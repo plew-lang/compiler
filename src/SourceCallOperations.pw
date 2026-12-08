@@ -62,16 +62,26 @@ impl Comp {
         val owner = self.sourceRecordOwner(request: request)
         if owner.isNone() { return raw }
         val authored = self.authoredCastExpressions.get(key: expression)
-        if authored.isNone() || authored.unwrap().operand != operand || !self.sourceCastOperationMatches(expression: expression, operation: authored.unwrap(), owner: owner.unwrap()) { return raw }
-        return self.retainOperandRefusal(kind: kind, location: location, evidence: <OperandRefusalEvidence.Cast expression=expression operation=authored.unwrap() owner=owner.unwrap() />)
+        if authored.isNone() || authored.unwrap().operand != operand { return raw }
+        // A deferred operand may have no published expression owner yet.
+        // In that case prove the occurrence through its lexical body path.
+        val path = if self.sourceFacts.expressionOwners.contains(key: operand) { give <Optional[SourceNodePath].None /> } else {
+            give self.sourceControlNodePath(owner: owner.unwrap(), target: <SourceControlNode.Expression id=expression />)
+        }
+        if !self.sourceCastOperationMatches(expression: expression, operation: authored.unwrap(), owner: owner.unwrap(), path: path) { return raw }
+        return self.retainOperandRefusal(kind: kind, location: location, evidence: <OperandRefusalEvidence.Cast expression=expression operation=authored.unwrap() owner=owner.unwrap() path=path />)
     }
 
-    fn sourceCastOperationMatches(expression: U64, operation: AuthoredCastExpression, owner: SemanticCompletionOwner) -> Bool {
+    fn sourceCastOperationMatches(expression: U64, operation: AuthoredCastExpression, owner: SemanticCompletionOwner, path: Optional[SourceNodePath]) -> Bool {
         if expression >= self.arena.exprs.count() || expression >= self.arena.exprOriginSerial.count() || operation.operand >= self.arena.exprs.count() || operation.operand >= self.arena.exprOriginSerial.count() { return false }
         val saved = self.authoredCastExpressions.get(key: expression)
         if saved.isNone() || saved.unwrap().serial != operation.serial || saved.unwrap().operand != operation.operand || saved.unwrap().operandSerial != operation.operandSerial || saved.unwrap().target != operation.target || saved.unwrap().typeStart != operation.typeStart || saved.unwrap().typeLength != operation.typeLength || self.arena.exprOriginSerial[expression] != operation.serial || self.arena.exprOriginSerial[operation.operand] != operation.operandSerial { return false }
         val operandOwner = self.sourceFacts.expressionOwners.get(key: operation.operand)
-        if operandOwner.isNone() || !semanticCompletionOwnersEqual(recorded: operandOwner.unwrap(), prepared: owner) { return false }
+        if operandOwner.isSome() && !semanticCompletionOwnersEqual(recorded: operandOwner.unwrap(), prepared: owner) { return false }
+        if path.isSome() {
+            val lexical = path.unwrap()
+            if !semanticCompletionOwnersEqual(recorded: lexical.owner, prepared: owner) || !lexical.target.same(other: <SourceControlNode.Expression id=expression />) || !self.sourceControlNodePathMatches(path: lexical) { return false }
+        } else if operandOwner.isNone() { return false }
         return match self.arena.exprs[expression] {
             Expr.Cast(operand: val operand, tyStart: val start, tyLen: val length, ty: val target) => operand == operation.operand && start == operation.typeStart && length == operation.typeLength && target == operation.target,
             _ => false,
@@ -88,8 +98,8 @@ impl Comp {
             OperandRefusalEvidence.Try(val expression, val operation, val owner) => {
                 return self.sourceTryOperationMatches(expression: expression, operation: operation, owner: owner)
             }
-            OperandRefusalEvidence.Cast(val expression, val operation, val owner) => {
-                return self.sourceCastOperationMatches(expression: expression, operation: operation, owner: owner)
+            OperandRefusalEvidence.Cast(val expression, val operation, val owner, val path) => {
+                return self.sourceCastOperationMatches(expression: expression, operation: operation, owner: owner, path: path)
             }
             OperandRefusalEvidence.Call(val expression, val args, val operation, val written, val factoryReceiver) => {
                 val current = self.sourceCallOperation(exprId: expression, args: args, factoryReceiver: factoryReceiver)

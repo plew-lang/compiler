@@ -1,0 +1,13 @@
+use @Std/Core only { From }
+
+struct Slot { val value: I64 }
+impl Slot as From[I64] {
+    factory(from: I64) { return <Slot value=from /> }
+}
+impl Slot as From[I32] {
+    factory(from: I32) { return <Slot value=(from as I64) /> }
+}
+
+fn main() {
+    val value = 42 as Slot
+}

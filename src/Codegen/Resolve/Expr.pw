@@ -1656,30 +1656,79 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
+    fn coreFromFactorySlot(traitIndex: U64) -> Optional[U64] {
+        val trait = self.decls.traitAt(index: traitIndex)
+        mut val index = 0U64
+        while index < trait.reqs.count() {
+            val requirement = self.traitReqAt(reqs: trait.reqs, index: index)
+            if requirement.isAnonymousFactory && requirement.params.count() == 1U64 {
+                return <Optional.Some v=index />
+            }
+            index += 1U64
+        }
+        return <Optional.None />
+    }
+
     // Casts and error propagation need the same declaration-owned From
     // requirement. The caller owns its source operand and call-site slot.
     inout fn selectCoreFromRequirement(source: U64, target: U64) -> Result[CoreFromRequirement, CompileDiagnostic] {
         val owner = self.coreTraitOwner(name: "From", arity: 1U64)
         val traitIndex = self.decls.traitIndexByOffset(offset: owner)
-        if owner == 0U64 || traitIndex >= self.decls.traitCount() {
-            return <Result.Ok value=<CoreFromRequirement.Unavailable /> />
-        }
+        if owner == 0U64 || traitIndex >= self.decls.traitCount() { return <Result.Ok value=<CoreFromRequirement.Unavailable /> /> }
         val trait = self.decls.traitAt(index: traitIndex)
         val proof = try self.staticTraitPatternProof(receiverRef: target, traitId: trait.nameId, traitOwner: owner, traitArgs: [source], patternParams: <PatternBindInput.Values values=[] />)
-        if self.proofIsMissing(proof: proof) {
-            return <Result.Ok value=<CoreFromRequirement.NotConforming /> />
-        }
-        mut val index = 0U64
-        while index < trait.reqs.count() {
-            val requirement = self.traitReqAt(reqs: trait.reqs, index: index)
-            if requirement.isAnonymousFactory && requirement.params.count() == 1U64 {
-                val parameter = self.funcParamAt(params: requirement.params, index: 0U64)
-                val resolution = <StaticMemberResolution.Requirement proof=proof traitIdx=traitIndex reqIdx=index />
-                return <Result.Ok value=<CoreFromRequirement.Selected resolution=resolution labelStart=parameter.nameStart labelLen=parameter.nameLen hasLabel=!parameter.noLabel /> />
+        if self.proofIsMissing(proof: proof) { return <Result.Ok value=<CoreFromRequirement.NotConforming /> /> }
+        val index = self.coreFromFactorySlot(traitIndex: traitIndex)
+        if index.isNone() { return <Result.Ok value=<CoreFromRequirement.MissingRequirement /> /> }
+        val requirement = self.traitReqAt(reqs: trait.reqs, index: index.unwrap())
+        val parameter = self.funcParamAt(params: requirement.params, index: 0U64)
+        val resolution = <StaticMemberResolution.Requirement proof=proof traitIdx=traitIndex reqIdx=index.unwrap() />
+        return <Result.Ok value=<CoreFromRequirement.Selected resolution=resolution labelStart=parameter.nameStart labelLen=parameter.nameLen hasLabel=!parameter.noLabel /> />
+    }
+
+    // Discover a source type only for an operand that still needs context.
+    // Exact conformance admission follows after checking that operand, just
+    // as it does for a cast with an independently known source type.
+    inout fn contextualCastOperand(expression: U64, operand: U64, target: U64, request: SourceRecordOrigin) -> Result[U64, CompileDiagnostic] {
+        val owner = self.coreTraitOwner(name: "From", arity: 1U64)
+        val traitIndex = self.decls.traitIndexByOffset(offset: owner)
+        if owner == 0U64 || traitIndex >= self.decls.traitCount() { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: expression), msg: "Core From conversion requirement is unavailable") /> }
+        val slot = self.coreFromFactorySlot(traitIndex: traitIndex)
+        if slot.isNone() { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: expression), msg: "Core From conversion requirement is unavailable") /> }
+        val trait = self.decls.traitAt(index: traitIndex)
+        val requirement = self.traitReqAt(reqs: trait.reqs, index: slot.unwrap())
+        val parameter = self.funcParamAt(params: requirement.params, index: 0U64)
+        val args = self.pushArgs(args: [<Arg expr=operand isInout=false labelStart=parameter.nameStart labelLen=parameter.nameLen hasLabel=!parameter.noLabel />])
+        val assumptions = self.functionBoundAssumptions(fnIdx: self.cur.checkFn)
+        val candidates = try self.traitMemberInstanceProofs(baseRef: target, traitId: trait.nameId, traitOwner: owner, assumptions: assumptions, includeConcrete: true)
+        mut val bestRank = 0U64
+        mut val selected = 0U64
+        mut val ambiguous = false
+        for proof in candidates {
+            val resolution = <StaticMemberResolution.Requirement proof=proof traitIdx=traitIndex reqIdx=slot.unwrap() />
+            val rank = try self.staticRequirementMatchRank(resolution: resolution, args: args, assumptions: assumptions)
+            if rank == 0U64 || rank < bestRank { continue }
+            val source = try self.staticRequirementParamTypeAt(resolution: resolution, paramIdx: 0U64)
+            if source == 0U64 { continue }
+            if rank > bestRank {
+                bestRank = rank
+                selected = source
+                ambiguous = false
+            } else if !self.typeRefEq(a: selected, b: source) {
+                ambiguous = true
             }
-            index += 1U64
         }
-        return <Result.Ok value=<CoreFromRequirement.MissingRequirement /> />
+        if ambiguous { return <Result.Err error=self.writtenCastRefusal(kind: <OperandRefusalKind.CastAmbiguousFrom />, request: request, expression: expression, operand: operand) /> }
+        if selected == 0U64 { return <Result.Err error=self.writtenCastRefusal(kind: <OperandRefusalKind.CastMissingFrom />, request: request, expression: expression, operand: operand) /> }
+        return <Result.Ok value=selected />
+    }
+
+    inout fn castOperandNeedsContext(operand: U64) -> Bool {
+        return match self.arena.exprs[operand] {
+            Expr.Int(value: _, offset: _, val isBool, tyStart: _, tyLen: val suffixLength, isNeg: _) => !isBool && suffixLength == 0U64
+            Expr.Float(start: _, len: _, tyStart: _, tyLen: val suffixLength) => suffixLength == 0U64
+            _ => self.expressionNeedsTypeContext(exprId: operand)
+        }
     }
 
     inout fn recordExplicitCast(expression: U64, operand: U64, target: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {

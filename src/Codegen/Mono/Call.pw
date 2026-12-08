@@ -6840,7 +6840,7 @@ pub impl Comp {
                     Optional.Some(v: val operation) => operation
                     Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "internal error: cast has no selected operation") /> }
                 }
-                try self.prepareCast(exprId: exprId, written: ty)
+                try self.prepareCast(exprId: exprId, written: ty, prepared: <Optional.Some v=facts />)
                 match operation {
                     SourceCastOperation.Factory(site: _) => {
                         val template = try self.finalizationCallTemplate(exprId: exprId, selected: selected)
@@ -7107,12 +7107,15 @@ pub impl Comp {
         return self.prepareValueContinuation(source: <CallArgumentSource.Expression exprId=exprId />)
     }
 
-    inout fn prepareCast(exprId: U64, written: U64) -> Result[(), CompileDiagnostic] {
+    inout fn prepareCast(exprId: U64, written: U64, prepared: Optional[PreparedSemanticFacts] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val occurrenceId = self.authoredCastTargets.getOr(key: exprId, fallback: 0U64)
         val bodyId = self.currentBodyInstanceId()
         if occurrenceId != 0U64 && bodyId != 0U64 {
             val occurrence = try self.signatureOccurrence(id: occurrenceId)
-            val facts = try self.preparedBodyFacts(bodyId: bodyId, globalInitializerTarget: self.cur.globalInitializerTarget)
+            val facts = match prepared {
+                Optional.Some(v: val facts) => facts
+                Optional.None => { give try self.preparedBodyFacts(bodyId: bodyId, globalInitializerTarget: self.cur.globalInitializerTarget) }
+            }
             val saved = match facts.castTargetProof(exprId: exprId) {
                 Optional.Some(v: val proof) => proof,
                 Optional.None => { return <Result.Err error=self.diagnosticAt(offset: occurrence.site, msg: "cast target has no saved annotation proof", failureDomain: <FailureDomain.Internal />) /> },
