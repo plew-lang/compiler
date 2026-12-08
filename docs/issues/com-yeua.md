@@ -96,6 +96,10 @@ casts reach `verifyCastLossless`, which returns ordinary reports for these
 refusals. [com-bvfx](com-bvfx.md) owns that verifier's input authority.
 Reconcile the source conversion decision, the saved cast evidence and the
 diagnostic consumer with that task before moving or duplicating the check.
+The `263a2126b` candidate reported status 1 with a complete Unclassified
+channel in all 18 check/AOT/ORC modes for `cast_bool_to_int`,
+`cast_expr_narrow`, `cast_narrow`, `cast_signedness`, `cast_float_to_int`,
+and `cast_int_to_bool`.
 
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
