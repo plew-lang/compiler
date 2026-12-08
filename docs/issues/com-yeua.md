@@ -140,8 +140,12 @@ full run stalled on its first compiler-source fixture.
 
 Array-typed parameter and field defaults with a scalar still reproduce a
 separate Unclassified path through the default generator's synthesized
-return. Preserve the distinction between that declaration-owned origin and
-an authored `return`. Keep it in the residual producer reconciliation.
+return. `checkFieldDefaultValue` and `checkParamDefaultValue` skip the
+complete compatibility check for Array destinations. The generator verifies
+its synthetic `Return` later and cannot present authored return evidence.
+Follow the exact `DefaultGeneratorOrigin` receipt and declaration type,
+and use the ordinary compatibility result at that owner. Reconcile the
+input-authority work in [com-0f8m](com-0f8m.md) before editing that path.
 
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
