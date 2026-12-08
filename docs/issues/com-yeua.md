@@ -147,6 +147,17 @@ Follow the exact `DefaultGeneratorOrigin` receipt and declaration type,
 and use the ordinary compatibility result at that owner. Reconcile the
 input-authority work in [com-0f8m](com-0f8m.md) before editing that path.
 
+The fixed `b34723f85` baseline confirmed ten authored defaults rejected as
+Unclassified in check, AOT, or demanded ORC, and eight accepted controls.
+Whole-source modes inspect an invalid default even if the caller supplies the
+argument or field. ORC checks it when the omitted value is demanded, and runs
+successfully with an explicit replacement. Valid array defaults succeed in
+all three modes.
+[Baseline controls](../../../evidence/rejection-domains/diagnostic-domain-implementation/default-array-destination-baseline.json).
+Test detached generator construction and failed-request replay separately.
+Neither the generated return's shape nor the error message grants authority
+for the original parameter or field.
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
