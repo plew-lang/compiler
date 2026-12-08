@@ -253,6 +253,32 @@ below that operation are outside its retained shape. Rerun the standard
 and formal performance gates on a candidate containing this increment.
 [Verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-structure-verification.json).
 
+The generic bounds walk and ordinary assignment verifier both compare
+assignment value types. The generic function checker calls that same verifier
+with its abstract environment after the bounds walk. Remove the bounds walk's
+duplicate assignment compatibility only when the verifier retains its result
+under the admitted destination. In the frozen baseline, an unrelated generic
+parameter makes `val n = 1I64; n = perform()` report RHS incompatibility
+before immutable storage; the same occurs for a read-only reference projection.
+The trial routed both to the correct permission refusal in all modes. It still
+lost Source classification for a writable destination receiving Unit. A
+separate opaque-literal refusal retains Source only after the RHS has acquired
+its authored expression owner. Neither trial is adopted.
+[Assignment compatibility evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-compatibility-investigation.json).
+
+Next guarantee: after the verifier admits the destination, preserve the
+selected binding or reference root, the exact semantic field/index projection
+and its Lower provenance, and the destination term used by the single
+compatibility check. Successful Mid construction consumes that prepared
+selection. For a mismatch, retain the exact assignment and RHS with the checked
+destination before discarding the owner. The diagnostic consumer checks this
+evidence without another type comparison. Do not treat Raw statement
+construction or a structural shape entry as write permission. Retain detached,
+unused/demanded, concrete/abstract, numeric bound, read-only/reference and
+indexed writeback controls. Whole-element indexed assignment remains the
+selected setter operation. The new standard-reference surface stays with
+[met-op15](met-op15.md).
+
 Reconcile residual producers and existing owners before selecting another
 finite child; not every failure belongs here. Message groups are investigative
 hints, never Source authority. Closed dependencies alone cannot prove closure.
