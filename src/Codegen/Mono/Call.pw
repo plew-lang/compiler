@@ -5332,16 +5332,6 @@ pub impl Comp {
         }
     }
 
-    fn finalAccessCandidateForExpr(exprId: U64) -> U64 {
-        mut val candidateI: U64 = 0U64
-        while candidateI < self.decls.accessCandidateCount() {
-            val candidate = self.decls.accessCandidateAt(index: candidateI)
-            if candidate.readExpr == exprId || candidate.placeExpr == exprId { return candidateI + 1U64 }
-            candidateI = candidateI + 1U64
-        }
-        return 0U64
-    }
-
     // Publish new call provenance after this request's descriptors are closed.
     // Older access/input IDs remain valid for already prepared Mid bodies.
     // Joining selected calls does not reopen Index/IndexSet resolution.
@@ -5371,7 +5361,8 @@ pub impl Comp {
                                 val keyTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: keyExpr)).term
                                 val valueTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: candidate.readExpr)).term
                                 val accessTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: use.accessExpr)).term
-                                val nestedCandidate: U64 = self.finalAccessCandidateForExpr(exprId: baseExpr)
+                                val baseCandidate = self.decls.accessCandidateForExpr(exprId: baseExpr)
+                                val nestedCandidate = if baseCandidate == self.decls.accessCandidateCount() { give 0U64 } else { give baseCandidate + 1U64 }
                                 // Read-only uses evaluate the getter through the ordinary
                                 // Mid call path. Only get-modify-set needs closed input
                                 // recipes for deferred writeback.

@@ -47,3 +47,13 @@ review accepted this runtime repair.
 The shared Access plan from source selection through the final Mid consumer
 and validation of the final candidate remain open. Ordinary assignment still
 passes separate selected calls for its getters and setters.
+
+Final access freezing now uses the existing expression-to-candidate index.
+Both registrations (the getter and its place expression) retain the original
+first-match behavior. Seven fixtures covering nested inout access and
+assignment passed in check, linked AOT, and ORC before and after this change.
+The next handoff needs to preserve the authored assignment's outer storage
+and selected write steps together. The generated mutable local describes the
+execution of one step and supplies no permission for the original storage.
+Share the frozen inputs with call-owned Access; keep the assignment occurrence
+and the call operand as different consumers of those inputs.
