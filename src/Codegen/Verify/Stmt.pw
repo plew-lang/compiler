@@ -125,19 +125,11 @@ pub impl Comp {
                 val resultTerm = self.cur.retTy
                 val returnsUnit = self.callableResultIsUnit(ref: resultTerm)
                 if hasValue {
-                    if returnsUnit {
-                        // Unit expressions are evaluated and checked like any
-                        // other return operand, including calls and blocks.
-                        if self.recordedExpressionHasUnitResult(exprId: value) {
-                            try self.requireExpressionValue(exprId: value)
-                        } else {
-                            val unit = self.semanticSourceResultTerm(ref: resultTerm)
-                            try self.tcCheckValue(expectedRef: unit, valueExpr: value, pos: "return")
-                        }
-                    } else {
+                    if !returnsUnit {
                         try self.checkLitSpanCtx(id: value, tyStart: self.cur.retStart, tyLen: self.cur.retLen, isArray: self.cur.retIsArray, ctxRef: resultTerm)
-                        try self.tcCheckValue(expectedRef: resultTerm, valueExpr: value, pos: "return", destinationStatement: <Optional.Some v=stmtId />)
                     }
+                    val expected = self.semanticSourceResultTerm(ref: resultTerm)
+                    try self.tcCheckValue(expectedRef: expected, valueExpr: value, pos: "return", destinationStatement: <Optional.Some v=stmtId />)
                     try self.verifyExpr(id: value)
                 } else if !returnsUnit {
                     // The direct verifier has no checking request to attach.

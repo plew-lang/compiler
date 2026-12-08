@@ -27,6 +27,10 @@ fn checkRawDictionaryKeyLatch(compiler: inout Comp, receiver: U64, value: U64, o
     match compiler.checkSourceDiagnosticFailures(owner: owner) {
         Result.Ok(value: _) => { panic("raw Dictionary verifier lost a logged key refusal") }
         Result.Err(error: val diagnostic) => {
+            match diagnostic.failureDomain() {
+                FailureDomain.Unclassified => {}
+                _ => { panic("raw Dictionary key mismatch claimed source authority") }
+            }
             if !diagnostic.location().same(other: firstLocation) || diagnostic.message() != "cannot use a Unit result where a non-Unit value is required (spec/04)" ||
                 compiler.sourceDiagnosticFailures.count() != 1U64 { panic("raw Dictionary verifier did not retain the first key refusal") }
         }

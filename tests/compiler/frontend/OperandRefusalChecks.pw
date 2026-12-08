@@ -218,26 +218,26 @@ fn checkValueTryRefusal() {
     }
 }
 
-fn checkArrayDestinationRefusal(fixture: String, functionName: String, replacementSelector: String = "", usePriorView: Bool = false) {
+fn checkValueDestinationRefusal(fixture: String, functionName: String, replacementSelector: String = "", usePriorView: Bool = false) {
     val sources = <SourceAccess stdRoot="std/".bytes() />
     val input = <FrontendInput.File path="tests/fixtures/reject/" + fixture + ".pw" />
     mut val raw = <Comp />
     analyzeFrontendForRequests(c: inout raw, input: input, sources: sources).unwrap()
     val function = raw.arena.firstFunctionNamed(nameId: raw.internBytes(s: functionName).nameId)
     val first = match raw.prepareLexicalBody(fnIdx: function) {
-        Result.Ok(value: _) => { panic("array destination accepted a scalar") }
+        Result.Ok(value: _) => { panic("value destination accepted an incompatible value") }
         Result.Err(error: val diagnostic) => diagnostic,
     }
     match first.failureDomain() {
         FailureDomain.Unclassified => {}
-        _ => { panic("raw array destination granted source classification") }
+        _ => { panic("raw value destination granted source classification") }
     }
-    if !raw.sourceFailureHasOwner(diagnostic: first) { panic("array destination lost the authored mismatch in " + fixture) }
+    if !raw.sourceFailureHasOwner(diagnostic: first) { panic("value destination lost the authored mismatch in " + fixture) }
     match raw.prepareLexicalBody(fnIdx: function) {
-        Result.Ok(value: _) => { panic("failed array destination published a successful body") }
+        Result.Ok(value: _) => { panic("failed value destination published a successful body") }
         Result.Err(error: val repeated) => {
             if !raw.sourceFailureHasOwner(diagnostic: repeated) || repeated.operand().unwrap().event() != first.operand().unwrap().event() {
-                panic("array destination replaced its retained mismatch")
+                panic("value destination replaced its retained mismatch")
             }
         }
     }
@@ -304,7 +304,7 @@ fn checkArrayDestinationRefusal(fixture: String, functionName: String, replaceme
                 }
             }
         }
-        _ => { panic("array destination lost its exact statement edge") }
+        _ => { panic("value destination lost its exact statement edge") }
     }
 }
 
@@ -382,11 +382,12 @@ fn checkDefaultArrayDestinationRefusal(fixture: String) {
 fn checkOperandRefusals() {
     checkDefaultArrayDestinationRefusal(fixture: "default_parameter_scalar_as_array")
     checkDefaultArrayDestinationRefusal(fixture: "default_field_scalar_as_array")
-    checkArrayDestinationRefusal(fixture: "let_scalar_as_array", functionName: "main")
-    checkArrayDestinationRefusal(fixture: "return_scalar_as_array", functionName: "f")
-    checkArrayDestinationRefusal(fixture: "let_nominal_call_as_array", functionName: "main", replacementSelector: "items")
-    checkArrayDestinationRefusal(fixture: "let_nominal_field_as_array", functionName: "main", replacementSelector: "items")
-    checkArrayDestinationRefusal(fixture: "let_extension_result_as_array", functionName: "main", usePriorView: true)
+    checkValueDestinationRefusal(fixture: "assign_void_result", functionName: "main")
+    checkValueDestinationRefusal(fixture: "let_scalar_as_array", functionName: "main")
+    checkValueDestinationRefusal(fixture: "return_scalar_as_array", functionName: "f")
+    checkValueDestinationRefusal(fixture: "let_nominal_call_as_array", functionName: "main", replacementSelector: "items")
+    checkValueDestinationRefusal(fixture: "let_nominal_field_as_array", functionName: "main", replacementSelector: "items")
+    checkValueDestinationRefusal(fixture: "let_extension_result_as_array", functionName: "main", usePriorView: true)
     checkDetachedArrayDestination()
     checkOperandRefusal(path: "abstract_provided_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableTraitMember />)
     checkOperandRefusal(path: "direct_method_projected_operand_wrong_type", kind: <OperandRefusalKind.InapplicableMethod />)

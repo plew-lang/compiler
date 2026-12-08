@@ -60,13 +60,6 @@ pub impl Comp {
             return <Result.Ok value=() />
         }
         try self.requireExpressionValue(exprId: valueExpr)
-        // Unit is a known result state, independent of syntax and hasRet.
-        // Compare its completed type before any construction-time fallback.
-        if self.recordedExpressionHasUnitResult(exprId: valueExpr) {
-            val expected = try self.groundTypeRef(ref: expectedRef)
-            if expected != 0U64 && self.callableResultIsUnit(ref: expected) { return <Result.Ok value=() /> }
-            return self.continueTypeDiagnostic(diagnostic: self.diagnosticAt(offset: self.exprOffset(id: valueExpr), msg: "cannot use a Unit result where a non-Unit value is required (spec/04)"))
-        }
         // an array literal (`[]` / `[a, b]`) in a Dictionary-typed position: `[]` is ALWAYS
         // an empty array, never a dict — `[:]` is the empty-dictionary literal (spec/02). An
         // empty `[]` here used to coincidentally read count 0 in a let binding yet reinterpret
@@ -145,7 +138,13 @@ pub impl Comp {
             TypeCompatibility.Unresolved => {
                 return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: valueExpr), msg: "cannot establish this value's type from the available context") />
             }
-            TypeCompatibility.Incompatible => {}
+            TypeCompatibility.Incompatible => {
+                // Detached Unit mismatches keep the raw diagnostic and the
+                // existing diagnostic-continuation behavior.
+                if destinationStatement.isNone() && self.callableResultIsUnit(ref: inferred) {
+                    return self.continueTypeDiagnostic(diagnostic: self.diagnosticAt(offset: self.exprOffset(id: valueExpr), msg: "cannot use a Unit result where a non-Unit value is required (spec/04)"))
+                }
+            }
         }
         if !self.tcLog && self.isFnType(ref: expectedRef) && self.isFnType(ref: inferred) {
             val expectedGround = try self.groundTypeRef(ref: expectedRef)
