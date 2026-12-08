@@ -35,6 +35,13 @@ deliver that progress to the normal supervisor while preserving the private
 failure receipt and the test's assertions.
 [Progress evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/operator-origin-silent-orc-verification.json).
 
+`08f8cea31` connects the actual ORC control runner to the existing
+supervisor. The outer normal progress observer accepted 48 controls on
+frozen inputs with the same 60-second deadline. The 83.9-second worker's
+largest observed event gap was 1.05 seconds. Failure-channel, interrupt,
+late cleanup, retained diagnostic and independent review controls passed.
+Whole current-candidate standard gates are still required.
+
 Phase 3G / G2b. **Final standard gates.** Parent criteria: 10.
 This is a bounded child of [met-si6j](met-si6j.md); the
 [execution policy](met-si6j.md#bounded-task-policy) applies. Active human effort
