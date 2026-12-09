@@ -113,22 +113,26 @@ impl Comp {
             Optional.None => { return true }
         }
         if statement >= self.arena.stmts.count() { return false }
-        match self.authoredAssignmentUpdates.get(key: statement) {
-            Optional.Some(v: val assignment) => match assignment.operation {
-                AuthoredAssignmentUpdate.Store(val target, val value) => match self.arena.stmts[statement] {
-                    Stmt.Assign(target: val currentTarget, value: val currentValue) => { return currentTarget == target && currentValue == value }
-                    _ => { return false }
-                }
-                AuthoredAssignmentUpdate.Setter(val expression) => match self.arena.stmts[statement] {
-                    Stmt.ExprStmt(expr: val current) => {
-                        if current != expression { return false }
-                        val primary = self.authoredIndexWrites.get(key: expression)
-                        return primary.isSome() && primary.unwrap().update.isNone() && self.indexWriteInvocationMatches(expression: expression, saved: primary.unwrap())
-                    }
-                    _ => { return false }
-                }
+        val operation = match self.authoredAssignmentSites.get(key: statement) {
+            Optional.Some(v: val site) => match site {
+                AuthoredAssignmentSite.Inline(val operation, preparation: _, steps: _) => operation
+                AuthoredAssignmentSite.Scoped(scope: _) => { return false }
             }
             Optional.None => { return false }
+        }
+        match operation {
+            AuthoredAssignmentUpdate.Store(val target, val value) => match self.arena.stmts[statement] {
+                Stmt.Assign(target: val currentTarget, value: val currentValue) => { return currentTarget == target && currentValue == value }
+                _ => { return false }
+            }
+            AuthoredAssignmentUpdate.Setter(val expression) => match self.arena.stmts[statement] {
+                Stmt.ExprStmt(expr: val current) => {
+                    if current != expression { return false }
+                    val primary = self.authoredIndexWrites.get(key: expression)
+                    return primary.isSome() && primary.unwrap().update.isNone() && self.indexWriteInvocationMatches(expression: expression, saved: primary.unwrap())
+                }
+                _ => { return false }
+            }
         }
     }
 

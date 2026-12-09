@@ -733,7 +733,7 @@ impl Comp {
                 try self.checkBoundsExprWithOrigin(origin: origin, exprId: target)
                 try self.checkBoundsExprWithOrigin(origin: origin, exprId: value)
                 val expected = try self.inferType(id: target)
-                if self.authoredAssignmentUpdates.count() != 0U64 && self.authoredAssignmentUpdates.contains(key: stmtId) && self.sourceRecordOwner(request: origin).isSome() {
+                if self.authoredAssignmentSites.count() != 0U64 && self.authoredAssignmentSites.contains(key: stmtId) && self.sourceRecordOwner(request: origin).isSome() {
                     // Keep the abstract literal rule here. The source block
                     // verifies value compatibility together with writeback.
                     try self.checkOpaqueNumericExpectationWithOrigin(origin: origin, expectedRef: expected, valueExpr: value)

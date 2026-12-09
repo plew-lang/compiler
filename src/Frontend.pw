@@ -1739,6 +1739,37 @@ enum AuthoredAssignmentUpdate {
     Setter(expression: U64)
 }
 
+enum AuthoredAssignmentSite {
+    Inline(operation: AuthoredAssignmentUpdate, preparation: Array[U64], steps: Array[U64])
+    Scoped(scope: AssignmentScopeOrigin)
+}
+
+pub struct AssignmentScopeOrigin {
+    val expression: U64
+    pub val body: U64
+    pub val primary: U64
+}
+impl AssignmentScopeOrigin { factory }
+
+pub impl AssignmentScopeOrigin {
+    fn same(other: AssignmentScopeOrigin) -> Bool {
+        return self.expression == other.expression && self.body == other.body && self.primary == other.primary
+    }
+
+    fn matches(statement: Stmt, expressions: Array[Expr]) -> Bool {
+        return match statement {
+            Stmt.ExprStmt(expr: val expression) => {
+                if expression != self.expression || expression >= expressions.count() { return false }
+                give match expressions[expression] {
+                    Expr.Block(body: val body, offset: _) => body == self.body
+                    _ => false
+                }
+            }
+            _ => false
+        }
+    }
+}
+
 struct AuthoredIndexWrite {
     val serial: U64
     val inputs: IndexedStorageInputs
@@ -1888,7 +1919,7 @@ pub struct Comp {
     mut val authoredValuePatterns: Dictionary[U64, (value: U64, offset: U64)] = [:]
     mut val authoredMethodExpressions: Set[U64] = Set.new()
     mut val authoredIndexWrites: Dictionary[U64, AuthoredIndexWrite] = [:]
-    mut val authoredAssignmentUpdates: Dictionary[U64, (operation: AuthoredAssignmentUpdate, preparation: Array[U64], steps: Array[U64])] = [:]
+    mut val authoredAssignmentSites: Dictionary[U64, AuthoredAssignmentSite] = [:]
     mut val assignmentPreparedInputs: Dictionary[U64, U64] = [:]
     mut val authoredIndexReads: Dictionary[U64, SourceCallOperation] = [:]
     mut val failedIndexRequirements: Array[SourceIndexRequirementFailure] = []
@@ -4267,6 +4298,17 @@ pub struct CheckedAssignmentSequence {
 }
 impl CheckedAssignmentSequence { factory }
 
+pub enum CheckedAssignmentSite {
+    Inline(sequence: CheckedAssignmentSequence)
+    Scoped(position: U64, statement: U64, scope: AssignmentScopeOrigin)
+}
+
+pub struct CheckedAssignmentBlock {
+    pub val sites: Array[CheckedAssignmentSite]
+    pub val entry: Optional[AssignmentScopeOrigin] = <Optional.None />
+}
+impl CheckedAssignmentBlock { factory }
+
 pub struct CheckedAssignmentPreparation {
     pub val statement: U64
     val binding: U64
@@ -4336,7 +4378,7 @@ struct SourceBodyData {
     mut val statements: Array[SemanticExpressionCompletion] = []
     mut val statementKeys: Dictionary[U64, U64] = [:]
     mut val assignmentOperands: Dictionary[U64, CheckedAssignmentOperands] = [:]
-    mut val assignmentSequences: Dictionary[U64, Array[CheckedAssignmentSequence]] = [:]
+    mut val assignmentBlocks: Dictionary[U64, CheckedAssignmentBlock] = [:]
     mut val executableBlockRanges: Dictionary[U64, SourceStatementRange] = [:]
     mut val transfers: Array[SourceTransferFact] = []
     mut val transferKeys: Dictionary[U64, U64] = [:]
@@ -4713,9 +4755,9 @@ impl PreparedSemanticFacts {
 }
 pub impl PreparedSemanticFacts {
     fn assignmentOperands(stmtId: U64) -> Optional[CheckedAssignmentOperands] { return self.payload->assignmentOperands.get(key: stmtId) }
-    fn assignmentSequences(blockId: U64) -> Array[CheckedAssignmentSequence] {
-        if self.payload->assignmentSequences.count() == 0U64 { return [] }
-        return self.payload->assignmentSequences.getOr(key: blockId, fallback: [])
+    fn assignmentBlock(blockId: U64) -> Optional[CheckedAssignmentBlock] {
+        if self.payload->assignmentBlocks.count() == 0U64 { return <Optional.None /> }
+        return self.payload->assignmentBlocks.get(key: blockId)
     }
     fn castOperation(exprId: U64) -> Optional[SourceCastOperation] { return self.payload->castOperations.get(key: exprId) }
     fn belongsToSession(session: U64) -> Bool { return self.session == session }

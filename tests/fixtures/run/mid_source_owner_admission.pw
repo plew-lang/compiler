@@ -168,6 +168,86 @@ fn indexArguments(c: Comp, expression: U64) -> U64 {
     }
 }
 
+fn checkScopedAssignmentOccurrence() {
+    val source = "use @Std/Core only {{ MutableRef }}\nstruct Cell {{ pub mut val numbers: Array[I64] }}\npub impl Cell {{ factory }}\nfn update() {{\n val first = <MutableRef[Cell] value=<Cell numbers=[1I64] /> />\n val second = <MutableRef[Cell] value=<Cell numbers=[2I64] /> />\n val marker = 0I64\n first->numbers[0U64] += 3I64\n second->numbers[0U64] += 4I64\n return\n}}"
+    mut val compiler = <Comp />
+    val path = "plew:std/MidScopedAssignment.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val block = compiler.arena.blocks[body]
+    if block.stmtLen != 6U64 { panic("scope control lost an enclosing statement") }
+    val firstPosition = block.stmtStart + 3U64
+    val secondPosition = firstPosition + 1U64
+    val first = compiler.arena.blockStmtPool[firstPosition]
+    val second = compiler.arena.blockStmtPool[secondPosition]
+    val firstWrapper = compiler.arena.stmts[first]
+    val secondWrapper = compiler.arena.stmts[second]
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: second)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: first)
+    mut val reordered = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout reordered, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("reordered assignment scopes reached Mid") }
+        _ => { panic("reordered assignment scopes failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: first)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: second)
+    compiler.arena.stmts.set(i: first, value: secondWrapper)
+    mut val replaced = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout replaced, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement assignment scope reached Mid") }
+        _ => { panic("replacement assignment scope failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: first, value: firstWrapper)
+    val firstExpression = scopeExpression(statement: firstWrapper)
+    val secondExpression = scopeExpression(statement: secondWrapper)
+    val firstBlock = compiler.arena.exprs[firstExpression]
+    compiler.arena.exprs.set(i: firstExpression, value: compiler.arena.exprs[secondExpression])
+    mut val changedChild = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout changedChild, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement assignment scope child reached Mid") }
+        _ => { panic("replacement assignment scope child failed for an unrelated reason") }
+    }
+    compiler.arena.exprs.set(i: firstExpression, value: firstBlock)
+    val markerPosition = firstPosition - 1U64
+    val marker = compiler.arena.blockStmtPool[markerPosition]
+    val returned = compiler.arena.blockStmtPool[secondPosition + 1U64]
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: returned)
+    mut val skipped = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout skipped, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("required assignment scope was silently skipped") }
+        _ => { panic("skipped assignment scope failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: first)
+    mut val repeated = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout repeated, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("extra assignment scope reached Mid") }
+        _ => { panic("extra assignment scope failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    mut val original = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original assignment scopes failed to reach Mid") }
+    }
+}
+
+fn scopeExpression(statement: Stmt) -> U64 {
+    return match statement {
+        Stmt.ExprStmt(val expr) => expr
+        _ => { panic("assignment scope control lost its wrapper") }
+    }
+}
+
 fn main() {
     val source = "fn first() {{ val value = 1I64 return }} fn second() {{ val value = 2I64 return }} fn empty() {{ return }}\nfn update() {{\n mut val value = 1I64\n val alternate = 2I64\n value = 3I64\n}}"
     mut val compiler = <Comp />
@@ -209,5 +289,6 @@ fn main() {
     }
     checkAssignmentOperands(c: inout compiler, function: update)
     checkWritebackOrder()
+    checkScopedAssignmentOccurrence()
     print("mid-source-owner-admission")
 }

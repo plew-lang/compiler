@@ -930,7 +930,7 @@ impl Comp {
             for position in scopeStart..<firstStore { preparation.append(stmts[position]) }
             mut val steps: Array[U64] = []
             for position in firstStore..<stmts.count() { steps.append(stmts[position]) }
-            self.authoredAssignmentUpdates[statement] = (operation: operation, preparation: preparation, steps: steps)
+            self.authoredAssignmentSites[statement] = <AuthoredAssignmentSite.Inline operation=operation preparation=preparation steps=steps />
         }
         if references.count() != 0U64 {
             // The evaluated cell must survive the writeback. Its extra strong
@@ -940,7 +940,11 @@ impl Comp {
             while stmts.count() > scopeStart { stmts.removeLast() }
             val block = self.pushBlock(stmts: scoped, implicitResult: false)
             val expression = self.pushExpr(e: <Expr.Block body=block offset=self.exprOffset(id: target) />)
-            stmts.append(self.pushStmt(s: <Stmt.ExprStmt expr=expression />))
+            val wrapper = self.pushStmt(s: <Stmt.ExprStmt expr=expression />)
+            if authored {
+                self.authoredAssignmentSites[wrapper] = <AuthoredAssignmentSite.Scoped scope=<AssignmentScopeOrigin expression=expression body=block primary=statement /> />
+            }
+            stmts.append(wrapper)
         }
         return <Result.Ok value=() />
     }

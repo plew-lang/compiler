@@ -157,12 +157,17 @@ preparation bindings even when their initializers remain unchanged.
 
 Complete the shared Access handoff of the original write permission,
 evaluated root and inputs, selected operations, and continuation.
-The follow-up review confirmed the prefix and reference-order fixes. It
-also identified the boundary of the synthetic block used for a reference
-pin. Its child plan is checked, but its position and child identity in the
-parent block are not retained by the assignment plan. Exercise replacement
-and reordering of these enclosing occurrences before accepting this
-boundary.
+The reference-pin scope now has one checked association between its parent
+statement position and child assignment plan. Mid enters the child using
+that association and checks it at the child entry, including when an
+ordinary block path would otherwise enter the same child. It rejects
+reordering, replacement, duplication and omission within the executable
+prefix. The child still owns scope exit on the normal and early edges.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-assignment-scope-verification.json).
+Independent re-review accepted this scope boundary. It found that the
+original writable root is still established by individual stores and
+setters. Mid still needs a single assignment access fact that ties that
+root to the prepared homes, accessor selections and normal continuation.
 
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend

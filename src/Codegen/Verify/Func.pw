@@ -169,26 +169,41 @@ pub impl Comp {
         mut val i: U64 = 0
         mut val reachable = true
         mut val exitMoves: Array[U64] = []
-        mut val assignments: Array[CheckedAssignmentSequence] = []
+        mut val assignments: Array[CheckedAssignmentSite] = []
         mut val rejected: Optional[(refusal: ValueCompatibilityRefusal, sequence: CheckedAssignmentSequence)] = <Optional.None />
-        val hasWritebacks = self.authoredAssignmentUpdates.count() != 0U64
+        val hasAssignments = self.authoredAssignmentSites.count() != 0U64
         while i < self.blockStmtCount(blkId: blockId) {
             val statement = self.blockStmtAt(blkId: blockId, index: i)
-            val update = if hasWritebacks { give self.authoredAssignmentUpdates.get(key: statement) } else { give <Optional.None /> }
+            val assignment = if hasAssignments { give self.authoredAssignmentSites.get(key: statement) } else { give <Optional.None /> }
             match self.verifyStmt(stmtId: statement) {
                 Result.Ok(value: _) => {
-                    if update.isSome() {
-                        val authored = update.unwrap()
-                        assignments.append((try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: authored.preparation, statements: authored.steps)))
+                    match assignment {
+                        Optional.Some(v: val site) => match site {
+                            AuthoredAssignmentSite.Inline(operation: _, val preparation, val steps) => {
+                                val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: preparation, statements: steps)
+                                assignments.append(<CheckedAssignmentSite.Inline sequence=sequence />)
+                            }
+                            AuthoredAssignmentSite.Scoped(val scope) => {
+                                if scope.body >= self.arena.blocks.count() || !scope.matches(statement: self.arena.stmts[statement], expressions: self.arena.exprs) {
+                                    return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "assignment lost its reference scope", failureDomain: <FailureDomain.Internal />) />
+                                }
+                                assignments.append(<CheckedAssignmentSite.Scoped position=i statement=statement scope=scope />)
+                            }
+                        }
+                        Optional.None => {}
                     }
                 }
                 Result.Err(error: val diagnostic) => {
-                    if update.isNone() || rejected.isSome() { return <Result.Err error=diagnostic /> }
+                    if assignment.isNone() || rejected.isSome() { return <Result.Err error=diagnostic /> }
                     val refusal = diagnostic.valueCompatibility()
                     if refusal.isNone() || refusal.unwrap().statement != statement { return <Result.Err error=diagnostic /> }
-                    val authored = update.unwrap()
-                    val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: authored.preparation, statements: authored.steps)
-                    rejected = <Optional.Some v=(refusal: refusal.unwrap(), sequence: sequence) />
+                    match assignment.unwrap() {
+                        AuthoredAssignmentSite.Inline(operation: _, val preparation, val steps) => {
+                            val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: preparation, statements: steps)
+                            rejected = <Optional.Some v=(refusal: refusal.unwrap(), sequence: sequence) />
+                        }
+                        AuthoredAssignmentSite.Scoped(scope: _) => { return <Result.Err error=diagnostic /> }
+                    }
                 }
             }
             if rejected.isSome() {
@@ -211,7 +226,19 @@ pub impl Comp {
                     Optional.Some(v: val state) => match state {
                         SourceBodyState.Active | SourceBodyState.Building => {
                             self.sourceFacts.activate(owner: owner)
-                            self.sourceFacts.activeBuilder.data.assignmentSequences[blockId] = assignments
+                            for assignment in assignments {
+                                match assignment {
+                                    CheckedAssignmentSite.Scoped(position: _, statement: _, val scope) => {
+                                        val child = self.sourceFacts.activeBuilder.data.assignmentBlocks.get(key: scope.body)
+                                        if child.isNone() {
+                                            return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "checked assignment scope is missing its child plan", failureDomain: <FailureDomain.Internal />) />
+                                        }
+                                        self.sourceFacts.activeBuilder.data.assignmentBlocks[scope.body] = <CheckedAssignmentBlock sites=child.unwrap().sites entry=<Optional.Some v=scope /> />
+                                    }
+                                    CheckedAssignmentSite.Inline(sequence: _) => {}
+                                }
+                            }
+                            self.sourceFacts.activeBuilder.data.assignmentBlocks[blockId] = <CheckedAssignmentBlock sites=assignments />
                         }
                         _ => {}
                     }

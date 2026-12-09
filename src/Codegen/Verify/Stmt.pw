@@ -389,7 +389,7 @@ impl Comp {
         // own witness resolution — there is no separate compound check.
         val targetTerm = try self.inferType(id: target)
         val completeWriteback = checked.isSome() && checked.unwrap() == target &&
-            self.authoredAssignmentUpdates.count() != 0U64 && self.authoredAssignmentUpdates.contains(key: assignment.unwrap())
+            self.authoredAssignmentSites.count() != 0U64 && self.authoredAssignmentSites.contains(key: assignment.unwrap())
         val destination = if completeWriteback { give assignment } else { give <Optional.None /> }
         try self.tcCheckValue(expectedRef: targetTerm, valueExpr: value, pos: "assign", destinationStatement: destination, finishDestination: completeWriteback)
         if checked.isSome() && checked.unwrap() == target && targetTerm != 0U64 {
