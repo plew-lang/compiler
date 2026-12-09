@@ -250,7 +250,11 @@ pub impl Comp {
                     if (offset == 0U64 && update.isSome()) || (offset != 0U64 && (update.isNone() || update.unwrap() != statements[0U64])) {
                         return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
                     }
-                    val setter = <CheckedAssignmentSetter expression=expr invocation=saved.unwrap() />
+                    // This is the Lower-assigned call identity. The following
+                    // verification of the group must select its operation
+                    // before these facts become available to Mid.
+                    val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: expr)
+                    val setter = <CheckedAssignmentSetter expression=expr invocation=saved.unwrap() site=site />
                     steps.append(<CheckedAssignmentStep statement=statement setter=<Optional.Some v=setter /> store=<Optional.None /> />)
                 }
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }

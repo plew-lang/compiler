@@ -1224,7 +1224,7 @@ fn materializeMidCallValue(c: inout Comp, state: inout MidBuildState, exprId: U6
     val scope = state.currentScope
     val local: U64 = addMidTemporary(state: inout state, typeTerm: sourceTerm)
     val place: MidPlace = <MidPlace local=local typeTerm=sourceTerm typeRecipe=recipe />
-    val reached = match buildMidCallInto(c: inout c, state: inout state, exprId: exprId, destination: place) {
+    val reached = match buildMidCallInto(c: inout c, state: inout state, exprId: exprId, template: template, destination: place) {
         Result.Ok(value: val reached) => reached
         Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> }
     }
@@ -2432,7 +2432,7 @@ fn midSourceCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64,
 // used only to materialize those already-selected value operands.
 // Ok(true) means the actual Call was emitted, independently of whether the
 // selected callee has a continuation. Ok(false) means its inputs exited first.
-fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, destination: MidPlace) -> Result[Bool, MidBuildError] {
+fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, destination: MidPlace) -> Result[Bool, MidBuildError] {
     val fact = match midSourceSemanticExpression(facts: state.sourceFacts, exprId: exprId) {
         Optional.Some(v: val fact) => fact
         Optional.None => { return <Result.Err error=<MidBuildError.MissingSemanticType /> /> }
@@ -2443,7 +2443,7 @@ fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, dest
     state.aggregateValues = []
     // Input temporaries end at the call; its result home is in the parent.
     val evaluation = midOpenScope(state: inout state)
-    val built = buildMidCallEvaluation(c: inout c, state: inout state, exprId: exprId, destination: destination)
+    val built = buildMidCallEvaluation(c: inout c, state: inout state, exprId: exprId, template: template, destination: destination)
     match built {
         Result.Ok(value: val reached) => {
             val diverges = match fact.invocation { InvocationCompletion.Diverges => true _ => false }
@@ -2457,8 +2457,7 @@ fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, dest
     return built
 }
 
-fn buildMidCallEvaluation(c: inout Comp, state: inout MidBuildState, exprId: U64, destination: MidPlace) -> Result[Bool, MidBuildError] {
-    val template: CallTemplate = (match c.callTemplateForSourceBody(fnIdx: state.sourceFunction, exprId: exprId) { Result.Ok(value: val value) => { give value } Result.Err(error: val diagnostic) => { return <Result.Err error=<MidBuildError.Frontend diagnostic=diagnostic /> /> } })
+fn buildMidCallEvaluation(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, destination: MidPlace) -> Result[Bool, MidBuildError] {
     if !midTemplateIsCallable(template: template) {
         match template.kind { CallTemplateKind.Pending => { return <Result.Err error=<MidBuildError.MissingCallTemplate /> /> } _ => { return <Result.Err error=<MidBuildError.UnsupportedCallTemplate /> /> } }
     }
@@ -2978,6 +2977,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             state.aggregateValues = []
         }
         val sourceStatement = c.arena.blockStmtPool[range.start + i]
+        mut val assignmentSetter: Optional[CallSiteKey] = <Optional.None />
         val stmtId = if sequenceIndex < assignmentSequences.count() && i >= assignmentSequences[sequenceIndex].start {
             val steps = assignmentSequences[sequenceIndex].steps
             val step = steps[stepIndex]
@@ -2990,6 +2990,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                     if step.setter.isNone() || !step.setter.unwrap().matches(exprId: expr, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
                         return <MidBuildError.InvalidStatement />
                     }
+                    assignmentSetter = <Optional.Some v=step.setter.unwrap().site />
                 }
                 _ => { return <MidBuildError.InvalidStatement /> }
             }
@@ -3024,7 +3025,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                 // result.  In particular `try f()` must retain its Err edge
                 // and discard only the normal Ok value; special-casing calls
                 // here used to make that source form lose its CFG meaning.
-                val statementBlock: Optional[U64] = if expr < c.arena.exprs.count() {
+                val statementBlock: Optional[U64] = if assignmentSetter.isNone() && expr < c.arena.exprs.count() {
                     give match c.arena.exprs[expr] {
                         Expr.Block(body: val body, offset: _) => match midValueRegionForExpr(state: state, expression: expr, fallback: <SourceValueRegion.Block body=body sequence=false />) {
                             SourceValueRegion.DiscardedBlock(body: val admitted, yieldsValue: val yields) => if yields { give <Optional.None /> } else { give <Optional.Some v=admitted /> }
@@ -3038,7 +3039,11 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                         result = buildMidBlockInto(c: inout c, state: inout state, blockId: block, blockResult: <MidBlockResult.Forbidden />)
                     }
                     Optional.None => {
-                        match midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: expr, allowAccessMarker: false) {
+                        val built = match assignmentSetter {
+                            Optional.Some(v: val site) => materializeMidCallValue(c: inout c, state: inout state, exprId: expr, siteKey: site)
+                            Optional.None => midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: expr, allowAccessMarker: false)
+                        }
+                        match built {
                             MidOperandBuild.Value(operand: _) => {}
                             MidOperandBuild.NoContinuation => {}
                             MidOperandBuild.Error(error: val error) => { result = error }

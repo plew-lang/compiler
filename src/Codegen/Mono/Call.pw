@@ -5185,38 +5185,11 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    // Find the body-instance resolution of an AccessCandidate's synthetic
-    // Index.index read. The candidate and its parent were recorded from the
-    // same lexical source body, so the parent's normalized owner is the
-    // canonical origin namespace for the synthetic read as well.
-    inout fn finalAccessReadResolution(bodyId: U64, candidateIndex: U64, parent: CallResolution) -> Result[U64, CompileDiagnostic] {
-        if candidateIndex >= self.decls.accessCandidateCount() { return <Result.Ok value=self.arena.finalCalleeCount() />}
-        val candidate = self.decls.accessCandidateAt(index: candidateIndex)
-        val readKey: CallSiteKey = (try self.templateCallSiteKey(fnIdx: parent.siteKey.ownerFnIdx, exprId: candidate.readExpr))
-        mut val i: U64 = 0U64
-        while i < self.arena.finalCalleeCount() {
-            val resolved: CallResolution = self.arena.finalCalleeAt(index: i)
-            if resolved.bodyId == bodyId && self.sameCallSiteKey(a: resolved.siteKey, b: readKey) {
-                return <Result.Ok value=i />
-            }
-            i += 1U64
-        }
-        return <Result.Ok value=self.arena.finalCalleeCount() />
-    }
-
-    inout fn finalAccessWriteResolution(bodyId: U64, candidateIndex: U64, parent: CallResolution) -> Result[U64, CompileDiagnostic] {
-        if candidateIndex >= self.decls.accessCandidateCount() { return <Result.Ok value=self.arena.finalCalleeCount() />}
-        val candidate = self.decls.accessCandidateAt(index: candidateIndex)
-        val writeKey: CallSiteKey = (try self.templateCallSiteKey(fnIdx: parent.siteKey.ownerFnIdx, exprId: candidate.writeExpr))
-        mut val i: U64 = 0U64
-        while i < self.arena.finalCalleeCount() {
-            val resolved: CallResolution = self.arena.finalCalleeAt(index: i)
-            if resolved.bodyId == bodyId && self.sameCallSiteKey(a: resolved.siteKey, b: writeKey) {
-                return <Result.Ok value=i />
-            }
-            i += 1U64
-        }
-        return <Result.Ok value=self.arena.finalCalleeCount() />
+    // Both accessor facets use the same selected-call index as ordinary
+    // calls. The evaluation body and lexical call owner are independent.
+    inout fn finalAccessResolution(bodyId: U64, owner: U64, expression: U64) -> Result[U64, CompileDiagnostic] {
+        val site = try self.templateCallSiteKey(fnIdx: owner, exprId: expression)
+        return <Result.Ok value=self.arena.finalCalleeIndexForKey(bodyId: bodyId, siteKey: site) />
     }
 
     // Values are evaluated by Mid Build through its ordinary expression
@@ -5242,7 +5215,7 @@ pub impl Comp {
         while candidateI < self.decls.accessCandidateCount() {
             val candidate = self.decls.accessCandidateAt(index: candidateI)
             if candidate.readExpr == exprId {
-                val readResolution: U64 = (try self.finalAccessReadResolution(bodyId: bodyId, candidateIndex: candidateI, parent: parent))
+                val readResolution: U64 = (try self.finalAccessResolution(bodyId: bodyId, owner: parent.siteKey.ownerFnIdx, expression: candidate.readExpr))
                 if readResolution >= self.arena.finalCalleeCount() { return <Result.Ok value=0U64 />}
                 match self.arena.exprs[candidate.placeExpr] {
                     Expr.Index(base: val baseExpr, index: val keyExpr) => {
@@ -5343,18 +5316,21 @@ pub impl Comp {
             for use in self.accessUses.getOr(key: parent.siteKey.lookupHash(), fallback: []) {
                 if self.sameCallSiteKey(a: parent.siteKey, b: use.parent) {
                     val facts = try self.preparedAccessUseFacts(use: use, parent: parent)
-                    val readResolution: U64 = (try self.finalAccessReadResolution(bodyId: parent.bodyId, candidateIndex: use.candidateIndex, parent: parent))
+                    if use.candidateIndex >= self.decls.accessCandidateCount() {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: parent.exprId), msg: "internal error: access candidate read has no final CallResolution") />
+                    }
+                    val candidate = self.decls.accessCandidateAt(index: use.candidateIndex)
+                    val readResolution: U64 = (try self.finalAccessResolution(bodyId: parent.bodyId, owner: parent.siteKey.ownerFnIdx, expression: candidate.readExpr))
                     if readResolution >= self.arena.finalCalleeCount() {
                         return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: parent.exprId), msg: "internal error: access candidate read has no final CallResolution") />
                     } else {
                         mut val writeResolution: U64 = self.arena.finalCalleeCount()
                         if use.write {
-                            writeResolution = (try self.finalAccessWriteResolution(bodyId: parent.bodyId, candidateIndex: use.candidateIndex, parent: parent))
+                            writeResolution = (try self.finalAccessResolution(bodyId: parent.bodyId, owner: parent.siteKey.ownerFnIdx, expression: candidate.writeExpr))
                             if writeResolution >= self.arena.finalCalleeCount() {
                                 return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: parent.exprId), msg: "internal error: access candidate write has no final CallResolution") />
                             }
                         }
-                        val candidate = self.decls.accessCandidateAt(index: use.candidateIndex)
                         match self.arena.exprs[candidate.placeExpr] {
                             Expr.Index(base: val baseExpr, index: val keyExpr) => {
                                 val baseTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: baseExpr)).term

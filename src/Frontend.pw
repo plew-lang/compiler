@@ -4275,6 +4275,7 @@ impl CheckedAssignmentStep { factory }
 pub struct CheckedAssignmentSetter {
     val expression: U64
     val invocation: AuthoredIndexWrite
+    pub val site: CallSiteKey
 }
 impl CheckedAssignmentSetter { factory }
 

@@ -125,5 +125,11 @@ same type invalidates the receipt. The source diagnostic and the Mid check
 share the invocation comparison.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-writeback-key-admission.json).
 
+The checked setter also carries its lexical call-site key. Mid uses
+that identity for the writeback call and passes the selected template
+through evaluation. Finalization of call-owned access retrieves both
+accessor facets through the existing body-and-call-site resolution index.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-access-selected-calls.json).
+
 Share the checked indexed path with the existing Access input model and
 verify its consumption through Mid for both assignment and inout operands.
