@@ -2,14 +2,52 @@ use @Std/Io only { print }
 use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
 use /SourceAccess only { SourceAccess }
 use /Mid only { prepareMidSourceState, MidBuildState, MidBuildError, buildMidReturn, buildMidLet }
+use /Mid/Build only { buildMidAssign }
+use /Ir only { Stmt }
+
+fn checkAssignmentOperands(c: inout Comp, function: U64) {
+    c.prepareLexicalBody(fnIdx: function).unwrap()
+    val body = c.arena.functionAt(index: function).body
+    val declaration = c.blockStmtAt(blkId: body, index: 0U64)
+    val control = c.blockStmtAt(blkId: body, index: 1U64)
+    val statement = c.blockStmtAt(blkId: body, index: 2U64)
+    val replacement = match c.arena.stmts[control] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("assignment control lost its alternate expression") }
+    }
+    val facts = c.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    mut val state = (prepareMidSourceState(c: inout c, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidLet(c: inout c, state: inout state, stmtId: declaration) {
+        MidBuildError.None => {}
+        _ => { panic("assignment control lost its destination binding") }
+    }
+    val original = c.arena.stmts[statement]
+    match original {
+        Stmt.Assign(val target, value: _) => {
+            c.arena.stmts.set(i: statement, value: <Stmt.Assign target=target value=replacement />)
+        }
+        _ => { panic("assignment control lost its store") }
+    }
+    match buildMidAssign(c: inout c, state: inout state, stmtId: statement) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement assignment operand reached Mid") }
+        _ => { panic("replacement assignment failed for an unrelated reason") }
+    }
+    c.arena.stmts.set(i: statement, value: original)
+    match buildMidAssign(c: inout c, state: inout state, stmtId: statement) {
+        MidBuildError.None => {}
+        _ => { panic("original assignment failed to reach Mid") }
+    }
+}
 
 fn main() {
-    val source = "fn first() {{ val value = 1I64 return }} fn second() {{ val value = 2I64 return }} fn empty() {{ return }}"
+    val source = "fn first() {{ val value = 1I64 return }} fn second() {{ val value = 2I64 return }} fn empty() {{ return }}\nfn update() {{\n mut val value = 1I64\n val alternate = 2I64\n value = 3I64\n}}"
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="mid-source-owner.pw" text=source />, sources: <SourceAccess />).unwrap()
     val first = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "first").nameId)
     val second = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "second").nameId)
     val empty = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "empty").nameId)
+    val update = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
     compiler.prepareLexicalBody(fnIdx: first).unwrap()
     compiler.prepareLexicalBody(fnIdx: second).unwrap()
     compiler.prepareLexicalBody(fnIdx: empty).unwrap()
@@ -41,5 +79,6 @@ fn main() {
         MidBuildError.None => { panic("foreign session's return reached Mid") }
         _ => {}
     }
+    checkAssignmentOperands(c: inout compiler, function: update)
     print("mid-source-owner-admission")
 }

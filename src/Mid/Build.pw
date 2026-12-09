@@ -2819,7 +2819,15 @@ fn buildMidAssignAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64
     if stmtId >= c.arena.stmts.count() { return <MidBuildError.InvalidStatement /> }
     match c.arena.stmts[stmtId] {
         Stmt.Assign(target: val target, value: val value) => {
-            val term: U64 = (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: target) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return error } })
+            val operands = match state.sourceFacts {
+                Optional.Some(v: val facts) => match facts.assignmentOperands(stmtId: stmtId) {
+                    Optional.Some(v: val operands) => operands
+                    Optional.None => { return <MidBuildError.MissingSemanticType /> }
+                }
+                Optional.None => { return <MidBuildError.MissingSemanticType /> }
+            }
+            if operands.target != target || operands.value != value { return <MidBuildError.InvalidStatement /> }
+            val term = operands.targetTerm
             if term == 0U64 { return <MidBuildError.MissingSemanticType /> }
             val destinationLookup: MidPlaceLookup = match midPlaceForSourceExpr(c: inout c, state: inout state, exprId: target, typeTerm: term) {
                 MidPlaceBuild.Value(lookup: val lookup) => { give lookup }

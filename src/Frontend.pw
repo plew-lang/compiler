@@ -4251,6 +4251,13 @@ struct SourceBindingTypeEvidence {
 }
 impl SourceBindingTypeEvidence { factory }
 
+pub struct CheckedAssignmentOperands {
+    pub val target: U64
+    pub val value: U64
+    pub val targetTerm: U64
+}
+impl CheckedAssignmentOperands { factory }
+
 struct SourceBodyData {
     val owner: SemanticCompletionOwner
     mut val operations: Array[CallTemplate] = []
@@ -4283,6 +4290,7 @@ struct SourceBodyData {
     // Navigation to the same sealed rows, not another mutability authority.
     mut val statements: Array[SemanticExpressionCompletion] = []
     mut val statementKeys: Dictionary[U64, U64] = [:]
+    mut val assignmentOperands: Dictionary[U64, CheckedAssignmentOperands] = [:]
     mut val executableBlockRanges: Dictionary[U64, SourceStatementRange] = [:]
     mut val transfers: Array[SourceTransferFact] = []
     mut val transferKeys: Dictionary[U64, U64] = [:]
@@ -4657,6 +4665,7 @@ impl PreparedSemanticFacts {
     fn expressionTypeSlotProofs(exprId: U64) -> Optional[Array[LocalAnnotationProof]] { return self.payload->expressionTypeSlotProofs.get(key: exprId) }
 }
 pub impl PreparedSemanticFacts {
+    fn assignmentOperands(stmtId: U64) -> Optional[CheckedAssignmentOperands] { return self.payload->assignmentOperands.get(key: stmtId) }
     fn castOperation(exprId: U64) -> Optional[SourceCastOperation] { return self.payload->castOperations.get(key: exprId) }
     fn belongsToSession(session: U64) -> Bool { return self.session == session }
     fn operationAt(index: U64) -> Optional[CallTemplate] { return readSourceOperationTemplate(rows: self.payload->operations, index: index) }

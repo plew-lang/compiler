@@ -99,3 +99,11 @@ therefore belongs to a specific update as well as a specific getter.
 Do not derive write permission from that structural identity. Source
 checking still has to admit the whole destination and pass the selected
 operations to Mid.
+
+For each physical assignment, source verification now publishes the
+destination, RHS and checked destination term in the owning body's facts.
+Mid uses that term for the storage boundary and rejects a changed operand,
+even when the replacement expression was independently checked at the same
+type. This establishes the checked input for each physical store in a
+writeback sequence. The encompassing plan still has to carry the selected
+indexed operations and the outer storage permission together.
