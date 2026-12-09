@@ -2959,6 +2959,12 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
     }
     val poolLength = c.arena.blockStmtPool.count()
     if range.start > poolLength || range.length > poolLength - range.start { return <MidBuildError.InvalidBlock /> }
+    val assignmentSequences = match state.sourceFacts {
+        Optional.Some(v: val facts) => facts.assignmentSequences(blockId: blockId)
+        Optional.None => []
+    }
+    mut val sequenceIndex = 0U64
+    mut val stepIndex = 0U64
     val length = range.length
     mut val scope = state.currentScope
     if !expressionSequence { scope = midOpenScope(state: inout state) }
@@ -2971,7 +2977,25 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             state.callValues = []
             state.aggregateValues = []
         }
-        val stmtId: U64 = c.arena.blockStmtPool[range.start + i]
+        val sourceStatement = c.arena.blockStmtPool[range.start + i]
+        val stmtId = if sequenceIndex < assignmentSequences.count() && i >= assignmentSequences[sequenceIndex].start {
+            val steps = assignmentSequences[sequenceIndex].steps
+            val step = steps[stepIndex]
+            if sourceStatement != step.statement { return <MidBuildError.InvalidStatement /> }
+            match c.arena.stmts[step.statement] {
+                Stmt.Assign(target: _, value: _) => { if step.setter.isSome() { return <MidBuildError.InvalidStatement /> } }
+                Stmt.ExprStmt(val expr) => {
+                    if step.setter.isNone() || step.setter.unwrap() != expr { return <MidBuildError.InvalidStatement /> }
+                }
+                _ => { return <MidBuildError.InvalidStatement /> }
+            }
+            stepIndex += 1U64
+            if stepIndex == steps.count() {
+                sequenceIndex += 1U64
+                stepIndex = 0U64
+            }
+            give step.statement
+        } else { give sourceStatement }
         if checkedRange.isNone() && !midSourceStatementAdmitted(session: c.sourceFactSession(), facts: state.sourceFacts, stmtId: stmtId) { return <MidBuildError.MissingSemanticType /> }
         match c.arena.stmts[stmtId] {
             Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: _, annotationOccurrence: _) => {

@@ -1887,7 +1887,7 @@ pub struct Comp {
     mut val authoredValuePatterns: Dictionary[U64, (value: U64, offset: U64)] = [:]
     mut val authoredMethodExpressions: Set[U64] = Set.new()
     mut val authoredIndexWrites: Dictionary[U64, AuthoredIndexWrite] = [:]
-    mut val authoredAssignmentUpdates: Dictionary[U64, AuthoredAssignmentUpdate] = [:]
+    mut val authoredAssignmentUpdates: Dictionary[U64, (operation: AuthoredAssignmentUpdate, steps: Array[U64])] = [:]
     mut val authoredIndexReads: Dictionary[U64, SourceCallOperation] = [:]
     mut val failedIndexRequirements: Array[SourceIndexRequirementFailure] = []
     mut val authoredFreeCallOrigins: Dictionary[U64, (start: U64, length: U64, arguments: ArgRange)] = [:]
@@ -4258,6 +4258,12 @@ pub struct CheckedAssignmentOperands {
 }
 impl CheckedAssignmentOperands { factory }
 
+pub struct CheckedAssignmentSequence {
+    pub val start: U64
+    pub val steps: Array[(statement: U64, setter: Optional[U64])]
+}
+impl CheckedAssignmentSequence { factory }
+
 struct SourceBodyData {
     val owner: SemanticCompletionOwner
     mut val operations: Array[CallTemplate] = []
@@ -4291,6 +4297,7 @@ struct SourceBodyData {
     mut val statements: Array[SemanticExpressionCompletion] = []
     mut val statementKeys: Dictionary[U64, U64] = [:]
     mut val assignmentOperands: Dictionary[U64, CheckedAssignmentOperands] = [:]
+    mut val assignmentSequences: Dictionary[U64, Array[CheckedAssignmentSequence]] = [:]
     mut val executableBlockRanges: Dictionary[U64, SourceStatementRange] = [:]
     mut val transfers: Array[SourceTransferFact] = []
     mut val transferKeys: Dictionary[U64, U64] = [:]
@@ -4666,6 +4673,10 @@ impl PreparedSemanticFacts {
 }
 pub impl PreparedSemanticFacts {
     fn assignmentOperands(stmtId: U64) -> Optional[CheckedAssignmentOperands] { return self.payload->assignmentOperands.get(key: stmtId) }
+    fn assignmentSequences(blockId: U64) -> Array[CheckedAssignmentSequence] {
+        if self.payload->assignmentSequences.count() == 0U64 { return [] }
+        return self.payload->assignmentSequences.getOr(key: blockId, fallback: [])
+    }
     fn castOperation(exprId: U64) -> Optional[SourceCastOperation] { return self.payload->castOperations.get(key: exprId) }
     fn belongsToSession(session: U64) -> Bool { return self.session == session }
     fn operationAt(index: U64) -> Optional[CallTemplate] { return readSourceOperationTemplate(rows: self.payload->operations, index: index) }

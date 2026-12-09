@@ -169,20 +169,77 @@ pub impl Comp {
         mut val i: U64 = 0
         mut val reachable = true
         mut val exitMoves: Array[U64] = []
+        mut val assignments: Array[CheckedAssignmentSequence] = []
         while i < self.blockStmtCount(blkId: blockId) {
             val statement = self.blockStmtAt(blkId: blockId, index: i)
             try self.verifyStmt(stmtId: statement)
+            if self.authoredAssignmentUpdates.count() != 0U64 {
+                match self.authoredAssignmentUpdates.get(key: statement) {
+                    Optional.Some(v: val update) => {
+                        assignments.append((try self.assignmentSequenceInBlock(blockId: blockId, start: i, statements: update.steps)))
+                    }
+                    Optional.None => {}
+                }
+            }
             if reachable && !self.stmtCompletion(stmtId: statement).execution.normal() {
                 exitMoves = self.cur.verifyMovedIdx
                 reachable = false
             }
             i += 1
         }
+        // Keep all operations provisional until the ordinary verifier has
+        // checked every store in the block, including each writeback receiver.
+        if assignments.count() != 0U64 {
+            match self.currentSourceOwner() {
+                Optional.Some(v: val owner) => match self.sourceFacts.state(owner: owner) {
+                    Optional.Some(v: val state) => match state {
+                        SourceBodyState.Active | SourceBodyState.Building => {
+                            self.sourceFacts.activate(owner: owner)
+                            self.sourceFacts.activeBuilder.data.assignmentSequences[blockId] = assignments
+                        }
+                        _ => {}
+                    }
+                    Optional.None => {}
+                }
+                Optional.None => {}
+            }
+        }
         // Unreachable statements are still checked in their own sequential
         // state, but cannot change ownership on this block's actual exit.
         if !reachable { self.cur.verifyMovedIdx = exitMoves }
         self.popLocals(mark: mark)
         return <Result.Ok value=() />
+    }
+
+    inout fn assignmentSequenceInBlock(blockId: U64, start: U64, statements: Array[U64]) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
+        val length = self.blockStmtCount(blkId: blockId)
+        val invalid = "assignment writeback lost its source sequence"
+        if start >= length || statements.count() == 0U64 || statements.count() > length - start {
+            return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
+        }
+        mut val steps: Array[(statement: U64, setter: Optional[U64])] = []
+        for offset in 0U64..<statements.count() {
+            val statement = statements[offset]
+            if statement >= self.arena.stmts.count() || self.blockStmtAt(blkId: blockId, index: start + offset) != statement {
+                return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
+            }
+            match self.arena.stmts[statement] {
+                Stmt.Assign(target: _, value: _) => { steps.append((statement: statement, setter: <Optional.None />)) }
+                Stmt.ExprStmt(val expr) => {
+                    val saved = self.authoredIndexWrites.get(key: expr)
+                    if saved.isNone() || !self.indexWriteInvocationMatches(expression: expr, saved: saved.unwrap()) {
+                        return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
+                    }
+                    val update = saved.unwrap().update
+                    if (offset == 0U64 && update.isSome()) || (offset != 0U64 && (update.isNone() || update.unwrap() != statements[0U64])) {
+                        return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
+                    }
+                    steps.append((statement: statement, setter: <Optional.Some v=expr />))
+                }
+                _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
+            }
+        }
+        return <Result.Ok value=<CheckedAssignmentSequence start=start steps=steps /> />
     }
 
     // A branch starts from the caller's ownership state. Only normal block

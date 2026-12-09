@@ -58,7 +58,7 @@ impl Comp {
         }
         if statement >= self.arena.stmts.count() { return false }
         match self.authoredAssignmentUpdates.get(key: statement) {
-            Optional.Some(v: val operation) => match operation {
+            Optional.Some(v: val assignment) => match assignment.operation {
                 AuthoredAssignmentUpdate.Store(val target, val value) => match self.arena.stmts[statement] {
                     Stmt.Assign(target: val currentTarget, value: val currentValue) => { return currentTarget == target && currentValue == value }
                     _ => { return false }

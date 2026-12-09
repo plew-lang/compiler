@@ -965,19 +965,22 @@ impl Comp {
         val statement = try self.lowerAssignmentStore(place: place, value: updated, authored: authored, pairedRead: pairedRead, update: <Optional.None />)
         stmts.append(statement)
         mut val remaining = writebacks.count()
-        val update = if authored && remaining != 0U64 {
+        val update = if authored && remaining != 0U64 { give <Optional.Some v=statement /> } else { give <Optional.None /> }
+        val firstStore = stmts.count() - 1U64
+        while remaining != 0U64 {
+            remaining -= 1U64
+            val writeback = writebacks[remaining]
+            stmts.append((try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, pairedRead: <Optional.Some v=writeback.read />, update: update)))
+        }
+        if update.isSome() {
             val operation = match self.arena.stmts[statement] {
                 Stmt.Assign(val target, val value) => <AuthoredAssignmentUpdate.Store target=target value=value />
                 Stmt.ExprStmt(expr: val expression) => <AuthoredAssignmentUpdate.Setter expression=expression />
                 _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "assignment construction lost its update", failureDomain: <FailureDomain.Internal />) /> }
             }
-            self.authoredAssignmentUpdates[statement] = operation
-            give <Optional.Some v=statement />
-        } else { give <Optional.None /> }
-        while remaining != 0U64 {
-            remaining -= 1U64
-            val writeback = writebacks[remaining]
-            stmts.append((try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, pairedRead: <Optional.Some v=writeback.read />, update: update)))
+            mut val steps: Array[U64] = []
+            for position in firstStore..<stmts.count() { steps.append(stmts[position]) }
+            self.authoredAssignmentUpdates[statement] = (operation: operation, steps: steps)
         }
         if hasReferenceOwner {
             // The evaluated cell must survive the writeback. Its extra strong

@@ -107,3 +107,11 @@ even when the replacement expression was independently checked at the same
 type. This establishes the checked input for each physical store in a
 writeback sequence. The encompassing plan still has to carry the selected
 indexed operations and the outer storage permission together.
+
+The source block verifier publishes each nested assignment's checked stores
+in order, after checking the whole block. Mid consumes those stored statement
+and setter identities and rejects a changed writeback order, including a
+swap of two individually valid setters. The plan shares the existing
+per-store operand and call facts. The remaining boundary is to make the
+complete destination admission available to RHS compatibility and to
+share the indexed path with the existing Access input model.

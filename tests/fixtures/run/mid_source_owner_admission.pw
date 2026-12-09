@@ -1,7 +1,7 @@
 use @Std/Io only { print }
 use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use /SourceAccess only { SourceAccess }
-use /Mid only { prepareMidSourceState, MidBuildState, MidBuildError, buildMidReturn, buildMidLet }
+use /SourceAccess only { SourceAccess, SourceResource }
+use /Mid only { prepareMidSourceState, MidBuildState, MidBuildError, buildMidReturn, buildMidLet, buildMidBlock }
 use /Mid/Build only { buildMidAssign }
 use /Ir only { Stmt }
 
@@ -37,6 +37,45 @@ fn checkAssignmentOperands(c: inout Comp, function: U64) {
     match buildMidAssign(c: inout c, state: inout state, stmtId: statement) {
         MidBuildError.None => {}
         _ => { panic("original assignment failed to reach Mid") }
+    }
+}
+
+fn checkWritebackOrder() {
+    val source = "fn update() {{\n mut val rows = [[1I64]]\n rows[0U64][0U64] = 3I64\n}}"
+    mut val compiler = <Comp />
+    val path = "plew:std/MidWritebackOrder.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text=source />] />
+    match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: sources) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val error) => { panic(error.message()) }
+    }
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    match compiler.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val error) => { panic(error.message()) }
+    }
+    val body = compiler.arena.functionAt(index: function).body
+    val block = compiler.arena.blocks[body]
+    if block.stmtLen != 4U64 { panic("writeback order control lost a setter") }
+    val inside = block.stmtStart + 2U64
+    val outside = inside + 1U64
+    val inner = compiler.arena.blockStmtPool[inside]
+    val outer = compiler.arena.blockStmtPool[outside]
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    compiler.arena.blockStmtPool.set(i: inside, value: outer)
+    compiler.arena.blockStmtPool.set(i: outside, value: inner)
+    mut val changed = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout changed, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("reordered setters reached Mid") }
+        _ => { panic("reordered setters failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: inside, value: inner)
+    compiler.arena.blockStmtPool.set(i: outside, value: outer)
+    mut val original = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original setter order failed to reach Mid") }
     }
 }
 
@@ -80,5 +119,6 @@ fn main() {
         _ => {}
     }
     checkAssignmentOperands(c: inout compiler, function: update)
+    checkWritebackOrder()
     print("mid-source-owner-admission")
 }
