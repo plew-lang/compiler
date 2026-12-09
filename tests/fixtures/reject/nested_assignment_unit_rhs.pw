@@ -1,0 +1,8 @@
+struct Cell { mut val number: I64 }
+
+fn nothing() {}
+
+fn main() {
+    mut val rows = [[<Cell number=1I64 />]]
+    rows[0U64][0U64].number = nothing()
+}

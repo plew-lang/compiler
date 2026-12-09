@@ -170,15 +170,29 @@ pub impl Comp {
         mut val reachable = true
         mut val exitMoves: Array[U64] = []
         mut val assignments: Array[CheckedAssignmentSequence] = []
+        mut val rejected: Optional[(refusal: ValueCompatibilityRefusal, sequence: CheckedAssignmentSequence)] = <Optional.None />
+        val hasWritebacks = self.authoredAssignmentUpdates.count() != 0U64
         while i < self.blockStmtCount(blkId: blockId) {
             val statement = self.blockStmtAt(blkId: blockId, index: i)
-            try self.verifyStmt(stmtId: statement)
-            if self.authoredAssignmentUpdates.count() != 0U64 {
-                match self.authoredAssignmentUpdates.get(key: statement) {
-                    Optional.Some(v: val update) => {
-                        assignments.append((try self.assignmentSequenceInBlock(blockId: blockId, start: i, statements: update.steps)))
+            val update = if hasWritebacks { give self.authoredAssignmentUpdates.get(key: statement) } else { give <Optional.None /> }
+            match self.verifyStmt(stmtId: statement) {
+                Result.Ok(value: _) => {
+                    if update.isSome() {
+                        assignments.append((try self.assignmentSequenceInBlock(blockId: blockId, start: i, statements: update.unwrap().steps)))
                     }
-                    Optional.None => {}
+                }
+                Result.Err(error: val diagnostic) => {
+                    if update.isNone() || rejected.isSome() { return <Result.Err error=diagnostic /> }
+                    val refusal = diagnostic.valueCompatibility()
+                    if refusal.isNone() || refusal.unwrap().statement != statement { return <Result.Err error=diagnostic /> }
+                    val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, statements: update.unwrap().steps)
+                    rejected = <Optional.Some v=(refusal: refusal.unwrap(), sequence: sequence) />
+                }
+            }
+            if rejected.isSome() {
+                val pending = rejected.unwrap()
+                if i - pending.sequence.start + 1U64 == pending.sequence.steps.count() {
+                    return <Result.Err error=self.retainAssignmentValueFailure(blockId: blockId, sequence: pending.sequence, refusal: pending.refusal) />
                 }
             }
             if reachable && !self.stmtCompletion(stmtId: statement).execution.normal() {
@@ -217,14 +231,16 @@ pub impl Comp {
         if start >= length || statements.count() == 0U64 || statements.count() > length - start {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
         }
-        mut val steps: Array[(statement: U64, setter: Optional[U64])] = []
+        mut val steps: Array[CheckedAssignmentStep] = []
         for offset in 0U64..<statements.count() {
             val statement = statements[offset]
             if statement >= self.arena.stmts.count() || self.blockStmtAt(blkId: blockId, index: start + offset) != statement {
                 return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
             }
             match self.arena.stmts[statement] {
-                Stmt.Assign(target: _, value: _) => { steps.append((statement: statement, setter: <Optional.None />)) }
+                Stmt.Assign(val target, val value) => {
+                    steps.append(<CheckedAssignmentStep statement=statement setter=<Optional.None /> store=<Optional.Some v=(target: target, value: value) /> />)
+                }
                 Stmt.ExprStmt(val expr) => {
                     val saved = self.authoredIndexWrites.get(key: expr)
                     if saved.isNone() || !self.indexWriteInvocationMatches(expression: expr, saved: saved.unwrap()) {
@@ -234,7 +250,7 @@ pub impl Comp {
                     if (offset == 0U64 && update.isSome()) || (offset != 0U64 && (update.isNone() || update.unwrap() != statements[0U64])) {
                         return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
                     }
-                    steps.append((statement: statement, setter: <Optional.Some v=expr />))
+                    steps.append(<CheckedAssignmentStep statement=statement setter=<Optional.Some v=expr /> store=<Optional.None /> />)
                 }
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
             }

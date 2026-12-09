@@ -1,6 +1,54 @@
 // Lower provenance is distinct from the public synthetic builder's navigation
 // records. Only the actual source-syntax entrances issue a read receipt.
 impl Comp {
+    inout fn retainAssignmentValueFailure(blockId: U64, sequence: CheckedAssignmentSequence, refusal: ValueCompatibilityRefusal) -> CompileDiagnostic {
+        val raw = <CompileDiagnostic.valueCompatibility refusal=refusal />
+        val owner = self.currentSourceOwner()
+        if owner.isNone() { return raw }
+        val block = self.sourceControlNodePath(owner: owner.unwrap(), target: <SourceControlNode.Block id=blockId />)
+        val expressionShape = self.sourceControlShape(node: <SourceControlNode.Expression id=refusal.expression />)
+        if block.isNone() || expressionShape.isNone() ||
+            !self.assignmentValueFailureMatches(refusal: refusal, block: block.unwrap(), expressionShape: expressionShape.unwrap(), sequence: sequence) { return raw }
+        return self.retainOperandRefusal(kind: <OperandRefusalKind.IncompatibleValue />, location: refusal.location,
+            evidence: <OperandRefusalEvidence.AssignmentValue refusal=refusal block=block.unwrap() expressionShape=expressionShape.unwrap() sequence=sequence />)
+    }
+
+    // Revalidate the saved occurrence and completed chain, without another
+    // compatibility check or another decision about write permission.
+    fn assignmentValueFailureMatches(refusal: ValueCompatibilityRefusal, block: SourceNodePath, expressionShape: SourceControlShape, sequence: CheckedAssignmentSequence) -> Bool {
+        val blockId = match block.target {
+            SourceControlNode.Block(val id) => id
+            _ => { return false }
+        }
+        if !self.sourceControlNodePathMatches(path: block) || sequence.steps.count() == 0U64 || blockId >= self.arena.blocks.count() { return false }
+        val first = sequence.steps[0U64]
+        if first.statement != refusal.statement || first.store.isNone() || first.store.unwrap().value != refusal.expression { return false }
+        val valueOwner = self.sourceFacts.expressionOwners.get(key: refusal.expression)
+        if valueOwner.isNone() || !semanticCompletionOwnersEqual(recorded: valueOwner.unwrap(), prepared: block.owner) { return false }
+        val currentShape = self.sourceControlShape(node: <SourceControlNode.Expression id=refusal.expression />)
+        if currentShape.isNone() || !expressionShape.same(other: currentShape.unwrap()) { return false }
+        val layout = self.arena.blocks[blockId]
+        if sequence.start >= layout.stmtLen || sequence.steps.count() > layout.stmtLen - sequence.start { return false }
+        for offset in 0U64..<sequence.steps.count() {
+            val step = sequence.steps[offset]
+            if step.statement >= self.arena.stmts.count() || self.blockStmtAt(blkId: blockId, index: sequence.start + offset) != step.statement { return false }
+            val owner = self.sourceFacts.statementOwners.get(key: step.statement)
+            if owner.isNone() || !semanticCompletionOwnersEqual(recorded: owner.unwrap(), prepared: block.owner) { return false }
+            match self.arena.stmts[step.statement] {
+                Stmt.Assign(val target, val value) => {
+                    if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return false }
+                }
+                Stmt.ExprStmt(val expr) => {
+                    if step.setter.isNone() || step.setter.unwrap() != expr { return false }
+                    val setter = self.authoredIndexWrites.get(key: expr)
+                    if setter.isNone() || !self.indexWriteInvocationMatches(expression: expr, saved: setter.unwrap()) { return false }
+                }
+                _ => { return false }
+            }
+        }
+        return true
+    }
+
     inout fn retainAuthoredIndexRead(expression: U64) {
         val args = match self.arena.exprs[expression] {
             Expr.Method(recv: _, nameStart: _, nameLen: _, args: val args) => args

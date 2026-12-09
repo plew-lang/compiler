@@ -55,7 +55,7 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn tcCheckValue(expectedRef: U64, valueExpr: U64, pos: String, destinationStatement: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn tcCheckValue(expectedRef: U64, valueExpr: U64, pos: String, destinationStatement: Optional[U64] = <Optional.None />, finishDestination: Bool = false) -> Result[(), CompileDiagnostic] {
         if expectedRef == 0U64 {
             return <Result.Ok value=() />
         }
@@ -198,7 +198,9 @@ pub impl Comp {
         match destinationStatement {
             Optional.Some(v: val statement) => {
                 val refusal = <ValueCompatibilityRefusal statement=statement expression=valueExpr expected=expectedRef inferred=inferred location=self.diagnosticLocationAt(offset: self.exprOffset(id: valueExpr)) />
-                return self.continueTypeDiagnostic(diagnostic: <CompileDiagnostic.valueCompatibility refusal=refusal />)
+                val diagnostic = <CompileDiagnostic.valueCompatibility refusal=refusal />
+                if finishDestination { return <Result.Err error=diagnostic /> }
+                return self.continueTypeDiagnostic(diagnostic: diagnostic)
             }
             Optional.None => {}
         }

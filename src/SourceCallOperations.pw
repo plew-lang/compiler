@@ -128,6 +128,9 @@ impl Comp {
                 }
                 return obstruction.root.same(other: <SourceControlNode.Expression id=target />) && self.sourceControlPathEdgesMatch(path: obstruction)
             }
+            OperandRefusalEvidence.AssignmentValue(val refusal, val block, val expressionShape, val sequence) => {
+                return self.assignmentValueFailureMatches(refusal: refusal, block: block, expressionShape: expressionShape, sequence: sequence)
+            }
             OperandRefusalEvidence.ValueDestination(val index, refusal: val mismatch, val path, val destination) => {
                 return self.hasSourceConversionReceipt(index: index) && self.sourceValueDestinationMatches(refusal: mismatch, owner: path.owner, destination: destination) && self.sourceControlNodePathMatches(path: path)
             }

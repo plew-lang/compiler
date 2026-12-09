@@ -561,9 +561,39 @@ fn hasAuthoredSetter(compiler: inout Comp, expression: U64) -> Bool {
     }
 }
 
+fn checkNestedAssignmentValueRefusal() {
+    mut val compiler = <Comp />
+    val input = <FrontendInput.File path="tests/fixtures/reject/nested_assignment_unit_rhs.pw" />
+    analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "main").nameId)
+    val diagnostic = match compiler.prepareLexicalBody(fnIdx: function) {
+        Result.Err(error: val error) => error
+        Result.Ok(value: _) => { panic("nested assignment accepted an incompatible value") }
+    }
+    val refusal = diagnostic.operand().unwrap()
+    if diagnostic.isSourceRejection() || !refusal.kind().same(other: <OperandRefusalKind.IncompatibleValue />) ||
+        !compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("nested assignment lost its owned refusal") }
+    match compiler.sourceOperandFailures[refusal.event()].evidence {
+        OperandRefusalEvidence.AssignmentValue(refusal: _, val block, expressionShape: _, val sequence) => {
+            val blockId = match block.target {
+                SourceControlNode.Block(val id) => id
+                _ => { panic("nested assignment lost its source block") }
+            }
+            val slot = compiler.arena.blocks[blockId].stmtStart + sequence.start + sequence.steps.count() - 1U64
+            val original = compiler.arena.blockStmtPool[slot]
+            compiler.arena.blockStmtPool.set(i: slot, value: sequence.steps[0U64].statement)
+            if compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("displaced writeback retained the value refusal") }
+            compiler.arena.blockStmtPool.set(i: slot, value: original)
+            if !compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("restored writeback lost its value refusal") }
+        }
+        _ => { panic("nested assignment did not retain its checked writeback sequence") }
+    }
+}
+
 fn checkOperandRefusals() {
     checkAssignmentLowering()
     checkAssignmentPlaceRefusal()
+    checkNestedAssignmentValueRefusal()
     checkDefaultValueDestinationRefusal(fixture: "default_parameter_scalar_as_array")
     checkDefaultValueDestinationRefusal(fixture: "default_field_scalar_as_array")
     checkDefaultValueDestinationRefusal(fixture: "default_field_unit_as_i64")

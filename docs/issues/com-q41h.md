@@ -77,10 +77,6 @@ Revision `0079b58e9` passed the private checks for authored setters in both
 decoders, the Raw/Source control, and the linked AOT and ORC early-exit
 control. The latter evaluates the outer getter once, returns the error,
 and leaves the original value intact without calling the setter.
-An invalid Unit RHS in a nested assignment is still unclassified with
-either a mutable or immutable outer root. A correctly typed RHS instead
-reaches the existing immutable-root refusal. Use these controls to check
-the whole destination proof as it moves through source checking and Mid.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-setter-origin-verification.json).
 
 Generated setters for read-modify-write now retain the actual getter from
@@ -112,6 +108,16 @@ The source block verifier publishes each nested assignment's checked stores
 in order, after checking the whole block. Mid consumes those stored statement
 and setter identities and rejects a changed writeback order, including a
 swap of two individually valid setters. The plan shares the existing
-per-store operand and call facts. The remaining boundary is to make the
-complete destination admission available to RHS compatibility and to
-share the indexed path with the existing Access input model.
+per-store operand and call facts.
+
+RHS compatibility now retains the completed destination check for the
+authored assignment. An incompatible Unit RHS with a writable outer root
+produces a Source type diagnostic. An immutable outer root produces the
+existing write-permission diagnostic in concrete and generic bodies.
+Source checking verifies each remaining writeback operation once and stops
+at the end of that assignment. The owner proof becomes invalid when a
+writeback step is replaced or reordered.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/nested-assignment-rhs-verification.json).
+
+Share the checked indexed path with the existing Access input model and
+verify its consumption through Mid for both assignment and inout operands.

@@ -732,9 +732,14 @@ impl Comp {
             Stmt.Assign(val target, val value) => {
                 try self.checkBoundsExprWithOrigin(origin: origin, exprId: target)
                 try self.checkBoundsExprWithOrigin(origin: origin, exprId: value)
-                // the assigned value must match the place's type (`x = a` / `x += a` where
-                // x: I64 and a: T is a type error). The place type is inferType(target).
-                try self.checkGenericTypeMatchWithOrigin(origin: origin, expectedRef: (try self.inferType(id: target)), valueExpr: value)
+                val expected = try self.inferType(id: target)
+                if self.authoredAssignmentUpdates.count() != 0U64 && self.authoredAssignmentUpdates.contains(key: stmtId) && self.sourceRecordOwner(request: origin).isSome() {
+                    // Keep the abstract literal rule here. The source block
+                    // verifies value compatibility together with writeback.
+                    try self.checkOpaqueNumericExpectationWithOrigin(origin: origin, expectedRef: expected, valueExpr: value)
+                } else {
+                    try self.checkGenericTypeMatchWithOrigin(origin: origin, expectedRef: expected, valueExpr: value)
+                }
             }
             Stmt.ExprStmt(val expr) => { try self.checkBoundsExprWithOrigin(origin: origin, exprId: expr) }
             Stmt.Return(val value, val hasValue, offset: _) => {

@@ -2983,7 +2983,9 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             val step = steps[stepIndex]
             if sourceStatement != step.statement { return <MidBuildError.InvalidStatement /> }
             match c.arena.stmts[step.statement] {
-                Stmt.Assign(target: _, value: _) => { if step.setter.isSome() { return <MidBuildError.InvalidStatement /> } }
+                Stmt.Assign(val target, val value) => {
+                    if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return <MidBuildError.InvalidStatement /> }
+                }
                 Stmt.ExprStmt(val expr) => {
                     if step.setter.isNone() || step.setter.unwrap() != expr { return <MidBuildError.InvalidStatement /> }
                 }

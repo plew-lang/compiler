@@ -1,0 +1,12 @@
+struct Cell { mut val number: I64 }
+
+fn nothing() {}
+
+fn update[T](input: T) {
+    val rows = [[<Cell number=1I64 />]]
+    rows[0U64][0U64].number = nothing()
+}
+
+fn main() {
+    update(input: 1I64)
+}

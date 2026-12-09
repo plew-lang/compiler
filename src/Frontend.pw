@@ -171,6 +171,7 @@ enum OperandRefusalEvidence {
     Call(expression: U64, args: ArgRange, operation: SourceCallOperation, written: Array[Arg], factoryReceiver: U64)
     Conversion(index: U64)
     AssignmentPlace(statement: SourceNodePath, obstruction: SourceNodePath)
+    AssignmentValue(refusal: ValueCompatibilityRefusal, block: SourceNodePath, expressionShape: SourceControlShape, sequence: CheckedAssignmentSequence)
     ValueDestination(index: U64, refusal: ValueCompatibilityRefusal, path: SourceNodePath, destination: SourceValueDestination)
     Try(expression: U64, operation: AuthoredTryExpression, owner: SemanticCompletionOwner)
     Cast(expression: U64, operation: AuthoredCastExpression, owner: SemanticCompletionOwner, path: Optional[SourceNodePath])
@@ -4260,9 +4261,16 @@ impl CheckedAssignmentOperands { factory }
 
 pub struct CheckedAssignmentSequence {
     pub val start: U64
-    pub val steps: Array[(statement: U64, setter: Optional[U64])]
+    pub val steps: Array[CheckedAssignmentStep]
 }
 impl CheckedAssignmentSequence { factory }
+
+pub struct CheckedAssignmentStep {
+    pub val statement: U64
+    pub val setter: Optional[U64]
+    pub val store: Optional[(target: U64, value: U64)]
+}
+impl CheckedAssignmentStep { factory }
 
 struct SourceBodyData {
     val owner: SemanticCompletionOwner
