@@ -288,6 +288,44 @@ fn scopeExpression(statement: Stmt) -> U64 {
     }
 }
 
+fn checkWritebackStoreAdmission() {
+    val source = "struct Cell {{ mut val n: I64 }}\nfn update() {{\n mut val cells = [<Cell n=1I64 />]\n cells[0U64].n = 3I64\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidWritebackStore.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val length = compiler.blockStmtCount(blkId: body)
+    if length < 4U64 { panic("writeback store control lost its preparation") }
+    val position = length - 2U64
+    val store = compiler.blockStmtAt(blkId: body, index: position)
+    match compiler.arena.stmts[store] {
+        Stmt.Assign(target: _, value: _) => {}
+        _ => { panic("writeback store control lost its physical update") }
+    }
+    mut val detached = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    for index in 0U64..<position {
+        val input = compiler.blockStmtAt(blkId: body, index: index)
+        match buildMidLet(c: inout compiler, state: inout detached, stmtId: input) {
+            MidBuildError.None => {}
+            _ => { panic("writeback store control failed to materialize an input") }
+        }
+    }
+    match buildMidAssign(c: inout compiler, state: inout detached, stmtId: store) {
+        MidBuildError.MissingSemanticType => {}
+        MidBuildError.None => { panic("writeback store reached Mid without its assignment plan") }
+        _ => { panic("detached writeback store failed for an unrelated reason") }
+    }
+    mut val attached = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout attached, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("writeback store failed inside its assignment plan") }
+    }
+}
+
 fn checkSetterOnlyAssignmentOccurrence() {
     val source = "fn passive() {{}}\nfn update() {{\n mut val first = [1I64]\n mut val second = [2I64]\n val marker = passive()\n first[0U64] = 3I64\n second[0U64] = 4I64\n return\n}}"
     mut val compiler = <Comp />
@@ -441,6 +479,7 @@ fn main() {
     checkAssignmentOperands(c: inout compiler, function: update)
     checkWritebackOrder()
     checkScopedAssignmentOccurrence()
+    checkWritebackStoreAdmission()
     checkSetterOnlyAssignmentOccurrence()
     checkCallAccessProjection()
     print("mid-source-owner-admission")

@@ -7,7 +7,7 @@ use ../Diag only { CompileDiagnostic }
 // later passes consume the frontend resolver's declaration identity rather than
 // recovering a place by spelling from the AST.
 
-use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, CheckedAssignmentSetter, AssignmentScopeOrigin }
+use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, CheckedAssignmentSetter, CheckedAssignmentOperands, AssignmentStepOperation, AssignmentScopeOrigin }
 use ../Ir only { TypeHeadReader, AccessPlaceReader }
 use ../Ir only { BodyOrigin, CallReceiverPassing, CallArgumentPassing, ForTypeRecipe, Bind, TypeRef, SemanticExprType, SemanticExpressionTypeState, InvocationCompletion, SemanticAggregateKind, SemanticAggregate, SemanticAggregateElement, SemanticClosureCaptureMode, SemanticClosure, MatchSource, SemanticMatchKind, SemanticMatch, SemanticMatchArm, SemanticMatchPayload, ConditionClauseRange, MatchArmRange, Expr, Stmt, Param, Func, AccessCandidate, CallSiteKey, CallTemplate, CallTemplateKind, StaticMemberResolution, CallTemplateReceiver, CallTemplateArgument, CallArgumentSource, identValueCode, identSelfTarget }
 use ../Diag only { eprintU64, CompileDiagnostic }
@@ -2875,16 +2875,19 @@ pub fn buildMidAssign(c: inout Comp, state: inout MidBuildState, stmtId: U64) ->
     return buildMidAssignAdmitted(c: inout c, state: inout state, stmtId: stmtId)
 }
 
-fn buildMidAssignAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64) -> MidBuildError {
+fn buildMidAssignAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64, plannedStore: Optional[CheckedAssignmentOperands] = <Optional.None />) -> MidBuildError {
     if stmtId >= c.arena.stmts.count() { return <MidBuildError.InvalidStatement /> }
     match c.arena.stmts[stmtId] {
         Stmt.Assign(target: val target, value: val value) => {
-            val operands = match state.sourceFacts {
-                Optional.Some(v: val facts) => match facts.assignmentOperands(stmtId: stmtId) {
-                    Optional.Some(v: val operands) => operands
+            val operands = match plannedStore {
+                Optional.Some(v: val checked) => checked
+                Optional.None => match state.sourceFacts {
+                    Optional.Some(v: val facts) => match facts.assignmentOperands(stmtId: stmtId) {
+                        Optional.Some(v: val operands) => operands
+                        Optional.None => { return <MidBuildError.MissingSemanticType /> }
+                    }
                     Optional.None => { return <MidBuildError.MissingSemanticType /> }
                 }
-                Optional.None => { return <MidBuildError.MissingSemanticType /> }
             }
             if operands.target != target || operands.value != value { return <MidBuildError.InvalidStatement /> }
             val term = operands.targetTerm
@@ -3063,6 +3066,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
         }
         val sourceStatement = c.arena.blockStmtPool[range.start + i]
         mut val assignmentSetter: Optional[CheckedAssignmentSetter] = <Optional.None />
+        mut val assignmentStore: Optional[CheckedAssignmentOperands] = <Optional.None />
         mut val assignmentScope: Optional[AssignmentScopeOrigin] = <Optional.None />
         val stmtId = if sequenceIndex < assignmentSites.count() {
             give match assignmentSites[sequenceIndex] {
@@ -3091,13 +3095,18 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                         val steps = sequence.steps
                         val step = steps[stepIndex]
                         if sourceStatement != step.statement { return <MidBuildError.InvalidStatement /> }
-                        match c.arena.stmts[step.statement] {
-                            Stmt.Assign(val target, val value) => {
-                                if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return <MidBuildError.InvalidStatement /> }
+                        match step.operation {
+                            AssignmentStepOperation.Store(val operands) => {
+                                match c.arena.stmts[step.statement] {
+                                    Stmt.Assign(target: _, value: _) => { assignmentStore = <Optional.Some v=operands /> }
+                                    _ => { return <MidBuildError.InvalidStatement /> }
+                                }
                             }
-                            Stmt.ExprStmt(val expr) => {
-                                if step.setter.isNone() { return <MidBuildError.InvalidStatement /> }
-                                assignmentSetter = step.setter
+                            AssignmentStepOperation.Setter(val setter) => {
+                                match c.arena.stmts[step.statement] {
+                                    Stmt.ExprStmt(expr: _) => { assignmentSetter = <Optional.Some v=setter /> }
+                                    _ => { return <MidBuildError.InvalidStatement /> }
+                                }
                             }
                             _ => { return <MidBuildError.InvalidStatement /> }
                         }
@@ -3169,7 +3178,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             }
             Stmt.Assign(target: _, value: _) => {
                 val evaluation: U64 = midOpenScope(state: inout state)
-                result = buildMidAssignAdmitted(c: inout c, state: inout state, stmtId: stmtId)
+                result = buildMidAssignAdmitted(c: inout c, state: inout state, stmtId: stmtId, plannedStore: assignmentStore)
                 midFinishEvaluationScope(state: inout state, scope: evaluation)
             }
             Stmt.While(cond: _, body: _) => {

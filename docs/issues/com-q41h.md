@@ -188,6 +188,16 @@ Independent re-review accepted this boundary. The same-source development
 comparison found no reproducible regression across three alternating pairs.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-setter-admission-verification.json).
 
+After successful source verification, a physical store's checked destination,
+RHS and term transfer from the ordinary assignment table into its checked
+writeback step. Mid consumes that step only at its planned position.
+The internal control materializes the original preparation, rejects the
+detached store, then accepts the complete original sequence. RHS refusal
+still uses the pending structure and agrees with the existing diagnostics.
+Independent review accepted this transfer. The warmed same-source
+comparison had equal medians and identical LLVM in all six pairs.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-physical-store-plan-verification.json).
+
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend
 existing local loops. No timing regression was established by this review.

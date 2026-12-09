@@ -226,7 +226,8 @@ pub impl Comp {
                     Optional.Some(v: val state) => match state {
                         SourceBodyState.Active | SourceBodyState.Building => {
                             self.sourceFacts.activate(owner: owner)
-                            for assignment in assignments {
+                            for index in 0U64..<assignments.count() {
+                                val assignment = assignments[index]
                                 match assignment {
                                     CheckedAssignmentSite.Scoped(position: _, statement: _, val scope) => {
                                         val child = self.sourceFacts.activeBuilder.data.assignmentBlocks.get(key: scope.body)
@@ -235,7 +236,10 @@ pub impl Comp {
                                         }
                                         self.sourceFacts.activeBuilder.data.assignmentBlocks[scope.body] = <CheckedAssignmentBlock sites=child.unwrap().sites entry=<Optional.Some v=scope /> />
                                     }
-                                    CheckedAssignmentSite.Inline(sequence: _) => {}
+                                    CheckedAssignmentSite.Inline(val sequence) => {
+                                        val sealed = try self.sealAssignmentStores(sequence: sequence)
+                                        assignments.set(i: index, value: <CheckedAssignmentSite.Inline sequence=sealed />)
+                                    }
                                 }
                             }
                             self.sourceFacts.activeBuilder.data.assignmentBlocks[blockId] = <CheckedAssignmentBlock sites=assignments />
@@ -252,6 +256,27 @@ pub impl Comp {
         if !reachable { self.cur.verifyMovedIdx = exitMoves }
         self.popLocals(mark: mark)
         return <Result.Ok value=() />
+    }
+
+    // Transfer the already checked storage operands to their sole consumer.
+    // The temporary row is never available to an independent Mid assignment.
+    inout fn sealAssignmentStores(sequence: CheckedAssignmentSequence) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
+        mut val steps = sequence.steps
+        for index in 0U64..<steps.count() {
+            val step = steps[index]
+            match step.operation {
+                AssignmentStepOperation.PendingStore(val target, val value) => {
+                    val checked = self.sourceFacts.activeBuilder.data.assignmentOperands.get(key: step.statement)
+                    if checked.isNone() || checked.unwrap().target != target || checked.unwrap().value != value {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "assignment plan has no checked storage operation", failureDomain: <FailureDomain.Internal />) />
+                    }
+                    self.sourceFacts.activeBuilder.data.assignmentOperands.remove(key: step.statement)
+                    steps.set(i: index, value: <CheckedAssignmentStep statement=step.statement operation=<AssignmentStepOperation.Store operands=checked.unwrap() /> />)
+                }
+                _ => {}
+            }
+        }
+        return <Result.Ok value=<CheckedAssignmentSequence start=sequence.start preparation=sequence.preparation steps=steps /> />
     }
 
     inout fn assignmentSequenceInBlock(blockId: U64, start: U64, preparation: Array[U64], statements: Array[U64]) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
@@ -285,7 +310,7 @@ pub impl Comp {
             }
             match self.arena.stmts[statement] {
                 Stmt.Assign(val target, val value) => {
-                    steps.append(<CheckedAssignmentStep statement=statement setter=<Optional.None /> store=<Optional.Some v=(target: target, value: value) /> />)
+                    steps.append(<CheckedAssignmentStep statement=statement operation=<AssignmentStepOperation.PendingStore target=target value=value /> />)
                 }
                 Stmt.ExprStmt(val expr) => {
                     val saved = self.authoredIndexWrites.get(key: expr)
@@ -301,7 +326,7 @@ pub impl Comp {
                     // before these facts become available to Mid.
                     val site = try self.templateCallSiteKey(fnIdx: self.cur.checkFn, exprId: expr)
                     val setter = <CheckedAssignmentSetter expression=expr invocation=saved.unwrap() site=site />
-                    steps.append(<CheckedAssignmentStep statement=statement setter=<Optional.Some v=setter /> store=<Optional.None /> />)
+                    steps.append(<CheckedAssignmentStep statement=statement operation=<AssignmentStepOperation.Setter setter=setter /> />)
                 }
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
             }

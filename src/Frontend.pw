@@ -4327,10 +4327,15 @@ pub impl CheckedAssignmentPreparation {
 
 pub struct CheckedAssignmentStep {
     pub val statement: U64
-    pub val setter: Optional[CheckedAssignmentSetter]
-    pub val store: Optional[(target: U64, value: U64)]
+    pub val operation: AssignmentStepOperation
 }
 impl CheckedAssignmentStep { factory }
+
+pub enum AssignmentStepOperation {
+    PendingStore(target: U64, value: U64)
+    Store(operands: CheckedAssignmentOperands)
+    Setter(setter: CheckedAssignmentSetter)
+}
 
 pub struct CheckedAssignmentSetter {
     val expression: U64

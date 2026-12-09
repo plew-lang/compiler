@@ -30,7 +30,11 @@ impl Comp {
         }
         if !self.sourceControlNodePathMatches(path: block) || sequence.steps.count() == 0U64 || blockId >= self.arena.blocks.count() { return false }
         val first = sequence.steps[0U64]
-        if first.statement != refusal.statement || first.store.isNone() || first.store.unwrap().value != refusal.expression { return false }
+        if first.statement != refusal.statement { return false }
+        match first.operation {
+            AssignmentStepOperation.PendingStore(target: _, val value) => { if value != refusal.expression { return false } }
+            _ => { return false }
+        }
         val valueOwner = self.sourceFacts.expressionOwners.get(key: refusal.expression)
         if valueOwner.isNone() || !semanticCompletionOwnersEqual(recorded: valueOwner.unwrap(), prepared: block.owner) { return false }
         val currentShape = self.sourceControlShape(node: <SourceControlNode.Expression id=refusal.expression />)
@@ -50,14 +54,20 @@ impl Comp {
             if step.statement >= self.arena.stmts.count() || self.blockStmtAt(blkId: blockId, index: sequence.start + offset) != step.statement { return false }
             val owner = self.sourceFacts.statementOwners.get(key: step.statement)
             if owner.isNone() || !semanticCompletionOwnersEqual(recorded: owner.unwrap(), prepared: block.owner) { return false }
-            match self.arena.stmts[step.statement] {
-                Stmt.Assign(val target, val value) => {
-                    if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return false }
+            match step.operation {
+                AssignmentStepOperation.PendingStore(val target, val value) => {
+                    match self.arena.stmts[step.statement] {
+                        Stmt.Assign(target: val currentTarget, value: val currentValue) => { if currentTarget != target || currentValue != value { return false } }
+                        _ => { return false }
+                    }
                 }
-                Stmt.ExprStmt(val expr) => {
-                    if step.setter.isNone() { return false }
-                    val setter = step.setter.unwrap()
-                    if setter.expression != expr || !self.indexWriteInvocationMatches(expression: expr, saved: setter.invocation) { return false }
+                AssignmentStepOperation.Setter(val setter) => {
+                    match self.arena.stmts[step.statement] {
+                        Stmt.ExprStmt(val expr) => {
+                            if setter.expression != expr || !self.indexWriteInvocationMatches(expression: expr, saved: setter.invocation) { return false }
+                        }
+                        _ => { return false }
+                    }
                 }
                 _ => { return false }
             }
