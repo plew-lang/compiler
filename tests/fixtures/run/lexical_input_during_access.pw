@@ -1,0 +1,13 @@
+use @Std/Io only { print }
+
+fn bump(n: inout I64) { n += 1I64 }
+
+fn main() {
+    mut val numbers = [3I64]
+    mut val other = [[0I64]]
+    val key = 0U64
+    bump(n: inout numbers[{ other[key][0U64] = 7I64
+        give 0U64 }])
+    print(numbers[0U64])
+    print(other[0U64][0U64])
+}

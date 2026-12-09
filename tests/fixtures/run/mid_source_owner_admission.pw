@@ -41,7 +41,7 @@ fn checkAssignmentOperands(c: inout Comp, function: U64) {
 }
 
 fn checkWritebackOrder() {
-    val source = "fn update() {{\n mut val rows = [[1I64]]\n rows[0U64][0U64] = 3I64\n}}"
+    val source = "fn update() {{\n mut val rows = [[1I64]]\n val key = 0U64\n val alternate = 0U64\n rows[key][0U64] = 3I64\n}}"
     mut val compiler = <Comp />
     val path = "plew:std/MidWritebackOrder.pw"
     val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text=source />] />
@@ -56,8 +56,8 @@ fn checkWritebackOrder() {
     }
     val body = compiler.arena.functionAt(index: function).body
     val block = compiler.arena.blocks[body]
-    if block.stmtLen != 4U64 { panic("writeback order control lost a setter") }
-    val inside = block.stmtStart + 2U64
+    if block.stmtLen != 7U64 { panic("writeback order control lost a prepared input or setter") }
+    val inside = block.stmtStart + 5U64
     val outside = inside + 1U64
     val inner = compiler.arena.blockStmtPool[inside]
     val outer = compiler.arena.blockStmtPool[outside]
@@ -85,7 +85,7 @@ fn checkWritebackOrder() {
         _ => { panic("replacement setter key failed for an unrelated reason") }
     }
     compiler.arena.argPool.set(i: outerArgs, value: outerKey)
-    val binding = compiler.arena.blockStmtPool[block.stmtStart + 1U64]
+    val binding = compiler.arena.blockStmtPool[block.stmtStart + 4U64]
     val getter = match compiler.arena.stmts[binding] {
         Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
         _ => { panic("writeback control lost the getter binding") }
@@ -101,11 +101,43 @@ fn checkWritebackOrder() {
         _ => { panic("replacement getter key failed for an unrelated reason") }
     }
     compiler.arena.argPool.set(i: getterArgs, value: getterKey)
+    val alternate = compiler.arena.blockStmtPool[block.stmtStart + 2U64]
+    val alternateValue = match compiler.arena.stmts[alternate] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("prepared input control lost its alternate value") }
+    }
+    val snapshot = compiler.arena.blockStmtPool[block.stmtStart + 3U64]
+    val originalSnapshot = compiler.arena.stmts[snapshot]
+    val snapshotInput = match originalSnapshot {
+        Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, val init, val annotationOccurrence) => {
+            if init == alternateValue { panic("prepared input control uses the same value occurrence") }
+            compiler.arena.stmts.set(i: snapshot, value: <Stmt.Let mutable=mutable nameStart=nameStart nameLen=nameLen tyStart=tyStart tyLen=tyLen tyIsArray=tyIsArray ty=ty init=alternateValue annotationOccurrence=annotationOccurrence />)
+            give (target: nameStart, expression: init)
+        }
+        _ => { panic("prepared input control lost its snapshot") }
+    }
+    mut val wrongSnapshot = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout wrongSnapshot, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement key snapshot reached Mid") }
+        _ => { panic("replacement key snapshot failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: snapshot, value: originalSnapshot)
     mut val original = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
     match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
         MidBuildError.None => {}
         _ => { panic("original setter order failed to reach Mid") }
     }
+    mut val foundSnapshot = false
+    for local in original.locals {
+        if local.sourceNameStart == snapshotInput.target {
+            if foundSnapshot || local.preparedExpr != snapshotInput.expression + 1U64 || local.accessPreparedExpr() != 0U64 {
+                panic("saved assignment input has the wrong local provenance")
+            }
+            foundSnapshot = true
+        }
+    }
+    if !foundSnapshot { panic("saved assignment input has no Mid local") }
 }
 
 fn setterArguments(c: Comp, statement: U64) -> U64 {

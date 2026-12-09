@@ -138,8 +138,28 @@ operands before use, including before the direct Array read. Call-owned
 Access uses the same record to prepare the key and freeze the input recipe.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-storage-inputs-verification.json).
 
-The prepared Mid home for each saved key and reference owner still needs
-a common handoff. Assignments currently express those homes as lowered
-bindings, while inout call operands record a local range for Access. Verify
-the connection from each occurrence to its home through Mid and the
-assignment continuation, then review the complete construction.
+The saved assignment bindings now carry their exact evaluation occurrence
+through source admission into Mid locals. They use the same local identity
+field as call-owned Access. A lexical binding is found through its binding
+origin; the call's prepared local range admits only its anonymous homes.
+This keeps an assignment evaluated inside an inout key from becoming an
+input of the enclosing call. Mid rejects a substituted initializer and
+checks that subsequent passes preserve the saved identity.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-prepared-homes-verification.json).
+
+Independent review kept this issue open. The checked statement sequence
+starts at the primary store. Two independently admitted input bindings can
+still be reordered ahead of it. Bind the full evaluation prefix and normal
+continuation to the assignment that owns them.
+
+The review also found a difference in reference capture order. The
+confirmed ORC control uses `current->items[changeKey()].n`, where
+`changeKey()` changes which cell `current` refers to. Assignment updates
+the new cell; passing the same place as inout updates the original one.
+Prepare the receiver before the key under the same access evaluation
+contract. Keep the original write permission, evaluated roots and inputs,
+selected operations and continuation together through Mid.
+
+Performance follow-up for this slice is the new sparse lookup on ordinary
+let recording when an assignment input exists. The Mid checks extend
+existing local loops. No timing regression was established by this review.

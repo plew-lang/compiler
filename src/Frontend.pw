@@ -1889,6 +1889,7 @@ pub struct Comp {
     mut val authoredMethodExpressions: Set[U64] = Set.new()
     mut val authoredIndexWrites: Dictionary[U64, AuthoredIndexWrite] = [:]
     mut val authoredAssignmentUpdates: Dictionary[U64, (operation: AuthoredAssignmentUpdate, steps: Array[U64])] = [:]
+    mut val assignmentPreparedInputs: Dictionary[U64, U64] = [:]
     mut val authoredIndexReads: Dictionary[U64, SourceCallOperation] = [:]
     mut val failedIndexRequirements: Array[SourceIndexRequirementFailure] = []
     mut val authoredFreeCallOrigins: Dictionary[U64, (start: U64, length: U64, arguments: ArgRange)] = [:]
@@ -4614,6 +4615,7 @@ pub struct SourceBindingFact {
     pub val isMutable: Bool
     pub val typeTerm: U64
     pub val endedBinding: U64
+    pub val preparedExpr: U64 = 0U64
     val annotation: Optional[LocalAnnotationProof] = <Optional.None />
 }
 impl SourceBindingFact { factory }

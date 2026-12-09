@@ -3955,6 +3955,12 @@ impl Comp {
         }
         match self.arena.stmts[stmtId] {
             Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, val init, val annotationOccurrence) => {
+                val preparedExpr = if self.assignmentPreparedInputs.count() != 0U64 {
+                    give self.assignmentPreparedInputs.getOr(key: stmtId, fallback: 0U64)
+                } else { give 0U64 }
+                if preparedExpr != 0U64 && preparedExpr - 1U64 != init {
+                    return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "internal error: assignment input lost its evaluation occurrence", failureDomain: <FailureDomain.Internal />) />
+                }
                 val annotation = try self.recordBindingAnnotation(nameStart: nameStart, written: ty, occurrence: annotationOccurrence)
                 val expected = if annotation.isSome() { give annotation.unwrap().sourceTerm } else { give ty }
                 try self.collectRecordedType(ref: expected)
@@ -3977,7 +3983,7 @@ impl Comp {
                         }
                     }
                 }
-                self.storeBuildingSemanticBinding(stmtId: stmtId, declarationTarget: nameStart, isMutable: mutable, typeTerm: self.cur.locals[self.cur.locals.count() - 1U64].ty, endedBinding: endedBinding, annotation: annotation)
+                self.storeBuildingSemanticBinding(stmtId: stmtId, declarationTarget: nameStart, isMutable: mutable, typeTerm: self.cur.locals[self.cur.locals.count() - 1U64].ty, endedBinding: endedBinding, annotation: annotation, preparedExpr: preparedExpr)
                 self.commitSourceTypeContext(exprId: init)
             }
             Stmt.Assign(val target, val value) => {

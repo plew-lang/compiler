@@ -385,7 +385,7 @@ pub fn emptyMidBody(sourceFunction: U64) -> MidBody {
 // from the same resolver record later read at each identifier use. The caller
 // supplies the already-recorded TypeTerm; this builder never calls a type
 // recovery query or lexical name lookup.
-pub fn addMidLocal(state: inout MidBuildState, declarationTarget: U64, typeTerm: U64, isUnique: Bool, isParameter: Bool, ownsAtEntry: Bool, isInout: Bool = false, isBorrowed: Bool = false, isCaptureCell: Bool = false, typeRecipe: U64 = 0U64, sourceBinding: SourceBindingOrigin = <SourceBindingOrigin />) -> U64 {
+pub fn addMidLocal(state: inout MidBuildState, declarationTarget: U64, typeTerm: U64, isUnique: Bool, isParameter: Bool, ownsAtEntry: Bool, isInout: Bool = false, isBorrowed: Bool = false, isCaptureCell: Bool = false, typeRecipe: U64 = 0U64, sourceBinding: SourceBindingOrigin = <SourceBindingOrigin />, preparedExpr: U64 = 0U64) -> U64 {
     val local: U64 = state.locals.count()
     mut val stability = <MidValueHomeStability.Unproved />
     if !isUnique && !isParameter && !ownsAtEntry && !isInout && !isBorrowed && !isCaptureCell && typeRecipe == 0U64 {
@@ -399,7 +399,7 @@ pub fn addMidLocal(state: inout MidBuildState, declarationTarget: U64, typeTerm:
             Optional.None => {}
         }
     }
-    state.locals.append(<MidLocalDecl typeTerm=typeTerm typeRecipe=typeRecipe sourceScope=state.currentScope isUnique=isUnique isParameter=isParameter isBorrowed=isBorrowed isInout=isInout isCaptureCell=isCaptureCell ownsAtEntry=ownsAtEntry isDropFlag=false isReturnPlace=false sourceNameStart=declarationTarget sourceBinding=sourceBinding homeStability=stability />)
+    state.locals.append(<MidLocalDecl typeTerm=typeTerm typeRecipe=typeRecipe sourceScope=state.currentScope isUnique=isUnique isParameter=isParameter isBorrowed=isBorrowed isInout=isInout isCaptureCell=isCaptureCell ownsAtEntry=ownsAtEntry isDropFlag=false isReturnPlace=false sourceNameStart=declarationTarget sourceBinding=sourceBinding homeStability=stability preparedExpr=preparedExpr />)
     state.bindings.append(<MidSourceBinding declarationTarget=declarationTarget local=local scope=state.currentScope />)
     return local
 }
@@ -723,7 +723,7 @@ fn midPreparedAccessOwner(state: MidBuildState, start: U64, exprId: U64) -> MidP
     mut val index = start
     while index < state.locals.count() {
         val local = state.locals[index]
-        if local.preparedExpr == exprId + 1U64 {
+        if local.accessPreparedExpr() == exprId + 1U64 {
             return <MidPlaceLookup found=true place=<MidPlace local=index typeTerm=local.typeTerm typeRecipe=local.typeRecipe /> />
         }
         index += 1U64
@@ -2634,7 +2634,10 @@ fn buildMidLetAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64, c
                 Optional.Some(v: val binding) => { give binding }
                 Optional.None => { return <MidBuildError.MissingSemanticType /> }
             }
-            if binding.declarationTarget != nameStart { return <MidBuildError.InvalidStatement /> }
+            if binding.declarationTarget != nameStart ||
+                (binding.preparedExpr != 0U64 && binding.preparedExpr - 1U64 != init) {
+                return <MidBuildError.InvalidStatement />
+            }
             val origin = match facts.bindingStorage(stmtId: stmtId) {
                 Optional.Some(v: val origin) => origin
                 Optional.None => { return <MidBuildError.MissingSemanticType /> }
@@ -2646,7 +2649,7 @@ fn buildMidLetAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64, c
             // type only after the initializer's normal continuation exists.
             mut val destinationLocal = state.locals.count()
             if term != 0U64 {
-                destinationLocal = addMidLocal(state: inout state, declarationTarget: nameStart, typeTerm: term, isUnique: isUnique, isParameter: false, ownsAtEntry: false, isCaptureCell: midBindingNeedsCaptureCell(sourceFacts: state.sourceFacts, sourceFunction: state.sourceFunction, bindingTarget: nameStart), sourceBinding: origin)
+                destinationLocal = addMidLocal(state: inout state, declarationTarget: nameStart, typeTerm: term, isUnique: isUnique, isParameter: false, ownsAtEntry: false, isCaptureCell: midBindingNeedsCaptureCell(sourceFacts: state.sourceFacts, sourceFunction: state.sourceFunction, bindingTarget: nameStart), sourceBinding: origin, preparedExpr: binding.preparedExpr)
             }
             val destination: MidPlace = <MidPlace local=destinationLocal typeTerm=term />
             // The named destination belongs to the enclosing lexical scope;

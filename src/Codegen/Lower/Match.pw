@@ -208,7 +208,7 @@ pub impl Comp {
             SyntaxExprKind.IntLit => { return <Result.Ok value=value /> }
             _ => {}
         }
-        return <Result.Ok value=self.saveAssignmentKey(value: value, stmts: inout stmts) />
+        return <Result.Ok value=self.saveAssignmentInput(value: value, prefix: "__ce", mutable: false, stmts: inout stmts) />
     }
 
     inout fn lowerSyntaxPlainAssignInto(stmt: SyntaxStmt, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
@@ -268,16 +268,7 @@ pub impl Comp {
             ExprAst.IntLit(value: _, isBool: _, tySuffix: _, literalSpan: _, tySuffixSpan: _, span: _) => { return <Result.Ok value=value /> }
             _ => {}
         }
-        return <Result.Ok value=self.saveAssignmentKey(value: value, stmts: inout stmts) />
-    }
-
-    // Even an identifier read can change before writeback. Save its value
-    // whenever the operation reuses it. Keep integer literals contextual.
-    inout fn saveAssignmentKey(value: U64, stmts: inout Array[U64]) -> U64 {
-        self.cur.lowerTmpSeq += 1U64
-        val temporary = self.internTmpName(prefix: "__ce", n: self.cur.lowerTmpSeq)
-        stmts.append(self.pushStmt(s: <Stmt.Let mutable=false nameStart=temporary.nameStart nameLen=temporary.nameLen tyStart=0U64 tyLen=0U64 tyIsArray=false ty=0U64 init=value annotationOccurrence=<Optional.None /> />))
-        return self.pushExpr(e: <Expr.Ident start=temporary.nameStart len=temporary.nameLen />)
+        return <Result.Ok value=self.saveAssignmentInput(value: value, prefix: "__ce", mutable: false, stmts: inout stmts) />
     }
 
     // A whole-element index assignment has no remaining place operation after
@@ -1029,7 +1020,7 @@ impl Comp {
                 if !indexed && !retainReceiver { return <Result.Ok value=target /> }
                 val reference = if indexed { give try self.loweredPlaceRead(id: base) } else { give base }
                 hasReferenceOwner = true
-                val owner = self.saveAssignmentBase(value: reference, mutable: false, stmts: inout stmts)
+                val owner = self.saveAssignmentInput(value: reference, prefix: "__gm", mutable: false, stmts: inout stmts)
                 val place = self.pushExpr(e: <Expr.Arrow base=owner nameStart=nameStart nameLen=nameLen />)
                 if !isBase || !indexed { return <Result.Ok value=place /> }
                 return <Result.Ok value=self.saveAssignmentWriteback(place: place, read: place, stmts: inout stmts, writebacks: inout writebacks) />
@@ -1039,15 +1030,17 @@ impl Comp {
     }
 
     inout fn saveAssignmentWriteback(place: U64, read: U64, stmts: inout Array[U64], writebacks: inout Array[AssignmentWriteback]) -> U64 {
-        val temporary = self.saveAssignmentBase(value: read, mutable: true, stmts: inout stmts)
+        val temporary = self.saveAssignmentInput(value: read, prefix: "__gm", mutable: true, stmts: inout stmts)
         writebacks.append(<AssignmentWriteback target=place value=temporary read=read />)
         return temporary
     }
 
-    inout fn saveAssignmentBase(value: U64, mutable: Bool, stmts: inout Array[U64]) -> U64 {
+    inout fn saveAssignmentInput(value: U64, prefix: String, mutable: Bool, stmts: inout Array[U64]) -> U64 {
         self.cur.lowerTmpSeq += 1U64
-        val temporary = self.internTmpName(prefix: "__gm", n: self.cur.lowerTmpSeq)
-        stmts.append(self.pushStmt(s: <Stmt.Let mutable=mutable nameStart=temporary.nameStart nameLen=temporary.nameLen tyStart=0U64 tyLen=0U64 tyIsArray=false ty=0U64 init=value annotationOccurrence=<Optional.None /> />))
+        val temporary = self.internTmpName(prefix: prefix, n: self.cur.lowerTmpSeq)
+        val statement = self.pushStmt(s: <Stmt.Let mutable=mutable nameStart=temporary.nameStart nameLen=temporary.nameLen tyStart=0U64 tyLen=0U64 tyIsArray=false ty=0U64 init=value annotationOccurrence=<Optional.None /> />)
+        self.assignmentPreparedInputs[statement] = value + 1U64
+        stmts.append(statement)
         return self.pushExpr(e: <Expr.Ident start=temporary.nameStart len=temporary.nameLen />)
     }
 }

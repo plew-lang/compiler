@@ -814,7 +814,9 @@ pub struct MidLocalDecl {
     // lexical scope: a value is copied/moved here before cleanup, then
     // transferred by `ReturnValue` without any source-name recovery.
     pub val isReturnPlace: Bool = false
-    // Build-only evaluation identity; consumed by Access after instantiation.
+    // One-based source expression of a saved evaluation. For a lexical
+    // binding, sourceBinding owns the occurrence. Call-owned Access uses its
+    // prepared local range for anonymous evaluation homes.
     pub val preparedExpr: U64 = 0U64
     pub val sourceNameStart: U64 = 0U64
     // References the accepted binding row; not a standalone const proof.
@@ -825,7 +827,14 @@ pub struct MidLocalDecl {
     // verification checks the actual source; this scalar is not proof alone.
     pub val evaluationGlobalOrigin: Optional[U64] = <Optional.None />
 }
-pub impl MidLocalDecl { factory }
+pub impl MidLocalDecl {
+    factory
+
+    fn accessPreparedExpr() -> U64 {
+        if self.sourceBinding.isUnproved() { return self.preparedExpr }
+        return 0U64
+    }
+}
 
 // Only a computed unique temporary can change from an owning use to a
 // guaranteed use. Authored moves and projected places retain their meaning.

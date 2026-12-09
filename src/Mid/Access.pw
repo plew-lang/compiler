@@ -200,7 +200,7 @@ fn canonicalAccessPlanInput(c: Comp, body: MidBodyNode, inputs: MidRange, inputI
             while i < inputs.len {
                 val local = inputs.start + i
                 if local >= body.locals.len { return <MidCanonicalAccessPlan valid=false /> }
-                if c.mid.locals[body.locals.start + local].preparedExpr == input.sourceExpr + 1U64 {
+                if c.mid.locals[body.locals.start + local].accessPreparedExpr() == input.sourceExpr + 1U64 {
                     plan.preparedInputs.append(inputId)
                     plan.preparedLocals.append(local)
                     return plan
@@ -1172,7 +1172,7 @@ pub fn guardedAppendInputs(c: inout Comp, body: MidBodyNode, term: MidTerminator
             val local = site.preparedInputs.start + index
             if local >= body.locals.len { return absent }
             val declaration = c.mid.locals[body.locals.start + local]
-            if declaration.preparedExpr == key.sourceExpr + 1U64 {
+            if declaration.accessPreparedExpr() == key.sourceExpr + 1U64 {
                 if hasKeyLocal || declaration.isCaptureCell || declaration.isInout || declaration.isBorrowed { return absent }
                 keyLocal = local
                 hasKeyLocal = true

@@ -225,7 +225,7 @@ fn canonicalMidVerifyConsumeOperand(c: inout Comp, body: MidBodyNode, states: in
         mut val index = operand.preparedInputs.start
         val end = index + operand.preparedInputs.len
         while index < end {
-            if c.mid.locals[body.locals.start + index].preparedExpr != 0U64 {
+            if c.mid.locals[body.locals.start + index].accessPreparedExpr() != 0U64 {
                 match states[index] {
                     MidOwnership.Owned => {}
                     _ => { return <MidVerification error=<MidVerifyError.MoveUnavailable /> block=block local=index /> }
@@ -910,7 +910,11 @@ fn verifyCanonicalMidBindingOrigins(c: inout Comp, body: MidBodyNode) -> MidVeri
                 }
             }
             match facts.bindingStorageFact(origin: origin, declarationTarget: local.sourceNameStart) {
-                Optional.Some(v: val binding) => { if stability == 1U64 && binding.isMutable { return <MidVerification error=<MidVerifyError.InvalidBindingOrigin /> local=index /> } }
+                Optional.Some(v: val binding) => {
+                    if local.preparedExpr != binding.preparedExpr || (stability == 1U64 && binding.isMutable) {
+                        return <MidVerification error=<MidVerifyError.InvalidBindingOrigin /> local=index />
+                    }
+                }
                 Optional.None => { return <MidVerification error=<MidVerifyError.InvalidBindingOrigin /> local=index /> }
             }
         }

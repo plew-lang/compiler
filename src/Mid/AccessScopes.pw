@@ -148,7 +148,7 @@ fn guardedAppendOriginValid(arena: MidCanonicalArena, body: MidBodyNode, plan: M
     val keyPlace = arena.places[key.place - 1U64]
     if keyPlace.rootTag != 1U64 || keyPlace.projections.len != 0U64 || keyPlace.local >= source.locals.len || keyPlace.local >= body.locals.len || keyPlace.local < marker.preparedInputs.start || keyPlace.local - marker.preparedInputs.start >= marker.preparedInputs.len { return false }
     val identity = keyInput.sourceExpr + 1U64
-    return arena.locals[source.locals.start + keyPlace.local].preparedExpr == identity && arena.locals[body.locals.start + keyPlace.local].preparedExpr == identity
+    return arena.locals[source.locals.start + keyPlace.local].accessPreparedExpr() == identity && arena.locals[body.locals.start + keyPlace.local].accessPreparedExpr() == identity
 }
 
 // The certified operation and the fallback use the same reservation, inputs
