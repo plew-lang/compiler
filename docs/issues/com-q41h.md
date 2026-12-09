@@ -72,3 +72,13 @@ expression. A Mid consumer must reject a plan with a replaced destination,
 key occurrence, selected setter, or source owner even when types agree.
 Keep the early-exit control alongside the plain, compound and setter-only
 controls. Verify that an early exit runs cleanup and skips the setters.
+
+Revision `0079b58e9` passed the private checks for authored setters in both
+decoders, the Raw/Source control, and the linked AOT and ORC early-exit
+control. The latter evaluates the outer getter once, returns the error,
+and leaves the original value intact without calling the setter.
+An invalid Unit RHS in a nested assignment is still unclassified with
+either a mutable or immutable outer root. A correctly typed RHS instead
+reaches the existing immutable-root refusal. Use these controls to check
+the whole destination proof as it moves through source checking and Mid.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-setter-origin-verification.json).
