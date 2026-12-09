@@ -90,3 +90,12 @@ the writeback receipt invalid in both decoders. Whole-element replacement
 retains its setter-only path. This is source provenance for each pair.
 Admission of the full destination and consumption of the shared plan in Mid
 remain open.
+
+Nested setters also retain the primary update's statement identity. A
+physical store must keep its original target and RHS. When the primary
+update is itself an indexed setter, its selected occurrence must still
+match the original receiver, evaluated key, and value. Each writeback
+therefore belongs to a specific update as well as a specific getter.
+Do not derive write permission from that structural identity. Source
+checking still has to admit the whole destination and pass the selected
+operations to Mid.

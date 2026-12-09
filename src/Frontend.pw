@@ -1733,6 +1733,11 @@ struct AssignmentWriteback {
 }
 impl AssignmentWriteback { factory }
 
+enum AuthoredAssignmentUpdate {
+    Store(target: U64, value: U64)
+    Setter(expression: U64)
+}
+
 struct AuthoredIndexWrite {
     val serial: U64
     val receiver: U64
@@ -1741,6 +1746,7 @@ struct AuthoredIndexWrite {
     val selectorLength: U64
     val written: Array[Arg]
     val pairedRead: Optional[U64]
+    val update: Optional[U64]
 }
 impl AuthoredIndexWrite { factory }
 enum SourceIndexOperation {
@@ -1881,6 +1887,7 @@ pub struct Comp {
     mut val authoredValuePatterns: Dictionary[U64, (value: U64, offset: U64)] = [:]
     mut val authoredMethodExpressions: Set[U64] = Set.new()
     mut val authoredIndexWrites: Dictionary[U64, AuthoredIndexWrite] = [:]
+    mut val authoredAssignmentUpdates: Dictionary[U64, AuthoredAssignmentUpdate] = [:]
     mut val authoredIndexReads: Dictionary[U64, SourceCallOperation] = [:]
     mut val failedIndexRequirements: Array[SourceIndexRequirementFailure] = []
     mut val authoredFreeCallOrigins: Dictionary[U64, (start: U64, length: U64, arguments: ArgRange)] = [:]

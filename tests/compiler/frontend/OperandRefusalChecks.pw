@@ -528,16 +528,34 @@ fn checkLoweredAssignmentKeys(compiler: inout Comp) {
     for position in 3U64..<5U64 {
         val statement = compiler.blockStmtAt(blkId: nestedBody, index: position)
         match compiler.arena.stmts[statement] {
-            Stmt.ExprStmt(val expr) => { checkAuthoredSetter(compiler: inout compiler, expression: expr) }
+            Stmt.ExprStmt(val expr) => {
+                checkAuthoredSetter(compiler: inout compiler, expression: expr)
+                val update = compiler.blockStmtAt(blkId: nestedBody, index: 2U64)
+                val original = compiler.arena.stmts[update]
+                match original {
+                    Stmt.Assign(val target, val value) => {
+                        val replacement = compiler.pushExpr(e: compiler.arena.exprs[value])
+                        compiler.arena.stmts.set(i: update, value: <Stmt.Assign target=target value=replacement />)
+                        if hasAuthoredSetter(compiler: inout compiler, expression: expr) { panic("replaced update retained nested writeback origin") }
+                        compiler.arena.stmts.set(i: update, value: original)
+                    }
+                    _ => { panic("nested writeback lost its update") }
+                }
+                checkAuthoredSetter(compiler: inout compiler, expression: expr)
+            }
             _ => { panic("nested writeback lost a setter") }
         }
     }
 }
 
 fn checkAuthoredSetter(compiler: inout Comp, expression: U64) {
+    if !hasAuthoredSetter(compiler: inout compiler, expression: expression) { panic("setter lost its authored origin") }
+}
+
+fn hasAuthoredSetter(compiler: inout Comp, expression: U64) -> Bool {
     match compiler.arena.exprs[expression] {
         Expr.Method(val recv, nameStart: _, nameLen: _, val args) => {
-            if !compiler.isAuthoredIndexWriteReceiver(expression: expression, recv: recv, args: args) { panic("setter lost its authored origin") }
+            return compiler.isAuthoredIndexWriteReceiver(expression: expression, recv: recv, args: args)
         }
         _ => { panic("writeback does not call a setter") }
     }

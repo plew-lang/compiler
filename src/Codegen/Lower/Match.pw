@@ -921,7 +921,7 @@ impl Comp {
 
 
 impl Comp {
-    inout fn lowerIndexSetAssignWithOrigin(recv: U64, key: U64, value: U64, authored: Bool, pairedRead: Optional[U64] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
+    inout fn lowerIndexSetAssignWithOrigin(recv: U64, key: U64, value: U64, authored: Bool, pairedRead: Optional[U64] = <Optional.None />, update: Optional[U64] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
         val call: U64 = self.synthMethodCall(recv: recv, name: "indexSet", arg0Label: "key", arg0: key, arg0HasLabel: true, hasArg1: true, arg1Label: "value", arg1: value, arg1HasLabel: false)
         val originSerial: U64 = self.arena.exprOriginSerial[call]
         try self.recordSyntheticCallSite(site: <SyntheticCallSite exprId=call kind=<SyntheticCallKind.IndexWrite /> originSerial=originSerial receiverTerm=0U64 />)
@@ -930,7 +930,7 @@ impl Comp {
                 Expr.Method(recv: _, nameStart: val selectorStart, nameLen: val selectorLength, args: val args) => {
                     val operands = [self.argAt(args: args, index: 0U64), self.argAt(args: args, index: 1U64)]
                     if pairedRead.isSome() { self.retainAuthoredIndexRead(expression: pairedRead.unwrap()) }
-                    self.authoredIndexWrites[call] = <AuthoredIndexWrite serial=originSerial receiver=recv arguments=args selectorStart=selectorStart selectorLength=selectorLength written=operands pairedRead=pairedRead />
+                    self.authoredIndexWrites[call] = <AuthoredIndexWrite serial=originSerial receiver=recv arguments=args selectorStart=selectorStart selectorLength=selectorLength written=operands pairedRead=pairedRead update=update />
                 }
                 _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: recv), msg: "index assignment construction lost its setter", failureDomain: <FailureDomain.Internal />) /> }
             }
@@ -962,12 +962,22 @@ impl Comp {
             }
         }
         val authored = sourceStart.isSome()
-        try self.lowerAssignmentStore(place: place, value: updated, authored: authored, stmts: inout stmts, pairedRead: pairedRead)
+        val statement = try self.lowerAssignmentStore(place: place, value: updated, authored: authored, pairedRead: pairedRead, update: <Optional.None />)
+        stmts.append(statement)
         mut val remaining = writebacks.count()
+        val update = if authored && remaining != 0U64 {
+            val operation = match self.arena.stmts[statement] {
+                Stmt.Assign(val target, val value) => <AuthoredAssignmentUpdate.Store target=target value=value />
+                Stmt.ExprStmt(expr: val expression) => <AuthoredAssignmentUpdate.Setter expression=expression />
+                _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "assignment construction lost its update", failureDomain: <FailureDomain.Internal />) /> }
+            }
+            self.authoredAssignmentUpdates[statement] = operation
+            give <Optional.Some v=statement />
+        } else { give <Optional.None /> }
         while remaining != 0U64 {
             remaining -= 1U64
             val writeback = writebacks[remaining]
-            try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, stmts: inout stmts, pairedRead: <Optional.Some v=writeback.read />)
+            stmts.append((try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, pairedRead: <Optional.Some v=writeback.read />, update: update)))
         }
         if hasReferenceOwner {
             // The evaluated cell must survive the writeback. Its extra strong
@@ -982,13 +992,11 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn lowerAssignmentStore(place: U64, value: U64, authored: Bool, stmts: inout Array[U64], pairedRead: Optional[U64]) -> Result[(), CompileDiagnostic] {
-        val statement = match self.arena.exprs[place] {
-            Expr.Index(val base, val index) => { give try self.lowerIndexSetAssignWithOrigin(recv: base, key: index, value: value, authored: authored, pairedRead: pairedRead) }
-            _ => self.pushStmt(s: <Stmt.Assign target=place value=value />)
+    inout fn lowerAssignmentStore(place: U64, value: U64, authored: Bool, pairedRead: Optional[U64], update: Optional[U64]) -> Result[U64, CompileDiagnostic] {
+        match self.arena.exprs[place] {
+            Expr.Index(val base, val index) => { return self.lowerIndexSetAssignWithOrigin(recv: base, key: index, value: value, authored: authored, pairedRead: pairedRead, update: update) }
+            _ => { return <Result.Ok value=self.pushStmt(s: <Stmt.Assign target=place value=value />) /> }
         }
-        stmts.append(statement)
-        return <Result.Ok value=() />
     }
 
     inout fn prepareAssignmentPlace(target: U64, isBase: Bool, retainReceiver: Bool, stmts: inout Array[U64], writebacks: inout Array[AssignmentWriteback], hasReferenceOwner: inout Bool) -> Result[U64, CompileDiagnostic] {

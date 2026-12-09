@@ -546,6 +546,12 @@ impl Comp {
             Optional.None => { return false }
         }
         if saved.receiver != recv || saved.arguments.start != args.start || saved.arguments.len != args.len { return false }
+        return self.indexWriteInvocationMatches(expression: expression, saved: saved) && self.indexWriteUpdateMatches(update: saved.update)
+    }
+
+    fn indexWriteInvocationMatches(expression: U64, saved: AuthoredIndexWrite) -> Bool {
+        if expression >= self.arena.exprs.count() || expression >= self.arena.exprOriginSerial.count() { return false }
+        val args = saved.arguments
         val index = self.syntheticCallSiteIndex(exprId: expression)
         if index >= self.decls.syntheticCallSites.count() { return false }
         val origin = self.decls.syntheticCallSites[index]
@@ -553,7 +559,7 @@ impl Comp {
         match origin.kind { SyntheticCallKind.IndexWrite => {} _ => { return false } }
         match self.arena.exprs[expression] {
             Expr.Method(recv: val receiver, nameStart: val selectorStart, nameLen: val selectorLength, args: val arguments) => {
-                if receiver != recv || selectorStart != saved.selectorStart || selectorLength != saved.selectorLength || arguments.start != args.start || arguments.len != args.len || saved.written.count() != args.len { return false }
+                if receiver != saved.receiver || selectorStart != saved.selectorStart || selectorLength != saved.selectorLength || arguments.start != args.start || arguments.len != args.len || saved.written.count() != args.len { return false }
                 if args.start > self.arena.argPool.count() || args.len > self.arena.argPool.count() - args.start { return false }
                 for index in 0U64..<args.len {
                     val current = self.argAt(args: args, index: index)
