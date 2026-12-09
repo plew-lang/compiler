@@ -28,7 +28,15 @@ impl Comp {
         val currentShape = self.sourceControlShape(node: <SourceControlNode.Expression id=refusal.expression />)
         if currentShape.isNone() || !expressionShape.same(other: currentShape.unwrap()) { return false }
         val layout = self.arena.blocks[blockId]
-        if sequence.start >= layout.stmtLen || sequence.steps.count() > layout.stmtLen - sequence.start { return false }
+        if sequence.start >= layout.stmtLen || sequence.preparation.count() > sequence.start || sequence.steps.count() > layout.stmtLen - sequence.start { return false }
+        val firstInput = sequence.start - sequence.preparation.count()
+        for offset in 0U64..<sequence.preparation.count() {
+            val input = sequence.preparation[offset]
+            if input.statement >= self.arena.stmts.count() || self.blockStmtAt(blkId: blockId, index: firstInput + offset) != input.statement ||
+                !input.matches(statement: self.arena.stmts[input.statement]) { return false }
+            val owner = self.sourceFacts.statementOwners.get(key: input.statement)
+            if owner.isNone() || !semanticCompletionOwnersEqual(recorded: owner.unwrap(), prepared: block.owner) { return false }
+        }
         for offset in 0U64..<sequence.steps.count() {
             val step = sequence.steps[offset]
             if step.statement >= self.arena.stmts.count() || self.blockStmtAt(blkId: blockId, index: sequence.start + offset) != step.statement { return false }

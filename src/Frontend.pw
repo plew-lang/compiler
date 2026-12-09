@@ -1888,7 +1888,7 @@ pub struct Comp {
     mut val authoredValuePatterns: Dictionary[U64, (value: U64, offset: U64)] = [:]
     mut val authoredMethodExpressions: Set[U64] = Set.new()
     mut val authoredIndexWrites: Dictionary[U64, AuthoredIndexWrite] = [:]
-    mut val authoredAssignmentUpdates: Dictionary[U64, (operation: AuthoredAssignmentUpdate, steps: Array[U64])] = [:]
+    mut val authoredAssignmentUpdates: Dictionary[U64, (operation: AuthoredAssignmentUpdate, preparation: Array[U64], steps: Array[U64])] = [:]
     mut val assignmentPreparedInputs: Dictionary[U64, U64] = [:]
     mut val authoredIndexReads: Dictionary[U64, SourceCallOperation] = [:]
     mut val failedIndexRequirements: Array[SourceIndexRequirementFailure] = []
@@ -4262,9 +4262,26 @@ impl CheckedAssignmentOperands { factory }
 
 pub struct CheckedAssignmentSequence {
     pub val start: U64
+    pub val preparation: Array[CheckedAssignmentPreparation]
     pub val steps: Array[CheckedAssignmentStep]
 }
 impl CheckedAssignmentSequence { factory }
+
+pub struct CheckedAssignmentPreparation {
+    pub val statement: U64
+    val binding: U64
+    val expression: U64
+}
+impl CheckedAssignmentPreparation { factory }
+
+pub impl CheckedAssignmentPreparation {
+    fn matches(statement: Stmt) -> Bool {
+        return match statement {
+            Stmt.Let(mutable: _, nameStart: val binding, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => binding == self.binding && init == self.expression
+            _ => false
+        }
+    }
+}
 
 pub struct CheckedAssignmentStep {
     pub val statement: U64

@@ -125,12 +125,10 @@ pub impl Comp {
     // then the place (read + write) references those temps — so `arr[f()] += v` calls `f()`
     // once, not twice. The OP then rides its operator-trait witness like any binary (the
     // single-source intrinsic-floor path); there is no primitive open-code and no separate
-    // compound handling downstream (verify / codegen see only `=`). Ident / Field / Arrow
-    // navigations are re-evaluable places (a local read, a GEP), so only Index keys need a
-    // temp.
+    // compound handling downstream (verify / codegen see only `=`).
     inout fn lowerCompoundAssignInto(op: I64, target: ExprAst, value: ExprAst, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val firstGenerated = stmts.count()
-        val pid: U64 = (try self.rebuildPlaceTemping(e: target, stmts: inout stmts, readAgain: true))
+        val pid: U64 = (try self.lowerAssignmentPlace(e: target))
         val vid: U64 = (try self.lowerExpr(e: value))
         val compound = <Optional.Some v=(op: compoundBinOp(op: op), start: exprAstSpan(e: target).start, end: exprAstSpan(e: value).end) />
         try self.lowerPreparedAssignment(target: pid, value: vid, compound: compound, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
@@ -175,45 +173,27 @@ pub impl Comp {
 
     inout fn lowerPlainAssignInto(target: ExprAst, value: ExprAst, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val firstGenerated = stmts.count()
-        val pid: U64 = (try self.rebuildPlaceTemping(e: target, stmts: inout stmts))
+        val pid: U64 = (try self.lowerAssignmentPlace(e: target))
         val vid: U64 = (try self.lowerExpr(e: value))
         try self.lowerPreparedAssignment(target: pid, value: vid, compound: <Optional.None />, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
         return <Result.Ok value=() />
     }
 
-    // Field and index writes through an indexed base read that base before
-    // modifying it. Carry this requirement into each decoder as the path is
-    // built, so earlier key reads take place before later key expressions.
-    inout fn rebuildSyntaxPlaceTemping(id: ExprId, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
-        val e: SyntaxExpr = syntaxExpr(file: self.syntax, id: id)
-        match e.kind {
-            SyntaxExprKind.Field => {
-                return <Result.Ok value=self.pushExpr(e: <Expr.Field base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts, readAgain: true)) nameStart=e.name.start nameLen=e.name.end - e.name.start />) />
-            }
-            SyntaxExprKind.Arrow => {
-                return <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts, readAgain: readAgain)) nameStart=e.name.start nameLen=e.name.end - e.name.start />) />
-            }
-            SyntaxExprKind.Index => {
-                return <Result.Ok value=self.pushExpr(e: <Expr.Index base=(try self.rebuildSyntaxPlaceTemping(id: e.child0, stmts: inout stmts, readAgain: true)) index=(try self.tempSyntaxIndexKey(id: e.child1, stmts: inout stmts, readAgain: readAgain)) />) />
-            }
-            _ => { return <Result.Ok value=(try self.lowerSyntaxExpr(id: id)) />}
-        }
-    }
-
-    inout fn tempSyntaxIndexKey(id: ExprId, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
+    // The decoders preserve the place shape. The shared assignment builder
+    // schedules its evaluations once the full place is known.
+    inout fn lowerSyntaxAssignmentPlace(id: ExprId) -> Result[U64, CompileDiagnostic] {
         val expression = syntaxExpr(file: self.syntax, id: id)
-        val value = try self.lowerSyntaxExpr(id: id)
-        match expression.kind {
-            SyntaxExprKind.Ident => { if !readAgain { return <Result.Ok value=value /> } }
-            SyntaxExprKind.IntLit => { return <Result.Ok value=value /> }
-            _ => {}
+        return match expression.kind {
+            SyntaxExprKind.Field => <Result.Ok value=self.pushExpr(e: <Expr.Field base=(try self.lowerSyntaxAssignmentPlace(id: expression.child0)) nameStart=expression.name.start nameLen=expression.name.end - expression.name.start />) />
+            SyntaxExprKind.Arrow => <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=(try self.lowerSyntaxAssignmentPlace(id: expression.child0)) nameStart=expression.name.start nameLen=expression.name.end - expression.name.start />) />
+            SyntaxExprKind.Index => <Result.Ok value=self.pushExpr(e: <Expr.Index base=(try self.lowerSyntaxAssignmentPlace(id: expression.child0)) index=(try self.lowerSyntaxExpr(id: expression.child1)) />) />
+            _ => self.lowerSyntaxExpr(id: id)
         }
-        return <Result.Ok value=self.saveAssignmentInput(value: value, prefix: "__ce", mutable: false, stmts: inout stmts) />
     }
 
     inout fn lowerSyntaxPlainAssignInto(stmt: SyntaxStmt, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val firstGenerated = stmts.count()
-        val target: U64 = (try self.rebuildSyntaxPlaceTemping(id: stmt.child0, stmts: inout stmts))
+        val target: U64 = (try self.lowerSyntaxAssignmentPlace(id: stmt.child0))
         val value: U64 = (try self.lowerSyntaxExpr(id: stmt.child1))
         try self.lowerPreparedAssignment(target: target, value: value, compound: <Optional.None />, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
         return <Result.Ok value=() />
@@ -221,7 +201,7 @@ pub impl Comp {
 
     inout fn lowerSyntaxCompoundAssignInto(stmt: SyntaxStmt, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val firstGenerated = stmts.count()
-        val target: U64 = (try self.rebuildSyntaxPlaceTemping(id: stmt.child0, stmts: inout stmts, readAgain: true))
+        val target: U64 = (try self.lowerSyntaxAssignmentPlace(id: stmt.child0))
         val value: U64 = (try self.lowerSyntaxExpr(id: stmt.child1))
         val compound = <Optional.Some v=(op: compoundBinOp(op: stmt.op), start: stmt.span.start, end: stmt.span.end) />
         try self.lowerPreparedAssignment(target: target, value: value, compound: compound, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
@@ -237,38 +217,13 @@ pub impl Comp {
         }
     }
 
-    // Value-AST decoder for the same indexed assignment evaluation plan.
-    inout fn rebuildPlaceTemping(e: ExprAst, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
-        match e {
-            ExprAst.Field(val base, val name, val nameSpan, span: _) => {
-                // SOURCE span for the name (see lowerExpr's Field arm).
-                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts, readAgain: true))
-                return <Result.Ok value=self.pushExpr(e: <Expr.Field base=b nameStart=nameSpan.start nameLen=name.bytes().count() />) />
-            }
-            ExprAst.Arrow(val base, val name, val nameSpan, span: _) => {
-                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts, readAgain: readAgain))
-                return <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=b nameStart=nameSpan.start nameLen=name.bytes().count() />) />
-            }
-            ExprAst.Index(val base, val index, span: _) => {
-                val b: U64 = (try self.rebuildPlaceTemping(e: base, stmts: inout stmts, readAgain: true))
-                val idx: U64 = (try self.tempIndexKey(e: index, stmts: inout stmts, readAgain: readAgain))
-                return <Result.Ok value=self.pushExpr(e: <Expr.Index base=b index=idx />) />
-            }
-            _ => {
-                // an Ident (or any leaf) — a re-readable place root; lower as-is.
-                return <Result.Ok value=(try self.lowerExpr(e: e)) />
-            }
+    inout fn lowerAssignmentPlace(e: ExprAst) -> Result[U64, CompileDiagnostic] {
+        return match e {
+            ExprAst.Field(val base, val name, val nameSpan, span: _) => <Result.Ok value=self.pushExpr(e: <Expr.Field base=(try self.lowerAssignmentPlace(e: base)) nameStart=nameSpan.start nameLen=name.bytes().count() />) />
+            ExprAst.Arrow(val base, val name, val nameSpan, span: _) => <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=(try self.lowerAssignmentPlace(e: base)) nameStart=nameSpan.start nameLen=name.bytes().count() />) />
+            ExprAst.Index(val base, val index, span: _) => <Result.Ok value=self.pushExpr(e: <Expr.Index base=(try self.lowerAssignmentPlace(e: base)) index=(try self.lowerExpr(e: index)) />) />
+            _ => self.lowerExpr(e: e)
         }
-    }
-
-    inout fn tempIndexKey(e: ExprAst, stmts: inout Array[U64], readAgain: Bool = false) -> Result[U64, CompileDiagnostic] {
-        val value = try self.lowerExpr(e: e)
-        match e {
-            ExprAst.Ident(name: _, span: _) => { if !readAgain { return <Result.Ok value=value /> } }
-            ExprAst.IntLit(value: _, isBool: _, tySuffix: _, literalSpan: _, tySuffixSpan: _, span: _) => { return <Result.Ok value=value /> }
-            _ => {}
-        }
-        return <Result.Ok value=self.saveAssignmentInput(value: value, prefix: "__ce", mutable: false, stmts: inout stmts) />
     }
 
     // A whole-element index assignment has no remaining place operation after
@@ -936,8 +891,9 @@ impl Comp {
     inout fn lowerPreparedAssignment(target: U64, value: U64, compound: Optional[(op: I64, start: U64, end: U64)], stmts: inout Array[U64], sourceStart: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
         val scopeStart = sourceStart.unwrapOr(fallback: stmts.count())
         mut val writebacks: Array[AssignmentWriteback] = []
-        mut val hasReferenceOwner = false
-        val place = try self.prepareAssignmentPlace(target: target, isBase: false, retainReceiver: compound.isSome(), stmts: inout stmts, writebacks: inout writebacks, hasReferenceOwner: inout hasReferenceOwner)
+        mut val references: Dictionary[U64, Bool] = [:]
+        val prepared = try self.prepareAssignmentInputs(target: target, repeated: compound.isSome(), retainReceiver: compound.isSome(), stmts: inout stmts, references: inout references)
+        val place = try self.prepareAssignmentPlace(target: prepared, isBase: false, stmts: inout stmts, writebacks: inout writebacks, references: references)
         mut val pairedRead: Optional[U64] = <Optional.None />
         val updated = match compound {
             Optional.None => value
@@ -964,17 +920,19 @@ impl Comp {
             val writeback = writebacks[remaining]
             stmts.append((try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, pairedRead: <Optional.Some v=writeback.read />, update: update)))
         }
-        if update.isSome() {
+        if update.isSome() || (authored && firstStore != scopeStart) {
             val operation = match self.arena.stmts[statement] {
                 Stmt.Assign(val target, val value) => <AuthoredAssignmentUpdate.Store target=target value=value />
                 Stmt.ExprStmt(expr: val expression) => <AuthoredAssignmentUpdate.Setter expression=expression />
                 _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "assignment construction lost its update", failureDomain: <FailureDomain.Internal />) /> }
             }
+            mut val preparation: Array[U64] = []
+            for position in scopeStart..<firstStore { preparation.append(stmts[position]) }
             mut val steps: Array[U64] = []
             for position in firstStore..<stmts.count() { steps.append(stmts[position]) }
-            self.authoredAssignmentUpdates[statement] = (operation: operation, steps: steps)
+            self.authoredAssignmentUpdates[statement] = (operation: operation, preparation: preparation, steps: steps)
         }
-        if hasReferenceOwner {
+        if references.count() != 0U64 {
             // The evaluated cell must survive the writeback. Its extra strong
             // reference ends at this assignment, before the next user statement.
             mut val scoped: Array[U64] = []
@@ -994,11 +952,49 @@ impl Comp {
         }
     }
 
-    inout fn prepareAssignmentPlace(target: U64, isBase: Bool, retainReceiver: Bool, stmts: inout Array[U64], writebacks: inout Array[AssignmentWriteback], hasReferenceOwner: inout Bool) -> Result[U64, CompileDiagnostic] {
+    // Select and save receivers and keys in source order. A reference
+    // reached through an index is a value read: its getter must execute
+    // before a later key can rebind the reference or replace that element.
+    inout fn prepareAssignmentInputs(target: U64, repeated: Bool, retainReceiver: Bool, stmts: inout Array[U64], references: inout Dictionary[U64, Bool]) -> Result[U64, CompileDiagnostic] {
+        return match self.arena.exprs[target] {
+            Expr.Field(val base, val nameStart, val nameLen) => {
+                val parent = try self.prepareAssignmentInputs(target: base, repeated: true, retainReceiver: retainReceiver, stmts: inout stmts, references: inout references)
+                if parent == base { return <Result.Ok value=target /> }
+                give <Result.Ok value=self.pushExpr(e: <Expr.Field base=parent nameStart=nameStart nameLen=nameLen />) />
+            }
+            Expr.Index(val base, val index) => {
+                val parent = try self.prepareAssignmentInputs(target: base, repeated: true, retainReceiver: true, stmts: inout stmts, references: inout references)
+                val stable = match self.arena.exprs[index] {
+                    Expr.Int(value: _, offset: _, isBool: _, tyStart: _, tyLen: _, isNeg: val negative) => !negative
+                    Expr.Ident(start: _, len: _) => !repeated
+                    _ => false
+                }
+                val key = if stable { give index } else { give self.saveAssignmentInput(value: index, prefix: "__ce", mutable: false, stmts: inout stmts) }
+                if parent == base && key == index { return <Result.Ok value=target /> }
+                give <Result.Ok value=self.pushExpr(e: <Expr.Index base=parent index=key />) />
+            }
+            Expr.Arrow(val base, val nameStart, val nameLen) => {
+                val parent = try self.prepareAssignmentInputs(target: base, repeated: repeated, retainReceiver: false, stmts: inout stmts, references: inout references)
+                val indexed = self.loweredPlaceHasIndex(id: base)
+                if !indexed && !retainReceiver {
+                    if parent == base { return <Result.Ok value=target /> }
+                    return <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=parent nameStart=nameStart nameLen=nameLen />) />
+                }
+                val reference = if indexed { give try self.loweredPlaceRead(id: parent) } else { give parent }
+                val owner = self.saveAssignmentInput(value: reference, prefix: "__gm", mutable: false, stmts: inout stmts)
+                val place = self.pushExpr(e: <Expr.Arrow base=owner nameStart=nameStart nameLen=nameLen />)
+                references[place] = indexed
+                give <Result.Ok value=place />
+            }
+            _ => <Result.Ok value=target />
+        }
+    }
+
+    inout fn prepareAssignmentPlace(target: U64, isBase: Bool, stmts: inout Array[U64], writebacks: inout Array[AssignmentWriteback], references: Dictionary[U64, Bool]) -> Result[U64, CompileDiagnostic] {
         match self.arena.exprs[target] {
             Expr.Field(val base, val nameStart, val nameLen) => {
                 val before = writebacks.count()
-                val parent = try self.prepareAssignmentPlace(target: base, isBase: true, retainReceiver: retainReceiver, stmts: inout stmts, writebacks: inout writebacks, hasReferenceOwner: inout hasReferenceOwner)
+                val parent = try self.prepareAssignmentPlace(target: base, isBase: true, stmts: inout stmts, writebacks: inout writebacks, references: references)
                 if parent == base { return <Result.Ok value=target /> }
                 val place = self.pushExpr(e: <Expr.Field base=parent nameStart=nameStart nameLen=nameLen />)
                 if !isBase || writebacks.count() == before { return <Result.Ok value=place /> }
@@ -1007,23 +1003,17 @@ impl Comp {
                 return <Result.Ok value=self.saveAssignmentWriteback(place: place, read: place, stmts: inout stmts, writebacks: inout writebacks) />
             }
             Expr.Index(val base, val index) => {
-                val parent = try self.prepareAssignmentPlace(target: base, isBase: true, retainReceiver: (retainReceiver || isBase), stmts: inout stmts, writebacks: inout writebacks, hasReferenceOwner: inout hasReferenceOwner)
+                val parent = try self.prepareAssignmentPlace(target: base, isBase: true, stmts: inout stmts, writebacks: inout writebacks, references: references)
                 val place = if parent == base { give target } else { give self.pushExpr(e: <Expr.Index base=parent index=index />) }
                 if !isBase { return <Result.Ok value=place /> }
                 val read = try self.lowerIndexRead(recv: parent, key: index)
                 return <Result.Ok value=self.saveAssignmentWriteback(place: place, read: read, stmts: inout stmts, writebacks: inout writebacks) />
             }
-            Expr.Arrow(val base, val nameStart, val nameLen) => {
-                // An indexed reference is read to identify its cell. Updating
-                // that cell does not require replacing the array element.
-                val indexed = self.loweredPlaceHasIndex(id: base)
-                if !indexed && !retainReceiver { return <Result.Ok value=target /> }
-                val reference = if indexed { give try self.loweredPlaceRead(id: base) } else { give base }
-                hasReferenceOwner = true
-                val owner = self.saveAssignmentInput(value: reference, prefix: "__gm", mutable: false, stmts: inout stmts)
-                val place = self.pushExpr(e: <Expr.Arrow base=owner nameStart=nameStart nameLen=nameLen />)
-                if !isBase || !indexed { return <Result.Ok value=place /> }
-                return <Result.Ok value=self.saveAssignmentWriteback(place: place, read: place, stmts: inout stmts, writebacks: inout writebacks) />
+            Expr.Arrow(base: _, nameStart: _, nameLen: _) => {
+                if isBase && references.getOr(key: target, fallback: false) {
+                    return <Result.Ok value=self.saveAssignmentWriteback(place: target, read: target, stmts: inout stmts, writebacks: inout writebacks) />
+                }
+                return <Result.Ok value=target />
             }
             _ => { return <Result.Ok value=target /> }
         }

@@ -147,18 +147,22 @@ input of the enclosing call. Mid rejects a substituted initializer and
 checks that subsequent passes preserve the saved identity.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-prepared-homes-verification.json).
 
-Independent review kept this issue open. The checked statement sequence
-starts at the primary store. Two independently admitted input bindings can
-still be reordered ahead of it. Bind the full evaluation prefix and normal
-continuation to the assignment that owns them.
+The decoders now lower the place shape and leave evaluation scheduling to
+the shared assignment builder. A reference receiver is saved before a
+later key can rebind it. Ordinary, compound and whole-element assignment
+agree with inout on the selected cell. The checked statement sequence
+covers preparation and writeback, and Mid rejects exchanging two admitted
+preparation bindings even when their initializers remain unchanged.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-assignment-evaluation-order.json).
 
-The review also found a difference in reference capture order. The
-confirmed ORC control uses `current->items[changeKey()].n`, where
-`changeKey()` changes which cell `current` refers to. Assignment updates
-the new cell; passing the same place as inout updates the original one.
-Prepare the receiver before the key under the same access evaluation
-contract. Keep the original write permission, evaluated roots and inputs,
-selected operations and continuation together through Mid.
+Complete the shared Access handoff of the original write permission,
+evaluated root and inputs, selected operations, and continuation.
+The follow-up review confirmed the prefix and reference-order fixes. It
+also identified the boundary of the synthetic block used for a reference
+pin. Its child plan is checked, but its position and child identity in the
+parent block are not retained by the assignment plan. Exercise replacement
+and reordering of these enclosing occurrences before accepting this
+boundary.
 
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend

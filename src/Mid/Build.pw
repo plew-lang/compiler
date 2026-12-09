@@ -3002,28 +3002,40 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
         }
         val sourceStatement = c.arena.blockStmtPool[range.start + i]
         mut val assignmentSetter: Optional[CallSiteKey] = <Optional.None />
-        val stmtId = if sequenceIndex < assignmentSequences.count() && i >= assignmentSequences[sequenceIndex].start {
-            val steps = assignmentSequences[sequenceIndex].steps
-            val step = steps[stepIndex]
-            if sourceStatement != step.statement { return <MidBuildError.InvalidStatement /> }
-            match c.arena.stmts[step.statement] {
-                Stmt.Assign(val target, val value) => {
-                    if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return <MidBuildError.InvalidStatement /> }
-                }
-                Stmt.ExprStmt(val expr) => {
-                    if step.setter.isNone() || !step.setter.unwrap().matches(exprId: expr, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
+        val stmtId = if sequenceIndex < assignmentSequences.count() {
+            val sequence = assignmentSequences[sequenceIndex]
+            give if i < sequence.start {
+                val firstInput = sequence.start - sequence.preparation.count()
+                if i >= firstInput {
+                    val input = sequence.preparation[i - firstInput]
+                    if sourceStatement != input.statement || sourceStatement >= c.arena.stmts.count() || !input.matches(statement: c.arena.stmts[sourceStatement]) {
                         return <MidBuildError.InvalidStatement />
                     }
-                    assignmentSetter = <Optional.Some v=step.setter.unwrap().site />
                 }
-                _ => { return <MidBuildError.InvalidStatement /> }
+                give sourceStatement
+            } else {
+                val steps = sequence.steps
+                val step = steps[stepIndex]
+                if sourceStatement != step.statement { return <MidBuildError.InvalidStatement /> }
+                match c.arena.stmts[step.statement] {
+                    Stmt.Assign(val target, val value) => {
+                        if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return <MidBuildError.InvalidStatement /> }
+                    }
+                    Stmt.ExprStmt(val expr) => {
+                        if step.setter.isNone() || !step.setter.unwrap().matches(exprId: expr, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
+                            return <MidBuildError.InvalidStatement />
+                        }
+                        assignmentSetter = <Optional.Some v=step.setter.unwrap().site />
+                    }
+                    _ => { return <MidBuildError.InvalidStatement /> }
+                }
+                stepIndex += 1U64
+                if stepIndex == steps.count() {
+                    sequenceIndex += 1U64
+                    stepIndex = 0U64
+                }
+                give step.statement
             }
-            stepIndex += 1U64
-            if stepIndex == steps.count() {
-                sequenceIndex += 1U64
-                stepIndex = 0U64
-            }
-            give step.statement
         } else { give sourceStatement }
         if checkedRange.isNone() && !midSourceStatementAdmitted(session: c.sourceFactSession(), facts: state.sourceFacts, stmtId: stmtId) { return <MidBuildError.MissingSemanticType /> }
         match c.arena.stmts[stmtId] {

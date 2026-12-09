@@ -178,14 +178,16 @@ pub impl Comp {
             match self.verifyStmt(stmtId: statement) {
                 Result.Ok(value: _) => {
                     if update.isSome() {
-                        assignments.append((try self.assignmentSequenceInBlock(blockId: blockId, start: i, statements: update.unwrap().steps)))
+                        val authored = update.unwrap()
+                        assignments.append((try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: authored.preparation, statements: authored.steps)))
                     }
                 }
                 Result.Err(error: val diagnostic) => {
                     if update.isNone() || rejected.isSome() { return <Result.Err error=diagnostic /> }
                     val refusal = diagnostic.valueCompatibility()
                     if refusal.isNone() || refusal.unwrap().statement != statement { return <Result.Err error=diagnostic /> }
-                    val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, statements: update.unwrap().steps)
+                    val authored = update.unwrap()
+                    val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: authored.preparation, statements: authored.steps)
                     rejected = <Optional.Some v=(refusal: refusal.unwrap(), sequence: sequence) />
                 }
             }
@@ -225,11 +227,28 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn assignmentSequenceInBlock(blockId: U64, start: U64, statements: Array[U64]) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
+    inout fn assignmentSequenceInBlock(blockId: U64, start: U64, preparation: Array[U64], statements: Array[U64]) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
         val length = self.blockStmtCount(blkId: blockId)
         val invalid = "assignment writeback lost its source sequence"
-        if start >= length || statements.count() == 0U64 || statements.count() > length - start {
+        if start >= length || preparation.count() > start || statements.count() == 0U64 || statements.count() > length - start {
             return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
+        }
+        mut val inputs: Array[CheckedAssignmentPreparation] = []
+        val firstInput = start - preparation.count()
+        for offset in 0U64..<preparation.count() {
+            val statement = preparation[offset]
+            if statement >= self.arena.stmts.count() || self.blockStmtAt(blkId: blockId, index: firstInput + offset) != statement {
+                return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
+            }
+            match self.arena.stmts[statement] {
+                Stmt.Let(mutable: _, nameStart: val binding, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => {
+                    if self.assignmentPreparedInputs.getOr(key: statement, fallback: 0U64) != init + 1U64 {
+                        return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
+                    }
+                    inputs.append(<CheckedAssignmentPreparation statement=statement binding=binding expression=init />)
+                }
+                _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
+            }
         }
         mut val steps: Array[CheckedAssignmentStep] = []
         for offset in 0U64..<statements.count() {
@@ -260,7 +279,7 @@ pub impl Comp {
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
             }
         }
-        return <Result.Ok value=<CheckedAssignmentSequence start=start steps=steps /> />
+        return <Result.Ok value=<CheckedAssignmentSequence start=start preparation=inputs steps=steps /> />
     }
 
     // A branch starts from the caller's ownership state. Only normal block

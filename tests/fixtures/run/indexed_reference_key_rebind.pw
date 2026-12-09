@@ -1,0 +1,37 @@
+use @Std/Core only { MutableRef }
+use @Std/Io only { print }
+
+struct Cell { pub mut val n: I64 }
+pub impl Cell { factory }
+struct Table { pub mut val items: Array[Cell] }
+pub impl Table { factory }
+
+fn replace(n: inout I64) { n = 9I64 }
+
+fn update(mode: I64) {
+    val first = <MutableRef[Table] value=<Table items=[<Cell n=1I64 />] /> />
+    val second = <MutableRef[Table] value=<Table items=[<Cell n=2I64 />] /> />
+    mut val current = first
+    val changeKey = fn() -> U64 {
+        current = second
+        return 0U64
+    }
+    if mode == 0I64 {
+        current->items[changeKey()].n = 9I64
+    } else if mode == 1I64 {
+        current->items[changeKey()].n += 9I64
+    } else if mode == 2I64 {
+        replace(n: inout current->items[changeKey()].n)
+    } else {
+        current->items[changeKey()] = <Cell n=9I64 />
+    }
+    print(first->items[0U64].n)
+    print(second->items[0U64].n)
+}
+
+fn main() {
+    update(mode: 0I64)
+    update(mode: 1I64)
+    update(mode: 2I64)
+    update(mode: 3I64)
+}
