@@ -5246,7 +5246,7 @@ pub impl Comp {
             }
             Expr.Field(base: val base, nameStart: _, nameLen: _) => {
                 val semantic = try self.requiredAccessExpression(facts: facts, exprId: exprId)
-                if !semantic.hasFieldProjection { return <Result.Ok value=0U64 />}
+                if !semantic.fieldProjectionUses(base: base) { return <Result.Ok value=0U64 />}
                 val baseInput: U64 = (try self.freezeFinalAccessInput(bodyId: bodyId, parent: parent, facts: facts, exprId: base))
                 if baseInput == 0U64 { return <Result.Ok value=0U64 />}
                 self.arena.semanticAccessInputs.append(<SemanticAccessInput tag=3U64 base=baseInput fieldIndex=semantic.fieldProjectionIndex fieldIsBoxed=semantic.fieldProjectionIsBoxed typeTerm=term />)
@@ -5260,7 +5260,7 @@ pub impl Comp {
             }
             Expr.Arrow(base: val base, nameStart: _, nameLen: _) => {
                 val semantic = try self.requiredAccessExpression(facts: facts, exprId: exprId)
-                if !semantic.hasFieldProjection { return <Result.Ok value=0U64 />}
+                if !semantic.fieldProjectionUses(base: base) { return <Result.Ok value=0U64 />}
                 val referenceTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: base)).term
                 if referenceTerm == 0U64 || !self.isStrongRefInst(ref: referenceTerm) { return <Result.Ok value=0U64 />}
                 val baseInput: U64 = (try self.freezeFinalAccessValue(facts: facts, exprId: base))
@@ -5291,7 +5291,7 @@ pub impl Comp {
             }
             Expr.Field(base: val base, nameStart: _, nameLen: _) => {
                 val semantic = try self.requiredAccessExpression(facts: facts, exprId: exprId)
-                if !semantic.hasFieldProjection { return <Result.Ok value=0U64 /> }
+                if !semantic.fieldProjectionUses(base: base) { return <Result.Ok value=0U64 /> }
                 val baseInput: U64 = (try self.freezeFinalAccessProjection(facts: facts, rootExpr: rootExpr, exprId: base))
                 if baseInput == 0U64 { return <Result.Ok value=0U64 /> }
                 self.arena.semanticAccessInputs.append(<SemanticAccessInput tag=3U64 base=baseInput fieldIndex=semantic.fieldProjectionIndex fieldIsBoxed=semantic.fieldProjectionIsBoxed typeTerm=semantic.term />)

@@ -733,15 +733,24 @@ pub struct SemanticExprType {
     // Integer/float context code. This is a semantic constraint recorded by
     // checking, not a source span and not part of TypeTerm identity.
     pub val literalContext: U64 = 0
-    // A field expression carries the frontend-selected physical field slot.
+    // A field expression carries the frontend-selected physical field slot
+    // and its receiver's evaluation occurrence (one-based, zero if absent).
     // `term` carries the selected, possibly-parametric field type; this slot
     // carries only layout identity.  Keeping both prevents Mid/backend from
     // reopening a field spelling after the frontend freeze.
-    pub val hasFieldProjection: Bool = false
+    pub val fieldProjectionReceiver: U64 = 0U64
     pub val fieldProjectionIndex: U64 = 0U64
     pub val fieldProjectionIsBoxed: Bool = false
 }
-pub impl SemanticExprType { factory }
+pub impl SemanticExprType {
+    factory
+
+    fn hasFieldProjection() -> Bool { return self.fieldProjectionReceiver != 0U64 }
+
+    fn fieldProjectionUses(base: U64) -> Bool {
+        return self.hasFieldProjection() && self.fieldProjectionReceiver - 1U64 == base
+    }
+}
 
 // A construction has semantic information that a result TypeTerm alone cannot
 // carry: physical field/variant layout and the language-defined evaluation order of

@@ -234,6 +234,7 @@ fn checkScopedAssignmentOccurrence() {
         _ => { panic("extra assignment scope failed for an unrelated reason") }
     }
     compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    checkScopedAssignmentRoot(c: inout compiler, function: function, body: body, firstScope: firstExpression, secondScope: secondExpression)
     mut val original = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
     match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
         MidBuildError.None => {}
@@ -241,10 +242,93 @@ fn checkScopedAssignmentOccurrence() {
     }
 }
 
+fn checkScopedAssignmentRoot(c: inout Comp, function: U64, body: U64, firstScope: U64, secondScope: U64) {
+    val first = scopeBlock(c: c, expression: firstScope)
+    val second = scopeBlock(c: c, expression: secondScope)
+    val secondPin = c.blockStmtAt(blkId: second, index: 0U64)
+    val replacementOwner = match c.arena.stmts[secondPin] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("assignment root control lost the second pin") }
+    }
+    val finalStore = c.blockStmtAt(blkId: first, index: c.blockStmtCount(blkId: first) - 1U64)
+    val setter = scopeExpression(statement: c.arena.stmts[finalStore])
+    val destination = match c.arena.exprs[setter] {
+        Expr.Method(val recv, nameStart: _, nameLen: _, args: _) => recv
+        _ => { panic("assignment root control lost the setter") }
+    }
+    val original = c.arena.exprs[destination]
+    match original {
+        Expr.Arrow(val base, val nameStart, val nameLen) => {
+            if base == replacementOwner { panic("assignment roots share a reference occurrence") }
+            c.arena.exprs.set(i: destination, value: <Expr.Arrow base=replacementOwner nameStart=nameStart nameLen=nameLen />)
+        }
+        _ => { panic("assignment root control lost the reference projection") }
+    }
+    val facts = c.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    mut val state = prepareMidSourceState(c: inout c, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout c, state: inout state, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("writeback through a replacement root reached Mid") }
+        _ => { panic("replacement writeback root failed for an unrelated reason") }
+    }
+    c.arena.exprs.set(i: destination, value: original)
+}
+
+fn scopeBlock(c: Comp, expression: U64) -> U64 {
+    return match c.arena.exprs[expression] {
+        Expr.Block(val body, offset: _) => body
+        _ => { panic("assignment root control lost a scope") }
+    }
+}
+
 fn scopeExpression(statement: Stmt) -> U64 {
     return match statement {
         Stmt.ExprStmt(val expr) => expr
         _ => { panic("assignment scope control lost its wrapper") }
+    }
+}
+
+fn checkCallAccessProjection() {
+    val source = "struct Counter {{ mut val n: I64 }}\nfn modify(first: inout I64, second: inout I64) {{\n first += 1I64\n second += 1I64\n}}\nfn update() {{\n mut val first = [<Counter n=1I64 />]\n mut val second = [<Counter n=2I64 />]\n modify(first: inout first[0U64].n, second: inout second[0U64].n)\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidCallAccessProjection.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val statement = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val call = scopeExpression(statement: compiler.arena.stmts[statement])
+    val args = match compiler.arena.exprs[call] {
+        Expr.Call(nameStart: _, nameLen: _, val args) => args
+        _ => { panic("call access control lost the direct call") }
+    }
+    val first = compiler.arena.argPool[args.start].expr
+    val second = compiler.arena.argPool[args.start + 1U64].expr
+    val replacement = match compiler.arena.exprs[second] {
+        Expr.Field(val base, nameStart: _, nameLen: _) => base
+        _ => { panic("call access control lost the second projection") }
+    }
+    val original = compiler.arena.exprs[first]
+    match original {
+        Expr.Field(val base, val nameStart, val nameLen) => {
+            if base == replacement { panic("call access controls share a getter occurrence") }
+            compiler.arena.exprs.set(i: first, value: <Expr.Field base=replacement nameStart=nameStart nameLen=nameLen />)
+        }
+        _ => { panic("call access control lost the first projection") }
+    }
+    mut val state = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout state, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("call access through a replacement projection reached Mid") }
+        _ => { panic("replacement call access failed for an unrelated reason") }
+    }
+    compiler.arena.exprs.set(i: first, value: original)
+    mut val restored = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout restored, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original call access failed to reach Mid") }
     }
 }
 
@@ -290,5 +374,6 @@ fn main() {
     checkAssignmentOperands(c: inout compiler, function: update)
     checkWritebackOrder()
     checkScopedAssignmentOccurrence()
+    checkCallAccessProjection()
     print("mid-source-owner-admission")
 }

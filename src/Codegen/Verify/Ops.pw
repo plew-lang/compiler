@@ -438,7 +438,7 @@ impl Comp {
         while offset < left.fields.count() && offset < right.fields.count() {
             val leftField = self.constructionExpression(exprId: left.fields[left.fields.count() - offset - 1U64])
             val rightField = self.constructionExpression(exprId: right.fields[right.fields.count() - offset - 1U64])
-            if !leftField.hasFieldProjection || !rightField.hasFieldProjection { return 2U64 }
+            if !leftField.hasFieldProjection() || !rightField.hasFieldProjection() { return 2U64 }
             if leftField.fieldProjectionIndex != rightField.fieldProjectionIndex { return 0U64 }
             offset += 1U64
         }
@@ -476,7 +476,7 @@ impl Comp {
                     Expr.Field(base: val base2, nameStart: _, nameLen: _) => {
                         val leftField = self.constructionExpression(exprId: lhs)
                         val rightField = self.constructionExpression(exprId: rhs)
-                        return leftField.hasFieldProjection && rightField.hasFieldProjection && leftField.fieldProjectionIndex == rightField.fieldProjectionIndex && self.sameInoutReferencePlace(a: base1, b: base2)
+                        return leftField.hasFieldProjection() && rightField.hasFieldProjection() && leftField.fieldProjectionIndex == rightField.fieldProjectionIndex && self.sameInoutReferencePlace(a: base1, b: base2)
                     }
                     _ => { return false }
                 }
@@ -486,7 +486,7 @@ impl Comp {
                     Expr.Arrow(base: val base2, nameStart: _, nameLen: _) => {
                         val leftField = self.constructionExpression(exprId: lhs)
                         val rightField = self.constructionExpression(exprId: rhs)
-                        return leftField.hasFieldProjection && rightField.hasFieldProjection && leftField.fieldProjectionIndex == rightField.fieldProjectionIndex && self.sameInoutReferencePlace(a: base1, b: base2)
+                        return leftField.hasFieldProjection() && rightField.hasFieldProjection() && leftField.fieldProjectionIndex == rightField.fieldProjectionIndex && self.sameInoutReferencePlace(a: base1, b: base2)
                     }
                     _ => { return false }
                 }
@@ -584,7 +584,7 @@ impl AuthoredIndexWrite {
 
 impl Comp {
     inout fn selectedFieldIsMissing(exprId: U64, receiverTerm: U64, nameStart: U64, nameLen: U64) -> Bool {
-        if exprId < self.arena.exprs.count() && self.constructionExpression(exprId: exprId).hasFieldProjection { return false }
+        if exprId < self.arena.exprs.count() && self.constructionExpression(exprId: exprId).hasFieldProjection() { return false }
         val storage = self.fieldStorageTypeRef(receiverRef: self.lexicalLayoutReceiver(receiverTerm: receiverTerm))
         if storage == 0U64 { return false }
         val storageType = self.arena.typeAt(index: storage)

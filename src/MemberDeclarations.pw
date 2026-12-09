@@ -206,7 +206,7 @@ impl Comp {
             _ => { return <Result.Ok value=() /> }
         }
         if !self.memberReceiverIsQualifier(expression: field.base) {
-            val stored = self.constructionExpression(exprId: expression).hasFieldProjection
+            val stored = self.constructionExpression(exprId: expression).hasFieldProjection()
             if stored || (try self.memberReceiverHasField(receiverTerm: self.parametricExprTerm(exprId: field.base), nameStart: field.start, nameLen: field.length)) { return <Result.Ok value=() /> }
         }
         val receiver = try self.methodReceiverTerm(exprId: field.base)

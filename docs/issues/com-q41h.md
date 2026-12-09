@@ -169,6 +169,16 @@ original writable root is still established by individual stores and
 setters. Mid still needs a single assignment access fact that ties that
 root to the prepared homes, accessor selections and normal continuation.
 
+Field selection now retains the receiver's evaluation occurrence alongside
+the selected physical slot. Mid and Access recipe construction refuse a
+different receiver even when it has the same type. The internal controls
+exercise a reference used by a generated setter and an indexed field passed
+to an inout call. The development build and 17 focused AOT fixtures passed,
+with 11 of those also passing check and ORC. Independent re-review accepted
+the field receiver handoff. This increment leaves the shared assignment
+Access plan open.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/field-projection-receiver-verification.json).
+
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend
 existing local loops. No timing regression was established by this review.

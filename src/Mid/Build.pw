@@ -494,7 +494,8 @@ fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64,
                 Optional.Some(v: val fact) => fact
                 Optional.None => { return <MidPlaceBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             }
-            if !(semantic.hasFieldProjection) { return <MidPlaceBuild.Value lookup=<MidPlaceLookup /> /> }
+            if !(semantic.hasFieldProjection()) { return <MidPlaceBuild.Value lookup=<MidPlaceLookup /> /> }
+            if !semantic.fieldProjectionUses(base: base) { return <MidPlaceBuild.Error error=<MidBuildError.InvalidStatement /> /> }
             // This is a frozen semantic-table read. Do not call the mutable
             // convenience accessor here: Mid construction must not mutate or
             // synthesize semantic state.
@@ -537,7 +538,8 @@ fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64,
                 Optional.Some(v: val fact) => fact
                 Optional.None => { return <MidPlaceBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             }
-            if !projection.hasFieldProjection { return <MidPlaceBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            if !projection.hasFieldProjection() { return <MidPlaceBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            if !projection.fieldProjectionUses(base: base) { return <MidPlaceBuild.Error error=<MidBuildError.InvalidStatement /> /> }
             val built: MidOperandBuild = materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: typeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed)
             val builtValue: MidOperand = match built {
                 MidOperandBuild.Value(operand: val value) => { give value }
@@ -593,7 +595,8 @@ fn midNormalizedInoutPlaceForSourceExpr(c: inout Comp, state: inout MidBuildStat
                 Optional.Some(v: val fact) => fact
                 Optional.None => { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             }
-            if !semantic.hasFieldProjection { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.UnsupportedCallTemplate /> /> }
+            if !semantic.hasFieldProjection() { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.UnsupportedCallTemplate /> /> }
+            if !semantic.fieldProjectionUses(base: base) { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.InvalidStatement /> /> }
             val baseTerm = match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) {
                 Result.Ok(value: val term) => term
                 Result.Err(error: val error) => { return <MidNormalizedCallArgumentBuild.Error error=error /> }
@@ -631,7 +634,8 @@ fn midNormalizedInoutPlaceForSourceExpr(c: inout Comp, state: inout MidBuildStat
                 Optional.Some(v: val fact) => fact
                 Optional.None => { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             }
-            if !projection.hasFieldProjection { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            if !projection.hasFieldProjection() { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            if !projection.fieldProjectionUses(base: base) { return <MidNormalizedCallArgumentBuild.Error error=<MidBuildError.InvalidStatement /> /> }
             return midNormalizedReferenceArgument(c: inout c, state: inout state, base: base, typeTerm: typeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed)
         }
         Expr.Deref(base: val base) => {
@@ -709,12 +713,23 @@ fn midPrepareAccessPlace(c: inout Comp, state: inout MidBuildState, exprId: U64)
             match error { MidBuildError.None => {} _ => { return error } }
             return midPrepareAccessValue(c: inout c, state: inout state, exprId: key)
         }
-        Expr.Field(base: val base, nameStart: _, nameLen: _) => { return midPrepareAccessPlace(c: inout c, state: inout state, exprId: base) }
-        Expr.Arrow(base: val base, nameStart: _, nameLen: _) => { return midPrepareAccessValue(c: inout c, state: inout state, exprId: base) }
+        Expr.Field(base: val base, nameStart: _, nameLen: _) => {
+            if !midAccessFieldUses(facts: state.sourceFacts, exprId: source, base: base) { return <MidBuildError.InvalidStatement /> }
+            return midPrepareAccessPlace(c: inout c, state: inout state, exprId: base)
+        }
+        Expr.Arrow(base: val base, nameStart: _, nameLen: _) => {
+            if !midAccessFieldUses(facts: state.sourceFacts, exprId: source, base: base) { return <MidBuildError.InvalidStatement /> }
+            return midPrepareAccessValue(c: inout c, state: inout state, exprId: base)
+        }
         Expr.Deref(base: val base) => { return midPrepareAccessValue(c: inout c, state: inout state, exprId: base) }
         Expr.Ident(start: _, len: _) => { return <MidBuildError.None /> }
         _ => { return midPrepareAccessValue(c: inout c, state: inout state, exprId: source) }
     }
+}
+
+fn midAccessFieldUses(facts: Optional[PreparedSemanticFacts], exprId: U64, base: U64) -> Bool {
+    val projection = midSourceSemanticExpression(facts: facts, exprId: exprId)
+    return projection.isSome() && projection.unwrap().fieldProjectionUses(base: base)
 }
 
 // Freeze only the owner needed for declaration ownership. Access still owns
@@ -743,8 +758,14 @@ fn midAccessOwner(c: inout Comp, state: MidBuildState, start: U64, exprId: U64) 
     match c.arena.exprs[source] {
         Expr.ExtView(recv: val base, source: _, strip: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
         Expr.Index(base: val base, index: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
-        Expr.Field(base: val base, nameStart: _, nameLen: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
-        Expr.Arrow(base: val base, nameStart: _, nameLen: _) => { return <Result.Ok value=midPreparedAccessOwner(state: state, start: start, exprId: base) /> }
+        Expr.Field(base: val base, nameStart: _, nameLen: _) => {
+            if !midAccessFieldUses(facts: state.sourceFacts, exprId: source, base: base) { return <Result.Err error=<MidBuildError.InvalidStatement /> /> }
+            return midAccessOwner(c: inout c, state: state, start: start, exprId: base)
+        }
+        Expr.Arrow(base: val base, nameStart: _, nameLen: _) => {
+            if !midAccessFieldUses(facts: state.sourceFacts, exprId: source, base: base) { return <Result.Err error=<MidBuildError.InvalidStatement /> /> }
+            return <Result.Ok value=midPreparedAccessOwner(state: state, start: start, exprId: base) />
+        }
         Expr.Deref(base: val base) => { return <Result.Ok value=midPreparedAccessOwner(state: state, start: start, exprId: base) /> }
         Expr.Ident(start: _, len: _) => {
             val term = try midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: source)
@@ -770,7 +791,7 @@ fn midPrepareAccess(c: inout Comp, state: inout MidBuildState, candidate: U64) -
 fn midTemplateInoutCallArgument(c: inout Comp, state: inout MidBuildState, argument: CallTemplateArgument) -> MidNormalizedCallArgumentBuild {
     // Field projections of an Index result carry the same frozen access
     // recipe as the Index itself, even when their source is a Term.
-    val candidate = c.accessCandidateIndex(readExpr: c.callArgumentExprId(source: argument.source))
+    val candidate = c.accessCandidateIndex(readExpr: c.callArgumentExprId(source: argument.source), facts: state.sourceFacts)
     if candidate < c.decls.accessCandidateCount() {
         val prepared = midPrepareAccess(c: inout c, state: inout state, candidate: candidate)
         return match prepared {
@@ -1897,7 +1918,8 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
                 Optional.Some(v: val fact) => fact
                 Optional.None => { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             }
-            if !(field.hasFieldProjection) { return <MidOperandBuild.Error error=<MidBuildError.Unsupported reason=<MidUnsupportedBuild.FieldProjection /> /> /> }
+            if !(field.hasFieldProjection()) { return <MidOperandBuild.Error error=<MidBuildError.Unsupported reason=<MidUnsupportedBuild.FieldProjection /> /> /> }
+            if !field.fieldProjectionUses(base: base) { return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> /> }
             val baseTerm: U64 = (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })
             // A field does not erase the selected inout access mode of its
             // base. `items[i].field` still writes back the complete
@@ -1928,12 +1950,13 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
         }
 
         Expr.Arrow(base: val base, nameStart: _, nameLen: _) => {
-            if allowAccessMarker && !c.isMutableRefInst(ref: (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })) { return <MidOperandBuild.Error error=<MidBuildError.Unsupported reason=<MidUnsupportedBuild.UnloweredReference /> /> /> }
             val projection = match midSourceSemanticExpression(facts: state.sourceFacts, exprId: exprId) {
                 Optional.Some(v: val fact) => fact
                 Optional.None => { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             }
-            if !projection.hasFieldProjection { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            if !projection.hasFieldProjection() { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
+            if !projection.fieldProjectionUses(base: base) { return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> /> }
+            if allowAccessMarker && !c.isMutableRefInst(ref: (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })) { return <MidOperandBuild.Error error=<MidBuildError.Unsupported reason=<MidUnsupportedBuild.UnloweredReference /> /> /> }
             return materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: valueTypeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed)
         }
         Expr.Deref(base: val base) => {

@@ -1642,7 +1642,7 @@ pub impl Comp {
     // lets Record connect that value read back to its storage path without
     // asking a later phase to infer anything from a method name or collection
     // spelling.
-    inout fn accessCandidateIndex(readExpr: U64) -> U64 {
+    inout fn accessCandidateIndex(readExpr: U64, facts: Optional[PreparedSemanticFacts] = <Optional.None />) -> U64 {
         val candidate = self.decls.accessCandidateForExpr(exprId: readExpr)
         if candidate < self.decls.accessCandidateCount() { return candidate }
         // A selected inout use may project a field from an indexed value
@@ -1653,9 +1653,17 @@ pub impl Comp {
         // reopened here, and an unrelated expression remains non-candidate.
         if readExpr < self.arena.exprs.count() {
             match self.arena.exprs[readExpr] {
-                Expr.Field(base: val base, nameStart: _, nameLen: _) => { return self.accessCandidateIndex(readExpr: base) }
-                Expr.Cast(operand: val operand, tyStart: _, tyLen: _, ty: _) => { if !self.explicitCastIsFactory(expression: readExpr) { return self.accessCandidateIndex(readExpr: operand) } }
-                Expr.ExtView(recv: val recv, source: _, strip: _) => { return self.accessCandidateIndex(readExpr: recv) }
+                Expr.Field(base: val base, nameStart: _, nameLen: _) => {
+                    if facts.isSome() {
+                        val projection = facts.unwrap().expression(exprId: readExpr)
+                        if projection.isNone() || !projection.unwrap().fieldProjectionUses(base: base) {
+                            return self.decls.accessCandidateCount()
+                        }
+                    }
+                    return self.accessCandidateIndex(readExpr: base, facts: facts)
+                }
+                Expr.Cast(operand: val operand, tyStart: _, tyLen: _, ty: _) => { if !self.explicitCastIsFactory(expression: readExpr) { return self.accessCandidateIndex(readExpr: operand, facts: facts) } }
+                Expr.ExtView(recv: val recv, source: _, strip: _) => { return self.accessCandidateIndex(readExpr: recv, facts: facts) }
                 _ => {}
             }
         }
@@ -1734,7 +1742,7 @@ pub impl Comp {
 
     // Field and Arrow share the same declaration-time selection. Arrow's
     // receiver term is its pointee; Mid must not repeat this layout lookup.
-    inout fn recordFieldSelection(exprId: U64, receiverTerm: U64, nameStart: U64, nameLen: U64, base: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
+    inout fn recordFieldSelection(exprId: U64, base: U64, receiverTerm: U64, nameStart: U64, nameLen: U64, direct: Bool) -> Result[(), CompileDiagnostic] {
         val layoutReceiver: U64 = self.lexicalLayoutReceiver(receiverTerm: receiverTerm)
         val storageRef: U64 = self.fieldStorageTypeRef(receiverRef: layoutReceiver)
         val fieldTerm: U64 = (try self.fieldTypeRefOfReceiver(receiverRef: storageRef, fieldStart: nameStart, fieldLen: nameLen))
@@ -1760,10 +1768,10 @@ pub impl Comp {
                 }
             }
             if fieldIndex < fieldCount {
-                if receiver.isRecord && base.isSome() {
-                    self.recordStructuralProjectionEvidence(exprId: exprId, base: base.unwrap(), baseTerm: storageRef, slot: fieldIndex, term: fieldTerm)
+                if receiver.isRecord && direct {
+                    self.recordStructuralProjectionEvidence(exprId: exprId, base: base, baseTerm: storageRef, slot: fieldIndex, term: fieldTerm)
                 }
-                self.recordSemanticExprFieldProjection(exprId: exprId, index: fieldIndex, isBoxed: isBoxed)
+                self.recordSemanticExprFieldProjection(exprId: exprId, base: base, index: fieldIndex, isBoxed: isBoxed)
             }
         }
         return <Result.Ok value=() />
@@ -3011,7 +3019,7 @@ impl Comp {
                 // groundedTypeOf. `groundUnderInst` preserves a symbolic
                 // receiver argument (Box[T]) for later body grounding.
                 val baseTerm: U64 = self.parametricExprTerm(exprId: base)
-                try self.recordFieldSelection(exprId: exprId, receiverTerm: baseTerm, nameStart: nameStart, nameLen: nameLen, base: <Optional.Some v=base />)
+                try self.recordFieldSelection(exprId: exprId, base: base, receiverTerm: baseTerm, nameStart: nameStart, nameLen: nameLen, direct: true)
                 try self.recordMemberDeclarationValue(expression: exprId, origin: origin.request)
                 try self.verifySourceFieldExists(exprId: exprId, receiver: base, receiverTerm: baseTerm, nameStart: nameStart, nameLen: nameLen, kind: <MissingFieldKind.ValueCheck />)
             }
@@ -3334,7 +3342,7 @@ impl Comp {
                 if self.isStrongRefInst(ref: refTerm) {
                     val reference: TypeRef = self.arena.typeAt(index: refTerm)
                     if reference.args.count() > 0U64 {
-                        try self.recordFieldSelection(exprId: exprId, receiverTerm: reference.args[0], nameStart: nameStart, nameLen: nameLen)
+                        try self.recordFieldSelection(exprId: exprId, base: base, receiverTerm: reference.args[0], nameStart: nameStart, nameLen: nameLen, direct: false)
                     }
                 }
             }
