@@ -131,5 +131,15 @@ through evaluation. Finalization of call-owned access retrieves both
 accessor facets through the existing body-and-call-site resolution index.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-access-selected-calls.json).
 
-Share the checked indexed path with the existing Access input model and
-verify its consumption through Mid for both assignment and inout operands.
+Lower now publishes the receiver/key evaluation occurrences in one indexed
+storage input record. The assignment setter receipt uses the same input
+shape and pairs its getter by those occurrences. Mid checks the getter's
+operands before use, including before the direct Array read. Call-owned
+Access uses the same record to prepare the key and freeze the input recipe.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-storage-inputs-verification.json).
+
+The prepared Mid home for each saved key and reference owner still needs
+a common handoff. Assignments currently express those homes as lowered
+bindings, while inout call operands record a local range for Access. Verify
+the connection from each occurrence to its home through Mid and the
+assignment continuation, then review the complete construction.

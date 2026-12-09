@@ -1,6 +1,6 @@
 use @Std/Core only { MutableRef }
 use ./DeclarationLabels only { DeclarationLabelConflict, declarationLabelConflict, declarationLabelBytesEqual }
-use ./Ir only { SourceBindingOrigin, SourceStatementRange, SourceValueRegion, CheckedLocalStorageRequest, RecordedStorageValueType }
+use ./Ir only { SourceBindingOrigin, SourceStatementRange, SourceValueRegion, CheckedLocalStorageRequest, RecordedStorageValueType, IndexedStorageInputs }
 use ./SourceTypeUses only { SourceTypeRecipe, SourceTypeRecipeOrigin, SourceTypeUses, SourceTypeScope, SourceTypeScopeKind, SourceTypeScopeState, SourceTypeUseRole, AuthoredTypeUse, AuthoredFunctionSignature, LoweredSourceSignature, SourceRequirementOwner, SourceImplementationOwner, SourceImplementationKind, SourceBoundRange }
 use ./SourceTypeAdmissions only { AuthoredTypeViewProof, AuthoredSignatureViews, AuthoredSignatureClause, AuthoredAssociatedBinding, AuthoredConformanceArgument, AuthoredConformanceTarget, SourceSignatureSlot }
 use ./ModuleScopeBindings only { ModuleScopeBindings, AdmittedModuleScopeBindings, ScopeBindingKind, ScopeBindingFailure, ScopeBinding }
@@ -1741,7 +1741,7 @@ enum AuthoredAssignmentUpdate {
 
 struct AuthoredIndexWrite {
     val serial: U64
-    val receiver: U64
+    val inputs: IndexedStorageInputs
     val arguments: ArgRange
     val selectorStart: U64
     val selectorLength: U64

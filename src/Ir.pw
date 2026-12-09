@@ -3593,8 +3593,23 @@ pub struct AccessCandidate {
     pub val writeExpr: U64
     pub val placeExpr: U64
     pub val originSerial: U64 = 0U64
+    pub val inputs: Optional[IndexedStorageInputs] = <Optional.None />
 }
 pub impl AccessCandidate { factory }
+
+// A source evaluation occurrence for each input of one indexed storage step.
+// The getter and setter share this pair even when the key is a saved local.
+pub struct IndexedStorageInputs {
+    pub val receiver: U64
+    pub val key: U64
+}
+pub impl IndexedStorageInputs {
+    factory
+
+    fn same(other: IndexedStorageInputs) -> Bool {
+        return self.receiver == other.receiver && self.key == other.key
+    }
+}
 
 // A frozen use of an indexed storage candidate by a selected call. `parent`
 // is a CallSiteKey, not a syntax/name lookup: final access elaboration reads

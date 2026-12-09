@@ -1,3 +1,28 @@
+pub impl AccessCandidate {
+    fn checkedReadInputs(expressions: Array[Expr], serials: Array[U64], arguments: Array[Arg]) -> Optional[IndexedStorageInputs] {
+        if self.inputs.isNone() || self.placeExpr >= expressions.count() ||
+            self.readExpr >= expressions.count() || self.readExpr >= serials.count() || serials[self.readExpr] != self.originSerial {
+            return <Optional.None />
+        }
+        val inputs = self.inputs.unwrap()
+        match expressions[self.placeExpr] {
+            Expr.Index(base: val base, index: val key) => {
+                if base != inputs.receiver || key != inputs.key { return <Optional.None /> }
+            }
+            _ => { return <Optional.None /> }
+        }
+        return match expressions[self.readExpr] {
+            Expr.Method(recv: val receiver, nameStart: _, nameLen: _, val args) => {
+                if receiver != inputs.receiver || args.len != 1U64 || args.start >= arguments.count() || arguments[args.start].expr != inputs.key {
+                    return <Optional.None />
+                }
+                give self.inputs
+            }
+            _ => <Optional.None />
+        }
+    }
+}
+
 // Lower publishes immutable access provenance. Both ExprId views navigate to
 // the first registered candidate; they do not become semantic call identities.
 pub impl Decls {

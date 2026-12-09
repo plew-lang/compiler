@@ -91,7 +91,7 @@ impl Comp {
         match self.checkedAuthoredIndexRead(expression: getter, args: args) {
             Optional.Some(v: val original) => match original {
                 SourceCallOperation.Index(val receiver, val key, place: _, read: val occurrence, serial: _, selectorStart: _, selectorLength: _, readArguments: _, readArgument: _) => {
-                    return occurrence == getter && receiver == write.receiver && key == write.written[0U64].expr
+                    return occurrence == getter && receiver == write.inputs.receiver && key == write.inputs.key
                 }
                 _ => { return false }
             }
@@ -135,7 +135,7 @@ impl Comp {
             }
             SyntheticCallKind.IndexWrite => {
                 val original = match self.authoredIndexWrites.get(key: expression) { Optional.Some(v: val original) => original Optional.None => { return <Optional.None /> } }
-                if args.len != 2U64 || !self.isAuthoredIndexWriteReceiver(expression: expression, recv: original.receiver, args: args) { return <Optional.None /> }
+                if args.len != 2U64 || !self.isAuthoredIndexWriteReceiver(expression: expression, recv: original.inputs.receiver, args: args) { return <Optional.None /> }
                 return <Optional.Some v=<SourceIndexOperation.Write operation=original /> />
             }
             _ => { return <Optional.None /> }
@@ -197,7 +197,7 @@ impl AuthoredIndexWrite {
     fn same(other: AuthoredIndexWrite) -> Bool {
         if self.pairedRead.isSome() != other.pairedRead.isSome() || self.pairedRead.unwrapOr(fallback: 0U64) != other.pairedRead.unwrapOr(fallback: 0U64) { return false }
         if self.update.isSome() != other.update.isSome() || self.update.unwrapOr(fallback: 0U64) != other.update.unwrapOr(fallback: 0U64) { return false }
-        if self.serial != other.serial || self.receiver != other.receiver || self.selectorStart != other.selectorStart || self.selectorLength != other.selectorLength || self.arguments.start != other.arguments.start || self.arguments.len != other.arguments.len || self.written.count() != other.written.count() { return false }
+        if self.serial != other.serial || !self.inputs.same(other: other.inputs) || self.selectorStart != other.selectorStart || self.selectorLength != other.selectorLength || self.arguments.start != other.arguments.start || self.arguments.len != other.arguments.len || self.written.count() != other.written.count() { return false }
         for index in 0U64..<self.written.count() {
             val original = self.written[index]
             val current = other.written[index]
@@ -210,7 +210,7 @@ impl SourceIndexOperation {
     fn receiver() -> U64 {
         return match self {
             SourceIndexOperation.Read(operation: val operation) => match operation { SourceCallOperation.Index(receiver: val receiver, key: _, place: _, read: _, serial: _, selectorStart: _, selectorLength: _, readArguments: _, readArgument: _) => receiver _ => 18446744073709551615U64 }
-            SourceIndexOperation.Write(operation: val operation) => operation.receiver
+            SourceIndexOperation.Write(operation: val operation) => operation.inputs.receiver
         }
     }
     fn arguments() -> ArgRange {

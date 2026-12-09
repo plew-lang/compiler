@@ -85,6 +85,22 @@ fn checkWritebackOrder() {
         _ => { panic("replacement setter key failed for an unrelated reason") }
     }
     compiler.arena.argPool.set(i: outerArgs, value: outerKey)
+    val binding = compiler.arena.blockStmtPool[block.stmtStart + 1U64]
+    val getter = match compiler.arena.stmts[binding] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("writeback control lost the getter binding") }
+    }
+    val getterArgs = indexArguments(c: compiler, expression: getter)
+    val getterKey = compiler.arena.argPool[getterArgs]
+    if getterKey.expr != outerKey.expr { panic("getter does not share its original setter key") }
+    compiler.arena.argPool.set(i: getterArgs, value: replacementKey)
+    mut val wrongGetter = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout wrongGetter, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement getter key reached Mid") }
+        _ => { panic("replacement getter key failed for an unrelated reason") }
+    }
+    compiler.arena.argPool.set(i: getterArgs, value: getterKey)
     mut val original = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
     match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
         MidBuildError.None => {}
@@ -97,9 +113,13 @@ fn setterArguments(c: Comp, statement: U64) -> U64 {
         Stmt.ExprStmt(expr: val expression) => expression
         _ => { panic("setter control lost its call statement") }
     }
+    return indexArguments(c: c, expression: expression)
+}
+
+fn indexArguments(c: Comp, expression: U64) -> U64 {
     return match c.arena.exprs[expression] {
         Expr.Method(recv: _, nameStart: _, nameLen: _, val args) => args.start
-        _ => { panic("setter control lost its arguments") }
+        _ => { panic("accessor control lost its arguments") }
     }
 }
 

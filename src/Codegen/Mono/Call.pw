@@ -5211,24 +5211,20 @@ pub impl Comp {
         // recipes here.  The candidate's detached setter is deliberately not
         // part of this value node: only an enclosing inout access decides
         // whether this value belongs to a reverse writeback chain.
-        mut val candidateI: U64 = 0U64
-        while candidateI < self.decls.accessCandidateCount() {
+        val candidateI = self.decls.accessCandidateForExpr(exprId: exprId)
+        if candidateI < self.decls.accessCandidateCount() {
             val candidate = self.decls.accessCandidateAt(index: candidateI)
             if candidate.readExpr == exprId {
                 val readResolution: U64 = (try self.finalAccessResolution(bodyId: bodyId, owner: parent.siteKey.ownerFnIdx, expression: candidate.readExpr))
                 if readResolution >= self.arena.finalCalleeCount() { return <Result.Ok value=0U64 />}
-                match self.arena.exprs[candidate.placeExpr] {
-                    Expr.Index(base: val baseExpr, index: val keyExpr) => {
-                        val baseInput: U64 = (try self.freezeFinalAccessInput(bodyId: bodyId, parent: parent, facts: facts, exprId: baseExpr))
-                        val keyInput: U64 = (try self.freezeFinalAccessValue(facts: facts, exprId: keyExpr))
-                        if baseInput == 0U64 || keyInput == 0U64 { return <Result.Ok value=0U64 />}
-                        self.arena.semanticAccessInputs.append(<SemanticAccessInput tag=6U64 base=baseInput key=keyInput readResolution=readResolution candidateIndex=candidateI typeTerm=term />)
-                        return <Result.Ok value=self.arena.semanticAccessInputs.count() />
-                    }
-                    _ => { return <Result.Ok value=0U64 />}
-                }
+                if candidate.inputs.isNone() { return <Result.Ok value=0U64 /> }
+                val inputs = candidate.inputs.unwrap()
+                val baseInput = try self.freezeFinalAccessInput(bodyId: bodyId, parent: parent, facts: facts, exprId: inputs.receiver)
+                val keyInput = try self.freezeFinalAccessValue(facts: facts, exprId: inputs.key)
+                if baseInput == 0U64 || keyInput == 0U64 { return <Result.Ok value=0U64 />}
+                self.arena.semanticAccessInputs.append(<SemanticAccessInput tag=6U64 base=baseInput key=keyInput readResolution=readResolution candidateIndex=candidateI typeTerm=term />)
+                return <Result.Ok value=self.arena.semanticAccessInputs.count() />
             }
-            candidateI += 1U64
         }
         match self.arena.exprs[exprId] {
             Expr.ExtView(recv: val base, source: _, strip: _) => {
@@ -5331,8 +5327,10 @@ pub impl Comp {
                                 return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: parent.exprId), msg: "internal error: access candidate write has no final CallResolution") />
                             }
                         }
-                        match self.arena.exprs[candidate.placeExpr] {
-                            Expr.Index(base: val baseExpr, index: val keyExpr) => {
+                        match candidate.inputs {
+                            Optional.Some(v: val inputs) => {
+                                val baseExpr = inputs.receiver
+                                val keyExpr = inputs.key
                                 val baseTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: baseExpr)).term
                                 val keyTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: keyExpr)).term
                                 val valueTerm: U64 = (try self.requiredAccessExpression(facts: facts, exprId: candidate.readExpr)).term
@@ -5361,7 +5359,7 @@ pub impl Comp {
                                     self.arena.semanticAccesses.append(<SemanticAccess bodyId=parent.bodyId candidateIndex=use.candidateIndex nestedCandidate=nestedCandidate baseInput=baseInput keyInput=keyInput accessInput=accessInput baseExpr=baseExpr keyExpr=keyExpr baseTerm=baseTerm keyTerm=keyTerm valueTerm=valueTerm accessExpr=use.accessExpr accessTerm=accessTerm readResolution=readResolution writeResolution=writeResolution parentResolution=parentIndex role=use.role argIndex=use.argIndex parameterIndex=use.parameterIndex write=use.write />)
                                 }
                             }
-                            _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: parent.exprId), msg: "internal error: access candidate lost its indexed storage path") /> }
+                            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: parent.exprId), msg: "internal error: access candidate lost its indexed storage path") /> }
                         }
                     }
                 }

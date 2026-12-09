@@ -930,7 +930,8 @@ impl Comp {
                 Expr.Method(recv: _, nameStart: val selectorStart, nameLen: val selectorLength, args: val args) => {
                     val operands = [self.argAt(args: args, index: 0U64), self.argAt(args: args, index: 1U64)]
                     if pairedRead.isSome() { self.retainAuthoredIndexRead(expression: pairedRead.unwrap()) }
-                    self.authoredIndexWrites[call] = <AuthoredIndexWrite serial=originSerial receiver=recv arguments=args selectorStart=selectorStart selectorLength=selectorLength written=operands pairedRead=pairedRead update=update />
+                    val inputs = <IndexedStorageInputs receiver=recv key=key />
+                    self.authoredIndexWrites[call] = <AuthoredIndexWrite serial=originSerial inputs=inputs arguments=args selectorStart=selectorStart selectorLength=selectorLength written=operands pairedRead=pairedRead update=update />
                 }
                 _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: recv), msg: "index assignment construction lost its setter", failureDomain: <FailureDomain.Internal />) /> }
             }

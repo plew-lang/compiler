@@ -691,7 +691,17 @@ fn midPrepareAccessPlace(c: inout Comp, state: inout MidBuildState, exprId: U64)
     if !midCurrentBlockIsOpen(state: state) { return <MidBuildError.None /> }
     if exprId >= c.arena.exprs.count() { return <MidBuildError.InvalidStatement /> }
     val candidate = c.decls.accessCandidateForExpr(exprId: exprId)
-    val source = if candidate < c.decls.accessCandidateCount() { give c.decls.accessCandidateAt(index: candidate).placeExpr } else { give exprId }
+    if candidate < c.decls.accessCandidateCount() {
+        val access = c.decls.accessCandidateAt(index: candidate)
+        val inputs = match access.checkedReadInputs(expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
+            Optional.Some(v: val inputs) => inputs
+            Optional.None => { return <MidBuildError.InvalidStatement /> }
+        }
+        val error = midPrepareAccessPlace(c: inout c, state: inout state, exprId: inputs.receiver)
+        match error { MidBuildError.None => {} _ => { return error } }
+        return midPrepareAccessValue(c: inout c, state: inout state, exprId: inputs.key)
+    }
+    val source = exprId
     match c.arena.exprs[source] {
         Expr.ExtView(recv: val base, source: _, strip: _) => { return midPrepareAccessPlace(c: inout c, state: inout state, exprId: base) }
         Expr.Index(base: val base, index: val key) => {
@@ -724,7 +734,12 @@ fn midPreparedAccessOwner(state: MidBuildState, start: U64, exprId: U64) -> MidP
 fn midAccessOwner(c: inout Comp, state: MidBuildState, start: U64, exprId: U64) -> Result[MidPlaceLookup, MidBuildError] {
     if exprId >= c.arena.exprs.count() { return <Result.Ok value=<MidPlaceLookup /> /> }
     val candidate = c.decls.accessCandidateForExpr(exprId: exprId)
-    val source = if candidate < c.decls.accessCandidateCount() { give c.decls.accessCandidateAt(index: candidate).placeExpr } else { give exprId }
+    if candidate < c.decls.accessCandidateCount() {
+        val inputs = c.decls.accessCandidateAt(index: candidate).inputs
+        if inputs.isNone() { return <Result.Err error=<MidBuildError.InvalidStatement /> /> }
+        return midAccessOwner(c: inout c, state: state, start: start, exprId: inputs.unwrap().receiver)
+    }
+    val source = exprId
     match c.arena.exprs[source] {
         Expr.ExtView(recv: val base, source: _, strip: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
         Expr.Index(base: val base, index: _) => { return midAccessOwner(c: inout c, state: state, start: start, exprId: base) }
@@ -1701,12 +1716,18 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
     }
     val valueTypeTerm = sourceType.typeTerm()
     val candidate: U64 = c.decls.accessCandidateForExpr(exprId: exprId)
+    if candidate < c.decls.accessCandidateCount() {
+        if allowAccessMarker { return midPrepareAccess(c: inout c, state: inout state, candidate: candidate) }
+        val access = c.decls.accessCandidateAt(index: candidate)
+        if access.checkedReadInputs(expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool).isNone() {
+            return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
+        }
+    }
     val directPlaceExpr: U64 = midDirectArrayIndexExpr(inputs: <MidArrayPlaceInputs expressions=c.arena.exprs accesses=c.decls.accessPlaces() types=c.arena.typeHeads() facts=state.sourceFacts arrayDeclaration=c.langArrayDeclOffset traceEnabled=c.traceCodegen />, exprId: exprId)
     if !allowAccessMarker && directPlaceExpr < c.arena.exprs.count() {
         return materializeMidIndexValue(c: inout c, state: inout state, exprId: directPlaceExpr, typeTerm: valueTypeTerm)
     }
     if candidate < c.decls.accessCandidateCount() {
-        if allowAccessMarker { return midPrepareAccess(c: inout c, state: inout state, candidate: candidate) }
         val readExpr: U64 = c.decls.accessCandidateAt(index: candidate).readExpr
         val head = (match c.callTemplateHeadForSourceBody(fnIdx: state.sourceFunction, exprId: readExpr) { Result.Ok(value: val value) => { give value } Result.Err(error: val diagnostic) => { return midFrontendOperandFailure(diagnostic: diagnostic) } })
         return materializeMidCallValue(c: inout c, state: inout state, exprId: readExpr, siteKey: head.siteKey)

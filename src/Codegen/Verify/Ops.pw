@@ -545,7 +545,7 @@ impl Comp {
             Optional.Some(v: val saved) => saved,
             Optional.None => { return false }
         }
-        if saved.receiver != recv || saved.arguments.start != args.start || saved.arguments.len != args.len { return false }
+        if saved.inputs.receiver != recv || saved.arguments.start != args.start || saved.arguments.len != args.len { return false }
         return self.indexWriteInvocationMatches(expression: expression, saved: saved) && self.indexWriteUpdateMatches(update: saved.update)
     }
 
@@ -566,12 +566,12 @@ impl AuthoredIndexWrite {
         if exprId >= expressions.count() || exprId >= serials.count() || serials[exprId] != self.serial { return false }
         val args = match expressions[exprId] {
             Expr.Method(recv: val receiver, nameStart: val selectorStart, nameLen: val selectorLength, args: val args) => {
-                if receiver != self.receiver || selectorStart != self.selectorStart || selectorLength != self.selectorLength { return false }
+                if receiver != self.inputs.receiver || selectorStart != self.selectorStart || selectorLength != self.selectorLength { return false }
                 give args
             }
             _ => { return false }
         }
-        if args.start != self.arguments.start || args.len != self.arguments.len || args.len != self.written.count() ||
+        if args.start != self.arguments.start || args.len != self.arguments.len || args.len != 2U64 || self.written.count() != 2U64 || self.written[0U64].expr != self.inputs.key ||
             args.start > arguments.count() || args.len > arguments.count() - args.start { return false }
         for index in 0U64..<args.len {
             val current = arguments[args.start + index]

@@ -161,19 +161,16 @@ impl Comp {
         if accessIndex < self.decls.accessCandidateCount() {
             val access = self.decls.accessCandidateAt(index: accessIndex)
             if (exprId == access.readExpr || exprId == access.placeExpr) && access.readExpr < self.arena.exprs.count() && access.placeExpr < self.arena.exprs.count() && args.len == 1U64 {
-                val place = match self.arena.exprs[access.placeExpr] {
-                    Expr.Index(base: val receiver, index: val key) => <Optional.Some v=(receiver: receiver, key: key) />
-                    _ => <Optional.None />
-                }
+                val place = access.checkedReadInputs(expressions: self.arena.exprs, serials: self.arena.exprOriginSerial, arguments: self.arena.argPool)
                 val siteIndex = self.syntheticCallSiteIndex(exprId: access.readExpr)
                 if place.isSome() && siteIndex < self.decls.syntheticCallSites.count() {
                     val site = self.decls.syntheticCallSites[siteIndex]
                     val indexRead = match site.kind { SyntheticCallKind.IndexRead => true _ => false }
                     val target = place.unwrap()
-                    if indexRead && site.originSerial == access.originSerial && self.arena.exprOriginSerial[access.readExpr] == access.originSerial && self.argAt(args: args, index: 0U64).expr == target.key {
+                    if indexRead && site.originSerial == access.originSerial && self.argAt(args: args, index: 0U64).expr == target.key {
                         match self.arena.exprs[access.readExpr] {
                             Expr.Method(recv: val receiver, nameStart: val start, nameLen: val length, args: val readArgs) => {
-                                if receiver == target.receiver && readArgs.len == 1U64 && readArgs.start < self.arena.argPool.count() && self.argAt(args: readArgs, index: 0U64).expr == target.key && (exprId != access.readExpr || (args.start == readArgs.start && args.len == readArgs.len)) {
+                                if exprId != access.readExpr || (args.start == readArgs.start && args.len == readArgs.len) {
                                     return <Optional.Some v=<SourceCallOperation.Index receiver=receiver key=target.key place=access.placeExpr read=access.readExpr serial=access.originSerial selectorStart=start selectorLength=length readArguments=readArgs readArgument=self.argAt(args: readArgs, index: 0U64) /> />
                                 }
                             }
