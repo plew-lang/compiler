@@ -179,6 +179,15 @@ the field receiver handoff. This increment leaves the shared assignment
 Access plan open.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/field-projection-receiver-verification.json).
 
+Setter-only source assignments now enter the same checked assignment
+sequence as read-modify-write. Mid executes an authored setter only through
+the checked step and rejects an unvisited assignment position inside the
+source executable prefix. The regression exercises reordered, duplicated,
+embedded, and skipped setters and restores both original assignments.
+Independent re-review accepted this boundary. The same-source development
+comparison found no reproducible regression across three alternating pairs.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-setter-admission-verification.json).
+
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend
 existing local loops. No timing regression was established by this review.

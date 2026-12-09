@@ -1,3 +1,11 @@
+pub impl Comp {
+    fn isAuthoredAssignmentSetter(expression: U64) -> Bool {
+        return expression < self.arena.exprOriginSerial.count() &&
+            self.arena.exprOriginSerial[expression] != 0U64 &&
+            self.authoredIndexWrites.contains(key: expression)
+    }
+}
+
 // Lower provenance is distinct from the public synthetic builder's navigation
 // records. Only the actual source-syntax entrances issue a read receipt.
 impl Comp {

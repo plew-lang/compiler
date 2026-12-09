@@ -920,7 +920,13 @@ impl Comp {
             val writeback = writebacks[remaining]
             stmts.append((try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, pairedRead: <Optional.Some v=writeback.read />, update: update)))
         }
-        if update.isSome() || (authored && firstStore != scopeStart) {
+        // A setter-only assignment has the same source occurrence contract
+        // as a get-modify-set sequence, even with no inputs to save.
+        val usesSetter = match self.arena.stmts[statement] {
+            Stmt.ExprStmt(expr: _) => true
+            _ => false
+        }
+        if authored && (update.isSome() || firstStore != scopeStart || usesSetter) {
             val operation = match self.arena.stmts[statement] {
                 Stmt.Assign(val target, val value) => <AuthoredAssignmentUpdate.Store target=target value=value />
                 Stmt.ExprStmt(expr: val expression) => <AuthoredAssignmentUpdate.Setter expression=expression />

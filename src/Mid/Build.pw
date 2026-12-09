@@ -7,7 +7,7 @@ use ../Diag only { CompileDiagnostic }
 // later passes consume the frontend resolver's declaration identity rather than
 // recovering a place by spelling from the AST.
 
-use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, AssignmentScopeOrigin }
+use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, CheckedAssignmentSetter, AssignmentScopeOrigin }
 use ../Ir only { TypeHeadReader, AccessPlaceReader }
 use ../Ir only { BodyOrigin, CallReceiverPassing, CallArgumentPassing, ForTypeRecipe, Bind, TypeRef, SemanticExprType, SemanticExpressionTypeState, InvocationCompletion, SemanticAggregateKind, SemanticAggregate, SemanticAggregateElement, SemanticClosureCaptureMode, SemanticClosure, MatchSource, SemanticMatchKind, SemanticMatch, SemanticMatchArm, SemanticMatchPayload, ConditionClauseRange, MatchArmRange, Expr, Stmt, Param, Func, AccessCandidate, CallSiteKey, CallTemplate, CallTemplateKind, StaticMemberResolution, CallTemplateReceiver, CallTemplateArgument, CallArgumentSource, identValueCode, identSelfTarget }
 use ../Diag only { eprintU64, CompileDiagnostic }
@@ -1209,6 +1209,20 @@ fn midCallValueForSite(c: Comp, state: MidBuildState, siteKey: CallSiteKey) -> M
 // ExprId only retrieves the immutable template; CallSiteKey proves it is the
 // exact dependency the consumer recorded.
 fn materializeMidCallValue(c: inout Comp, state: inout MidBuildState, exprId: U64, siteKey: CallSiteKey) -> MidOperandBuild {
+    if siteKey.originKind == 2U64 && c.isAuthoredAssignmentSetter(expression: exprId) {
+        return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
+    }
+    return materializeMidAdmittedCallValue(c: inout c, state: inout state, exprId: exprId, siteKey: siteKey)
+}
+
+fn materializeMidAssignmentSetter(c: inout Comp, state: inout MidBuildState, exprId: U64, setter: CheckedAssignmentSetter) -> MidOperandBuild {
+    if !setter.matches(exprId: exprId, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
+        return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
+    }
+    return materializeMidAdmittedCallValue(c: inout c, state: inout state, exprId: exprId, siteKey: setter.site)
+}
+
+fn materializeMidAdmittedCallValue(c: inout Comp, state: inout MidBuildState, exprId: U64, siteKey: CallSiteKey) -> MidOperandBuild {
     val prior: MidCallValueLookup = midCallValueForSite(c: c, state: state, siteKey: siteKey)
     if prior.found {
         if state.locals[prior.place.local].isUnique { return <MidOperandBuild.Value operand=<MidOperand.Move place=prior.place /> /> }
@@ -3048,7 +3062,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             state.aggregateValues = []
         }
         val sourceStatement = c.arena.blockStmtPool[range.start + i]
-        mut val assignmentSetter: Optional[CallSiteKey] = <Optional.None />
+        mut val assignmentSetter: Optional[CheckedAssignmentSetter] = <Optional.None />
         mut val assignmentScope: Optional[AssignmentScopeOrigin] = <Optional.None />
         val stmtId = if sequenceIndex < assignmentSites.count() {
             give match assignmentSites[sequenceIndex] {
@@ -3082,10 +3096,8 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                                 if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return <MidBuildError.InvalidStatement /> }
                             }
                             Stmt.ExprStmt(val expr) => {
-                                if step.setter.isNone() || !step.setter.unwrap().matches(exprId: expr, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
-                                    return <MidBuildError.InvalidStatement />
-                                }
-                                assignmentSetter = <Optional.Some v=step.setter.unwrap().site />
+                                if step.setter.isNone() { return <MidBuildError.InvalidStatement /> }
+                                assignmentSetter = step.setter
                             }
                             _ => { return <MidBuildError.InvalidStatement /> }
                         }
@@ -3142,7 +3154,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                         }
                         Optional.None => {
                             val built = match assignmentSetter {
-                                Optional.Some(v: val site) => materializeMidCallValue(c: inout c, state: inout state, exprId: expr, siteKey: site)
+                                Optional.Some(v: val setter) => materializeMidAssignmentSetter(c: inout c, state: inout state, exprId: expr, setter: setter)
                                 Optional.None => midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: expr, allowAccessMarker: false)
                             }
                             match built {
@@ -3205,11 +3217,9 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             Stmt.Break(offset: _) => { result = buildMidLoopExit(c: inout c, state: inout state, stmtId: stmtId, isContinue: false) }
             Stmt.Continue(offset: _) => { result = buildMidLoopExit(c: inout c, state: inout state, stmtId: stmtId, isContinue: true) }
         }
-        if !midTerminatorIsOpen(terminator: state.blocks[state.currentBlock].terminator) {
-            i = length
-        }
-        match result { MidBuildError.None => {} _ => { i = length } }
         i += 1U64
+        if !midCurrentBlockIsOpen(state: state) { break }
+        match result { MidBuildError.None => {} _ => { break } }
     }
     if !expressionSequence {
         if midTerminatorIsOpen(terminator: state.blocks[state.currentBlock].terminator) {
@@ -3218,16 +3228,19 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
         midCloseScope(state: inout state, scope: scope)
     }
     match result { MidBuildError.None => {} _ => { return result } }
-    // Source completion supplies the executable prefix. A reachable scope
-    // must have been visited even if an earlier statement closed Mid.
-    for index in sequenceIndex..<assignmentSites.count() {
-        match assignmentSites[index] {
+    // The executable prefix includes the statement that exits. Any
+    // unvisited, reachable portion of the next assignment is an error.
+    if sequenceIndex < assignmentSites.count() {
+        match assignmentSites[sequenceIndex] {
             CheckedAssignmentSite.Scoped(val position, statement: _, scope: _) => {
                 if position < length { return <MidBuildError.InvalidStatement /> }
-                break
             }
             CheckedAssignmentSite.Inline(val sequence) => {
-                if sequence.start - sequence.preparation.count() >= length { break }
+                val position = if i < sequence.start {
+                    val firstInput = sequence.start - sequence.preparation.count()
+                    give if i < firstInput { give firstInput } else { give i }
+                } else { give sequence.start + stepIndex }
+                if position < length { return <MidBuildError.InvalidStatement /> }
             }
         }
     }

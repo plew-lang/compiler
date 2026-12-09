@@ -288,6 +288,73 @@ fn scopeExpression(statement: Stmt) -> U64 {
     }
 }
 
+fn checkSetterOnlyAssignmentOccurrence() {
+    val source = "fn passive() {{}}\nfn update() {{\n mut val first = [1I64]\n mut val second = [2I64]\n val marker = passive()\n first[0U64] = 3I64\n second[0U64] = 4I64\n return\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidSetterOnlyAssignment.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val layout = compiler.arena.blocks[body]
+    if layout.stmtLen != 6U64 { panic("setter-only controls introduced preparation") }
+    val markerPosition = layout.stmtStart + 2U64
+    val firstPosition = markerPosition + 1U64
+    val secondPosition = firstPosition + 1U64
+    val first = compiler.arena.blockStmtPool[firstPosition]
+    val second = compiler.arena.blockStmtPool[secondPosition]
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: second)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: first)
+    mut val reordered = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout reordered, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("reordered setter-only assignments reached Mid") }
+        _ => { panic("reordered setter-only assignments failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: first)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: second)
+    val marker = compiler.arena.blockStmtPool[markerPosition]
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: first)
+    mut val repeated = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout repeated, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("extra setter-only assignment reached Mid") }
+        _ => { panic("extra setter-only assignment failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    val declaration = compiler.arena.stmts[marker]
+    val setter = scopeExpression(statement: compiler.arena.stmts[first])
+    match declaration {
+        Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, init: _, val annotationOccurrence) => {
+            compiler.arena.stmts.set(i: marker, value: <Stmt.Let mutable=mutable nameStart=nameStart nameLen=nameLen tyStart=tyStart tyLen=tyLen tyIsArray=tyIsArray ty=ty init=setter annotationOccurrence=annotationOccurrence />)
+        }
+        _ => { panic("setter-only control lost the Unit binding") }
+    }
+    mut val embedded = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout embedded, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("setter-only assignment in another expression reached Mid") }
+        _ => { panic("embedded setter-only assignment failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: marker, value: declaration)
+    val returned = compiler.arena.blockStmtPool[secondPosition + 1U64]
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: returned)
+    mut val skipped = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout skipped, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("required setter-only assignment was silently skipped") }
+        _ => { panic("skipped setter-only assignment failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    mut val restored = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout restored, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original setter-only assignments failed to reach Mid") }
+    }
+}
+
 fn checkCallAccessProjection() {
     val source = "struct Counter {{ mut val n: I64 }}\nfn modify(first: inout I64, second: inout I64) {{\n first += 1I64\n second += 1I64\n}}\nfn update() {{\n mut val first = [<Counter n=1I64 />]\n mut val second = [<Counter n=2I64 />]\n modify(first: inout first[0U64].n, second: inout second[0U64].n)\n}}"
     mut val compiler = <Comp />
@@ -374,6 +441,7 @@ fn main() {
     checkAssignmentOperands(c: inout compiler, function: update)
     checkWritebackOrder()
     checkScopedAssignmentOccurrence()
+    checkSetterOnlyAssignmentOccurrence()
     checkCallAccessProjection()
     print("mid-source-owner-admission")
 }
