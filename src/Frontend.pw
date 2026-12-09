@@ -4341,10 +4341,20 @@ pub struct CheckedAssignmentSetter {
     val expression: U64
     val invocation: AuthoredIndexWrite
     pub val site: CallSiteKey
+    pub val root: Optional[SourceWritableRoot] = <Optional.None />
 }
 impl CheckedAssignmentSetter { factory }
 
+pub enum SourceWritableRoot {
+    Binding(target: U64)
+    Reference(owner: U64)
+    Denied
+    Deferred
+}
+
 pub impl CheckedAssignmentSetter {
+    fn receiverExpression() -> U64 { return self.invocation.inputs.receiver }
+
     fn matches(exprId: U64, expressions: Array[Expr], serials: Array[U64], arguments: Array[Arg]) -> Bool {
         return exprId == self.expression && self.invocation.matchesInvocation(exprId: exprId, expressions: expressions, serials: serials, arguments: arguments)
     }
@@ -4579,6 +4589,7 @@ struct SourceBodyBuilder {
     mut val requiredKeys: Set[U64] = Set.new()
     // Structural admission is construction-only. Verify still checks write access.
     mut val checkedAssignmentPlaces: Dictionary[U64, U64] = [:]
+    mut val checkedSetterRoots: Dictionary[U64, SourceWritableRoot] = [:]
     // Construction progress only; the type remains in the expression row.
     mut val contextualValues: Set[U64] = Set.new()
     mut val contextualScopeFunction: U64 = 0U64

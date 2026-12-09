@@ -780,6 +780,24 @@ pub impl MidValueHomeStability {
     fn key() -> U64 { return match self { MidValueHomeStability.Unproved => { give 0U64 } MidValueHomeStability.OwnedImmutable => { give 1U64 } MidValueHomeStability.EvaluationTemporary => { give 2U64 } } }
 }
 
+pub enum MidPreparedEvaluation {
+    None
+    BindingInput(expression: U64)
+    CallAccessInput(expression: U64)
+    AssignmentReference(expression: U64)
+}
+
+pub impl MidPreparedEvaluation {
+    fn same(other: MidPreparedEvaluation) -> Bool {
+        return match self {
+            MidPreparedEvaluation.None => match other { MidPreparedEvaluation.None => true _ => false }
+            MidPreparedEvaluation.BindingInput(val expression) => match other { MidPreparedEvaluation.BindingInput(expression: val peer) => expression == peer _ => false }
+            MidPreparedEvaluation.CallAccessInput(val expression) => match other { MidPreparedEvaluation.CallAccessInput(expression: val peer) => expression == peer _ => false }
+            MidPreparedEvaluation.AssignmentReference(val expression) => match other { MidPreparedEvaluation.AssignmentReference(expression: val peer) => expression == peer _ => false }
+        }
+    }
+}
+
 pub struct MidLocalDecl {
     // Parametric TypeTerm; instantiateCanonicalMidBody replaces it with a ground TypeRef
     // without re-resolving source spelling.
@@ -814,10 +832,8 @@ pub struct MidLocalDecl {
     // lexical scope: a value is copied/moved here before cleanup, then
     // transferred by `ReturnValue` without any source-name recovery.
     pub val isReturnPlace: Bool = false
-    // One-based source expression of a saved evaluation. For a lexical
-    // binding, sourceBinding owns the occurrence. Call-owned Access uses its
-    // prepared local range for anonymous evaluation homes.
-    pub val preparedExpr: U64 = 0U64
+    // Source occurrence and the evaluation responsible for this home.
+    pub val preparedEvaluation: MidPreparedEvaluation = <MidPreparedEvaluation.None />
     pub val sourceNameStart: U64 = 0U64
     // References the accepted binding row; not a standalone const proof.
     // Synthetic, parameter and borrowed roots retain an unproved origin.
@@ -831,8 +847,19 @@ pub impl MidLocalDecl {
     factory
 
     fn accessPreparedExpr() -> U64 {
-        if self.sourceBinding.isUnproved() { return self.preparedExpr }
-        return 0U64
+        if !self.sourceBinding.isUnproved() { return 0U64 }
+        return match self.preparedEvaluation {
+            MidPreparedEvaluation.CallAccessInput(val expression) => expression + 1U64
+            _ => 0U64
+        }
+    }
+
+    fn matchesBindingInput(encodedExpression: U64) -> Bool {
+        return match self.preparedEvaluation {
+            MidPreparedEvaluation.None => encodedExpression == 0U64
+            MidPreparedEvaluation.BindingInput(val expression) => encodedExpression == expression + 1U64
+            _ => false
+        }
     }
 }
 

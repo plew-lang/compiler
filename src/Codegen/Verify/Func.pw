@@ -237,7 +237,7 @@ pub impl Comp {
                                         self.sourceFacts.activeBuilder.data.assignmentBlocks[scope.body] = <CheckedAssignmentBlock sites=child.unwrap().sites entry=<Optional.Some v=scope /> />
                                     }
                                     CheckedAssignmentSite.Inline(val sequence) => {
-                                        val sealed = try self.sealAssignmentStores(sequence: sequence)
+                                        val sealed = try self.sealAssignmentOperations(sequence: sequence)
                                         assignments.set(i: index, value: <CheckedAssignmentSite.Inline sequence=sealed />)
                                     }
                                 }
@@ -260,7 +260,7 @@ pub impl Comp {
 
     // Transfer the already checked storage operands to their sole consumer.
     // The temporary row is never available to an independent Mid assignment.
-    inout fn sealAssignmentStores(sequence: CheckedAssignmentSequence) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
+    inout fn sealAssignmentOperations(sequence: CheckedAssignmentSequence) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
         mut val steps = sequence.steps
         for index in 0U64..<steps.count() {
             val step = steps[index]
@@ -272,6 +272,19 @@ pub impl Comp {
                     }
                     self.sourceFacts.activeBuilder.data.assignmentOperands.remove(key: step.statement)
                     steps.set(i: index, value: <CheckedAssignmentStep statement=step.statement operation=<AssignmentStepOperation.Store operands=checked.unwrap() /> />)
+                }
+                AssignmentStepOperation.Setter(val setter) => {
+                    val root = self.sourceFacts.activeBuilder.checkedSetterRoots.get(key: setter.expression)
+                    match root {
+                        Optional.Some(v: val root) => match root {
+                            SourceWritableRoot.Binding(target: _) | SourceWritableRoot.Reference(owner: _) => {}
+                            _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: setter.expression), msg: "assignment setter has no resolved write authority", failureDomain: <FailureDomain.Internal />) /> }
+                        }
+                        Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: setter.expression), msg: "assignment setter has no checked write authority", failureDomain: <FailureDomain.Internal />) /> }
+                    }
+                    self.sourceFacts.activeBuilder.checkedSetterRoots.remove(key: setter.expression)
+                    val checked = <CheckedAssignmentSetter expression=setter.expression invocation=setter.invocation site=setter.site root=root />
+                    steps.set(i: index, value: <CheckedAssignmentStep statement=step.statement operation=<AssignmentStepOperation.Setter setter=checked /> />)
                 }
                 _ => {}
             }

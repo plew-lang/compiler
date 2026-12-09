@@ -198,6 +198,15 @@ Independent review accepted this transfer. The warmed same-source
 comparison had equal medians and identical LLVM in all six pairs.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-physical-store-plan-verification.json).
 
+The setter receiver's mutability check now supplies the binding declaration
+or the reference owner evaluation to the checked writeback step. Mid
+checks the actual receiver place against that authority. It rejects an
+unrelated same-typed binding or reference cell, and preserves the reference
+evaluation identity on the home used by the setter. Distinct evaluation
+roles keep an inner assignment's reference home outside the ownership
+requirements of an enclosing call's access inputs.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-setter-root-verification.json).
+
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend
 existing local loops. No timing regression was established by this review.

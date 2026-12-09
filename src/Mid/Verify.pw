@@ -911,7 +911,7 @@ fn verifyCanonicalMidBindingOrigins(c: inout Comp, body: MidBodyNode) -> MidVeri
             }
             match facts.bindingStorageFact(origin: origin, declarationTarget: local.sourceNameStart) {
                 Optional.Some(v: val binding) => {
-                    if local.preparedExpr != binding.preparedExpr || (stability == 1U64 && binding.isMutable) {
+                    if !local.matchesBindingInput(encodedExpression: binding.preparedExpr) || (stability == 1U64 && binding.isMutable) {
                         return <MidVerification error=<MidVerifyError.InvalidBindingOrigin /> local=index />
                     }
                 }

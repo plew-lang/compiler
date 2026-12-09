@@ -2,7 +2,7 @@ use @Std/Io only { print }
 use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
 use /SourceAccess only { SourceAccess, SourceResource }
 use /Mid only { prepareMidSourceState, MidBuildState, MidBuildError, buildMidReturn, buildMidLet, buildMidBlock }
-use /Mid/Build only { buildMidAssign }
+use /Mid/Build only { MidSourceBinding, buildMidAssign }
 use /Ir only { Expr, Stmt }
 
 fn checkAssignmentOperands(c: inout Comp, function: U64) {
@@ -144,7 +144,7 @@ fn checkWritebackOrder() {
     mut val foundSnapshot = false
     for local in original.locals {
         if local.sourceNameStart == snapshotInput.target {
-            if foundSnapshot || local.preparedExpr != snapshotInput.expression + 1U64 || local.accessPreparedExpr() != 0U64 {
+            if foundSnapshot || !local.matchesBindingInput(encodedExpression: snapshotInput.expression + 1U64) || local.accessPreparedExpr() != 0U64 {
                 panic("saved assignment input has the wrong local provenance")
             }
             foundSnapshot = true
@@ -285,6 +285,50 @@ fn scopeExpression(statement: Stmt) -> U64 {
     return match statement {
         Stmt.ExprStmt(val expr) => expr
         _ => { panic("assignment scope control lost its wrapper") }
+    }
+}
+
+fn checkSetterWritableRoot(indirect: Bool) {
+    val source = if indirect {
+        give "use @Std/Core only {{ MutableRef }}\nstruct Cell {{ mut val row: Array[I64] }}\nfn update() {{\n val first = <MutableRef[Cell] value=<Cell row=[1I64] /> />\n val second = <MutableRef[Cell] value=<Cell row=[2I64] /> />\n {{ first->row[0U64] = 3I64 }}\n}}"
+    } else {
+        give "fn update() {{\n mut val first = [1I64]\n mut val second = [2I64]\n {{ first[0U64] = 3I64 }}\n}}"
+    }
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidSetterWritableRoot.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val statement = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val assignment = scopeBlock(c: compiler, expression: scopeExpression(statement: compiler.arena.stmts[statement]))
+    mut val state = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    for index in 0U64..<2U64 {
+        val binding = compiler.blockStmtAt(blkId: body, index: index)
+        match buildMidLet(c: inout compiler, state: inout state, stmtId: binding) {
+            MidBuildError.None => {}
+            _ => { panic("setter root control lost its source binding") }
+        }
+    }
+    if state.bindings.count() != 2U64 { panic("setter root control lost a local") }
+    val first = state.bindings[0U64]
+    val second = state.bindings[1U64]
+    val original = state
+    state.bindings.set(i: 0U64, value: <MidSourceBinding declarationTarget=first.declarationTarget local=second.local scope=first.scope />)
+    match buildMidBlock(c: inout compiler, state: inout state, blockId: assignment) {
+        MidBuildError.UnboundLocalIdentifier => {}
+        MidBuildError.None => {
+            if indirect { panic("setter reached a different reference cell") }
+            panic("setter reached a different writable binding")
+        }
+        _ => { panic("changed setter root failed for an unrelated reason") }
+    }
+    state = original
+    match buildMidBlock(c: inout compiler, state: inout state, blockId: assignment) {
+        MidBuildError.None => {}
+        _ => { panic("setter failed with its checked writable binding") }
     }
 }
 
@@ -479,6 +523,8 @@ fn main() {
     checkAssignmentOperands(c: inout compiler, function: update)
     checkWritebackOrder()
     checkScopedAssignmentOccurrence()
+    checkSetterWritableRoot(indirect: false)
+    checkSetterWritableRoot(indirect: true)
     checkWritebackStoreAdmission()
     checkSetterOnlyAssignmentOccurrence()
     checkCallAccessProjection()

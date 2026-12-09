@@ -15,7 +15,7 @@ fn replaced(local: MidLocalDecl, origin: SourceBindingOrigin, name: U64) -> MidL
         sourceScope=local.sourceScope isUnique=local.isUnique isParameter=local.isParameter
         isBorrowed=local.isBorrowed isInout=local.isInout isCaptureCell=local.isCaptureCell
         ownsAtEntry=local.ownsAtEntry isDropFlag=local.isDropFlag isReturnPlace=local.isReturnPlace
-        preparedExpr=local.preparedExpr sourceNameStart=name sourceBinding=origin />
+        preparedEvaluation=local.preparedEvaluation sourceNameStart=name sourceBinding=origin />
 }
 
 fn output(arena: inout MidCanonicalArena, body: MidCanonicalBody, authored: U64, mode: U64) -> MidCanonicalBody {

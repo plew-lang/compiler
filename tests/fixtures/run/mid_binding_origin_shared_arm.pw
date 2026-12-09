@@ -81,7 +81,7 @@ fn scenario(corruption: U64) {
                     typeTerm=local.typeTerm typeRecipe=local.typeRecipe sourceScope=local.sourceScope
                     isUnique=local.isUnique isParameter=local.isParameter isBorrowed=local.isBorrowed
                     isInout=local.isInout isCaptureCell=local.isCaptureCell ownsAtEntry=local.ownsAtEntry
-                    isDropFlag=local.isDropFlag isReturnPlace=local.isReturnPlace preparedExpr=local.preparedExpr
+                    isDropFlag=local.isDropFlag isReturnPlace=local.isReturnPlace preparedEvaluation=local.preparedEvaluation
                     sourceNameStart=local.sourceNameStart sourceBinding=replacement />)
             }
         }
@@ -115,7 +115,7 @@ fn scenario(corruption: U64) {
                     compiler.mid.locals.append(<MidLocalDecl typeTerm=local.typeTerm typeRecipe=local.typeRecipe sourceScope=local.sourceScope
                         isUnique=local.isUnique isParameter=local.isParameter isBorrowed=local.isBorrowed isInout=local.isInout
                         isCaptureCell=local.isCaptureCell ownsAtEntry=local.ownsAtEntry isDropFlag=local.isDropFlag isReturnPlace=local.isReturnPlace
-                        preparedExpr=local.preparedExpr sourceNameStart=local.sourceNameStart sourceBinding=replacement />)
+                        preparedEvaluation=local.preparedEvaluation sourceNameStart=local.sourceNameStart sourceBinding=replacement />)
                     changed = true
                 } else { compiler.mid.locals.append(local) }
                 index += 1U64

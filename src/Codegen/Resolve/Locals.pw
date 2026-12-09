@@ -164,19 +164,6 @@ pub impl Comp {
         }
     }
 
-    inout fn localIsMutable(start: U64, len: U64) -> Bool {
-        if self.isSelfRef(start: start, len: len) {
-            // `self` is assignable only through an `inout fn` receiver.
-            return self.cur.selfInout
-        }
-        val index = self.localIndexByName(start: start, len: len)
-        if index < self.cur.locals.count() {
-            val local = self.cur.locals[index]
-            return local.isMut || local.isInout
-        }
-        return true
-    }
-
     inout fn isSelfRef(start: U64, len: U64) -> Bool {
         if self.cur.hasRecv {
             return rangeEquals(bytes: self.arena.bytes, start: start, len: len, kw: "self")
@@ -506,52 +493,58 @@ pub impl Comp {
     }
 
     inout fn placeIsMutable(id: U64) -> Result[Bool, CompileDiagnostic] {
-        val e: Expr = self.arena.exprs[id]
-        match e {
+        val root = try self.resolveWritableRoot(id: id)
+        return <Result.Ok value=match root { SourceWritableRoot.Denied => false _ => true } />
+    }
+
+    // Keep the identity selected by the same check that grants write access.
+    // A type-only compatibility query may defer a decision, but a sealed
+    // writeback cannot use a deferred root as authority.
+    inout fn resolveWritableRoot(id: U64) -> Result[SourceWritableRoot, CompileDiagnostic] {
+        match self.arena.exprs[id] {
             Expr.Ident(val start, val len) => {
-                return <Result.Ok value=self.localIsMutable(start: start, len: len) />
+                if self.isSelfRef(start: start, len: len) {
+                    if self.cur.selfInout { return <Result.Ok value=<SourceWritableRoot.Binding target=identSelfTarget() /> /> }
+                    return <Result.Ok value=<SourceWritableRoot.Denied /> />
+                }
+                val index = self.localIndexByName(start: start, len: len)
+                if index >= self.cur.locals.count() { return <Result.Ok value=<SourceWritableRoot.Deferred /> /> }
+                val local = self.cur.locals[index]
+                if local.isMut || local.isInout { return <Result.Ok value=<SourceWritableRoot.Binding target=local.nameStart /> /> }
+                return <Result.Ok value=<SourceWritableRoot.Denied /> />
             }
             Expr.Field(val base, val nameStart, val nameLen) => {
-                val bt: TypeInfo = (try self.typeOf(id: base))
-                if bt.kind == 2 {
-                    if self.fieldDeclaredMut(receiverRef: self.typedIrRefOfInfo(ti: bt), fieldStart: nameStart, fieldLen: nameLen) {
-                        return <Result.Ok value=(try self.placeIsMutable(id: base)) />
-                    }
-                    return <Result.Ok value=false />
+                val receiver = try self.typeOf(id: base)
+                if receiver.kind == 2 && !self.fieldDeclaredMut(receiverRef: self.typedIrRefOfInfo(ti: receiver), fieldStart: nameStart, fieldLen: nameLen) {
+                    return <Result.Ok value=<SourceWritableRoot.Denied /> />
                 }
-                return <Result.Ok value=(try self.placeIsMutable(id: base)) />
+                return self.resolveWritableRoot(id: base)
             }
-            Expr.Index(val base, val index) => {
-                return <Result.Ok value=(try self.placeIsMutable(id: base)) />
-            }
+            Expr.Index(base: val base, index: _) => { return self.resolveWritableRoot(id: base) }
             Expr.Cast(val operand, tyStart: _, tyLen: _, ty: _) => {
-                return <Result.Ok value=(!self.explicitCastIsFactory(expression: id) && (try self.placeIsMutable(id: operand))) />
+                if self.explicitCastIsFactory(expression: id) { return <Result.Ok value=<SourceWritableRoot.Denied /> /> }
+                return self.resolveWritableRoot(id: operand)
             }
-            Expr.ExtView(val recv, source: _, strip: _) => {
-                return <Result.Ok value=(try self.placeIsMutable(id: recv)) />
-            }
+            Expr.ExtView(recv: val receiver, source: _, strip: _) => { return self.resolveWritableRoot(id: receiver) }
             Expr.Deref(val base) => {
-                return <Result.Ok value=self.isMutableRefInst(ref: (try self.typeOf(id: base)).ref) />
+                if self.isMutableRefInst(ref: (try self.typeOf(id: base)).ref) {
+                    return <Result.Ok value=<SourceWritableRoot.Reference owner=base /> />
+                }
+                return <Result.Ok value=<SourceWritableRoot.Denied /> />
             }
             Expr.Arrow(val base, val nameStart, val nameLen) => {
-                // A MutableRef's pointee is writable through a `val` MutableRef BINDING — the
-                // exception waives only the binding's val/mut (sharing is the MutableRef's
-                // purpose), NOT the pointee field's own mutability. A `Ref` is read-only.
-                val bt: TypeInfo = (try self.typeOf(id: base))
-                if self.isMutableRefInst(ref: bt.ref) {
-                    val inst: TypeRef = self.arena.typeAt(index: bt.ref)
-                    val pt: TypeInfo = self.typeInfoOfRef(ref: inst.args[0])
-                    if pt.kind == 2 {
-                        return <Result.Ok value=self.fieldDeclaredMut(receiverRef: inst.args[0], fieldStart: nameStart, fieldLen: nameLen) />
+                val receiver = try self.typeOf(id: base)
+                if self.isMutableRefInst(ref: receiver.ref) {
+                    val pointee = self.arena.typeAt(index: receiver.ref).args[0U64]
+                    if self.typeInfoOfRef(ref: pointee).kind == 2 && !self.fieldDeclaredMut(receiverRef: pointee, fieldStart: nameStart, fieldLen: nameLen) {
+                        return <Result.Ok value=<SourceWritableRoot.Denied /> />
                     }
-                    return <Result.Ok value=true />
+                    return <Result.Ok value=<SourceWritableRoot.Reference owner=base /> />
                 }
-                if self.isRefInst(ref: bt.ref) {
-                    return <Result.Ok value=false />
-                }
-                return <Result.Ok value=true />
+                if self.isRefInst(ref: receiver.ref) { return <Result.Ok value=<SourceWritableRoot.Denied /> /> }
+                return <Result.Ok value=<SourceWritableRoot.Deferred /> />
             }
-            _ => { return <Result.Ok value=true />}
+            _ => { return <Result.Ok value=<SourceWritableRoot.Deferred /> /> }
         }
     }
 }

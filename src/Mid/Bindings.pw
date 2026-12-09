@@ -78,7 +78,7 @@ pub impl MidRetainedSourceBindings {
             val before = arena.locals[source.locals.start + index]
             val after = arena.locals[output.locals.start + index]
             if before.sourceNameStart != after.sourceNameStart || !before.sourceBinding.matches(origin: after.sourceBinding) ||
-                before.preparedExpr != after.preparedExpr || before.evaluationGlobalOrigin.isSome() != after.evaluationGlobalOrigin.isSome() ||
+                !before.preparedEvaluation.same(other: after.preparedEvaluation) || before.evaluationGlobalOrigin.isSome() != after.evaluationGlobalOrigin.isSome() ||
                 (before.evaluationGlobalOrigin.isSome() && before.evaluationGlobalOrigin.unwrap() != after.evaluationGlobalOrigin.unwrap()) {
                 return <MidVerification error=<MidVerifyError.InvalidBindingOrigin /> local=index />
             }

@@ -1,0 +1,17 @@
+use @Std/Core only { MutableRef }
+use @Std/Io only { print }
+
+struct Table { mut val items: Array[I64] }
+
+fn bump(n: inout I64) { n += 1I64 }
+
+fn main() {
+    mut val numbers = [3I64]
+    val other = <MutableRef[Table] value=<Table items=[0I64] /> />
+    bump(n: inout numbers[{
+        other->items[0U64] = 7I64
+        give 0U64
+    }])
+    print(numbers[0U64])
+    print(other->items[0U64])
+}

@@ -4,7 +4,7 @@ use /Frontend only { Comp, FrontendInput, analyzeFrontendDeclarations }
 use /SourceAccess only { SourceAccess }
 use /Ir only { StructDef, TypeRef, AccessCandidate, CallSiteKey, Func, MatchSource }
 use /Diag only { DiagnosticLocation, DiagnosticSeverity, FailureDomain }
-use /Mid/Ir only { MidRange, MidCallTarget, MidCallReceiver, MidScope, MidBody, MidBodyNode, MidCanonicalBody, MidBlock, MidLocalDecl, MidPlace, MidOperand, MidRvalue, MidStatement, MidTerminator }
+use /Mid/Ir only { MidRange, MidCallTarget, MidCallReceiver, MidScope, MidBody, MidBodyNode, MidCanonicalBody, MidBlock, MidLocalDecl, MidPreparedEvaluation, MidPlace, MidOperand, MidRvalue, MidStatement, MidTerminator }
 use /Mid/Build only { MidFunctionTemplates, MidBuildError }
 use /Mid/Drop only { elaborateCanonicalMidDrops }
 use /Mid/Prepare only { MidParametricBody }
@@ -159,7 +159,7 @@ fn checkInvalidOwnership() {
     c.decls.registerAccessCandidate(<AccessCandidate readExpr=0U64 writeExpr=1U64 placeExpr=2U64 />, expressionCount: 3U64)
     val keyPlace = <MidPlace local=1U64 typeTerm=term />
     val outputPlace = <MidPlace local=2U64 typeTerm=term />
-    val keyLocal = <MidLocalDecl typeTerm=term sourceScope=0U64 isUnique=true isParameter=true ownsAtEntry=true preparedExpr=1U64 />
+    val keyLocal = <MidLocalDecl typeTerm=term sourceScope=0U64 isUnique=true isParameter=true ownsAtEntry=true preparedEvaluation=<MidPreparedEvaluation.CallAccessInput expression=0U64 /> />
     val outputLocal = <MidLocalDecl typeTerm=term sourceScope=0U64 isUnique=true isParameter=false />
     val access = <MidOperand.Access candidate=0U64 inputs=<MidRange start=1U64 len=1U64 /> owner=place />
     for variant in [0U64, 1U64, 2U64] {

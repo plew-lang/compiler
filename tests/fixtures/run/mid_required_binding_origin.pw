@@ -53,7 +53,7 @@ fn scenario(removeOrigin: Bool, closureBody: Bool) {
                     isUnique=local.isUnique isParameter=local.isParameter isBorrowed=local.isBorrowed
                     isInout=local.isInout isCaptureCell=local.isCaptureCell ownsAtEntry=local.ownsAtEntry
                     isDropFlag=local.isDropFlag isReturnPlace=local.isReturnPlace
-                    preparedExpr=local.preparedExpr sourceNameStart=local.sourceNameStart
+                    preparedEvaluation=local.preparedEvaluation sourceNameStart=local.sourceNameStart
                     sourceBinding=<SourceBindingOrigin /> />)
             }
         }

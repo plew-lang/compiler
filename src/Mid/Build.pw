@@ -7,7 +7,7 @@ use ../Diag only { CompileDiagnostic }
 // later passes consume the frontend resolver's declaration identity rather than
 // recovering a place by spelling from the AST.
 
-use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, CheckedAssignmentSetter, CheckedAssignmentOperands, AssignmentStepOperation, AssignmentScopeOrigin }
+use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, CheckedAssignmentSetter, CheckedAssignmentOperands, AssignmentStepOperation, AssignmentScopeOrigin, SourceWritableRoot }
 use ../Ir only { TypeHeadReader, AccessPlaceReader }
 use ../Ir only { BodyOrigin, CallReceiverPassing, CallArgumentPassing, ForTypeRecipe, Bind, TypeRef, SemanticExprType, SemanticExpressionTypeState, InvocationCompletion, SemanticAggregateKind, SemanticAggregate, SemanticAggregateElement, SemanticClosureCaptureMode, SemanticClosure, MatchSource, SemanticMatchKind, SemanticMatch, SemanticMatchArm, SemanticMatchPayload, ConditionClauseRange, MatchArmRange, Expr, Stmt, Param, Func, AccessCandidate, CallSiteKey, CallTemplate, CallTemplateKind, StaticMemberResolution, CallTemplateReceiver, CallTemplateArgument, CallArgumentSource, identValueCode, identSelfTarget }
 use ../Diag only { eprintU64, CompileDiagnostic }
@@ -15,7 +15,7 @@ use @Std/Io only { eprint }
 use ./DeclarationCallAccess only { DeclarationCallAccess, findDeclarationCallAccess, sameDeclarationCallAccessInputs }
 use ./Ir only { MidCanonicalArena, MidPreparedTemplateLookup }
 use ../Ops only { opAnd, opOr }
-use ./Ir only { MidStorageInitialization, MidTerminatingInitializer, midLocalIsOwnedTemporary, MidEnumDestination, MidRange, MidCanonicalBody, MidClosureBody, MidProjection, MidPlace, MidBorrowCapability, MidConstant, MidOperand, MidCallArgument, MidAggregateKind, MidAggregateElement, MidClosureCapture, MidRvalue, MidCallTarget, MidCallReceiver, MidStatement, MidTerminator, MidLocalDecl, MidValueHomeStability, MidScope, MidBlock, MidBody }
+use ./Ir only { MidStorageInitialization, MidTerminatingInitializer, midLocalIsOwnedTemporary, MidEnumDestination, MidRange, MidCanonicalBody, MidClosureBody, MidPreparedEvaluation, MidProjection, MidPlace, MidBorrowCapability, MidConstant, MidOperand, MidCallArgument, MidAggregateKind, MidAggregateElement, MidClosureCapture, MidRvalue, MidCallTarget, MidCallReceiver, MidStatement, MidTerminator, MidLocalDecl, MidValueHomeStability, MidScope, MidBlock, MidBody }
 
 // A successful give transfers its value to the enclosing expression owner.
 enum MidBlockResult {
@@ -399,7 +399,7 @@ pub fn addMidLocal(state: inout MidBuildState, declarationTarget: U64, typeTerm:
             Optional.None => {}
         }
     }
-    state.locals.append(<MidLocalDecl typeTerm=typeTerm typeRecipe=typeRecipe sourceScope=state.currentScope isUnique=isUnique isParameter=isParameter isBorrowed=isBorrowed isInout=isInout isCaptureCell=isCaptureCell ownsAtEntry=ownsAtEntry isDropFlag=false isReturnPlace=false sourceNameStart=declarationTarget sourceBinding=sourceBinding homeStability=stability preparedExpr=preparedExpr />)
+    state.locals.append(<MidLocalDecl typeTerm=typeTerm typeRecipe=typeRecipe sourceScope=state.currentScope isUnique=isUnique isParameter=isParameter isBorrowed=isBorrowed isInout=isInout isCaptureCell=isCaptureCell ownsAtEntry=ownsAtEntry isDropFlag=false isReturnPlace=false sourceNameStart=declarationTarget sourceBinding=sourceBinding homeStability=stability preparedEvaluation=if preparedExpr == 0U64 { give <MidPreparedEvaluation.None /> } else { give <MidPreparedEvaluation.BindingInput expression=preparedExpr - 1U64 /> } />)
     state.bindings.append(<MidSourceBinding declarationTarget=declarationTarget local=local scope=state.currentScope />)
     return local
 }
@@ -407,9 +407,9 @@ pub fn addMidLocal(state: inout MidBuildState, declarationTarget: U64, typeTerm:
 // Temporaries normally hold copyable evaluation results. A temporary that is
 // the owner of a unique aggregate must retain that fact too: it can only leave
 // the evaluation as Move, and drop elaboration must account for the transfer.
-fn addMidTemporary(state: inout MidBuildState, typeTerm: U64, isUnique: Bool = false, typeRecipe: U64 = 0U64, preparedExpr: U64 = 0U64, evaluationGlobalOrigin: Optional[U64] = <Optional.None />) -> U64 {
+fn addMidTemporary(state: inout MidBuildState, typeTerm: U64, isUnique: Bool = false, typeRecipe: U64 = 0U64, preparedEvaluation: MidPreparedEvaluation = <MidPreparedEvaluation.None />, evaluationGlobalOrigin: Optional[U64] = <Optional.None />) -> U64 {
     val local: U64 = state.locals.count()
-    state.locals.append(<MidLocalDecl typeTerm=typeTerm typeRecipe=typeRecipe sourceScope=state.currentScope isUnique=isUnique isParameter=false ownsAtEntry=false isDropFlag=false isReturnPlace=false sourceNameStart=0U64 preparedExpr=preparedExpr evaluationGlobalOrigin=evaluationGlobalOrigin homeStability=if isUnique { give <MidValueHomeStability.Unproved /> } else { give <MidValueHomeStability.EvaluationTemporary /> } />)
+    state.locals.append(<MidLocalDecl typeTerm=typeTerm typeRecipe=typeRecipe sourceScope=state.currentScope isUnique=isUnique isParameter=false ownsAtEntry=false isDropFlag=false isReturnPlace=false sourceNameStart=0U64 preparedEvaluation=preparedEvaluation evaluationGlobalOrigin=evaluationGlobalOrigin homeStability=if isUnique { give <MidValueHomeStability.Unproved /> } else { give <MidValueHomeStability.EvaluationTemporary /> } />)
     return local
 }
 
@@ -454,11 +454,13 @@ pub fn midPlaceForRecordedIdent(c: inout Comp, state: MidBuildState, exprId: U64
         }
     }
     if local.local >= state.locals.count() { return <MidPlaceLookup /> }
+    val declaration = state.locals[local.local]
+    if declaration.sourceNameStart != target { return <MidPlaceLookup /> }
     // The lexical binding's declared TypeTerm is the authoritative type of a
     // root place. An expression slot can legitimately be absent for a Lower
     // synthesized node; letting that transient slot overwrite the local type
     // would make a typed place lose its storage ABI on the Mid boundary.
-    return <MidPlaceLookup found=true place=<MidPlace local=local.local typeTerm=state.locals[local.local].typeTerm typeRecipe=state.locals[local.local].typeRecipe /> />
+    return <MidPlaceLookup found=true place=<MidPlace local=local.local typeTerm=declaration.typeTerm typeRecipe=declaration.typeRecipe /> />
 }
 
 // Build the place shape from source syntax only after the frontend recorded
@@ -686,7 +688,7 @@ fn midPrepareAccessValue(c: inout Comp, state: inout MidBuildState, exprId: U64)
         _ => {}
     }
     val ownsUnique = midTermIsUnique(c: inout c, term: valueTerm)
-    val local = addMidTemporary(state: inout state, typeTerm: valueTerm, isUnique: ownsUnique, typeRecipe: recipe, preparedExpr: exprId + 1U64)
+    val local = addMidTemporary(state: inout state, typeTerm: valueTerm, isUnique: ownsUnique, typeRecipe: recipe, preparedEvaluation: <MidPreparedEvaluation.CallAccessInput expression=exprId />)
     midAppendStatement(state: inout state, statement: <MidStatement.Assign destination=<MidPlace local=local typeTerm=valueTerm typeRecipe=recipe /> value=<MidRvalue.Use operand=valueValue /> />)
     return <MidBuildError.None />
 }
@@ -1216,13 +1218,20 @@ fn materializeMidCallValue(c: inout Comp, state: inout MidBuildState, exprId: U6
 }
 
 fn materializeMidAssignmentSetter(c: inout Comp, state: inout MidBuildState, exprId: U64, setter: CheckedAssignmentSetter) -> MidOperandBuild {
-    if !setter.matches(exprId: exprId, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
+    if setter.root.isNone() || !setter.matches(exprId: exprId, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
         return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
     }
-    return materializeMidAdmittedCallValue(c: inout c, state: inout state, exprId: exprId, siteKey: setter.site)
+    val destination = <MidSetterDestination receiver=setter.receiverExpression() root=setter.root.unwrap() />
+    return materializeMidAdmittedCallValue(c: inout c, state: inout state, exprId: exprId, siteKey: setter.site, setterDestination: <Optional.Some v=destination />)
 }
 
-fn materializeMidAdmittedCallValue(c: inout Comp, state: inout MidBuildState, exprId: U64, siteKey: CallSiteKey) -> MidOperandBuild {
+struct MidSetterDestination {
+    val receiver: U64
+    val root: SourceWritableRoot
+}
+impl MidSetterDestination { factory }
+
+fn materializeMidAdmittedCallValue(c: inout Comp, state: inout MidBuildState, exprId: U64, siteKey: CallSiteKey, setterDestination: Optional[MidSetterDestination] = <Optional.None />) -> MidOperandBuild {
     val prior: MidCallValueLookup = midCallValueForSite(c: c, state: state, siteKey: siteKey)
     if prior.found {
         if state.locals[prior.place.local].isUnique { return <MidOperandBuild.Value operand=<MidOperand.Move place=prior.place /> /> }
@@ -1274,7 +1283,7 @@ fn materializeMidAdmittedCallValue(c: inout Comp, state: inout MidBuildState, ex
     val scope = state.currentScope
     val local: U64 = addMidTemporary(state: inout state, typeTerm: sourceTerm)
     val place: MidPlace = <MidPlace local=local typeTerm=sourceTerm typeRecipe=recipe />
-    val reached = match buildMidCallInto(c: inout c, state: inout state, exprId: exprId, template: template, destination: place) {
+    val reached = match buildMidCallInto(c: inout c, state: inout state, exprId: exprId, template: template, destination: place, setterDestination: setterDestination) {
         Result.Ok(value: val reached) => reached
         Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> }
     }
@@ -1727,7 +1736,7 @@ fn midValueRegionForExpr(state: MidBuildState, expression: U64, fallback: Source
     }
 }
 
-fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64, allowAccessMarker: Bool) -> MidOperandBuild {
+fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64, allowAccessMarker: Bool, referenceOwner: Optional[U64] = <Optional.None />) -> MidOperandBuild {
     if exprId >= c.arena.exprs.count() {
         return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
     }
@@ -1823,7 +1832,7 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
             if allowAccessMarker {
                 val storageTerm = (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: sourceExpr) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })
                 if storageTerm == 0U64 { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
-                return midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: sourceExpr, allowAccessMarker: true)
+                return midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: sourceExpr, allowAccessMarker: true, referenceOwner: referenceOwner)
             }
             // Source-set resolution is already frozen by Record. Preserve the
             // operand's copy/move mode and use the ordinary temporary lifetime.
@@ -1832,7 +1841,7 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
             if sourceTerm == 0U64 || targetTerm == 0U64 {
                 return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> />
             }
-            val source: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: sourceExpr, allowAccessMarker: false)
+            val source: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: sourceExpr, allowAccessMarker: false, referenceOwner: referenceOwner)
             val sourceValue: MidOperand = match source {
                 MidOperandBuild.Value(operand: val value) => { give value }
                 MidOperandBuild.NoContinuation => { return <MidOperandBuild.NoContinuation /> }
@@ -1940,7 +1949,7 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
             // `items[i]` storage value; SemanticAccess carries the selected
             // field slot for elaboration. Propagating the marker here avoids
             // prematurely materializing a getter value with no setter path.
-            val baseValue: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: base, allowAccessMarker: allowAccessMarker)
+            val baseValue: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: base, allowAccessMarker: allowAccessMarker, referenceOwner: referenceOwner)
             val baseValueValue: MidOperand = match baseValue {
                 MidOperandBuild.Value(operand: val value) => { give value }
                 MidOperandBuild.NoContinuation => { return <MidOperandBuild.NoContinuation /> }
@@ -1971,11 +1980,11 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
             if !projection.hasFieldProjection() { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             if !projection.fieldProjectionUses(base: base) { return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> /> }
             if allowAccessMarker && !c.isMutableRefInst(ref: (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })) { return <MidOperandBuild.Error error=<MidBuildError.Unsupported reason=<MidUnsupportedBuild.UnloweredReference /> /> /> }
-            return materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: valueTypeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed)
+            return materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: valueTypeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed, checkedOwner: referenceOwner)
         }
         Expr.Deref(base: val base) => {
             if allowAccessMarker && !c.isMutableRefInst(ref: (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })) { return <MidOperandBuild.Error error=<MidBuildError.Unsupported reason=<MidUnsupportedBuild.UnloweredReference /> /> /> }
-            return materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: valueTypeTerm, hasField: false, fieldIndex: 0U64)
+            return materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: valueTypeTerm, hasField: false, fieldIndex: 0U64, checkedOwner: referenceOwner)
         }
         // An Array expression reaching Mid without a SemanticAggregate means
         // its Record-time expected-result producer was not closed. Do not
@@ -2026,7 +2035,8 @@ fn materializeMidIndexValue(c: inout Comp, state: inout MidBuildState, exprId: U
 // Hold the evaluated reference in an ordinary owned temporary. Its evaluation
 // scope keeps the cell alive across later argument evaluation and the call;
 // drop elaboration, rather than LLVM-side pin bookkeeping, closes that share.
-fn materializeMidReferencePlace(c: inout Comp, state: inout MidBuildState, base: U64, typeTerm: U64, hasField: Bool, fieldIndex: U64, fieldIsBoxed: Bool = false) -> MidOperandBuild {
+fn materializeMidReferencePlace(c: inout Comp, state: inout MidBuildState, base: U64, typeTerm: U64, hasField: Bool, fieldIndex: U64, fieldIsBoxed: Bool = false, checkedOwner: Optional[U64] = <Optional.None />) -> MidOperandBuild {
+    if checkedOwner.isSome() && checkedOwner.unwrap() != base { return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> /> }
     val referenceTerm: U64 = (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })
     if referenceTerm == 0U64 || !c.isStrongRefInst(ref: referenceTerm) { return <MidOperandBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
     val pointeeTerm: U64 = c.arena.typeAt(index: referenceTerm).args[0U64]
@@ -2036,7 +2046,8 @@ fn materializeMidReferencePlace(c: inout Comp, state: inout MidBuildState, base:
         MidOperandBuild.NoContinuation => { return <MidOperandBuild.NoContinuation /> }
         MidOperandBuild.Error(error: val error) => { return reference }
     }
-    val local: U64 = addMidTemporary(state: inout state, typeTerm: referenceTerm)
+    val evaluation = if checkedOwner.isSome() { give <MidPreparedEvaluation.AssignmentReference expression=base /> } else { give <MidPreparedEvaluation.None /> }
+    val local: U64 = addMidTemporary(state: inout state, typeTerm: referenceTerm, preparedEvaluation: evaluation)
     midAppendStatement(state: inout state, statement: <MidStatement.Assign destination=<MidPlace local=local typeTerm=referenceTerm /> value=<MidRvalue.Use operand=referenceValue /> />)
     mut val projections: Array[MidProjection] = [<MidProjection.Deref typeTerm=pointeeTerm />]
     if hasField { projections.append(<MidProjection.Field isBoxed=fieldIsBoxed index=fieldIndex typeTerm=typeTerm />) }
@@ -2346,8 +2357,8 @@ fn midPriorCallReceiver(c: inout Comp, state: inout MidBuildState, priorExpr: U6
 // taking its ABI mode solely from the already selected Direct template. The
 // Expr match supplies only evaluation shape; it never performs method lookup
 // or type recovery.
-fn midCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate) -> MidReceiverBuild {
-    val built = midSourceCallReceiver(c: inout c, state: inout state, exprId: exprId, template: template)
+fn midCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, referenceOwner: Optional[U64]) -> MidReceiverBuild {
+    val built = midSourceCallReceiver(c: inout c, state: inout state, exprId: exprId, template: template, referenceOwner: referenceOwner)
     val builtValue: MidCallReceiver = match built {
         MidReceiverBuild.Value(receiver: val value) => { give value }
         MidReceiverBuild.NoContinuation => { return <MidReceiverBuild.NoContinuation /> }
@@ -2380,7 +2391,7 @@ fn midCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64, templ
     return built
 }
 
-fn midSourceCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate) -> MidReceiverBuild {
+fn midSourceCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, referenceOwner: Optional[U64]) -> MidReceiverBuild {
     // A global callable is a value evaluated before its arguments. Keep an
     // owned snapshot in the normal call-evaluation scope, so replacement of
     // the global cannot destroy the environment of the active invocation.
@@ -2461,7 +2472,7 @@ fn midSourceCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64,
         _ => { give 0U64 }
     }
     if receiverTerm == 0U64 { return <MidReceiverBuild.Error error=<MidBuildError.UnsupportedCallTemplate /> /> }
-    val built: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: receiverExpr, allowAccessMarker: directInout)
+    val built: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: receiverExpr, allowAccessMarker: directInout, referenceOwner: referenceOwner)
     val builtValue: MidOperand = match built {
         MidOperandBuild.Value(operand: val value) => { give value }
         MidOperandBuild.NoContinuation => { return <MidReceiverBuild.NoContinuation /> }
@@ -2490,7 +2501,7 @@ fn midSourceCallReceiver(c: inout Comp, state: inout MidBuildState, exprId: U64,
 // used only to materialize those already-selected value operands.
 // Ok(true) means the actual Call was emitted, independently of whether the
 // selected callee has a continuation. Ok(false) means its inputs exited first.
-fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, destination: MidPlace) -> Result[Bool, MidBuildError] {
+fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, destination: MidPlace, setterDestination: Optional[MidSetterDestination]) -> Result[Bool, MidBuildError] {
     val fact = match midSourceSemanticExpression(facts: state.sourceFacts, exprId: exprId) {
         Optional.Some(v: val fact) => fact
         Optional.None => { return <Result.Err error=<MidBuildError.MissingSemanticType /> /> }
@@ -2501,7 +2512,7 @@ fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, temp
     state.aggregateValues = []
     // Input temporaries end at the call; its result home is in the parent.
     val evaluation = midOpenScope(state: inout state)
-    val built = buildMidCallEvaluation(c: inout c, state: inout state, exprId: exprId, template: template, destination: destination)
+    val built = buildMidCallEvaluation(c: inout c, state: inout state, exprId: exprId, template: template, destination: destination, setterDestination: setterDestination)
     match built {
         Result.Ok(value: val reached) => {
             val diverges = match fact.invocation { InvocationCompletion.Diverges => true _ => false }
@@ -2515,7 +2526,29 @@ fn buildMidCallInto(c: inout Comp, state: inout MidBuildState, exprId: U64, temp
     return built
 }
 
-fn buildMidCallEvaluation(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, destination: MidPlace) -> Result[Bool, MidBuildError] {
+fn midSetterReceiverMatches(receiver: MidCallReceiver, locals: Array[MidLocalDecl], root: SourceWritableRoot) -> Bool {
+    val place = match receiver {
+        MidCallReceiver.Value(operand: val operand) => match operand {
+            MidOperand.Copy(val place) | MidOperand.Borrow(val place, capability: _) => place
+            _ => { return false }
+        }
+        _ => { return false }
+    }
+    return match root {
+        SourceWritableRoot.Binding(val target) => {
+            if place.rootTag == 2U64 { return place.globalMutable && place.globalTarget == target }
+            give place.rootTag == 1U64 && place.local < locals.count() && locals[place.local].sourceNameStart == target
+        }
+        SourceWritableRoot.Reference(val owner) => {
+            if place.rootTag != 1U64 || place.local >= locals.count() || place.projections.count() == 0U64 ||
+                !locals[place.local].preparedEvaluation.same(other: <MidPreparedEvaluation.AssignmentReference expression=owner />) { return false }
+            give match place.projections[0U64] { MidProjection.Deref(typeTerm: _) => true _ => false }
+        }
+        _ => false
+    }
+}
+
+fn buildMidCallEvaluation(c: inout Comp, state: inout MidBuildState, exprId: U64, template: CallTemplate, destination: MidPlace, setterDestination: Optional[MidSetterDestination]) -> Result[Bool, MidBuildError] {
     if !midTemplateIsCallable(template: template) {
         match template.kind { CallTemplateKind.Pending => { return <Result.Err error=<MidBuildError.MissingCallTemplate /> /> } _ => { return <Result.Err error=<MidBuildError.UnsupportedCallTemplate /> /> } }
     }
@@ -2542,11 +2575,27 @@ fn buildMidCallEvaluation(c: inout Comp, state: inout MidBuildState, exprId: U64
             parameterIndex += 1U64
         }
     }
-    val receiver: MidReceiverBuild = midCallReceiver(c: inout c, state: inout state, exprId: exprId, template: template)
+    mut val referenceOwner: Optional[U64] = <Optional.None />
+    if setterDestination.isSome() {
+        val checked = setterDestination.unwrap()
+        match midTemplateReceiver(template: template) {
+            CallTemplateReceiver.Binding(term: _, exprId: val binding) => { if binding != checked.receiver { return <Result.Err error=<MidBuildError.InvalidStatement /> /> } }
+            CallTemplateReceiver.Term(term: _) | CallTemplateReceiver.Opaque => {}
+            _ => { return <Result.Err error=<MidBuildError.InvalidStatement /> /> }
+        }
+        match checked.root {
+            SourceWritableRoot.Reference(val owner) => { referenceOwner = <Optional.Some v=owner /> }
+            _ => {}
+        }
+    }
+    val receiver: MidReceiverBuild = midCallReceiver(c: inout c, state: inout state, exprId: exprId, template: template, referenceOwner: referenceOwner)
     val receiverValue: MidCallReceiver = match receiver {
         MidReceiverBuild.Value(receiver: val value) => { give value }
         MidReceiverBuild.NoContinuation => { return <Result.Ok value=false /> }
         MidReceiverBuild.Error(error: val error) => { return <Result.Err error=error /> }
+    }
+    if setterDestination.isSome() && !midSetterReceiverMatches(receiver: receiverValue, locals: state.locals, root: setterDestination.unwrap().root) {
+        return <Result.Err error=<MidBuildError.InvalidStatement /> />
     }
     mut val hasInoutArgument: Bool = false
     mut val delayedAccess = false

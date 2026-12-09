@@ -1,0 +1,12 @@
+use @Std/Core only { IndexSet }
+use @Std/Io only { print }
+
+fn replaceFirst[T](container: inout T) where T: IndexSet[U64, Value=I64] {
+    container[0U64] = 3I64
+}
+
+fn main() {
+    mut val numbers = [1I64]
+    replaceFirst(container: inout numbers)
+    print(numbers[0U64])
+}
