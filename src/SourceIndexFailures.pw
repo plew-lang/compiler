@@ -39,9 +39,9 @@ impl Comp {
                     if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return false }
                 }
                 Stmt.ExprStmt(val expr) => {
-                    if step.setter.isNone() || step.setter.unwrap() != expr { return false }
-                    val setter = self.authoredIndexWrites.get(key: expr)
-                    if setter.isNone() || !self.indexWriteInvocationMatches(expression: expr, saved: setter.unwrap()) { return false }
+                    if step.setter.isNone() { return false }
+                    val setter = step.setter.unwrap()
+                    if setter.expression != expr || !self.indexWriteInvocationMatches(expression: expr, saved: setter.invocation) { return false }
                 }
                 _ => { return false }
             }

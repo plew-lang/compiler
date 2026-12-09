@@ -550,26 +550,35 @@ impl Comp {
     }
 
     fn indexWriteInvocationMatches(expression: U64, saved: AuthoredIndexWrite) -> Bool {
-        if expression >= self.arena.exprs.count() || expression >= self.arena.exprOriginSerial.count() { return false }
-        val args = saved.arguments
         val index = self.syntheticCallSiteIndex(exprId: expression)
         if index >= self.decls.syntheticCallSites.count() { return false }
         val origin = self.decls.syntheticCallSites[index]
-        if origin.originSerial != saved.serial || origin.originSerial != self.arena.exprOriginSerial[expression] { return false }
+        if origin.originSerial != saved.serial { return false }
         match origin.kind { SyntheticCallKind.IndexWrite => {} _ => { return false } }
-        match self.arena.exprs[expression] {
-            Expr.Method(recv: val receiver, nameStart: val selectorStart, nameLen: val selectorLength, args: val arguments) => {
-                if receiver != saved.receiver || selectorStart != saved.selectorStart || selectorLength != saved.selectorLength || arguments.start != args.start || arguments.len != args.len || saved.written.count() != args.len { return false }
-                if args.start > self.arena.argPool.count() || args.len > self.arena.argPool.count() - args.start { return false }
-                for index in 0U64..<args.len {
-                    val current = self.argAt(args: args, index: index)
-                    val original = saved.written[index]
-                    if current.expr != original.expr || current.labelStart != original.labelStart || current.labelLen != original.labelLen || current.hasLabel != original.hasLabel || current.isInout != original.isInout { return false }
-                }
-                return self.indexWriteReadMatches(write: saved)
+        return saved.matchesInvocation(exprId: expression, expressions: self.arena.exprs, serials: self.arena.exprOriginSerial, arguments: self.arena.argPool) && self.indexWriteReadMatches(write: saved)
+    }
+}
+
+impl AuthoredIndexWrite {
+    // Check the exact occurrence and its written operands without selecting
+    // the operation again or reading the frontend's source directories.
+    fn matchesInvocation(exprId: U64, expressions: Array[Expr], serials: Array[U64], arguments: Array[Arg]) -> Bool {
+        if exprId >= expressions.count() || exprId >= serials.count() || serials[exprId] != self.serial { return false }
+        val args = match expressions[exprId] {
+            Expr.Method(recv: val receiver, nameStart: val selectorStart, nameLen: val selectorLength, args: val args) => {
+                if receiver != self.receiver || selectorStart != self.selectorStart || selectorLength != self.selectorLength { return false }
+                give args
             }
             _ => { return false }
         }
+        if args.start != self.arguments.start || args.len != self.arguments.len || args.len != self.written.count() ||
+            args.start > arguments.count() || args.len > arguments.count() - args.start { return false }
+        for index in 0U64..<args.len {
+            val current = arguments[args.start + index]
+            val original = self.written[index]
+            if current.expr != original.expr || current.labelStart != original.labelStart || current.labelLen != original.labelLen || current.hasLabel != original.hasLabel || current.isInout != original.isInout { return false }
+        }
+        return true
     }
 }
 

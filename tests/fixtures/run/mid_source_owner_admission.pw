@@ -3,7 +3,7 @@ use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
 use /SourceAccess only { SourceAccess, SourceResource }
 use /Mid only { prepareMidSourceState, MidBuildState, MidBuildError, buildMidReturn, buildMidLet, buildMidBlock }
 use /Mid/Build only { buildMidAssign }
-use /Ir only { Stmt }
+use /Ir only { Expr, Stmt }
 
 fn checkAssignmentOperands(c: inout Comp, function: U64) {
     c.prepareLexicalBody(fnIdx: function).unwrap()
@@ -72,10 +72,34 @@ fn checkWritebackOrder() {
     }
     compiler.arena.blockStmtPool.set(i: inside, value: inner)
     compiler.arena.blockStmtPool.set(i: outside, value: outer)
+    val innerArgs = setterArguments(c: compiler, statement: inner)
+    val outerArgs = setterArguments(c: compiler, statement: outer)
+    val outerKey = compiler.arena.argPool[outerArgs]
+    val replacementKey = compiler.arena.argPool[innerArgs]
+    if outerKey.expr == replacementKey.expr { panic("setter controls share a key occurrence") }
+    compiler.arena.argPool.set(i: outerArgs, value: replacementKey)
+    mut val wrongKey = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout wrongKey, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement setter key reached Mid") }
+        _ => { panic("replacement setter key failed for an unrelated reason") }
+    }
+    compiler.arena.argPool.set(i: outerArgs, value: outerKey)
     mut val original = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
     match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
         MidBuildError.None => {}
         _ => { panic("original setter order failed to reach Mid") }
+    }
+}
+
+fn setterArguments(c: Comp, statement: U64) -> U64 {
+    val expression = match c.arena.stmts[statement] {
+        Stmt.ExprStmt(expr: val expression) => expression
+        _ => { panic("setter control lost its call statement") }
+    }
+    return match c.arena.exprs[expression] {
+        Expr.Method(recv: _, nameStart: _, nameLen: _, val args) => args.start
+        _ => { panic("setter control lost its arguments") }
     }
 }
 

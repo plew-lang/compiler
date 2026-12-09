@@ -119,5 +119,11 @@ at the end of that assignment. The owner proof becomes invalid when a
 writeback step is replaced or reordered.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/nested-assignment-rhs-verification.json).
 
+Mid now consumes the assignment's checked setter receipt. Keeping a setter
+expression ID and replacing its saved key with a different occurrence of the
+same type invalidates the receipt. The source diagnostic and the Mid check
+share the invocation comparison.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-writeback-key-admission.json).
+
 Share the checked indexed path with the existing Access input model and
 verify its consumption through Mid for both assignment and inout operands.

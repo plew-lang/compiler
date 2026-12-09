@@ -2987,7 +2987,9 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                     if step.store.isNone() || step.store.unwrap().target != target || step.store.unwrap().value != value { return <MidBuildError.InvalidStatement /> }
                 }
                 Stmt.ExprStmt(val expr) => {
-                    if step.setter.isNone() || step.setter.unwrap() != expr { return <MidBuildError.InvalidStatement /> }
+                    if step.setter.isNone() || !step.setter.unwrap().matches(exprId: expr, expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
+                        return <MidBuildError.InvalidStatement />
+                    }
                 }
                 _ => { return <MidBuildError.InvalidStatement /> }
             }

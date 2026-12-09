@@ -250,7 +250,8 @@ pub impl Comp {
                     if (offset == 0U64 && update.isSome()) || (offset != 0U64 && (update.isNone() || update.unwrap() != statements[0U64])) {
                         return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) />
                     }
-                    steps.append(<CheckedAssignmentStep statement=statement setter=<Optional.Some v=expr /> store=<Optional.None /> />)
+                    val setter = <CheckedAssignmentSetter expression=expr invocation=saved.unwrap() />
+                    steps.append(<CheckedAssignmentStep statement=statement setter=<Optional.Some v=setter /> store=<Optional.None /> />)
                 }
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
             }
