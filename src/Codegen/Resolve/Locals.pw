@@ -494,7 +494,7 @@ pub impl Comp {
 
     inout fn placeIsMutable(id: U64) -> Result[Bool, CompileDiagnostic] {
         val root = try self.resolveWritableRoot(id: id)
-        return <Result.Ok value=match root { SourceWritableRoot.Denied => false _ => true } />
+        return <Result.Ok value=(!root.isDenied()) />
     }
 
     // Keep the identity selected by the same check that grants write access.

@@ -1,5 +1,5 @@
 use @Std/Io only { print }
-use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use /Frontend only { Comp, FrontendInput, CheckedAssignmentSite, AssignmentStepOperation, analyzeFrontendForRequests }
 use /SourceAccess only { SourceAccess, SourceResource }
 use /Mid only { prepareMidSourceState, MidBuildState, MidBuildError, buildMidReturn, buildMidLet, buildMidBlock }
 use /Mid/Build only { MidSourceBinding, buildMidAssign }
@@ -288,6 +288,61 @@ fn scopeExpression(statement: Stmt) -> U64 {
     }
 }
 
+fn checkPhysicalWritebackRoot() {
+    val source = "use @Std/Core only {{ MutableRef }}\nstruct Cell {{ mut val n: I64 }}\nfn update() {{\n val cells = [<MutableRef[Cell] value=<Cell n=1I64 /> />]\n val alternate = <MutableRef[I64] value=2I64 />\n val observed = alternate\n cells[0U64]->n = 3I64\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidPhysicalWritebackRoot.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val observed = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val substitute = match compiler.arena.stmts[observed] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("physical writeback root control lost the alternate reference") }
+    }
+    val wrapper = compiler.blockStmtAt(blkId: body, index: 3U64)
+    val scope = scopeBlock(c: compiler, expression: scopeExpression(statement: compiler.arena.stmts[wrapper]))
+    val finalStep = compiler.blockStmtAt(blkId: scope, index: compiler.blockStmtCount(blkId: scope) - 1U64)
+    val destination = match compiler.arena.stmts[finalStep] {
+        Stmt.Assign(val target, value: _) => target
+        _ => { panic("physical writeback root control lost its store") }
+    }
+    val original = compiler.arena.exprs[destination]
+    val owner = match original {
+        Expr.Arrow(val base, nameStart: _, nameLen: _) => base
+        _ => { panic("physical writeback root control lost its reference field") }
+    }
+    val plan = facts.assignmentBlock(blockId: scope).unwrap()
+    val store = match plan.sites[0U64] {
+        CheckedAssignmentSite.Inline(val sequence) => match sequence.steps[sequence.steps.count() - 1U64].operation {
+            AssignmentStepOperation.Store(val operands) => operands
+            _ => { panic("physical writeback control lost the checked store") }
+        }
+        _ => { panic("physical writeback control lost the checked plan") }
+    }
+    if store.root.referenceOwner().unwrapOr(fallback: substitute) != owner {
+        panic("physical writeback plan lost its verified reference owner")
+    }
+    for replacement in [substitute, owner] {
+        compiler.arena.exprs.set(i: destination, value: <Expr.Deref base=replacement />)
+        mut val changed = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+        match buildMidBlock(c: inout compiler, state: inout changed, blockId: body) {
+            MidBuildError.InvalidStatement => {}
+            MidBuildError.None => { panic("physical writeback reached a substituted destination") }
+            _ => { panic("changed physical writeback failed for an unrelated reason") }
+        }
+    }
+    compiler.arena.exprs.set(i: destination, value: original)
+    mut val restored = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout restored, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("physical writeback failed with the original destination") }
+    }
+}
+
 fn checkSetterWritableRoot(indirect: Bool) {
     val source = if indirect {
         give "use @Std/Core only {{ MutableRef }}\nstruct Cell {{ mut val row: Array[I64] }}\nfn update() {{\n val first = <MutableRef[Cell] value=<Cell row=[1I64] /> />\n val second = <MutableRef[Cell] value=<Cell row=[2I64] /> />\n {{ first->row[0U64] = 3I64 }}\n}}"
@@ -523,6 +578,7 @@ fn main() {
     checkAssignmentOperands(c: inout compiler, function: update)
     checkWritebackOrder()
     checkScopedAssignmentOccurrence()
+    checkPhysicalWritebackRoot()
     checkSetterWritableRoot(indirect: false)
     checkSetterWritableRoot(indirect: true)
     checkWritebackStoreAdmission()

@@ -270,17 +270,16 @@ pub impl Comp {
                     if checked.isNone() || checked.unwrap().target != target || checked.unwrap().value != value {
                         return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "assignment plan has no checked storage operation", failureDomain: <FailureDomain.Internal />) />
                     }
+                    if !checked.unwrap().root.isResolved() {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "assignment plan has no resolved storage authority", failureDomain: <FailureDomain.Internal />) />
+                    }
                     self.sourceFacts.activeBuilder.data.assignmentOperands.remove(key: step.statement)
                     steps.set(i: index, value: <CheckedAssignmentStep statement=step.statement operation=<AssignmentStepOperation.Store operands=checked.unwrap() /> />)
                 }
                 AssignmentStepOperation.Setter(val setter) => {
                     val root = self.sourceFacts.activeBuilder.checkedSetterRoots.get(key: setter.expression)
-                    match root {
-                        Optional.Some(v: val root) => match root {
-                            SourceWritableRoot.Binding(target: _) | SourceWritableRoot.Reference(owner: _) => {}
-                            _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: setter.expression), msg: "assignment setter has no resolved write authority", failureDomain: <FailureDomain.Internal />) /> }
-                        }
-                        Optional.None => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: setter.expression), msg: "assignment setter has no checked write authority", failureDomain: <FailureDomain.Internal />) /> }
+                    if root.isNone() || !root.unwrap().isResolved() {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: setter.expression), msg: "assignment setter has no resolved write authority", failureDomain: <FailureDomain.Internal />) />
                     }
                     self.sourceFacts.activeBuilder.checkedSetterRoots.remove(key: setter.expression)
                     val checked = <CheckedAssignmentSetter expression=setter.expression invocation=setter.invocation site=setter.site root=root />

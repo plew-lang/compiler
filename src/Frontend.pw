@@ -4288,6 +4288,7 @@ pub struct CheckedAssignmentOperands {
     pub val target: U64
     pub val value: U64
     pub val targetTerm: U64
+    pub val root: SourceWritableRoot
 }
 impl CheckedAssignmentOperands { factory }
 
@@ -4350,6 +4351,26 @@ pub enum SourceWritableRoot {
     Reference(owner: U64)
     Denied
     Deferred
+}
+
+pub impl SourceWritableRoot {
+    fn isDenied() -> Bool {
+        return match self { SourceWritableRoot.Denied => true _ => false }
+    }
+
+    fn isResolved() -> Bool {
+        return match self {
+            SourceWritableRoot.Binding(target: _) | SourceWritableRoot.Reference(owner: _) => true
+            _ => false
+        }
+    }
+
+    fn referenceOwner() -> Optional[U64] {
+        return match self {
+            SourceWritableRoot.Reference(val owner) => <Optional.Some v=owner />
+            _ => <Optional.None />
+        }
+    }
 }
 
 pub impl CheckedAssignmentSetter {

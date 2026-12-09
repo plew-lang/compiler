@@ -207,6 +207,15 @@ roles keep an inner assignment's reference home outside the ownership
 requirements of an enclosing call's access inputs.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-setter-root-verification.json).
 
+Physical stores in the plan now carry the same writable-root evidence as
+setters. The source verifier records it with the checked operands. Mid
+checks the resulting place through the shared root matcher, including the
+evaluation identity of the pinned reference. A field projection cannot
+become a whole-cell write. The internal control compares the plan's
+published owner against the original field receiver and separately checks
+rejection of the changed projection and success of the restored plan.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-physical-root-verification.json).
+
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend
 existing local loops. No timing regression was established by this review.

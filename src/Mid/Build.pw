@@ -476,7 +476,7 @@ enum MidPlaceBuild {
     Error(error: MidBuildError)
 }
 
-fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64, typeTerm: U64) -> MidPlaceBuild {
+fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64, typeTerm: U64, referenceOwner: Optional[U64] = <Optional.None />) -> MidPlaceBuild {
     if exprId >= c.arena.exprs.count() { return <MidPlaceBuild.Value lookup=<MidPlaceLookup /> /> }
     match c.arena.exprs[exprId] {
         Expr.MatchSubject(val scrut) => {
@@ -505,7 +505,7 @@ fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64,
                 Result.Ok(value: val term) => term
                 Result.Err(error: val error) => { return <MidPlaceBuild.Error error=error /> }
             }
-            val basePlace: MidPlaceLookup = match midPlaceForSourceExpr(c: inout c, state: inout state, exprId: base, typeTerm: baseTerm) {
+            val basePlace: MidPlaceLookup = match midPlaceForSourceExpr(c: inout c, state: inout state, exprId: base, typeTerm: baseTerm, referenceOwner: referenceOwner) {
                 MidPlaceBuild.Value(lookup: val lookup) => { give lookup }
                 MidPlaceBuild.NoContinuation => { return <MidPlaceBuild.NoContinuation /> }
                 MidPlaceBuild.Error(error: val error) => { return <MidPlaceBuild.Error error=error /> }
@@ -517,7 +517,7 @@ fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64,
         }
         Expr.Index(base: val base, index: val index) => {
             val baseTerm: U64 = (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidPlaceBuild.Error error=error /> } })
-            val basePlace: MidPlaceLookup = match midPlaceForSourceExpr(c: inout c, state: inout state, exprId: base, typeTerm: baseTerm) {
+            val basePlace: MidPlaceLookup = match midPlaceForSourceExpr(c: inout c, state: inout state, exprId: base, typeTerm: baseTerm, referenceOwner: referenceOwner) {
                 MidPlaceBuild.Value(lookup: val lookup) => { give lookup }
                 MidPlaceBuild.NoContinuation => { return <MidPlaceBuild.NoContinuation /> }
                 MidPlaceBuild.Error(error: val error) => { return <MidPlaceBuild.Error error=error /> }
@@ -542,7 +542,7 @@ fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64,
             }
             if !projection.hasFieldProjection() { return <MidPlaceBuild.Error error=<MidBuildError.MissingSemanticType /> /> }
             if !projection.fieldProjectionUses(base: base) { return <MidPlaceBuild.Error error=<MidBuildError.InvalidStatement /> /> }
-            val built: MidOperandBuild = materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: typeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed)
+            val built: MidOperandBuild = materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: typeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed, checkedOwner: referenceOwner)
             val builtValue: MidOperand = match built {
                 MidOperandBuild.Value(operand: val value) => { give value }
                 MidOperandBuild.NoContinuation => { return <MidPlaceBuild.NoContinuation /> }
@@ -551,7 +551,10 @@ fn midPlaceForSourceExpr(c: inout Comp, state: inout MidBuildState, exprId: U64,
             match builtValue { MidOperand.Copy(place: val place) => { return <MidPlaceBuild.Value lookup=<MidPlaceLookup found=true place=place /> /> } _ => { return <MidPlaceBuild.Value lookup=<MidPlaceLookup /> /> } }
         }
         Expr.Deref(base: val base) => {
-            val built: MidOperandBuild = materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: typeTerm, hasField: false, fieldIndex: 0U64)
+            if referenceOwner.isSome() && !midSourceAllowsWholeDereference(facts: state.sourceFacts, exprId: exprId) {
+                return <MidPlaceBuild.Error error=<MidBuildError.InvalidStatement /> />
+            }
+            val built: MidOperandBuild = materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: typeTerm, hasField: false, fieldIndex: 0U64, checkedOwner: referenceOwner)
             val builtValue: MidOperand = match built {
                 MidOperandBuild.Value(operand: val value) => { give value }
                 MidOperandBuild.NoContinuation => { return <MidPlaceBuild.NoContinuation /> }
@@ -1983,6 +1986,9 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
             return materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: valueTypeTerm, hasField: true, fieldIndex: projection.fieldProjectionIndex, fieldIsBoxed: projection.fieldProjectionIsBoxed, checkedOwner: referenceOwner)
         }
         Expr.Deref(base: val base) => {
+            if referenceOwner.isSome() && !midSourceAllowsWholeDereference(facts: state.sourceFacts, exprId: exprId) {
+                return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
+            }
             if allowAccessMarker && !c.isMutableRefInst(ref: (match midSourceSemanticTerm(c: inout c, facts: state.sourceFacts, sourceFunction: state.sourceFunction, exprId: base) { Result.Ok(value: val term) => { give term } Result.Err(error: val error) => { return <MidOperandBuild.Error error=error /> } })) { return <MidOperandBuild.Error error=<MidBuildError.Unsupported reason=<MidUnsupportedBuild.UnloweredReference /> /> /> }
             return materializeMidReferencePlace(c: inout c, state: inout state, base: base, typeTerm: valueTypeTerm, hasField: false, fieldIndex: 0U64, checkedOwner: referenceOwner)
         }
@@ -2030,6 +2036,11 @@ fn materializeMidIndexValue(c: inout Comp, state: inout MidBuildState, exprId: U
         }
         _ => { return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> /> }
     }
+}
+
+fn midSourceAllowsWholeDereference(facts: Optional[PreparedSemanticFacts], exprId: U64) -> Bool {
+    val fact = midSourceSemanticExpression(facts: facts, exprId: exprId)
+    return fact.isSome() && !fact.unwrap().hasFieldProjection()
 }
 
 // Hold the evaluated reference in an ordinary owned temporary. Its evaluation
@@ -2534,6 +2545,10 @@ fn midSetterReceiverMatches(receiver: MidCallReceiver, locals: Array[MidLocalDec
         }
         _ => { return false }
     }
+    return midWritablePlaceMatches(place: place, locals: locals, root: root)
+}
+
+fn midWritablePlaceMatches(place: MidPlace, locals: Array[MidLocalDecl], root: SourceWritableRoot) -> Bool {
     return match root {
         SourceWritableRoot.Binding(val target) => {
             if place.rootTag == 2U64 { return place.globalMutable && place.globalTarget == target }
@@ -2583,10 +2598,7 @@ fn buildMidCallEvaluation(c: inout Comp, state: inout MidBuildState, exprId: U64
             CallTemplateReceiver.Term(term: _) | CallTemplateReceiver.Opaque => {}
             _ => { return <Result.Err error=<MidBuildError.InvalidStatement /> /> }
         }
-        match checked.root {
-            SourceWritableRoot.Reference(val owner) => { referenceOwner = <Optional.Some v=owner /> }
-            _ => {}
-        }
+        referenceOwner = checked.root.referenceOwner()
     }
     val receiver: MidReceiverBuild = midCallReceiver(c: inout c, state: inout state, exprId: exprId, template: template, referenceOwner: referenceOwner)
     val receiverValue: MidCallReceiver = match receiver {
@@ -2941,7 +2953,7 @@ fn buildMidAssignAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64
             if operands.target != target || operands.value != value { return <MidBuildError.InvalidStatement /> }
             val term = operands.targetTerm
             if term == 0U64 { return <MidBuildError.MissingSemanticType /> }
-            val destinationLookup: MidPlaceLookup = match midPlaceForSourceExpr(c: inout c, state: inout state, exprId: target, typeTerm: term) {
+            val destinationLookup: MidPlaceLookup = match midPlaceForSourceExpr(c: inout c, state: inout state, exprId: target, typeTerm: term, referenceOwner: operands.root.referenceOwner()) {
                 MidPlaceBuild.Value(lookup: val lookup) => { give lookup }
                 MidPlaceBuild.NoContinuation => { return <MidBuildError.None /> }
                 MidPlaceBuild.Error(error: val error) => { return error }
@@ -2969,6 +2981,9 @@ fn buildMidAssignAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64
             }
             if destinationLookup.place.rootTag == 2U64 && !destinationLookup.place.globalMutable {
                 return <MidBuildError.UnsupportedAssign reason=<MidUnsupportedAssign.ImmutableGlobal /> />
+            }
+            if operands.root.isResolved() && !midWritablePlaceMatches(place: destinationLookup.place, locals: state.locals, root: operands.root) {
+                return <MidBuildError.InvalidStatement />
             }
             val temporaryLocal: U64 = addMidTemporary(state: inout state, typeTerm: term)
             val temporary: MidPlace = <MidPlace local=temporaryLocal typeTerm=term />

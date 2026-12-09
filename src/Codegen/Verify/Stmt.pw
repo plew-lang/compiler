@@ -291,9 +291,11 @@ impl Comp {
         if (checked.isNone() || checked.unwrap() != target) && !self.exprIsPlace(id: target) {
             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: (<OperandRefusalKind.AssignmentDestinationNotPlace />).message()) />
         }
+        mut val root = <SourceWritableRoot.Deferred />
         match self.arena.exprs[target] {
             Expr.Index(val base, val index) => {
-                if !((try self.placeIsMutable(id: base))) {
+                root = try self.resolveWritableRoot(id: base)
+                if root.isDenied() {
                     return <Result.Err error=self.assignmentDiagnostic(assignment: assignment, target: target, kind: <AssignmentRefusalKind.Element />, offset: self.exprOffset(id: base)) />
                 }
                 try self.verifyExpr(id: base)
@@ -308,7 +310,8 @@ impl Comp {
             }
             Expr.Field(base: val fbase, val nameStart, val nameLen) => {
                 // the whole place must be mutable (binding + field both `mut val`).
-                if !((try self.placeIsMutable(id: target))) {
+                root = try self.resolveWritableRoot(id: target)
+                if root.isDenied() {
                     return <Result.Err error=self.assignmentDiagnostic(assignment: assignment, target: target, kind: <AssignmentRefusalKind.Field />, offset: self.exprOffset(id: target)) />
                 }
                 // field-write visibility on the base's owner type.
@@ -327,14 +330,15 @@ impl Comp {
                 // existing binding/mutability diagnostics remain authoritative.
                 val recordedTarget: I64 = self.recordIdent(id: target, start: start, len: len, tpFn: self.arena.functionCount())
                 // the target must name an existing binding (spec/03: assignment never
-                // declares). Without this, an undeclared name slid past the mutability
-                // check (localIsMutable defaults to true for names it cannot find) and
+                // declares). Without this, an undeclared name slid past the deferred
+                // write-access result and
                 // surfaced as a backend codegen error or a misleading literal-context
                 // error on the RHS.
                 if !(self.identIsBinding(start: start, len: len)) {
                     return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "cannot assign to an undeclared name: it is not a local, parameter, or global in scope — declare it first with `val`/`mut val` (spec/03)") />
                 }
-                if !((try self.placeIsMutable(id: target))) {
+                root = try self.resolveWritableRoot(id: target)
+                if root.isDenied() {
                     // exprOffset, not the raw token start: a destructure's synthesized
                     // assign (`(x, val y) = r`) idents an INTERNED name — its source
                     // position lives in exprSpanStart (same for hand-written idents,
@@ -354,7 +358,8 @@ impl Comp {
                 } else if self.isMutableRefInst(ref: abt.ref) {
                     // the pointee FIELD must be `mut val` — the MutableRef exception waives only the
                     // binding's mutability, not the field's (spec/03 `val` immutability).
-                    if !((try self.placeIsMutable(id: target))) {
+                    root = try self.resolveWritableRoot(id: target)
+                    if root.isDenied() {
                         return <Result.Err error=self.assignmentDiagnostic(assignment: assignment, target: target, kind: <AssignmentRefusalKind.PointeeField />, offset: self.exprOffset(id: target)) />
                     }
                     val inst: TypeRef = self.arena.typeAt(index: abt.ref)
@@ -394,7 +399,7 @@ impl Comp {
         try self.tcCheckValue(expectedRef: targetTerm, valueExpr: value, pos: "assign", destinationStatement: destination, finishDestination: completeWriteback)
         if checked.isSome() && checked.unwrap() == target && targetTerm != 0U64 {
             self.sourceFacts.activate(owner: owner.unwrap())
-            self.sourceFacts.activeBuilder.data.assignmentOperands[assignment.unwrap()] = <CheckedAssignmentOperands target=target value=value targetTerm=targetTerm />
+            self.sourceFacts.activeBuilder.data.assignmentOperands[assignment.unwrap()] = <CheckedAssignmentOperands target=target value=value targetTerm=targetTerm root=root />
         }
         return <Result.Ok value=() />
     }
