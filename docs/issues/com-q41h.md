@@ -82,3 +82,11 @@ either a mutable or immutable outer root. A correctly typed RHS instead
 reaches the existing immutable-root refusal. Use these controls to check
 the whole destination proof as it moves through source checking and Mid.
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/indexed-setter-origin-verification.json).
+
+Generated setters for read-modify-write now retain the actual getter from
+the existing AccessCandidate index. Source rejection can check that both
+operations use the same receiver and saved key. Replacing the getter makes
+the writeback receipt invalid in both decoders. Whole-element replacement
+retains its setter-only path. This is source provenance for each pair.
+Admission of the full destination and consumption of the shared plan in Mid
+remain open.

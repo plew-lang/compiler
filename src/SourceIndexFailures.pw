@@ -17,15 +17,47 @@ impl Comp {
         }
     }
 
+    fn checkedAuthoredIndexRead(expression: U64, args: ArgRange) -> Optional[SourceCallOperation] {
+        val original = match self.authoredIndexReads.get(key: expression) {
+            Optional.Some(v: val original) => original
+            Optional.None => { return <Optional.None /> }
+        }
+        val current = match self.sourceCallOperation(exprId: expression, args: args) {
+            Optional.Some(v: val current) => current
+            Optional.None => { return <Optional.None /> }
+        }
+        if !original.same(other: current) { return <Optional.None /> }
+        return <Optional.Some v=original />
+    }
+
+    fn indexWriteReadMatches(write: AuthoredIndexWrite) -> Bool {
+        val getter = match write.pairedRead {
+            Optional.Some(v: val getter) => getter
+            Optional.None => { return true }
+        }
+        if getter >= self.arena.exprs.count() || write.written.count() != 2U64 { return false }
+        val args = match self.arena.exprs[getter] {
+            Expr.Method(recv: _, nameStart: _, nameLen: _, val args) => args
+            _ => { return false }
+        }
+        match self.checkedAuthoredIndexRead(expression: getter, args: args) {
+            Optional.Some(v: val original) => match original {
+                SourceCallOperation.Index(val receiver, val key, place: _, read: val occurrence, serial: _, selectorStart: _, selectorLength: _, readArguments: _, readArgument: _) => {
+                    return occurrence == getter && receiver == write.receiver && key == write.written[0U64].expr
+                }
+                _ => { return false }
+            }
+            Optional.None => { return false }
+        }
+    }
+
     fn authoredIndexOperation(expression: U64, args: ArgRange) -> Optional[SourceIndexOperation] {
         if expression >= self.arena.exprs.count() || expression >= self.arena.exprOriginSerial.count() { return <Optional.None /> }
         val siteIndex = self.syntheticCallSiteIndex(exprId: expression)
         if siteIndex >= self.decls.syntheticCallSites.count() { return <Optional.None /> }
         match self.decls.syntheticCallSites[siteIndex].kind {
             SyntheticCallKind.IndexRead => {
-                val original = match self.authoredIndexReads.get(key: expression) { Optional.Some(v: val original) => original Optional.None => { return <Optional.None /> } }
-                val current = match self.sourceCallOperation(exprId: expression, args: args) { Optional.Some(v: val current) => current Optional.None => { return <Optional.None /> } }
-                if !original.same(other: current) { return <Optional.None /> }
+                val original = match self.checkedAuthoredIndexRead(expression: expression, args: args) { Optional.Some(v: val original) => original Optional.None => { return <Optional.None /> } }
                 return <Optional.Some v=<SourceIndexOperation.Read operation=original /> />
             }
             SyntheticCallKind.IndexWrite => {
@@ -90,6 +122,7 @@ impl Comp {
 
 impl AuthoredIndexWrite {
     fn same(other: AuthoredIndexWrite) -> Bool {
+        if self.pairedRead.isSome() != other.pairedRead.isSome() || self.pairedRead.unwrapOr(fallback: 0U64) != other.pairedRead.unwrapOr(fallback: 0U64) { return false }
         if self.serial != other.serial || self.receiver != other.receiver || self.selectorStart != other.selectorStart || self.selectorLength != other.selectorLength || self.arguments.start != other.arguments.start || self.arguments.len != other.arguments.len || self.written.count() != other.written.count() { return false }
         for index in 0U64..<self.written.count() {
             val original = self.written[index]

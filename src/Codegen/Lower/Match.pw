@@ -921,7 +921,7 @@ impl Comp {
 
 
 impl Comp {
-    inout fn lowerIndexSetAssignWithOrigin(recv: U64, key: U64, value: U64, authored: Bool) -> Result[U64, CompileDiagnostic] {
+    inout fn lowerIndexSetAssignWithOrigin(recv: U64, key: U64, value: U64, authored: Bool, pairedRead: Optional[U64] = <Optional.None />) -> Result[U64, CompileDiagnostic] {
         val call: U64 = self.synthMethodCall(recv: recv, name: "indexSet", arg0Label: "key", arg0: key, arg0HasLabel: true, hasArg1: true, arg1Label: "value", arg1: value, arg1HasLabel: false)
         val originSerial: U64 = self.arena.exprOriginSerial[call]
         try self.recordSyntheticCallSite(site: <SyntheticCallSite exprId=call kind=<SyntheticCallKind.IndexWrite /> originSerial=originSerial receiverTerm=0U64 />)
@@ -929,7 +929,8 @@ impl Comp {
             match self.arena.exprs[call] {
                 Expr.Method(recv: _, nameStart: val selectorStart, nameLen: val selectorLength, args: val args) => {
                     val operands = [self.argAt(args: args, index: 0U64), self.argAt(args: args, index: 1U64)]
-                    self.authoredIndexWrites[call] = <AuthoredIndexWrite serial=originSerial receiver=recv arguments=args selectorStart=selectorStart selectorLength=selectorLength written=operands />
+                    if pairedRead.isSome() { self.retainAuthoredIndexRead(expression: pairedRead.unwrap()) }
+                    self.authoredIndexWrites[call] = <AuthoredIndexWrite serial=originSerial receiver=recv arguments=args selectorStart=selectorStart selectorLength=selectorLength written=operands pairedRead=pairedRead />
                 }
                 _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: recv), msg: "index assignment construction lost its setter", failureDomain: <FailureDomain.Internal />) /> }
             }
@@ -945,20 +946,28 @@ impl Comp {
         mut val writebacks: Array[AssignmentWriteback] = []
         mut val hasReferenceOwner = false
         val place = try self.prepareAssignmentPlace(target: target, isBase: false, retainReceiver: compound.isSome(), stmts: inout stmts, writebacks: inout writebacks, hasReferenceOwner: inout hasReferenceOwner)
+        mut val pairedRead: Optional[U64] = <Optional.None />
         val updated = match compound {
             Optional.None => value
             Optional.Some(v: val operation) => {
-                val read = try self.loweredPlaceRead(id: place)
+                val read = match self.arena.exprs[place] {
+                    Expr.Index(val base, val index) => {
+                        val getter = try self.lowerIndexRead(recv: base, key: index)
+                        pairedRead = <Optional.Some v=getter />
+                        give getter
+                    }
+                    _ => { give try self.loweredPlaceRead(id: place) }
+                }
                 give self.pushAuthoredBinaryExpression(op: operation.op, lhs: read, rhs: value, start: operation.start, end: operation.end)
             }
         }
         val authored = sourceStart.isSome()
-        try self.lowerAssignmentStore(place: place, value: updated, authored: authored, stmts: inout stmts)
+        try self.lowerAssignmentStore(place: place, value: updated, authored: authored, stmts: inout stmts, pairedRead: pairedRead)
         mut val remaining = writebacks.count()
         while remaining != 0U64 {
             remaining -= 1U64
             val writeback = writebacks[remaining]
-            try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, stmts: inout stmts)
+            try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, stmts: inout stmts, pairedRead: <Optional.Some v=writeback.read />)
         }
         if hasReferenceOwner {
             // The evaluated cell must survive the writeback. Its extra strong
@@ -973,9 +982,9 @@ impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn lowerAssignmentStore(place: U64, value: U64, authored: Bool, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
+    inout fn lowerAssignmentStore(place: U64, value: U64, authored: Bool, stmts: inout Array[U64], pairedRead: Optional[U64]) -> Result[(), CompileDiagnostic] {
         val statement = match self.arena.exprs[place] {
-            Expr.Index(val base, val index) => { give try self.lowerIndexSetAssignWithOrigin(recv: base, key: index, value: value, authored: authored) }
+            Expr.Index(val base, val index) => { give try self.lowerIndexSetAssignWithOrigin(recv: base, key: index, value: value, authored: authored, pairedRead: pairedRead) }
             _ => self.pushStmt(s: <Stmt.Assign target=place value=value />)
         }
         stmts.append(statement)
@@ -1019,7 +1028,7 @@ impl Comp {
 
     inout fn saveAssignmentWriteback(place: U64, read: U64, stmts: inout Array[U64], writebacks: inout Array[AssignmentWriteback]) -> U64 {
         val temporary = self.saveAssignmentBase(value: read, mutable: true, stmts: inout stmts)
-        writebacks.append(<AssignmentWriteback target=place value=temporary />)
+        writebacks.append(<AssignmentWriteback target=place value=temporary read=read />)
         return temporary
     }
 

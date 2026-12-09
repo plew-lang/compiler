@@ -560,7 +560,7 @@ impl Comp {
                     val original = saved.written[index]
                     if current.expr != original.expr || current.labelStart != original.labelStart || current.labelLen != original.labelLen || current.hasLabel != original.hasLabel || current.isInout != original.isInout { return false }
                 }
-                return true
+                return self.indexWriteReadMatches(write: saved)
             }
             _ => { return false }
         }

@@ -477,6 +477,21 @@ fn checkLoweredAssignmentKeys(compiler: inout Comp) {
         }
         if readsKey != writesKey { panic("getter and setter use different evaluation occurrences") }
         checkAuthoredSetter(compiler: inout compiler, expression: setter)
+        val original = compiler.arena.exprs[getter]
+        match original {
+            Expr.Method(recv: _, val nameStart, val nameLen, val args) => {
+                compiler.arena.exprs.set(i: getter, value: <Expr.Method recv=readsKey nameStart=nameStart nameLen=nameLen args=args />)
+                match compiler.arena.exprs[setter] {
+                    Expr.Method(val recv, nameStart: _, nameLen: _, val args) => {
+                        if compiler.isAuthoredIndexWriteReceiver(expression: setter, recv: recv, args: args) { panic("changed getter retained writeback origin") }
+                    }
+                    _ => { panic("missing setter for changed getter") }
+                }
+                compiler.arena.exprs.set(i: getter, value: original)
+            }
+            _ => { panic("missing original getter") }
+        }
+        checkAuthoredSetter(compiler: inout compiler, expression: setter)
         match compiler.arena.exprs[readsKey] {
             Expr.Ident(val start, len: _) => { if start != keyName { panic("getter did not use the saved key") } }
             _ => { panic("getter key is not a saved binding") }

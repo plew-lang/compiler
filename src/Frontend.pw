@@ -1729,6 +1729,7 @@ impl SourceArrayContextFailure { factory }
 struct AssignmentWriteback {
     val target: U64
     val value: U64
+    val read: U64
 }
 impl AssignmentWriteback { factory }
 
@@ -1739,6 +1740,7 @@ struct AuthoredIndexWrite {
     val selectorStart: U64
     val selectorLength: U64
     val written: Array[Arg]
+    val pairedRead: Optional[U64]
 }
 impl AuthoredIndexWrite { factory }
 enum SourceIndexOperation {
