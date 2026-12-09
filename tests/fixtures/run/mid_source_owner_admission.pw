@@ -388,7 +388,7 @@ fn checkSetterWritableRoot(indirect: Bool) {
 }
 
 fn checkWritebackStoreAdmission() {
-    val source = "struct Cell {{ mut val n: I64 }}\nfn update() {{\n mut val cells = [<Cell n=1I64 />]\n cells[0U64].n = 3I64\n}}"
+    val source = "struct Cell {{ mut val n: I64 }}\nfn update() {{\n mut val cells = [<Cell n=1I64 />]\n val marker = 0I64\n cells[0U64].n = 3I64\n}}"
     mut val compiler = <Comp />
     val sourceName = "plew:std/MidWritebackStore.pw"
     val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
@@ -398,20 +398,42 @@ fn checkWritebackStoreAdmission() {
     val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
     val body = compiler.arena.functionAt(index: function).body
     val length = compiler.blockStmtCount(blkId: body)
-    if length < 4U64 { panic("writeback store control lost its preparation") }
+    if length != 5U64 { panic("writeback store control lost its preparation") }
     val position = length - 2U64
     val store = compiler.blockStmtAt(blkId: body, index: position)
     match compiler.arena.stmts[store] {
         Stmt.Assign(target: _, value: _) => {}
         _ => { panic("writeback store control lost its physical update") }
     }
-    mut val detached = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
-    for index in 0U64..<position {
-        val input = compiler.blockStmtAt(blkId: body, index: index)
-        match buildMidLet(c: inout compiler, state: inout detached, stmtId: input) {
-            MidBuildError.None => {}
-            _ => { panic("writeback store control failed to materialize an input") }
+    val markerPosition = compiler.arena.blocks[body].stmtStart + 1U64
+    val marker = compiler.arena.blockStmtPool[markerPosition]
+    val preparation = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val plan = facts.assignmentBlock(blockId: body).unwrap()
+    match plan.sites[0U64] {
+        CheckedAssignmentSite.Inline(val sequence) => {
+            if sequence.preparation.count() != 1U64 || sequence.preparation[0U64].statement != preparation {
+                panic("writeback control lost its getter preparation")
+            }
         }
+        _ => { panic("writeback control lost its inline plan") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: preparation)
+    mut val duplicated = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout duplicated, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("extra prepared assignment getter reached Mid") }
+        _ => { panic("extra preparation failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    mut val detached = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidLet(c: inout compiler, state: inout detached, stmtId: compiler.blockStmtAt(blkId: body, index: 0U64)) {
+        MidBuildError.None => {}
+        _ => { panic("writeback store control failed to materialize its source binding") }
+    }
+    match buildMidLet(c: inout compiler, state: inout detached, stmtId: preparation) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("prepared assignment getter reached Mid without its plan") }
+        _ => { panic("detached preparation failed for an unrelated reason") }
     }
     match buildMidAssign(c: inout compiler, state: inout detached, stmtId: store) {
         MidBuildError.MissingSemanticType => {}

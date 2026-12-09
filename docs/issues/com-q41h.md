@@ -219,3 +219,19 @@ rejection of the changed projection and success of the restored plan.
 Performance follow-up for this slice is the new sparse lookup on ordinary
 let recording when an assignment input exists. The Mid checks extend
 existing local loops. No timing regression was established by this review.
+
+Mid now admits generated preparation bindings only at their checked
+assignment positions. Repeating the same preparation statement in an
+ordinary position or passing it to the standalone binding builder is
+rejected before its initializer runs. The Lower entry point requires the
+plan's start position, so every generated preparation belongs to a plan.
+
+The next same-root control preserves the ordinary binding's statement and
+declaration identity but substitutes the exact prepared getter expression as
+its initializer. The baseline evaluates the getter twice. Carry the
+assignment evaluation's ownership through the shared Access inputs and into
+the evaluation entry, so a selected getter can be consumed only by the
+checked preparation or update that owns it. Include reference-owner reads
+and compound updates, together with the existing early-exit controls.
+
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-preparation-admission-verification.json).

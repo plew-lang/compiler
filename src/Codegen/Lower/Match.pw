@@ -131,7 +131,7 @@ pub impl Comp {
         val pid: U64 = (try self.lowerAssignmentPlace(e: target))
         val vid: U64 = (try self.lowerExpr(e: value))
         val compound = <Optional.Some v=(op: compoundBinOp(op: op), start: exprAstSpan(e: target).start, end: exprAstSpan(e: value).end) />
-        try self.lowerPreparedAssignment(target: pid, value: vid, compound: compound, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
+        try self.lowerPreparedAssignment(target: pid, value: vid, compound: compound, stmts: inout stmts, sourceStart: firstGenerated)
         return <Result.Ok value=() />
     }
 
@@ -167,15 +167,11 @@ pub impl Comp {
         }
     }
 
-    inout fn lowerPlaceAssignInto(target: U64, value: U64, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
-        return self.lowerPreparedAssignment(target: target, value: value, compound: <Optional.None />, stmts: inout stmts)
-    }
-
     inout fn lowerPlainAssignInto(target: ExprAst, value: ExprAst, stmts: inout Array[U64]) -> Result[(), CompileDiagnostic] {
         val firstGenerated = stmts.count()
         val pid: U64 = (try self.lowerAssignmentPlace(e: target))
         val vid: U64 = (try self.lowerExpr(e: value))
-        try self.lowerPreparedAssignment(target: pid, value: vid, compound: <Optional.None />, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
+        try self.lowerPreparedAssignment(target: pid, value: vid, compound: <Optional.None />, stmts: inout stmts, sourceStart: firstGenerated)
         return <Result.Ok value=() />
     }
 
@@ -195,7 +191,7 @@ pub impl Comp {
         val firstGenerated = stmts.count()
         val target: U64 = (try self.lowerSyntaxAssignmentPlace(id: stmt.child0))
         val value: U64 = (try self.lowerSyntaxExpr(id: stmt.child1))
-        try self.lowerPreparedAssignment(target: target, value: value, compound: <Optional.None />, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
+        try self.lowerPreparedAssignment(target: target, value: value, compound: <Optional.None />, stmts: inout stmts, sourceStart: firstGenerated)
         return <Result.Ok value=() />
     }
 
@@ -204,7 +200,7 @@ pub impl Comp {
         val target: U64 = (try self.lowerSyntaxAssignmentPlace(id: stmt.child0))
         val value: U64 = (try self.lowerSyntaxExpr(id: stmt.child1))
         val compound = <Optional.Some v=(op: compoundBinOp(op: stmt.op), start: stmt.span.start, end: stmt.span.end) />
-        try self.lowerPreparedAssignment(target: target, value: value, compound: compound, stmts: inout stmts, sourceStart: <Optional.Some v=firstGenerated />)
+        try self.lowerPreparedAssignment(target: target, value: value, compound: compound, stmts: inout stmts, sourceStart: firstGenerated)
         return <Result.Ok value=() />
     }
 
@@ -888,8 +884,7 @@ impl Comp {
     // Open the indexed parents from the outside in. Both the actual update
     // and subsequent setters refer to these locals, so writeback does not
     // evaluate any getter again.
-    inout fn lowerPreparedAssignment(target: U64, value: U64, compound: Optional[(op: I64, start: U64, end: U64)], stmts: inout Array[U64], sourceStart: Optional[U64] = <Optional.None />) -> Result[(), CompileDiagnostic] {
-        val scopeStart = sourceStart.unwrapOr(fallback: stmts.count())
+    inout fn lowerPreparedAssignment(target: U64, value: U64, compound: Optional[(op: I64, start: U64, end: U64)], stmts: inout Array[U64], sourceStart: U64) -> Result[(), CompileDiagnostic] {
         mut val writebacks: Array[AssignmentWriteback] = []
         mut val references: Dictionary[U64, Bool] = [:]
         val prepared = try self.prepareAssignmentInputs(target: target, repeated: compound.isSome(), retainReceiver: compound.isSome(), stmts: inout stmts, references: inout references)
@@ -909,16 +904,15 @@ impl Comp {
                 give self.pushAuthoredBinaryExpression(op: operation.op, lhs: read, rhs: value, start: operation.start, end: operation.end)
             }
         }
-        val authored = sourceStart.isSome()
-        val statement = try self.lowerAssignmentStore(place: place, value: updated, authored: authored, pairedRead: pairedRead, update: <Optional.None />)
+        val statement = try self.lowerAssignmentStore(place: place, value: updated, pairedRead: pairedRead, update: <Optional.None />)
         stmts.append(statement)
         mut val remaining = writebacks.count()
-        val update = if authored && remaining != 0U64 { give <Optional.Some v=statement /> } else { give <Optional.None /> }
+        val update = if remaining != 0U64 { give <Optional.Some v=statement /> } else { give <Optional.None /> }
         val firstStore = stmts.count() - 1U64
         while remaining != 0U64 {
             remaining -= 1U64
             val writeback = writebacks[remaining]
-            stmts.append((try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, authored: authored, pairedRead: <Optional.Some v=writeback.read />, update: update)))
+            stmts.append((try self.lowerAssignmentStore(place: writeback.target, value: writeback.value, pairedRead: <Optional.Some v=writeback.read />, update: update)))
         }
         // A setter-only assignment has the same source occurrence contract
         // as a get-modify-set sequence, even with no inputs to save.
@@ -926,14 +920,14 @@ impl Comp {
             Stmt.ExprStmt(expr: _) => true
             _ => false
         }
-        if authored && (update.isSome() || firstStore != scopeStart || usesSetter) {
+        if update.isSome() || firstStore != sourceStart || usesSetter {
             val operation = match self.arena.stmts[statement] {
                 Stmt.Assign(val target, val value) => <AuthoredAssignmentUpdate.Store target=target value=value />
                 Stmt.ExprStmt(expr: val expression) => <AuthoredAssignmentUpdate.Setter expression=expression />
                 _ => { return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: target), msg: "assignment construction lost its update", failureDomain: <FailureDomain.Internal />) /> }
             }
             mut val preparation: Array[U64] = []
-            for position in scopeStart..<firstStore { preparation.append(stmts[position]) }
+            for position in sourceStart..<firstStore { preparation.append(stmts[position]) }
             mut val steps: Array[U64] = []
             for position in firstStore..<stmts.count() { steps.append(stmts[position]) }
             self.authoredAssignmentSites[statement] = <AuthoredAssignmentSite.Inline operation=operation preparation=preparation steps=steps />
@@ -942,22 +936,20 @@ impl Comp {
             // The evaluated cell must survive the writeback. Its extra strong
             // reference ends at this assignment, before the next user statement.
             mut val scoped: Array[U64] = []
-            for index in scopeStart..<stmts.count() { scoped.append(stmts[index]) }
-            while stmts.count() > scopeStart { stmts.removeLast() }
+            for index in sourceStart..<stmts.count() { scoped.append(stmts[index]) }
+            while stmts.count() > sourceStart { stmts.removeLast() }
             val block = self.pushBlock(stmts: scoped, implicitResult: false)
             val expression = self.pushExpr(e: <Expr.Block body=block offset=self.exprOffset(id: target) />)
             val wrapper = self.pushStmt(s: <Stmt.ExprStmt expr=expression />)
-            if authored {
-                self.authoredAssignmentSites[wrapper] = <AuthoredAssignmentSite.Scoped scope=<AssignmentScopeOrigin expression=expression body=block primary=statement /> />
-            }
+            self.authoredAssignmentSites[wrapper] = <AuthoredAssignmentSite.Scoped scope=<AssignmentScopeOrigin expression=expression body=block primary=statement /> />
             stmts.append(wrapper)
         }
         return <Result.Ok value=() />
     }
 
-    inout fn lowerAssignmentStore(place: U64, value: U64, authored: Bool, pairedRead: Optional[U64], update: Optional[U64]) -> Result[U64, CompileDiagnostic] {
+    inout fn lowerAssignmentStore(place: U64, value: U64, pairedRead: Optional[U64], update: Optional[U64]) -> Result[U64, CompileDiagnostic] {
         match self.arena.exprs[place] {
-            Expr.Index(val base, val index) => { return self.lowerIndexSetAssignWithOrigin(recv: base, key: index, value: value, authored: authored, pairedRead: pairedRead, update: update) }
+            Expr.Index(val base, val index) => { return self.lowerIndexSetAssignWithOrigin(recv: base, key: index, value: value, authored: true, pairedRead: pairedRead, update: update) }
             _ => { return <Result.Ok value=self.pushStmt(s: <Stmt.Assign target=place value=value />) /> }
         }
     }

@@ -7,7 +7,7 @@ use ../Diag only { CompileDiagnostic }
 // later passes consume the frontend resolver's declaration identity rather than
 // recovering a place by spelling from the AST.
 
-use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, CheckedAssignmentSetter, CheckedAssignmentOperands, AssignmentStepOperation, AssignmentScopeOrigin, SourceWritableRoot }
+use ../Frontend only { Comp, PreparedSemanticFacts, SourceCastOperation, CheckedAssignmentSite, CheckedAssignmentPreparation, CheckedAssignmentSetter, CheckedAssignmentOperands, AssignmentStepOperation, AssignmentScopeOrigin, SourceWritableRoot }
 use ../Ir only { TypeHeadReader, AccessPlaceReader }
 use ../Ir only { BodyOrigin, CallReceiverPassing, CallArgumentPassing, ForTypeRecipe, Bind, TypeRef, SemanticExprType, SemanticExpressionTypeState, InvocationCompletion, SemanticAggregateKind, SemanticAggregate, SemanticAggregateElement, SemanticClosureCaptureMode, SemanticClosure, MatchSource, SemanticMatchKind, SemanticMatch, SemanticMatchArm, SemanticMatchPayload, ConditionClauseRange, MatchArmRange, Expr, Stmt, Param, Func, AccessCandidate, CallSiteKey, CallTemplate, CallTemplateKind, StaticMemberResolution, CallTemplateReceiver, CallTemplateArgument, CallArgumentSource, identValueCode, identSelfTarget }
 use ../Diag only { eprintU64, CompileDiagnostic }
@@ -2720,7 +2720,7 @@ pub fn buildMidLet(c: inout Comp, state: inout MidBuildState, stmtId: U64, compl
     return buildMidLetAdmitted(c: inout c, state: inout state, stmtId: stmtId, completeEvaluation: completeEvaluation)
 }
 
-fn buildMidLetAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64, completeEvaluation: Bool = true) -> MidBuildError {
+fn buildMidLetAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64, completeEvaluation: Bool, assignmentInput: Optional[CheckedAssignmentPreparation] = <Optional.None />) -> MidBuildError {
     if stmtId >= c.arena.stmts.count() { return <MidBuildError.InvalidStatement /> }
     match c.arena.stmts[stmtId] {
         Stmt.Let(mutable: val mutable, nameStart: val nameStart, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: val init, annotationOccurrence: _) => {
@@ -2732,8 +2732,11 @@ fn buildMidLetAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64, c
                 Optional.Some(v: val binding) => { give binding }
                 Optional.None => { return <MidBuildError.MissingSemanticType /> }
             }
-            if binding.declarationTarget != nameStart ||
-                (binding.preparedExpr != 0U64 && binding.preparedExpr - 1U64 != init) {
+            // Prepared homes are evaluated only at the positions admitted by
+            // the assignment plan, before any initializer is lowered.
+            val prepared = binding.preparedExpr != 0U64
+            if binding.declarationTarget != nameStart || prepared != assignmentInput.isSome() ||
+                (prepared && (binding.preparedExpr - 1U64 != init || binding.isMutable != mutable)) {
                 return <MidBuildError.InvalidStatement />
             }
             val origin = match facts.bindingStorage(stmtId: stmtId) {
@@ -3129,6 +3132,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             state.aggregateValues = []
         }
         val sourceStatement = c.arena.blockStmtPool[range.start + i]
+        mut val assignmentInput: Optional[CheckedAssignmentPreparation] = <Optional.None />
         mut val assignmentSetter: Optional[CheckedAssignmentSetter] = <Optional.None />
         mut val assignmentStore: Optional[CheckedAssignmentOperands] = <Optional.None />
         mut val assignmentScope: Optional[AssignmentScopeOrigin] = <Optional.None />
@@ -3153,6 +3157,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                             if sourceStatement != input.statement || sourceStatement >= c.arena.stmts.count() || !input.matches(statement: c.arena.stmts[sourceStatement]) {
                                 return <MidBuildError.InvalidStatement />
                             }
+                            assignmentInput = <Optional.Some v=input />
                         }
                         give sourceStatement
                     } else {
@@ -3187,7 +3192,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
         if checkedRange.isNone() && !midSourceStatementAdmitted(session: c.sourceFactSession(), facts: state.sourceFacts, stmtId: stmtId) { return <MidBuildError.MissingSemanticType /> }
         match c.arena.stmts[stmtId] {
             Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: _, annotationOccurrence: _) => {
-                result = buildMidLetAdmitted(c: inout c, state: inout state, stmtId: stmtId, completeEvaluation: !expressionSequence)
+                result = buildMidLetAdmitted(c: inout c, state: inout state, stmtId: stmtId, completeEvaluation: !expressionSequence, assignmentInput: assignmentInput)
             }
             Stmt.If(cond: _, thenBlk: _, elseBlk: _, hasElse: _) => {
                 result = buildMidIfAdmitted(c: inout c, state: inout state, stmtId: stmtId)
