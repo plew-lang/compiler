@@ -140,7 +140,7 @@ pub impl Comp {
         index = 0U64
         while index < headIndex {
             if syntaxTypeNameSegment(file: self.syntax, ty: t, index: index).args.count != 0U64 {
-                return <Result.Err error=self.diagnosticAt(offset: names[index].start, msg: "namespace segments do not accept type arguments") />
+                return <Result.Err error=self.diagnosticAt(offset: names[index].start, msg: "namespace segments do not accept type arguments", failureDomain: <FailureDomain.Source />) />
             }
             index += 1U64
         }

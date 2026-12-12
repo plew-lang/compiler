@@ -127,12 +127,12 @@ pub impl Comp {
     }
 
     // Lower a pattern into the arena MatchArm fields (minus the body).
-    inout fn patternTypePathHead(names: Array[Span], isStruct: Bool) -> Result[U64, CompileDiagnostic] {
+    inout fn patternTypePathHead(names: Array[Span], isStruct: Bool, written: Bool) -> Result[U64, CompileDiagnostic] {
         val head = (try self.typePathHead(names: names))
         mut val expected = head + 1U64
         if !isStruct { expected += 1U64 }
         if expected != names.count() {
-            return <Result.Err error=self.diagnosticAt(offset: names[0U64].start, msg: "invalid qualified pattern path") />
+            return <Result.Err error=self.diagnosticAt(offset: names[0U64].start, msg: "invalid qualified pattern path", failureDomain: self.loweringRefusalDomain(written: written)) />
         }
         return <Result.Ok value=head />
     }
@@ -163,7 +163,7 @@ pub impl Comp {
                 names.append(<Span start=variant.nameStart end=variant.nameStart + variant.nameLen />)
             }
         }
-        val head = (try self.patternTypePathHead(names: names, isStruct: p.isStruct))
+        val head = (try self.patternTypePathHead(names: names, isStruct: p.isStruct, written: false))
         val name = names[head]
         mut val variant = <Span start=0U64 end=0U64 />
         if !p.isStruct { variant = names[head + 1U64] }

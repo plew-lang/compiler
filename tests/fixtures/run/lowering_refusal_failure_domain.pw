@@ -1,0 +1,65 @@
+// A SyntaxFile decoder reads written source, so a rule it refuses while
+// lowering is a source violation. The value-AST adapter lowers a caller-built
+// tree through the same sinks and keeps the diagnostic without that authority.
+use /Frontend only { Comp, FrontendInput, openFrontend }
+use /SourceAccess only { SourceAccess, SourceResource }
+use /Diag only { CompileDiagnostic, FailureDomain }
+use @Plew/Syntax only { Lexer, lex, P, parseProgramAst }
+use @Std/Io only { print }
+
+fn main() {
+    val duplicate = "duplicate type-parameter name (each `[T]` in a generic must be distinct — spec/06)"
+    verifyWritten(text: "fn pick[T, T](value: T) -> T {{ return value }} fn main() {{}}", message: duplicate)
+    verifyWritten(text: "struct Pair[T, T] {{}} fn main() {{}}", message: duplicate)
+    verifyWritten(text: "trait Invalid {{ fn action(count: I64 = 5) }} fn main() {{}}",
+                  message: "trait requirements cannot declare default arguments; put the default on the implementation and declare the omitted-argument form as a separate requirement")
+    verifyWritten(text: "extern(c) {{ fn myAdd(a: I32, b: I32) -> I32 }} fn main() {{}}",
+                  message: "extern(c) function parameters take no label — write `<name>~:` (C functions have no argument labels; put labels on a Plew wrapper)")
+    verifyWritten(text: "enum E {{ Foo(x: I32) }} fn main() {{ val e: E = <E.Foo x=1 /> match e {{ E.Foo {{ val x }} => {{}} }} }}",
+                  message: "invalid qualified pattern path")
+    verifyWritten(text: "use ./LoweringRefusalModels struct Local {{}} impl Local as LoweringRefusalModels[I64].Read {{ fn read() -> I64 {{ return 41I64 }} }} fn main() {{}}",
+                  message: "namespace segments do not accept type arguments")
+    verifyWritten(text: "use ./LoweringRefusalModels struct Box[T] {{ val item: T }} impl[LoweringRefusalModels] Box[LoweringRefusalModels] as LoweringRefusalModels.Read {{ fn read() -> I64 {{ return 41I64 }} }} fn main() {{}}",
+                  message: "an impl conformance requires a trait declaration, not an associated-type projection")
+    verifyWritten(text: "use ./LoweringRefusalModels fn main() {{ val item = <LoweringRefusalModels.Choice.Some[I64] value=41I64 /> }}",
+                  message: "only the constructed type accepts type arguments")
+    verifyConstructed(source: "struct Pair[T, T] {{}}", message: duplicate)
+    print("ok")
+}
+
+fn verifyWritten(text: String, message: String) {
+    val path = "plew:std/LoweringRefusalProbe.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[
+        <SourceResource path=path.bytes() text=text />,
+        <SourceResource path="plew:std/LoweringRefusalModels.pw".bytes() text="pub trait Read {{ fn read() -> I64 }} pub enum Choice {{ Some(value: I64) }}" />
+    ] />
+    requireFailure(result: openFrontend(input: <FrontendInput.File path=path />, sources: sources), message: message, source: true)
+}
+
+fn verifyConstructed(source: String, message: String) {
+    mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
+    lex(lx: inout lexer)
+    mut val parser = <P bytes=source.bytes() toks=lexer.toks pos=0U64 base=0U64 />
+    val items = parseProgramAst(p: inout parser)
+    mut val compiler = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    compiler.appendSrc(from: source.bytes())
+    for item in items {
+        requireFailure(result: compiler.lowerTopItem(item: item), message: message, source: false)
+    }
+    if items.count() != 1U64 { panic("constructed declaration was not lowered once") }
+}
+
+fn requireFailure[T](result: Result[T, CompileDiagnostic], message: String, source: Bool) {
+    match result {
+        Result.Ok(value: _) => { panic("lowering refusal accepted: " + message) }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != message { panic(diagnostic.message()) }
+            if source {
+                match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic("written lowering refusal lost its origin: " + message) } }
+            } else {
+                match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("constructed lowering refusal became source: " + message) } }
+            }
+        }
+    }
+}
