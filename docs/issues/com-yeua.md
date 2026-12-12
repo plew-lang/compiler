@@ -13,6 +13,16 @@ tags: [diagnostics, frontend, driver, verification]
 
 ## Current boundary
 
+The current normal-suite residual is 198 failures at compiler `eaaf227ce`
+([comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/normal-after-declaration-refusals.json)).
+The [producer reconciliation](../../../evidence/rejection-domains/diagnostic-domain-implementation/residual-producer-reconciliation.json)
+groups the residual by first diagnostic and producer site. Most reject cases
+refuse correctly and fail only because their producer does not establish
+Source. This task moves them one finite producer slice at a time. Run
+failures that no open issue names are assignment input for
+[com-lbnc](com-lbnc.md) and [com-x7r3](com-x7r3.md), not work of this task.
+The paragraphs below describe earlier checkpoints.
+
 The latest whole reconciliation ran 3,346 fixtures, with 229 residual
 failures, three newly resolved return refusals and no new fixture failures.
 Comparable remaining diagnoses and classifications match the baseline. A
@@ -2077,3 +2087,48 @@ The first freshfd0969 candidate passed36 same-text/status refusal modes,33Source
 Visibility increment accepted at **33d1011d** after final fresh build `20261120T044453-build-995cf3` (immutable,exit0),36exact same-text/status Source refusals (12existing fixtures×3modes),12exact native profiles,60old/new positive modes/10LLVM pairs, standard gen `20261120T045232-gen-e4d763`, and final LLVM/runtime identity to the actual LLVM22ASanLSan lifetime execution (157definitions/261checks). Isolated same-source5pairs medians6.942339→6.940715s, all10LLVM equal; this is diagnostic, not a formal fixed-point update. The final independent review accepted source/evidence, after fixing stale Lexical hash and intermediate metadata labels.
 
 Whole2172 remains324fail; later internal2test corrections and these12fixture classifications are not retroactive whole-green. This parent remains open and retains its full normal/closure gate. Next characterize the existing non-array expected-context array literal refusals before adding any classification; raw/unknown context must not inherit Source from a matching diagnostic string.
+
+## Declaration refusal slice
+
+Seven declaration checks report Source only when both conditions hold: the
+owned frontend admission requested the check (`SourceAdmission`), and the
+refused declaration has its written receipt. The receipt is the authored
+signature for a function, the deinit scope for a destructor, the nominal scope
+whose anchor is the declaration for a struct or enum, and the implementation
+scope naming the conformance for an inter-trait conformance. Public checks of
+the same names are Raw wrappers and stay Unclassified. The existing async
+parameter refusal, which used the receipt alone, follows the same rule.
+
+Covered: field and payload contagion, deinit placement, parameter modes,
+consuming receivers on copyable types, inherent methods on primitives, and the
+owner-module rules for trait provided methods and bare inter-trait
+conformances. Sixteen reject and part-reject fixtures moved to Source with
+unchanged diagnostics; the normal suite went from 214 to 198 failures with no
+new or changed failure. The internal control
+`declaration_refusal_failure_domain` checks twelve refusals through both owned
+entries, both caller-owned analyses and a public recheck of the failed
+caller-owned state.
+[Evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/declaration-refusal-domains.json).
+
+Independent review of `4b1596d74..9d8e2446a` found no contract violation and
+confirmed each receipt against its issuer.
+
+| Finding | Disposition |
+|---|---|
+| No control required Unclassified inside the owned admission, so the receipt condition had no detecting test | Added at `eaaf227ce`: a record type lowers to a synthesized struct without a nominal receipt and must stay Unclassified |
+| That record case is a missing producer: spec/03 forbids a unique value in an anonymous record, but the refusal comes from the synthesized struct with the file start as location | [com-gqgo](com-gqgo.md), a prerequisite of this task |
+| `checkGenericUniqueArguments` assigns Source without an origin or a written use | Open in this task; see the next paragraph |
+| The normal suite had not run | Run `20261212T215220-test-ce12da` on `eaaf227ce` |
+| Scope queries returning Bool were named like accessors | Renamed to `hasNominalScope` and `hasConformanceScope` |
+| The signature receipt is copied only to test presence | Not changed: it runs once per refusal |
+
+Three refusals share one missing producer, unique containment at a written
+type use: the Array element check (two fixtures still Unclassified, because
+element registration keeps no written origin), the generic argument check
+(Source without proof, also on caller-owned analysis), and com-gqgo. They
+should be classified together where written type uses are admitted, not by
+giving the arena-wide scans an origin argument.
+
+Gen, deps, ASan/LSan, bootstrap and the formal self-host measurement were not
+run for this slice. Its cost is one origin argument per declaration check and
+receipt lookups on refusal only.
