@@ -1,7 +1,7 @@
 ---
 id: com-xkcb
 status: open
-deps: []
+deps: [com-5tql]
 links: [com-9hny]
 created: 2026-11-10T02:34:58Z
 type: bug
@@ -17,6 +17,16 @@ Covered: preserve and verify mode identity from authored signature through type 
 
 Evidence: ../../../evidence/performance-regression-history/value-passing-implementation/w2-protocol/closure-mode-baseline.json. Related W2 com-9hny migrates existing Borrow-call support without broadening modes; this gap is not automatically its dependency.
 
+## Split
+
+[com-5tql](com-5tql.md) owns the current-feature subset for main integration: carrying the
+declared modes in the finalized function type and running every currently
+accepted Inout/Move closure construction and call correctly. This issue keeps
+full support on top of it: mode-distinct identity in type equality, conversion
+and generic substitution, mode-mismatch diagnostics, and stored-field,
+existential and async closure paths. Its acceptance criteria below apply to that
+remainder.
+
 ## Acceptance Criteria
 
 Test distinct Borrow/Inout/Move function identities, literal-to-finalized-to-dynamic-call consistency, successful construction-only lazy controls, actual invocation and ownership/mutation controls across check/AOT/lazy. Establish target RED before product edits, remove competing mode reconstruction, obtain independent review. Do not claim fixes from source shape or declaration success alone.
@@ -26,4 +36,4 @@ Test distinct Borrow/Inout/Move function identities, literal-to-finalized-to-dyn
 
 **2026-12-12T19:23:44Z**
 
-Triage 2026-12-13: full Inout/Move closure invocation is closer to new support than conformance; triaged under com-ujmx. Whether a current subset (no internal preparation errors) belongs in phases 3-5 is an open decision.
+Triage 2026-12-13: full support is triaged under com-ujmx; the current-feature subset is com-5tql under com-604k.
