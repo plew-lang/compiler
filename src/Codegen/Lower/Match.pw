@@ -890,6 +890,7 @@ impl Comp {
         val prepared = try self.prepareAssignmentInputs(target: target, repeated: compound.isSome(), retainReceiver: compound.isSome(), stmts: inout stmts, references: inout references)
         val place = try self.prepareAssignmentPlace(target: prepared, isBase: false, stmts: inout stmts, writebacks: inout writebacks, references: references)
         mut val pairedRead: Optional[U64] = <Optional.None />
+        val firstUpdateGetter = self.decls.accessCandidateCount()
         val updated = match compound {
             Optional.None => value
             Optional.Some(v: val operation) => {
@@ -905,6 +906,8 @@ impl Comp {
             }
         }
         val statement = try self.lowerAssignmentStore(place: place, value: updated, pairedRead: pairedRead, update: <Optional.None />)
+        val getterRhs = if firstUpdateGetter < self.decls.accessCandidateCount() { give value + 1U64 } else { give 0U64 }
+        self.decls.bindAssignmentGetters(first: firstUpdateGetter, statement: statement)
         stmts.append(statement)
         mut val remaining = writebacks.count()
         val update = if remaining != 0U64 { give <Optional.Some v=statement /> } else { give <Optional.None /> }
@@ -930,7 +933,7 @@ impl Comp {
             for position in sourceStart..<firstStore { preparation.append(stmts[position]) }
             mut val steps: Array[U64] = []
             for position in firstStore..<stmts.count() { steps.append(stmts[position]) }
-            self.authoredAssignmentSites[statement] = <AuthoredAssignmentSite.Inline operation=operation preparation=preparation steps=steps />
+            self.authoredAssignmentSites[statement] = <AuthoredAssignmentSite.Inline operation=operation preparation=preparation steps=steps getterRhs=getterRhs />
         }
         if references.count() != 0U64 {
             // The evaluated cell must survive the writeback. Its extra strong
@@ -982,8 +985,11 @@ impl Comp {
                     if parent == base { return <Result.Ok value=target /> }
                     return <Result.Ok value=self.pushExpr(e: <Expr.Arrow base=parent nameStart=nameStart nameLen=nameLen />) />
                 }
+                val firstGetter = self.decls.accessCandidateCount()
                 val reference = if indexed { give try self.loweredPlaceRead(id: parent) } else { give parent }
+                val position = stmts.count()
                 val owner = self.saveAssignmentInput(value: reference, prefix: "__gm", mutable: false, stmts: inout stmts)
+                self.decls.bindAssignmentGetters(first: firstGetter, statement: stmts[position])
                 val place = self.pushExpr(e: <Expr.Arrow base=owner nameStart=nameStart nameLen=nameLen />)
                 references[place] = indexed
                 give <Result.Ok value=place />
@@ -1008,8 +1014,12 @@ impl Comp {
                 val parent = try self.prepareAssignmentPlace(target: base, isBase: true, stmts: inout stmts, writebacks: inout writebacks, references: references)
                 val place = if parent == base { give target } else { give self.pushExpr(e: <Expr.Index base=parent index=index />) }
                 if !isBase { return <Result.Ok value=place /> }
+                val firstGetter = self.decls.accessCandidateCount()
                 val read = try self.lowerIndexRead(recv: parent, key: index)
-                return <Result.Ok value=self.saveAssignmentWriteback(place: place, read: read, stmts: inout stmts, writebacks: inout writebacks) />
+                val position = stmts.count()
+                val value = self.saveAssignmentWriteback(place: place, read: read, stmts: inout stmts, writebacks: inout writebacks)
+                self.decls.bindAssignmentGetters(first: firstGetter, statement: stmts[position])
+                return <Result.Ok value=value />
             }
             Expr.Arrow(base: _, nameStart: _, nameLen: _) => {
                 if isBase && references.getOr(key: target, fallback: false) {

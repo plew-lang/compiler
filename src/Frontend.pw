@@ -1740,7 +1740,7 @@ enum AuthoredAssignmentUpdate {
 }
 
 enum AuthoredAssignmentSite {
-    Inline(operation: AuthoredAssignmentUpdate, preparation: Array[U64], steps: Array[U64])
+    Inline(operation: AuthoredAssignmentUpdate, preparation: Array[U64], steps: Array[U64], getterRhs: U64)
     Scoped(scope: AssignmentScopeOrigin)
 }
 
@@ -4294,6 +4294,9 @@ impl CheckedAssignmentOperands { factory }
 
 pub struct CheckedAssignmentSequence {
     pub val start: U64
+    // One-based ID of the authored right operand of a generated update
+    // with a getter. That operand cannot consume the update's access grant.
+    pub val getterRhs: U64
     pub val preparation: Array[CheckedAssignmentPreparation]
     pub val steps: Array[CheckedAssignmentStep]
 }

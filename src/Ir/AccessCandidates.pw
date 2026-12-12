@@ -1,4 +1,8 @@
 pub impl AccessCandidate {
+    fn readAdmitted(evaluation: U64) -> Bool {
+        return self.assignmentStatement == 0U64 || self.assignmentStatement == evaluation
+    }
+
     fn checkedReadInputs(expressions: Array[Expr], serials: Array[U64], arguments: Array[Arg]) -> Optional[IndexedStorageInputs] {
         if self.inputs.isNone() || self.placeExpr >= expressions.count() ||
             self.readExpr >= expressions.count() || self.readExpr >= serials.count() || serials[self.readExpr] != self.originSerial {
@@ -39,6 +43,22 @@ pub impl Decls {
         self.indexAccessCandidate(exprId: candidate.readExpr, index: index)
         self.indexAccessCandidate(exprId: candidate.placeExpr, index: index)
         self.registerPlaceSource(exprId: candidate.readExpr, source: candidate.placeExpr, expressionCount: expressionCount)
+    }
+
+    // Lower has already lowered the authored key and RHS. Only access
+    // candidates generated for this assignment evaluation are in the suffix.
+    inout fn bindAssignmentGetters(first: U64, statement: U64) {
+        for candidate in first..<self.accessCandidateRows.count() {
+            if self.accessCandidateRows[candidate].assignmentStatement != 0U64 {
+                panic "assignment getter already has an evaluation owner"
+            }
+            self.accessCandidateRows[candidate].assignmentStatement = statement + 1U64
+        }
+    }
+
+    fn accessReadAdmitted(expression: U64, evaluation: U64) -> Bool {
+        val candidate = self.accessCandidateForExpr(exprId: expression)
+        return candidate >= self.accessCandidateRows.count() || self.accessCandidateRows[candidate].readAdmitted(evaluation: evaluation)
     }
 
     fn accessCandidateCount() -> U64 { return self.accessCandidateRows.count() }

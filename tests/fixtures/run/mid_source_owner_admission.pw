@@ -388,7 +388,7 @@ fn checkSetterWritableRoot(indirect: Bool) {
 }
 
 fn checkWritebackStoreAdmission() {
-    val source = "struct Cell {{ mut val n: I64 }}\nfn update() {{\n mut val cells = [<Cell n=1I64 />]\n val marker = 0I64\n cells[0U64].n = 3I64\n}}"
+    val source = "struct Cell {{ mut val n: I64 }}\nfn update() {{\n mut val cells = [<Cell n=1I64 />]\n val marker = <Cell n=0I64 />\n cells[0U64].n = 3I64\n}}"
     mut val compiler = <Comp />
     val sourceName = "plew:std/MidWritebackStore.pw"
     val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
@@ -425,6 +425,24 @@ fn checkWritebackStoreAdmission() {
         _ => { panic("extra preparation failed for an unrelated reason") }
     }
     compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    val getter = match compiler.arena.stmts[preparation] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("prepared getter control lost its source expression") }
+    }
+    val ordinary = compiler.arena.stmts[marker]
+    match ordinary {
+        Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, init: _, val annotationOccurrence) => {
+            compiler.arena.stmts.set(i: marker, value: <Stmt.Let mutable=mutable nameStart=nameStart nameLen=nameLen tyStart=tyStart tyLen=tyLen tyIsArray=tyIsArray ty=ty init=getter annotationOccurrence=annotationOccurrence />)
+        }
+        _ => { panic("prepared getter control lost its ordinary binding") }
+    }
+    mut val substituted = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout substituted, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("prepared getter expression was evaluated by an ordinary binding") }
+        _ => { panic("getter expression substitution failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: marker, value: ordinary)
     mut val detached = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
     match buildMidLet(c: inout compiler, state: inout detached, stmtId: compiler.blockStmtAt(blkId: body, index: 0U64)) {
         MidBuildError.None => {}
@@ -558,6 +576,59 @@ fn checkCallAccessProjection() {
     }
 }
 
+fn checkCompoundGetterInOrdinaryRhs(callRhs: Bool) {
+    val rhs = if callRhs {
+        give "rhs(value: marker as U64)"
+    } else {
+        give "if (marker as U64) > 0U64 {{ give 1U32 }} else {{ give 2U32 }}"
+    }
+    val source = "use @Std/Core only {{ Index, IndexSet }}\nstruct Shelf {{ mut val value: U32 }}\npub impl Shelf as Index[U64] {{\n type Output = U32\n fn index(key: U64) -> U32 {{ return self.value }}\n}}\npub impl Shelf as IndexSet[U64] {{\n type Value = U32\n inout fn indexSet(key: U64, value~: U32) {{ self.value = value }}\n}}\nfn rhs(value: U64) -> U32 {{ return 1U32 }}\nfn update() {{\n mut val shelf = <Shelf value=0U32 />\n val marker = 4U32\n shelf[0U64] += {rhs}\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidCompoundGetterRegion.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val setter = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val binary = compiler.arena.argPool[setterArguments(c: compiler, statement: setter) + 1U64].expr
+    val update = match compiler.arena.exprs[binary] {
+        Expr.Binary(op: _, val lhs, val rhs) => (getter: lhs, rhs: rhs)
+        _ => { panic("compound getter control lost the binary update") }
+    }
+    val cast = match compiler.arena.exprs[update.rhs] {
+        Expr.Call(nameStart: _, nameLen: _, val args) => compiler.arena.argPool[args.start].expr
+        Expr.IfExpr(val cond, thenBlk: _, elseBlk: _) => match compiler.arena.exprs[cond] {
+            Expr.Binary(op: _, val lhs, rhs: _) => lhs
+            _ => { panic("compound getter control lost the RHS comparison") }
+        }
+        _ => { panic("compound getter control lost the ordinary RHS") }
+    }
+    val originalCast = compiler.arena.exprs[cast]
+    match originalCast {
+        Expr.Cast(operand: _, val tyStart, val tyLen, val ty) => {
+            compiler.arena.exprs.set(i: cast, value: <Expr.Cast operand=update.getter tyStart=tyStart tyLen=tyLen ty=ty />)
+        }
+        _ => { panic("compound getter control lost the cast operand") }
+    }
+    mut val substituted = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout substituted, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => {
+            if callRhs { panic("compound assignment getter reached the RHS call") }
+            panic("compound assignment getter reached the RHS condition")
+        }
+        _ => { panic("getter in the RHS failed for an unrelated reason") }
+    }
+    compiler.arena.exprs.set(i: cast, value: originalCast)
+    mut val original = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("compound assignment failed with its original RHS") }
+    }
+}
+
 fn main() {
     val source = "fn first() {{ val value = 1I64 return }} fn second() {{ val value = 2I64 return }} fn empty() {{ return }}\nfn update() {{\n mut val value = 1I64\n val alternate = 2I64\n value = 3I64\n}}"
     mut val compiler = <Comp />
@@ -604,6 +675,8 @@ fn main() {
     checkSetterWritableRoot(indirect: false)
     checkSetterWritableRoot(indirect: true)
     checkWritebackStoreAdmission()
+    checkCompoundGetterInOrdinaryRhs(callRhs: false)
+    checkCompoundGetterInOrdinaryRhs(callRhs: true)
     checkSetterOnlyAssignmentOccurrence()
     checkCallAccessProjection()
     print("mid-source-owner-admission")

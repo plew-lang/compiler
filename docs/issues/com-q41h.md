@@ -225,13 +225,16 @@ assignment positions. Repeating the same preparation statement in an
 ordinary position or passing it to the standalone binding builder is
 rejected before its initializer runs. The Lower entry point requires the
 plan's start position, so every generated preparation belongs to a plan.
-
-The next same-root control preserves the ordinary binding's statement and
-declaration identity but substitutes the exact prepared getter expression as
-its initializer. The baseline evaluates the getter twice. Carry the
-assignment evaluation's ownership through the shared Access inputs and into
-the evaluation entry, so a selected getter can be consumed only by the
-checked preparation or update that owns it. Include reference-owner reads
-and compound updates, together with the existing early-exit controls.
-
 [Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-preparation-admission-verification.json).
+
+Each access candidate that Lower generates for an assignment evaluation now
+records the checked preparation or update that owns it. Mid admits the getter
+only while it builds that step, on both the direct value path and through
+prior call dependencies. Ordinary reads in a key or RHS remain available.
+In a compound update, the selected operator's authored right operand is
+built without the left operand's getter authority, and nested ordinary blocks
+suspend it. The internal control substitutes the prepared getter into an
+ordinary binding, and the update getter into a cast in an RHS condition and
+in an RHS call argument. Each substitution is rejected before evaluation,
+and each restored original builds.
+[Focused verification](../../../evidence/rejection-domains/diagnostic-domain-implementation/assignment-getter-owner-verification.json).

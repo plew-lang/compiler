@@ -3603,6 +3603,9 @@ pub struct AccessCandidate {
     pub val placeExpr: U64
     pub val originSerial: U64 = 0U64
     pub val inputs: Optional[IndexedStorageInputs] = <Optional.None />
+    // One-based ID of the checked assignment step that evaluates this read.
+    // Zero leaves ordinary subscript access available to value and inout uses.
+    mut val assignmentStatement: U64 = 0U64
 }
 pub impl AccessCandidate { factory }
 

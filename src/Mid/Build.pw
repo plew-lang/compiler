@@ -210,6 +210,10 @@ impl MidSourceLoopTarget { factory }
 pub struct MidBuildState {
     mut val storageOrder: Array[MidStorageInitialization] = []
     mut val terminatingInitializers: Array[MidTerminatingInitializer] = []
+    // A one-based statement identity, set only while evaluating a selected
+    // step of an admitted assignment. Ordinary nested blocks suspend it.
+    mut val assignmentEvaluation: U64 = 0U64
+    mut val assignmentGetterRhs: U64 = 0U64
     mut val sourceFacts: Optional[PreparedSemanticFacts] = <Optional.None />
     pub mut val locals: Array[MidLocalDecl] = []
     pub mut val scopes: Array[MidScope] = []
@@ -702,6 +706,9 @@ fn midPrepareAccessPlace(c: inout Comp, state: inout MidBuildState, exprId: U64)
     val candidate = c.decls.accessCandidateForExpr(exprId: exprId)
     if candidate < c.decls.accessCandidateCount() {
         val access = c.decls.accessCandidateAt(index: candidate)
+        if !access.readAdmitted(evaluation: state.assignmentEvaluation) {
+            return <MidBuildError.InvalidStatement />
+        }
         val inputs = match access.checkedReadInputs(expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool) {
             Optional.Some(v: val inputs) => inputs
             Optional.None => { return <MidBuildError.InvalidStatement /> }
@@ -1214,7 +1221,8 @@ fn midCallValueForSite(c: Comp, state: MidBuildState, siteKey: CallSiteKey) -> M
 // ExprId only retrieves the immutable template; CallSiteKey proves it is the
 // exact dependency the consumer recorded.
 fn materializeMidCallValue(c: inout Comp, state: inout MidBuildState, exprId: U64, siteKey: CallSiteKey) -> MidOperandBuild {
-    if siteKey.originKind == 2U64 && c.isAuthoredAssignmentSetter(expression: exprId) {
+    if siteKey.originKind == 2U64 && (c.isAuthoredAssignmentSetter(expression: exprId) ||
+        !c.decls.accessReadAdmitted(expression: exprId, evaluation: state.assignmentEvaluation)) {
         return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
     }
     return materializeMidAdmittedCallValue(c: inout c, state: inout state, exprId: exprId, siteKey: siteKey)
@@ -1764,8 +1772,11 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
     val valueTypeTerm = sourceType.typeTerm()
     val candidate: U64 = c.decls.accessCandidateForExpr(exprId: exprId)
     if candidate < c.decls.accessCandidateCount() {
-        if allowAccessMarker { return midPrepareAccess(c: inout c, state: inout state, candidate: candidate) }
         val access = c.decls.accessCandidateAt(index: candidate)
+        if !access.readAdmitted(evaluation: state.assignmentEvaluation) {
+            return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
+        }
+        if allowAccessMarker { return midPrepareAccess(c: inout c, state: inout state, candidate: candidate) }
         if access.checkedReadInputs(expressions: c.arena.exprs, serials: c.arena.exprOriginSerial, arguments: c.arena.argPool).isNone() {
             return <MidOperandBuild.Error error=<MidBuildError.InvalidStatement /> />
         }
@@ -1777,7 +1788,7 @@ fn midValueOperandForSourceExpr(c: inout Comp, state: inout MidBuildState, exprI
     if candidate < c.decls.accessCandidateCount() {
         val readExpr: U64 = c.decls.accessCandidateAt(index: candidate).readExpr
         val head = (match c.callTemplateHeadForSourceBody(fnIdx: state.sourceFunction, exprId: readExpr) { Result.Ok(value: val value) => { give value } Result.Err(error: val diagnostic) => { return midFrontendOperandFailure(diagnostic: diagnostic) } })
-        return materializeMidCallValue(c: inout c, state: inout state, exprId: readExpr, siteKey: head.siteKey)
+        return materializeMidAdmittedCallValue(c: inout c, state: inout state, exprId: readExpr, siteKey: head.siteKey)
     }
     val aggregate: MidAggregateLookup = (match midSemanticAggregateForSourceBody(c: inout c, sourceFunction: state.sourceFunction, sourceFacts: state.sourceFacts, exprId: exprId) { Result.Ok(value: val value) => { give value } Result.Err(error: val diagnostic) => { return midFrontendOperandFailure(diagnostic: diagnostic) } })
     if aggregate.found {
@@ -2203,6 +2214,12 @@ fn midArgumentNeedsOwnedHome(state: MidBuildState, operand: MidOperand) -> Bool 
 }
 
 fn midTemplateArgumentOperand(c: inout Comp, state: inout MidBuildState, argument: CallTemplateArgument, captureValue: Bool) -> MidOperandBuild {
+    // The generated compound operator consumes the authored RHS value.
+    // Its descendants cannot use the permission for the LHS access.
+    val evaluation = state.assignmentEvaluation
+    val isAssignmentRhs = evaluation != 0U64 && state.assignmentGetterRhs != 0U64 &&
+        c.callArgumentExprId(source: argument.source) + 1U64 == state.assignmentGetterRhs
+    if isAssignmentRhs { state.assignmentEvaluation = 0U64 }
     val built: MidOperandBuild = match argument.source {
         CallArgumentSource.Term(exprId: val exprId, term: val term) => {
             give midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: exprId, allowAccessMarker: argument.isInout)
@@ -2230,6 +2247,7 @@ fn midTemplateArgumentOperand(c: inout Comp, state: inout MidBuildState, argumen
             }
         }
     }
+    if isAssignmentRhs { state.assignmentEvaluation = evaluation }
     val builtValue: MidOperand = match built {
         MidOperandBuild.Value(operand: val value) => { give value }
         MidOperandBuild.NoContinuation => { return <MidOperandBuild.NoContinuation /> }
@@ -2758,11 +2776,13 @@ fn buildMidLetAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64, c
             mut val evaluation = state.currentScope
             if completeEvaluation { evaluation = midOpenScope(state: inout state) }
             val aggregate: MidAggregateLookup = (match midSemanticAggregateForSourceBody(c: inout c, sourceFunction: state.sourceFunction, sourceFacts: state.sourceFacts, exprId: init) { Result.Ok(value: val value) => { give value } Result.Err(error: val diagnostic) => { return <MidBuildError.Frontend diagnostic=diagnostic /> } })
+            if prepared { state.assignmentEvaluation = stmtId + 1U64 }
             val operandResult: MidOperandBuild = if aggregate.found {
                 give materializeMidAggregateValue(c: inout c, state: inout state, aggregate: aggregate.aggregate)
             } else {
                 give midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: init, allowAccessMarker: false)
             }
+            if prepared { state.assignmentEvaluation = 0U64 }
             val function = state.sourceFunction
             val collect = function < c.arena.functionCount() && !c.arena.functionAt(index: function).isDefaultGenerator
             val operandValue = match operandResult {
@@ -2990,7 +3010,9 @@ fn buildMidAssignAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64
             }
             val temporaryLocal: U64 = addMidTemporary(state: inout state, typeTerm: term)
             val temporary: MidPlace = <MidPlace local=temporaryLocal typeTerm=term />
+            if plannedStore.isSome() { state.assignmentEvaluation = stmtId + 1U64 }
             val operand: MidOperandBuild = midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: value, allowAccessMarker: false)
+            if plannedStore.isSome() { state.assignmentEvaluation = 0U64 }
             val operandValue: MidOperand = match operand {
                 MidOperandBuild.Value(operand: val value) => { give value }
                 MidOperandBuild.NoContinuation => { return <MidBuildError.None /> }
@@ -3072,6 +3094,17 @@ fn buildMidReturnAdmitted(c: inout Comp, state: inout MidBuildState, stmtId: U64
 // unsupported source forms fail at the builder boundary rather than being sent
 // through the legacy LLVM emitter.
 fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, blockResult: MidBlockResult, expressionSequence: Bool = false, scopedAssignment: Optional[AssignmentScopeOrigin] = <Optional.None />) -> MidBuildError {
+    val enclosingEvaluation = state.assignmentEvaluation
+    val enclosingRhs = state.assignmentGetterRhs
+    state.assignmentEvaluation = 0U64
+    state.assignmentGetterRhs = 0U64
+    val result = buildMidLexicalBlock(c: inout c, state: inout state, blockId: blockId, blockResult: blockResult, expressionSequence: expressionSequence, scopedAssignment: scopedAssignment)
+    state.assignmentEvaluation = enclosingEvaluation
+    state.assignmentGetterRhs = enclosingRhs
+    return result
+}
+
+fn buildMidLexicalBlock(c: inout Comp, state: inout MidBuildState, blockId: U64, blockResult: MidBlockResult, expressionSequence: Bool, scopedAssignment: Optional[AssignmentScopeOrigin]) -> MidBuildError {
     if blockId >= c.arena.blocks.count() { return <MidBuildError.InvalidBlock /> }
     val checkedRange: Optional[SourceStatementRange] = match state.sourceFacts {
         Optional.Some(v: val facts) => {
@@ -3132,6 +3165,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             state.aggregateValues = []
         }
         val sourceStatement = c.arena.blockStmtPool[range.start + i]
+        mut val getterRhs: U64 = 0U64
         mut val assignmentInput: Optional[CheckedAssignmentPreparation] = <Optional.None />
         mut val assignmentSetter: Optional[CheckedAssignmentSetter] = <Optional.None />
         mut val assignmentStore: Optional[CheckedAssignmentOperands] = <Optional.None />
@@ -3163,6 +3197,7 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                     } else {
                         val steps = sequence.steps
                         val step = steps[stepIndex]
+                        if stepIndex == 0U64 { getterRhs = sequence.getterRhs }
                         if sourceStatement != step.statement { return <MidBuildError.InvalidStatement /> }
                         match step.operation {
                             AssignmentStepOperation.Store(val operands) => {
@@ -3232,7 +3267,14 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
                         }
                         Optional.None => {
                             val built = match assignmentSetter {
-                                Optional.Some(v: val setter) => materializeMidAssignmentSetter(c: inout c, state: inout state, exprId: expr, setter: setter)
+                                Optional.Some(v: val setter) => {
+                                    state.assignmentEvaluation = stmtId + 1U64
+                                    state.assignmentGetterRhs = getterRhs
+                                    val value = materializeMidAssignmentSetter(c: inout c, state: inout state, exprId: expr, setter: setter)
+                                    state.assignmentEvaluation = 0U64
+                                    state.assignmentGetterRhs = 0U64
+                                    give value
+                                }
                                 Optional.None => midValueOperandForSourceExpr(c: inout c, state: inout state, exprId: expr, allowAccessMarker: false)
                             }
                             match built {
@@ -3247,7 +3289,9 @@ fn buildMidBlockInto(c: inout Comp, state: inout MidBuildState, blockId: U64, bl
             }
             Stmt.Assign(target: _, value: _) => {
                 val evaluation: U64 = midOpenScope(state: inout state)
+                state.assignmentGetterRhs = getterRhs
                 result = buildMidAssignAdmitted(c: inout c, state: inout state, stmtId: stmtId, plannedStore: assignmentStore)
+                state.assignmentGetterRhs = 0U64
                 midFinishEvaluationScope(state: inout state, scope: evaluation)
             }
             Stmt.While(cond: _, body: _) => {
