@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the self-hosted Plew compiler from the checked-in LLVM IR seed.
+# Build the self-hosted Plew compiler from the pinned LLVM IR seed.
 # The compiler's only backend is LLVM: it emits textual LLVM IR and links
 # libLLVM (the emitter calls libLLVM-C). The seed is the compiler's own IR
 # (plewc.seed.ll) plus its runtime (plewc.seed.runtime.c), so
@@ -75,6 +75,8 @@ link() {
     python3 ./scripts/support/llvm_link.py $backend --config "$LC" --log-prefix "$TRACE_DIR/$stage" --llvm "$llvm" --runtime "$runtime" --output "$output" -- "$@"
 }
 
+# Reseed publishes to R2 at the end; fail before the self-compile if it cannot.
+if [ "$1" = "--reseed" ]; then python3 ./scripts/support/seed_store.py credentials; fi
 python3 ./scripts/support/seed_store.py fetch
 [ -f "$SEED_LL" ] || { echo "missing $SEED_LL — cannot bootstrap" >&2; exit 1; }
 [ -f "$SEED_RT" ] || { echo "missing $SEED_RT — cannot bootstrap" >&2; exit 1; }
@@ -108,7 +110,12 @@ if [ "$1" = "--reseed" ]; then
     cp plewc.ll "$SEED_LL"
     cp plewc.runtime.c "$SEED_RT"
     rm -f plewc0 plewc.ll plewc.runtime.c
-    python3 ./scripts/support/seed_store.py publish
+    python3 ./scripts/support/seed_store.py publish || {
+        echo "  publish failed: the new seed pair is in bootstrap/ but bootstrap/seed.json is unchanged." >&2
+        echo "  retry with: python3 scripts/support/seed_store.py publish" >&2
+        echo "  or discard with: git checkout bootstrap/plewc.seed.runtime.c && python3 scripts/support/seed_store.py fetch" >&2
+        exit 1
+    }
     echo "[4/4] reseeded $SEED_LL + $SEED_RT from current source"
     echo "  done — commit bootstrap/seed.json and bootstrap/plewc.seed.runtime.c"
     exit 0

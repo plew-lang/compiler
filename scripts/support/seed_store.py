@@ -9,6 +9,7 @@ accessed through R2's S3-compatible API, signed with AWS Signature Version 4.
   fetch    make bootstrap/plewc.seed.ll match the manifest (download if needed)
   publish  upload the local seed, verify it by reading it back, then pin it
   verify   check the local seed pair against the manifest without network
+  credentials  check that credentials are readable, without network
 
 Credentials are read from `$PLEW_DEV_CONFIG/r2-credentials` (default
 `~/.config/plew-dev/r2-credentials`): the Access Key ID on the first line and
@@ -20,6 +21,7 @@ from datetime import datetime, timezone
 import gzip
 import hashlib
 import hmac
+import http.client
 import json
 import os
 from pathlib import Path
@@ -46,6 +48,15 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def field(record, *names, source):
+    try:
+        for name in names:
+            record = record[name]
+        return record
+    except (KeyError, TypeError):
+        raise SeedStoreError(f'{source} lacks {".".join(names)}') from None
+
+
 def read_json(path):
     try:
         return json.loads(path.read_text())
@@ -56,8 +67,9 @@ def read_json(path):
 
 
 def write_atomic(path, data):
-    descriptor, name = tempfile.mkstemp(prefix=f'.{path.name}.', dir=path.parent)
+    descriptor, name = tempfile.mkstemp(prefix=f'.{path.name}.', suffix='.partial', dir=path.parent)
     try:
+        os.fchmod(descriptor, 0o644)
         with os.fdopen(descriptor, 'wb') as output:
             output.write(data)
         os.replace(name, path)
@@ -114,9 +126,9 @@ def sign(method, host, path, query, headers, payload_hash, access_key, secret, n
 class Store:
     def __init__(self, root, env):
         config = read_json(root / STORE)
-        account = config['account_id']
+        account = field(config, 'account_id', source=STORE)
         self.endpoint = config.get('endpoint', f'https://{account}.r2.cloudflarestorage.com').rstrip('/')
-        self.bucket = config['bucket']
+        self.bucket = field(config, 'bucket', source=STORE)
         self.env = env
 
     def request(self, method, key, data=None):
@@ -135,6 +147,8 @@ class Store:
             raise SeedStoreError(f'R2 {method} {key} failed: HTTP {error.code}') from None
         except urllib.error.URLError as error:
             raise SeedStoreError(f'R2 {method} {key} failed: {error.reason}') from None
+        except (OSError, http.client.HTTPException) as error:
+            raise SeedStoreError(f'R2 {method} {key} failed: {type(error).__name__}') from None
 
     def get(self, key):
         return self.request('GET', key)
@@ -153,6 +167,13 @@ def decompress_verified(data, expected):
     return content
 
 
+def read_manifest(root):
+    manifest = read_json(root / MANIFEST)
+    for names in (('llvm', 'sha256'), ('llvm', 'size'), ('llvm', 'object'), ('runtime', 'sha256')):
+        field(manifest, *names, source=MANIFEST)
+    return manifest
+
+
 def check_runtime(root, manifest):
     runtime = root / RUNTIME
     if not runtime.is_file() or sha256(runtime.read_bytes()) != manifest['runtime']['sha256']:
@@ -164,14 +185,14 @@ def local_matches(path, expected):
 
 
 def verify(root):
-    manifest = read_json(root / MANIFEST)
+    manifest = read_manifest(root)
     check_runtime(root, manifest)
     if not local_matches(root / SEED, manifest['llvm']):
         raise SeedStoreError(f'{SEED} is missing or does not match {MANIFEST}; run seed_store.py fetch')
 
 
 def fetch(root, env):
-    manifest = read_json(root / MANIFEST)
+    manifest = read_manifest(root)
     check_runtime(root, manifest)
     seed = root / SEED
     expected = manifest['llvm']
@@ -199,9 +220,9 @@ def publish(root, env):
 
 
 def main(argv):
-    commands = {'fetch', 'publish', 'verify'}
+    commands = {'fetch', 'publish', 'verify', 'credentials'}
     if len(argv) != 2 or argv[1] not in commands:
-        print(f'usage: {Path(argv[0]).name} fetch|publish|verify', file=sys.stderr)
+        print(f'usage: {Path(argv[0]).name} fetch|publish|verify|credentials', file=sys.stderr)
         return 2
     root = Path(__file__).resolve().parents[2]
     try:
@@ -210,6 +231,9 @@ def main(argv):
         elif argv[1] == 'publish':
             pinned = publish(root, os.environ)
             print(f'seed: published {pinned["object"]} ({pinned["size"]} bytes)')
+        elif argv[1] == 'credentials':
+            read_credentials(os.environ)
+            print('seed: R2 credentials are readable')
         else:
             verify(root)
             print('seed: local copy matches manifest')

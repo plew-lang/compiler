@@ -15,16 +15,17 @@ tags: [tooling, verification]
 
 The bootstrap LLVM seed (`bootstrap/plewc.seed.ll`) leaves Git: its gzip-compressed bytes live in the private R2 bucket `plew` under `seeds/<sha256 of the uncompressed .ll>.ll.gz`, and the tracked manifest `bootstrap/seed.json` pins the hash, size and object key. `plewc.seed.runtime.c` stays tracked and is pinned by the same manifest. Bootstrap fetches and verifies the seed before use; reseed publishes and read-back-verifies before rewriting the manifest. Motivation: the current source compiles to 98.5 MB of LLVM, at GitHub's 100 MB per-file limit, and seed history dominates the repository size.
 
-Access uses the Cloudflare REST API (Bearer token, `Workers R2 Storage Bucket Item Write` scoped to the bucket). The token is read only from `$PLEW_DEV_CONFIG/r2-token` (default `~/.config/plew-dev/r2-token`, POSIX mode 0600 required) at the moment of a network call; it never enters environment records, logs or validation evidence. Python standard library only.
+Access uses R2's S3-compatible API, signed with AWS Signature Version 4, using an R2 API token with Object Read & Write on the bucket. Its Access Key ID and Secret Access Key are read only from `$PLEW_DEV_CONFIG/r2-credentials` (default `~/.config/plew-dev/r2-credentials`, two lines, no group/other permission bits on POSIX) at the moment of a network call; they never enter environment records, logs or validation evidence. Python standard library only. The [decision record](../design/decisions/seed-storage.md) keeps the rationale and why the REST API was not used.
 
 ## Scenarios
 
-- Local seed matching the manifest: no network, no token read.
-- Missing or mismatched local seed: download, decompress, verify, atomic replace; hash mismatch or HTTP failure leaves the local file untouched and fails.
-- Missing token file or group/other-readable token: clear failure without contacting the server.
+- Local seed matching the manifest: no network, no credential read.
+- Missing or mismatched local seed (including same-size corruption): download, decompress, verify, atomic replace; hash mismatch or HTTP failure leaves the local file untouched and fails.
+- Missing, malformed or group/other-accessible credentials file: clear failure without contacting the server.
 - Publish: upload, read back and verify; manifest is rewritten only after verification; upload failure leaves the manifest unchanged.
 - Manifest/runtime.c disagreement fails before bootstrap uses the seed.
-- validate bootstrap/reseed record the manifest and the verified seed as inputs; reseed treats the manifest as a declared artifact.
+- Reseed checks credentials before the self-compile; a failed publish leaves the manifest unchanged and prints how to retry or discard.
+- validate bootstrap/reseed record the manifest and the verified seed as inputs; reseed treats the manifest as a declared artifact. A compiler revision without a manifest (before this change) is bootstrapped from its tracked seed without fetching.
 
 ## Excluded
 

@@ -9,8 +9,15 @@ packaging inputs, not a second default development toolchain. The architectural
 [distribution boundary](../../docs/design/driver-and-execution.md#distribution-boundary)
 owns the adopted packaging and user-dependency contract.
 
-The tracked bootstrap inputs are `bootstrap/plewc.seed.ll` and
-`bootstrap/plewc.seed.runtime.c`; keep this pair together. The canonical
+The tracked bootstrap inputs are `bootstrap/seed.json`, which pins the LLVM
+seed by SHA-256, and `bootstrap/plewc.seed.runtime.c`; keep the pair together.
+The seed `bootstrap/plewc.seed.ll` itself is untracked: bootstrap runs
+`python3 scripts/support/seed_store.py fetch`, which downloads the pinned object
+from R2 only when the local copy is missing or stale, and `--reseed` publishes
+the new seed before rewriting the manifest. Network access needs R2 credentials
+in `~/.config/plew-dev/r2-credentials` (Access Key ID and Secret Access Key on
+two lines, mode 600; `PLEW_DEV_CONFIG` overrides the directory). See the
+[storage decision](../../docs/design/decisions/seed-storage.md). The canonical
 compiler `bin/plewc` is an untracked local build product: after a fresh clone,
 create it from the seed with `./validate bootstrap` in meta before using
 `./validate build`. The dependency

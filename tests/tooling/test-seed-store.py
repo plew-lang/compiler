@@ -30,6 +30,7 @@ class FakeR2:
         self.requests = []
         self.fail_put = False
         self.corrupt_get = False
+        self.same_length_get = False
         fake = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -64,6 +65,9 @@ class FakeR2:
                 data = fake.objects[key]
                 if fake.corrupt_get:
                     data = gzip.compress(b'not the seed\n')
+                if fake.same_length_get:
+                    original = gzip.decompress(data)
+                    data = gzip.compress(bytes([original[0] ^ 1]) + original[1:])
                 self.reply(200, data, 'application/octet-stream')
 
             def do_PUT(self):
@@ -209,6 +213,53 @@ class SeedStoreTests(unittest.TestCase):
         with self.assertRaises(seed_store.SeedStoreError):
             seed_store.verify(self.root)
         self.assertEqual(self.fake.requests, [])
+
+    def same_length_stale(self):
+        data = self.seed.read_bytes()
+        return bytes([data[0] ^ 1]) + data[1:]
+
+    def test_same_length_corrupt_download_fails(self):
+        self.write_seed()
+        self.publish()
+        self.seed.unlink()
+        self.fake.same_length_get = True
+        with self.assertRaises(seed_store.SeedStoreError):
+            seed_store.fetch(self.root, self.env)
+        self.assertFalse(self.seed.exists())
+
+    def test_same_length_corrupt_read_back_leaves_manifest_unchanged(self):
+        self.write_seed()
+        self.publish()
+        before = self.manifest.read_text()
+        self.seed.write_bytes(self.same_length_stale())
+        self.fake.same_length_get = True
+        with self.assertRaises(seed_store.SeedStoreError):
+            self.publish()
+        self.assertEqual(self.manifest.read_text(), before)
+
+    def test_same_length_stale_local_seed_is_replaced_and_rejected_by_verify(self):
+        self.write_seed()
+        self.publish()
+        expected = self.seed.read_bytes()
+        self.seed.write_bytes(self.same_length_stale())
+        with self.assertRaises(seed_store.SeedStoreError):
+            seed_store.verify(self.root)
+        seed_store.fetch(self.root, self.env)
+        self.assertEqual(self.seed.read_bytes(), expected)
+
+    def test_fetched_seed_and_manifest_are_world_readable(self):
+        self.write_seed()
+        self.publish()
+        self.seed.unlink()
+        seed_store.fetch(self.root, self.env)
+        self.assertEqual(self.seed.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(self.manifest.stat().st_mode & 0o777, 0o644)
+
+    def test_malformed_manifest_is_a_seed_store_error(self):
+        self.write_seed()
+        self.manifest.write_text('{"llvm": {}}')
+        with self.assertRaisesRegex(seed_store.SeedStoreError, 'llvm.sha256'):
+            seed_store.verify(self.root)
 
     def test_verify_rejects_missing_or_stale_seed(self):
         self.write_seed()
