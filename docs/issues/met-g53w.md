@@ -1,6 +1,6 @@
 ---
 id: met-g53w
-status: in_progress
+status: open
 deps: [com-qlnc, met-tfbl, com-upis, com-yexk, met-vdv1]
 links: [com-y8l4]
 created: 2026-10-25T12:03:16Z

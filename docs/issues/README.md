@@ -64,6 +64,11 @@ Use an action-oriented title. Keep guarantees and limits in the body:
 - Structural checks, independent review, required gates and real prerequisites.
   Investigations instead name finite questions, deliverables and follow-up owners.
 
+`in_progress` marks only the issue selected in the meta worklog and the parent
+epics it advances. When work pauses at a recorded checkpoint, or waits only for
+a later combined gate, return it to `open`; its body keeps the checkpoint and
+the resumption condition.
+
 Short lists and evidence links suffice; do not create another status ledger.
 Distinguish confirmed defects from unverified cases. Add dependencies only for
 actual prerequisites. Assignees, dates and estimates are optional.

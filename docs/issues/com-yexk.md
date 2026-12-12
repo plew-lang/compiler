@@ -1,6 +1,6 @@
 ---
 id: com-yexk
-status: in_progress
+status: open
 deps: []
 links: [com-nkn6]
 created: 2026-11-30T08:22:56Z

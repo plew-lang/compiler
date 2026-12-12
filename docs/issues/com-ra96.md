@@ -1,6 +1,6 @@
 ---
 id: com-ra96
-status: in_progress
+status: open
 deps: []
 links: []
 created: 2026-10-25T10:39:42Z

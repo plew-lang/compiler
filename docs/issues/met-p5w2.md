@@ -1,6 +1,6 @@
 ---
 id: met-p5w2
-status: in_progress
+status: open
 deps: []
 links: []
 created: 2026-11-28T14:36:49Z

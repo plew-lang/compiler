@@ -1,6 +1,6 @@
 ---
 id: com-8lj3
-status: in_progress
+status: open
 deps: [com-kphi]
 links: []
 created: 2026-11-15T11:49:39Z
