@@ -1,6 +1,10 @@
-# bootstrap intermediates (bootstrap.sh emits these; the .seed.ll /
-# .seed.runtime.c + src are tracked).
+# bootstrap intermediates (bootstrap.sh emits these; src, the runtime seed and
+# the seed manifest are tracked).
 /plewc0
+
+# The LLVM seed lives in R2, pinned by bootstrap/seed.json; seed_store.py fetches
+# this local copy.
+/bootstrap/plewc.seed.ll
 /plewc.ll
 /plewc.runtime.c
 /plewc.check.ll

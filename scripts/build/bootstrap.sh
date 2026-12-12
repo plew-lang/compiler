@@ -3,7 +3,9 @@
 # The compiler's only backend is LLVM: it emits textual LLVM IR and links
 # libLLVM (the emitter calls libLLVM-C). The seed is the compiler's own IR
 # (plewc.seed.ll) plus its runtime (plewc.seed.runtime.c), so
-# the build needs clang + libLLVM.
+# the build needs clang + libLLVM. The .ll is not tracked by Git: the tracked
+# bootstrap/seed.json pins it by SHA-256 and seed_store.py fetches the pinned
+# object from R2 when the local copy is missing or stale.
 #
 #   1. clang the IR seed + runtime + libLLVM  -> plewc0  (a working compiler)
 #   2. fetch deps: the compiler depends on @Plew/Syntax (a git package), so the
@@ -15,7 +17,8 @@
 #
 # If you change the compiler (src/*.pw) — or bump the @Plew/Syntax version —
 # regenerate the seed:
-#   ./scripts/build/bootstrap.sh --reseed   (commit the updated seed files + plewc).
+#   ./scripts/build/bootstrap.sh --reseed   (publishes the .ll to R2; commit
+#   bootstrap/seed.json and bootstrap/plewc.seed.runtime.c).
 #
 # NOTE: the IR seed is LLVM-textual-IR, so it is coupled to the libLLVM version
 # that generated it — a major libLLVM upgrade may require a --reseed even with no
@@ -72,6 +75,7 @@ link() {
     python3 ./scripts/support/llvm_link.py $backend --config "$LC" --log-prefix "$TRACE_DIR/$stage" --llvm "$llvm" --runtime "$runtime" --output "$output" -- "$@"
 }
 
+python3 ./scripts/support/seed_store.py fetch
 [ -f "$SEED_LL" ] || { echo "missing $SEED_LL — cannot bootstrap" >&2; exit 1; }
 [ -f "$SEED_RT" ] || { echo "missing $SEED_RT — cannot bootstrap" >&2; exit 1; }
 
@@ -104,8 +108,9 @@ if [ "$1" = "--reseed" ]; then
     cp plewc.ll "$SEED_LL"
     cp plewc.runtime.c "$SEED_RT"
     rm -f plewc0 plewc.ll plewc.runtime.c
+    python3 ./scripts/support/seed_store.py publish
     echo "[4/4] reseeded $SEED_LL + $SEED_RT from current source"
-    echo "  done — commit the seed files + plewc"
+    echo "  done — commit bootstrap/seed.json and bootstrap/plewc.seed.runtime.c"
     exit 0
 fi
 
@@ -122,6 +127,6 @@ else
     rm -f plewc0 plewc.ll plewc.runtime.c \
           plewc.check.ll plewc.check.runtime.c
     echo "!!! seed is STALE: the source changed since the seed was generated." >&2
-    echo "    run ./scripts/build/bootstrap.sh --reseed and commit the seed files + plewc." >&2
+    echo "    run ./validate reseed and commit bootstrap/seed.json + bootstrap/plewc.seed.runtime.c." >&2
     exit 1
 fi
