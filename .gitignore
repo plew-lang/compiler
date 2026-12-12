@@ -5,6 +5,7 @@
 # The LLVM seed lives in R2, pinned by bootstrap/seed.json; seed_store.py fetches
 # this local copy.
 /bootstrap/plewc.seed.ll
+/bootstrap/.*.partial
 /plewc.ll
 /plewc.runtime.c
 /plewc.check.ll

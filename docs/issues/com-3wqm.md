@@ -1,6 +1,6 @@
 ---
 id: com-3wqm
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-12T18:29:25Z
@@ -35,3 +35,9 @@ Rewriting Git history, storing other artifacts (carriers, recovery store), bucke
 
 Fake-server unit tests for the scenarios above and the updated validate tests pass; the current seed is published and untracked; `./validate bootstrap` reaches the fixed point from a fetched seed in a clean worktree at the committed revision; docs and a decision record are synchronized; independent review.
 
+## Evidence
+
+- Seed `1c480cd3…` (79,002,652 bytes, the seed of `86a5c87ce`) published as `seeds/1c480cd343ef4125a47c0379e520e8f681c69a876aa978fbcd2f398b2e40bb33.ll.gz`; read-back verified before `seed.json` was written.
+- Fixed point from a fetched seed: a clean worktree at `86a5c87ce` with this change applied and no local `.ll`; `./validate bootstrap --compiler-root` run `20261212T184324-bootstrap-7a9165` passed (seed fetched from R2 and verified, then `self-host fixpoint reached`).
+- `tests/tooling/test-seed-store.py` 18 tests, meta `agents/tools` 46 tests pass; same-size corruption and fetch-order mutants are detected.
+- Independent review: findings on same-size corruption tests, reseed publish recovery, and pre-move revisions were fixed; transport errors, manifest field validation and file modes were hardened.
