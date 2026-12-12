@@ -133,7 +133,7 @@ impl Comp {
         if statement >= self.arena.stmts.count() { return false }
         val operation = match self.authoredAssignmentSites.get(key: statement) {
             Optional.Some(v: val site) => match site {
-                AuthoredAssignmentSite.Inline(val operation, preparation: _, steps: _, getterRhs: _) => operation
+                AuthoredAssignmentSite.Inline(val operation, preparation: _, steps: _) => operation
                 AuthoredAssignmentSite.Scoped(scope: _) => { return false }
             }
             Optional.None => { return false }

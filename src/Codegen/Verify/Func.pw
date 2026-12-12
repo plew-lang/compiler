@@ -179,8 +179,8 @@ pub impl Comp {
                 Result.Ok(value: _) => {
                     match assignment {
                         Optional.Some(v: val site) => match site {
-                            AuthoredAssignmentSite.Inline(operation: _, val preparation, val steps, val getterRhs) => {
-                                val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: preparation, statements: steps, getterRhs: getterRhs)
+                            AuthoredAssignmentSite.Inline(operation: _, val preparation, val steps) => {
+                                val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: preparation, statements: steps)
                                 assignments.append(<CheckedAssignmentSite.Inline sequence=sequence />)
                             }
                             AuthoredAssignmentSite.Scoped(val scope) => {
@@ -198,8 +198,8 @@ pub impl Comp {
                     val refusal = diagnostic.valueCompatibility()
                     if refusal.isNone() || refusal.unwrap().statement != statement { return <Result.Err error=diagnostic /> }
                     match assignment.unwrap() {
-                        AuthoredAssignmentSite.Inline(operation: _, val preparation, val steps, val getterRhs) => {
-                            val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: preparation, statements: steps, getterRhs: getterRhs)
+                        AuthoredAssignmentSite.Inline(operation: _, val preparation, val steps) => {
+                            val sequence = try self.assignmentSequenceInBlock(blockId: blockId, start: i, preparation: preparation, statements: steps)
                             rejected = <Optional.Some v=(refusal: refusal.unwrap(), sequence: sequence) />
                         }
                         AuthoredAssignmentSite.Scoped(scope: _) => { return <Result.Err error=diagnostic /> }
@@ -291,7 +291,7 @@ pub impl Comp {
         return <Result.Ok value=<CheckedAssignmentSequence start=sequence.start getterRhs=sequence.getterRhs preparation=sequence.preparation steps=steps /> />
     }
 
-    inout fn assignmentSequenceInBlock(blockId: U64, start: U64, preparation: Array[U64], statements: Array[U64], getterRhs: U64) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
+    inout fn assignmentSequenceInBlock(blockId: U64, start: U64, preparation: Array[U64], statements: Array[U64]) -> Result[CheckedAssignmentSequence, CompileDiagnostic] {
         val length = self.blockStmtCount(blkId: blockId)
         val invalid = "assignment writeback lost its source sequence"
         if start >= length || preparation.count() > start || statements.count() == 0U64 || statements.count() > length - start {
@@ -343,7 +343,36 @@ pub impl Comp {
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
             }
         }
+        val getterRhs = self.assignmentUpdateGetterRhs(statement: statements[0U64])
         return <Result.Ok value=<CheckedAssignmentSequence start=start getterRhs=getterRhs preparation=inputs steps=steps /> />
+    }
+
+    // One-based ID of the authored right operand of an update whose left
+    // operand is the getter that this update owns, or zero. The operands
+    // come from the authored operator record and the checked setter call.
+    fn assignmentUpdateGetterRhs(statement: U64) -> U64 {
+        val value = match self.arena.stmts[statement] {
+            Stmt.Assign(target: _, val value) => value
+            Stmt.ExprStmt(val expr) => match self.authoredIndexWrites.get(key: expr) {
+                Optional.Some(v: val write) => write.written[1U64].expr
+                Optional.None => { return 0U64 }
+            }
+            _ => { return 0U64 }
+        }
+        val authored = match self.authoredBinaryExpressions.get(key: value) {
+            Optional.Some(v: val authored) => authored
+            Optional.None => { return 0U64 }
+        }
+        match self.arena.exprs[value] {
+            Expr.Binary(val op, val lhs, val rhs) => {
+                if authored.serial != self.arena.exprOriginSerial[value] || authored.op != op || authored.lhs != lhs || authored.rhs != rhs ||
+                    !self.decls.accessReadOwnedBy(expression: lhs, statement: statement) {
+                    return 0U64
+                }
+                return rhs + 1U64
+            }
+            _ => { return 0U64 }
+        }
     }
 
     // A branch starts from the caller's ownership state. Only normal block

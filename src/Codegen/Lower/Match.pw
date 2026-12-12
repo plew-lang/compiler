@@ -906,7 +906,6 @@ impl Comp {
             }
         }
         val statement = try self.lowerAssignmentStore(place: place, value: updated, pairedRead: pairedRead, update: <Optional.None />)
-        val getterRhs = if firstUpdateGetter < self.decls.accessCandidateCount() { give value + 1U64 } else { give 0U64 }
         self.decls.bindAssignmentGetters(first: firstUpdateGetter, statement: statement)
         stmts.append(statement)
         mut val remaining = writebacks.count()
@@ -933,7 +932,7 @@ impl Comp {
             for position in sourceStart..<firstStore { preparation.append(stmts[position]) }
             mut val steps: Array[U64] = []
             for position in firstStore..<stmts.count() { steps.append(stmts[position]) }
-            self.authoredAssignmentSites[statement] = <AuthoredAssignmentSite.Inline operation=operation preparation=preparation steps=steps getterRhs=getterRhs />
+            self.authoredAssignmentSites[statement] = <AuthoredAssignmentSite.Inline operation=operation preparation=preparation steps=steps />
         }
         if references.count() != 0U64 {
             // The evaluated cell must survive the writeback. Its extra strong

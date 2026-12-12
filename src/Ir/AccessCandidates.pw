@@ -61,6 +61,11 @@ pub impl Decls {
         return candidate >= self.accessCandidateRows.count() || self.accessCandidateRows[candidate].readAdmitted(evaluation: evaluation)
     }
 
+    fn accessReadOwnedBy(expression: U64, statement: U64) -> Bool {
+        val candidate = self.accessCandidateForExpr(exprId: expression)
+        return candidate < self.accessCandidateRows.count() && self.accessCandidateRows[candidate].assignmentStatement == statement + 1U64
+    }
+
     fn accessCandidateCount() -> U64 { return self.accessCandidateRows.count() }
     fn accessCandidateAt(index: U64) -> AccessCandidate { return self.accessCandidateRows[index] }
 
