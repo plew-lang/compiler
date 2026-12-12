@@ -343,36 +343,41 @@ pub impl Comp {
                 _ => { return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: invalid, failureDomain: <FailureDomain.Internal />) /> }
             }
         }
-        val getterRhs = self.assignmentUpdateGetterRhs(statement: statements[0U64])
+        val getterRhs = try self.assignmentUpdateGetterRhs(statement: statements[0U64])
         return <Result.Ok value=<CheckedAssignmentSequence start=start getterRhs=getterRhs preparation=inputs steps=steps /> />
     }
 
     // One-based ID of the authored right operand of an update whose left
-    // operand is the getter that this update owns, or zero. The operands
-    // come from the authored operator record and the checked setter call.
-    fn assignmentUpdateGetterRhs(statement: U64) -> U64 {
+    // operand is the getter that this update owns, or zero. A setter paired
+    // with a getter must be such an update.
+    fn assignmentUpdateGetterRhs(statement: U64) -> Result[U64, CompileDiagnostic] {
+        mut val paired: Optional[U64] = <Optional.None />
         val value = match self.arena.stmts[statement] {
             Stmt.Assign(target: _, val value) => value
             Stmt.ExprStmt(val expr) => match self.authoredIndexWrites.get(key: expr) {
-                Optional.Some(v: val write) => write.written[1U64].expr
-                Optional.None => { return 0U64 }
-            }
-            _ => { return 0U64 }
-        }
-        val authored = match self.authoredBinaryExpressions.get(key: value) {
-            Optional.Some(v: val authored) => authored
-            Optional.None => { return 0U64 }
-        }
-        match self.arena.exprs[value] {
-            Expr.Binary(val op, val lhs, val rhs) => {
-                if authored.serial != self.arena.exprOriginSerial[value] || authored.op != op || authored.lhs != lhs || authored.rhs != rhs ||
-                    !self.decls.accessReadOwnedBy(expression: lhs, statement: statement) {
-                    return 0U64
+                Optional.Some(v: val write) => {
+                    paired = write.pairedRead
+                    give write.written[1U64].expr
                 }
-                return rhs + 1U64
+                Optional.None => { return <Result.Ok value=0U64 /> }
             }
-            _ => { return 0U64 }
+            _ => { return <Result.Ok value=0U64 /> }
         }
+        mut val operand = 0U64
+        match self.authoredBinaryExpressions.get(key: value) {
+            Optional.Some(v: val authored) => {
+                if self.authoredBinaryMatches(expression: value, authored: authored) &&
+                    self.decls.accessReadOwnedBy(expression: authored.lhs, statement: statement) &&
+                    (paired.isNone() || paired.unwrap() == authored.lhs) {
+                    operand = authored.rhs + 1U64
+                }
+            }
+            Optional.None => {}
+        }
+        if paired.isSome() && operand == 0U64 {
+            return <Result.Err error=self.diagnosticAt(offset: 0U64, msg: "assignment writeback lost its source sequence", failureDomain: <FailureDomain.Internal />) />
+        }
+        return <Result.Ok value=operand />
     }
 
     // A branch starts from the caller's ownership state. Only normal block

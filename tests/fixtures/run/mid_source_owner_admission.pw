@@ -629,6 +629,34 @@ fn checkCompoundGetterInOrdinaryRhs(callRhs: Bool) {
     }
 }
 
+// Before source verification, the update of a compound indexed assignment
+// loses its own getter as the left operand. The plan cannot be published.
+fn checkCompoundUpdateOperandAdmission() {
+    val source = "use @Std/Core only {{ Index, IndexSet }}\nstruct Shelf {{ mut val value: U32 }}\npub impl Shelf as Index[U64] {{\n type Output = U32\n fn index(key: U64) -> U32 {{ return self.value }}\n}}\npub impl Shelf as IndexSet[U64] {{\n type Value = U32\n inout fn indexSet(key: U64, value~: U32) {{ self.value = value }}\n}}\nfn update() {{\n mut val shelf = <Shelf value=0U32 />\n val marker = 4U32\n shelf[0U64] += marker\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidCompoundUpdateOperand.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    val body = compiler.arena.functionAt(index: function).body
+    val setter = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val binary = compiler.arena.argPool[setterArguments(c: compiler, statement: setter) + 1U64].expr
+    match compiler.arena.exprs[binary] {
+        Expr.Binary(val op, lhs: _, val rhs) => {
+            compiler.arena.exprs.set(i: binary, value: <Expr.Binary op=op lhs=rhs rhs=rhs />)
+        }
+        _ => { panic("compound operand control lost the binary update") }
+    }
+    match compiler.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => { panic("compound update without its own getter passed source verification") }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != "assignment writeback lost its source sequence" {
+                panic("replaced compound update operand failed for an unrelated reason")
+            }
+        }
+    }
+}
+
 fn main() {
     val source = "fn first() {{ val value = 1I64 return }} fn second() {{ val value = 2I64 return }} fn empty() {{ return }}\nfn update() {{\n mut val value = 1I64\n val alternate = 2I64\n value = 3I64\n}}"
     mut val compiler = <Comp />
@@ -677,6 +705,7 @@ fn main() {
     checkWritebackStoreAdmission()
     checkCompoundGetterInOrdinaryRhs(callRhs: false)
     checkCompoundGetterInOrdinaryRhs(callRhs: true)
+    checkCompoundUpdateOperandAdmission()
     checkSetterOnlyAssignmentOccurrence()
     checkCallAccessProjection()
     print("mid-source-owner-admission")
