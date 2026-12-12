@@ -10,7 +10,10 @@ packaging inputs, not a second default development toolchain. The architectural
 owns the adopted packaging and user-dependency contract.
 
 The tracked bootstrap inputs are `bootstrap/plewc.seed.ll` and
-`bootstrap/plewc.seed.runtime.c`; keep this pair together. The dependency
+`bootstrap/plewc.seed.runtime.c`; keep this pair together. The canonical
+compiler `bin/plewc` is an untracked local build product: after a fresh clone,
+create it from the seed with `./validate bootstrap` in meta before using
+`./validate build`. The dependency
 resolver is generated on demand at `bin/plew-resolve`. Debug bundles (`*.dSYM`)
 are local artifacts and must not be committed.
 

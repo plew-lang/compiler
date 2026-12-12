@@ -1,5 +1,5 @@
 # bootstrap intermediates (bootstrap.sh emits these; the .seed.ll /
-# .seed.runtime.c + src are tracked). bin/plewc itself is tracked.
+# .seed.runtime.c + src are tracked).
 /plewc0
 /plewc.ll
 /plewc.runtime.c
@@ -20,7 +20,11 @@
 # Python helper bytecode
 /__pycache__/
 
-# Diagnostic compiler snapshots; canonical bin/plewc and bin/std are tracked.
+# The canonical compiler is a local build product: create it from the seed
+# with `./validate bootstrap` in meta. Only bin/std is tracked.
+/bin/plewc
+
+# Diagnostic compiler snapshots.
 /bin/plewc-*
 
 # Local macOS debug bundles are generated artifacts.
