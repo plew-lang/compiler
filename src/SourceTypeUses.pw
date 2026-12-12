@@ -171,6 +171,26 @@ pub impl SourceTypeUses {
         if token == 0U64 || token > self.scopes.count() { return <Optional.None /> }
         return <Optional.Some v=self.scopes[token - 1U64] />
     }
+    fn nominalScopeAt(token: U64, anchor: U64) -> Bool {
+        return match self.scopeAt(token: token) {
+            Optional.Some(v: val scope) => match scope.kind { SourceTypeScopeKind.Nominal => scope.anchor == anchor, _ => false }
+            Optional.None => false
+        }
+    }
+    // Refusal paths ask this once; no conformance index is kept for it.
+    fn conformanceScopeAt(index: U64, anchor: U64) -> Bool {
+        for scope in self.scopes {
+            if scope.anchor != anchor { continue }
+            match scope.implementation {
+                Optional.Some(v: val owner) => match owner.kind {
+                    SourceImplementationKind.Conformance(index: val written) => { if written == index { return true } }
+                    SourceImplementationKind.Inherent => {}
+                }
+                Optional.None => {}
+            }
+        }
+        return false
+    }
     fn hasMethodScope(function: U64) -> Bool {
         val token = self.methodScopes.getOr(key: function, fallback: 0U64)
         return token != 0U64 && token <= self.scopes.count()

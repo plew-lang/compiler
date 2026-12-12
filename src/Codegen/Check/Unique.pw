@@ -59,11 +59,17 @@ pub impl Comp {
         return false
     }
 
+    inout fn checkFieldContagion() -> Result[(), CompileDiagnostic] {
+        return self.checkFieldContagionForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
+    }
+}
+
+impl Comp {
     // Field contagion (spec/03): a struct that owns a unique value (directly or
     // transitively) must itself be declared `unique` — the decision is forced rather
     // than inferred, so adding a unique field can't silently make a copyable type
     // unsound (copies would multi-run deinit).
-    inout fn checkFieldContagion() -> Result[(), CompileDiagnostic] {
+    inout fn checkFieldContagionForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val i: U64 = 0
         while i < self.arena.structCount() {
             val s: StructDef = self.arena.structAt(index: i)
@@ -76,7 +82,7 @@ pub impl Comp {
                             // anchor at the struct DECLARATION (defOffset — the place that
                             // must gain `unique`); the field's nameStart is re-interned and
                             // maps to no source file.
-                            return <Result.Err error=self.diagnosticAt(offset: s.defOffset, msg: "a struct with a unique field must be declared `unique`") />
+                            return <Result.Err error=self.diagnosticAt(offset: s.defOffset, msg: "a struct with a unique field must be declared `unique`", failureDomain: self.writtenNominalRefusalDomain(scope: s.sourceTypeScope, anchor: s.defOffset, origin: origin)) />
                         }
                     }
                     j += 1
@@ -100,7 +106,7 @@ pub impl Comp {
                         if !(vf.tyIsArray) {
                             if self.typeIsTransitivelyUnique(ref: vf.ty) {
                                 // anchor at the enum DECLARATION (see the struct arm above).
-                                return <Result.Err error=self.diagnosticAt(offset: e.defOffset, msg: "an enum with a unique payload must be declared `unique enum`") />
+                                return <Result.Err error=self.diagnosticAt(offset: e.defOffset, msg: "an enum with a unique payload must be declared `unique enum`", failureDomain: self.writtenNominalRefusalDomain(scope: e.sourceTypeScope, anchor: e.defOffset, origin: origin)) />
                             }
                         }
                         fj += 1
@@ -413,34 +419,8 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    // `deinit` is only valid on a `unique struct` (spec/03,05): a copyable type would
-    // run deinit on every CoW copy = double-free, and v1 deliberately rejects explicit
-    // enum deinit bodies even for `unique enum`. Enum payloads are still destroyed by
-    // the synthesized enum payload walker.
-    // Validate the resolved receiver declaration, independently of generic arity.
     inout fn checkDeinitOnlyOnUnique() -> Result[(), CompileDiagnostic] {
-        mut val index = 0U64
-        while index < self.decls.deinits.count() {
-            val function = self.arena.functionAt(index: self.decls.deinits[index])
-            val receiver = self.arena.typeAt(index: function.recvTy)
-            mut val structure = self.arena.structCount()
-            mut val enumeration = self.arena.enumCount()
-            if receiver.hasDecl {
-                structure = self.arena.structIndexByOffset(offset: receiver.declOffset)
-                enumeration = self.arena.enumIndexByOffset(offset: receiver.declOffset)
-            }
-            if enumeration < self.arena.enumCount() {
-                return <Result.Err error=self.diagnosticAt(offset: self.arena.enumAt(index: enumeration).defOffset, msg: "explicit `deinit` on an enum is not supported in v1; enum payloads are still destroyed normally") />
-            } else {
-                mut val isUnique = false
-                if structure < self.arena.structCount() { isUnique = self.arena.structAt(index: structure).isUnique }
-                if !isUnique {
-                    return <Result.Err error=self.diagnosticAt(offset: function.defOffset, msg: "`deinit` is only allowed on a `unique struct` (a copyable type would run it on every copy — spec/03)") />
-                }
-            }
-            index += 1U64
-        }
-        return <Result.Ok value=() />
+        return self.checkDeinitOnlyOnUniqueForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
     }
 
     inout fn checkFieldDefaultRestrictions(structure: U64, field: U64) -> Result[(), CompileDiagnostic] {
@@ -460,60 +440,8 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    // Access-mode validity on parameters (spec/03): a unique-type parameter needs a
-    // mode (`move`/`borrow`/`inout`); a copyable-type parameter rejects `move` (a
-    // footgun: disables a value that could just be copied) and `borrow` (redundant
-    // with by-value). `inout` is valid for both. Array params are containers
-    // (copyable in v1) and not mode-checked here. `anchor` is the owning function's
-    // declaration offset (Param.nameStart is interned = maps to no source file).
     inout fn checkParamModes(functionIndex: U64) -> Result[(), CompileDiagnostic] {
-        val function = self.arena.functionAt(index: functionIndex)
-        val params = function.params
-        val anchor = self.fnAnchor(f: function)
-        val selfRef = self.parametricSelfRef(f: function)
-        mut val i: U64 = 0
-        while i < params.count() {
-            val p: Param = self.funcParamAt(params: params, index: i)
-            // Async entry owns values independently of the caller's synchronous
-            // borrow scope. Explicit storage loans cannot escape into its frame.
-            if function.isAsync && (p.isBorrow || p.isInout) {
-                val domain = if self.sourceTypeUses.signatureFor(function: functionIndex).isSome() {
-                    give <FailureDomain.Source />
-                } else {
-                    give <FailureDomain.Unclassified />
-                }
-                return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "an async function cannot have borrow or inout parameters; pass an owned value instead", failureDomain: domain) />
-            }
-            if !(p.tyIsArray) {
-                // Ownership modes describe the lexical parameter type, not
-                // the spelling Self in an inherited public signature.
-                val term = self.groundTermInEnvironment(ref: p.ty, params: [], values: [], selfRef: selfRef)
-                // Declaration identity is resolved before this check. A generic
-                // application is unique because of its nominal declaration,
-                // not because a name-only lookup happens to find an instance.
-                if self.arena.typeTermIsUnique(ref: term) {
-                    val hasMode: Bool = p.isMove || p.isBorrow || p.isInout
-                    if !(hasMode) {
-                        return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "a unique-type parameter requires a mode (`move`, `borrow`, or `inout`)") />
-                    }
-                } else {
-                    // A bare type parameter is not known-copyable at declaration time in
-                    // lang-item generic surfaces such as `Ref.factory(value: move T)`;
-                    // allow an explicit ownership mode there and let each call/instance
-                    // decide whether it is meaningful.
-                    if term == 0U64 || term >= self.arena.typeCount() || self.arena.typeTermAt(index: term).paramId == 0U64 {
-                        if p.isMove {
-                            return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "`move` is not allowed on a copyable type; pass by value or use `inout`") />
-                        }
-                        if p.isBorrow {
-                            return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "`borrow` is redundant on a copyable type; pass by value") />
-                        }
-                    }
-                }
-            }
-            i += 1
-        }
-        return <Result.Ok value=() />
+        return self.checkParamModesForAdmission(functionIndex: functionIndex, origin: <FrontendDeclarationOrigin.Raw />)
     }
 
     // Reject `Array[unique]` (spec/03): unique values cannot be stored in a generic
@@ -577,14 +505,8 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    // Run param-mode validity over every function/method declaration.
     inout fn checkAllParamModes() -> Result[(), CompileDiagnostic] {
-        mut val i: U64 = 0
-        while i < self.arena.functionCount() {
-            try self.checkParamModes(functionIndex: i)
-            i += 1
-        }
-        return <Result.Ok value=() />
+        return self.checkAllParamModesForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
     }
 
     // A default argument `name: T = expr` (spec/04) is memberwise/default-arg sugar, so
@@ -627,4 +549,125 @@ pub impl Comp {
         }
     }
 
+}
+
+impl Comp {
+    // A declaration refusal is a source violation only when the owned frontend
+    // admission requested the check and the refused declaration itself was
+    // written. Caller-owned analysis, public rechecks and declarations without
+    // their written receipt keep the diagnostic without source authority.
+    fn declarationRefusalDomain(written: Bool, origin: FrontendDeclarationOrigin) -> FailureDomain {
+        return match origin {
+            FrontendDeclarationOrigin.SourceAdmission => if written { give <FailureDomain.Source /> } else { give <FailureDomain.Unclassified /> }
+            FrontendDeclarationOrigin.Raw => <FailureDomain.Unclassified />
+        }
+    }
+
+    fn writtenFunctionRefusalDomain(function: U64, origin: FrontendDeclarationOrigin) -> FailureDomain {
+        return self.declarationRefusalDomain(written: self.sourceTypeUses.signatureFor(function: function).isSome(), origin: origin)
+    }
+
+    fn writtenDeinitRefusalDomain(destructor: U64, origin: FrontendDeclarationOrigin) -> FailureDomain {
+        return self.declarationRefusalDomain(written: self.sourceTypeUses.deinitScopeToken(function: destructor) != 0U64, origin: origin)
+    }
+
+    fn writtenNominalRefusalDomain(scope: U64, anchor: U64, origin: FrontendDeclarationOrigin) -> FailureDomain {
+        return self.declarationRefusalDomain(written: self.sourceTypeUses.nominalScopeAt(token: scope, anchor: anchor), origin: origin)
+    }
+
+    fn writtenConformanceRefusalDomain(conformance: U64, anchor: U64, origin: FrontendDeclarationOrigin) -> FailureDomain {
+        return self.declarationRefusalDomain(written: self.sourceTypeUses.conformanceScopeAt(index: conformance, anchor: anchor), origin: origin)
+    }
+
+    // `deinit` is only valid on a `unique struct` (spec/03,05): a copyable type would
+    // run deinit on every CoW copy = double-free, and v1 deliberately rejects explicit
+    // enum deinit bodies even for `unique enum`. Enum payloads are still destroyed by
+    // the synthesized enum payload walker.
+    // Validate the resolved receiver declaration, independently of generic arity.
+    inout fn checkDeinitOnlyOnUniqueForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
+        mut val index = 0U64
+        while index < self.decls.deinits.count() {
+            val destructor = self.decls.deinits[index]
+            val function = self.arena.functionAt(index: destructor)
+            val receiver = self.arena.typeAt(index: function.recvTy)
+            mut val structure = self.arena.structCount()
+            mut val enumeration = self.arena.enumCount()
+            if receiver.hasDecl {
+                structure = self.arena.structIndexByOffset(offset: receiver.declOffset)
+                enumeration = self.arena.enumIndexByOffset(offset: receiver.declOffset)
+            }
+            if enumeration < self.arena.enumCount() {
+                return <Result.Err error=self.diagnosticAt(offset: self.arena.enumAt(index: enumeration).defOffset, msg: "explicit `deinit` on an enum is not supported in v1; enum payloads are still destroyed normally", failureDomain: self.writtenDeinitRefusalDomain(destructor: destructor, origin: origin)) />
+            } else {
+                mut val isUnique = false
+                if structure < self.arena.structCount() { isUnique = self.arena.structAt(index: structure).isUnique }
+                if !isUnique {
+                    return <Result.Err error=self.diagnosticAt(offset: function.defOffset, msg: "`deinit` is only allowed on a `unique struct` (a copyable type would run it on every copy — spec/03)", failureDomain: self.writtenDeinitRefusalDomain(destructor: destructor, origin: origin)) />
+                }
+            }
+            index += 1U64
+        }
+        return <Result.Ok value=() />
+    }
+
+    // Access-mode validity on parameters (spec/03): a unique-type parameter needs a
+    // mode (`move`/`borrow`/`inout`); a copyable-type parameter rejects `move` (a
+    // footgun: disables a value that could just be copied) and `borrow` (redundant
+    // with by-value). `inout` is valid for both. Array params are containers
+    // (copyable in v1) and not mode-checked here. `anchor` is the owning function's
+    // declaration offset (Param.nameStart is interned = maps to no source file).
+    inout fn checkParamModesForAdmission(functionIndex: U64, origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
+        val function = self.arena.functionAt(index: functionIndex)
+        val params = function.params
+        val anchor = self.fnAnchor(f: function)
+        val selfRef = self.parametricSelfRef(f: function)
+        mut val i: U64 = 0
+        while i < params.count() {
+            val p: Param = self.funcParamAt(params: params, index: i)
+            // Async entry owns values independently of the caller's synchronous
+            // borrow scope. Explicit storage loans cannot escape into its frame.
+            if function.isAsync && (p.isBorrow || p.isInout) {
+                return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "an async function cannot have borrow or inout parameters; pass an owned value instead", failureDomain: self.writtenFunctionRefusalDomain(function: functionIndex, origin: origin)) />
+            }
+            if !(p.tyIsArray) {
+                // Ownership modes describe the lexical parameter type, not
+                // the spelling Self in an inherited public signature.
+                val term = self.groundTermInEnvironment(ref: p.ty, params: [], values: [], selfRef: selfRef)
+                // Declaration identity is resolved before this check. A generic
+                // application is unique because of its nominal declaration,
+                // not because a name-only lookup happens to find an instance.
+                if self.arena.typeTermIsUnique(ref: term) {
+                    val hasMode: Bool = p.isMove || p.isBorrow || p.isInout
+                    if !(hasMode) {
+                        return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "a unique-type parameter requires a mode (`move`, `borrow`, or `inout`)", failureDomain: self.writtenFunctionRefusalDomain(function: functionIndex, origin: origin)) />
+                    }
+                } else {
+                    // A bare type parameter is not known-copyable at declaration time in
+                    // lang-item generic surfaces such as `Ref.factory(value: move T)`;
+                    // allow an explicit ownership mode there and let each call/instance
+                    // decide whether it is meaningful.
+                    if term == 0U64 || term >= self.arena.typeCount() || self.arena.typeTermAt(index: term).paramId == 0U64 {
+                        if p.isMove {
+                            return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "`move` is not allowed on a copyable type; pass by value or use `inout`", failureDomain: self.writtenFunctionRefusalDomain(function: functionIndex, origin: origin)) />
+                        }
+                        if p.isBorrow {
+                            return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "`borrow` is redundant on a copyable type; pass by value", failureDomain: self.writtenFunctionRefusalDomain(function: functionIndex, origin: origin)) />
+                        }
+                    }
+                }
+            }
+            i += 1
+        }
+        return <Result.Ok value=() />
+    }
+
+    // Run param-mode validity over every function/method declaration.
+    inout fn checkAllParamModesForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
+        mut val i: U64 = 0
+        while i < self.arena.functionCount() {
+            try self.checkParamModesForAdmission(functionIndex: i, origin: origin)
+            i += 1
+        }
+        return <Result.Ok value=() />
+    }
 }

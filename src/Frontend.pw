@@ -3210,7 +3210,7 @@ fn admitFrontendNominalDependenciesInPhase(c: inout Comp, origin: FrontendDeclar
     // Existential formation (spec/08) requires a known trait and complete
     // type-argument/associated-type bindings; operations are checked at use.
     if c.genMode { try c.checkAnyFormation() }
-    try c.checkImplOnBuiltin()
+    try c.checkImplOnBuiltinForAdmission(origin: origin)
     // module visibility (spec/15): a name brought in by `use … only { }` must be
     // part of its module's public surface (`pub`). Importing from the wrong
     // module also fails here — that module doesn't get loaded, so the name isn't
@@ -3689,8 +3689,8 @@ fn loadFrontendDeclarations(c: inout Comp, input: FrontendInput, sources: Source
     // conformance provenance (spec/08,09): owner-module-only bare trait provided
     // methods and bare `impl B as A` must be validated before they can confer
     // methods/conformances onto other types.
-    try c.checkTraitProvidedMethodOwners()
-    try c.checkTraitSubjectConformOwners()
+    try c.checkTraitProvidedMethodOwnersForAdmission(origin: origin)
+    try c.checkTraitSubjectConformOwnersForAdmission(origin: origin)
     // A trait-to-trait cycle is invalid as a declaration graph. Check it before
     // the concrete-conformance fixpoint, whose idempotent fact deduplication is
     // intentionally not a substitute for this diagnostic.
@@ -3721,11 +3721,11 @@ fn loadFrontendDeclarations(c: inout Comp, input: FrontendInput, sources: Source
     // finite (hidden indirection; value semantics kept by deref-read/repoint-write).
     try c.markBoxedFields()
     // Ownership is checked only after nominal declaration identities are resolved.
-    try c.checkFieldContagion()
+    try c.checkFieldContagionForAdmission(origin: origin)
     try c.checkArrayElemsNotUnique()
-    try c.checkMoveFnReceivers()
-    try c.checkAllParamModes()
-    try c.checkDeinitOnlyOnUnique()
+    try c.checkMoveFnReceiversForAdmission(origin: origin)
+    try c.checkAllParamModesForAdmission(origin: origin)
+    try c.checkDeinitOnlyOnUniqueForAdmission(origin: origin)
     try c.checkPublicApiClosureForAdmission(origin: origin)
     tracePhase(c: inout c, label: "declaration-checks:done")
     // gen mode (spec/16): replace the program with the synthesized derive-runner

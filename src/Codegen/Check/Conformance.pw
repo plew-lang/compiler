@@ -3,6 +3,20 @@
 
 pub impl Comp {
     inout fn checkImplOnBuiltin() -> Result[(), CompileDiagnostic] {
+        return self.checkImplOnBuiltinForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
+    }
+
+    inout fn checkTraitProvidedMethodOwners() -> Result[(), CompileDiagnostic] {
+        return self.checkTraitProvidedMethodOwnersForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
+    }
+
+    inout fn checkTraitSubjectConformOwners() -> Result[(), CompileDiagnostic] {
+        return self.checkTraitSubjectConformOwnersForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
+    }
+}
+
+impl Comp {
+    inout fn checkImplOnBuiltinForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val i: U64 = 0
         while i < self.arena.functionCount() {
             val f: Func = self.arena.functionAt(index: i)
@@ -37,14 +51,14 @@ pub impl Comp {
                 onBuiltin = false
             }
             if onBuiltin {
-                return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "cannot define methods on a built-in type you do not own (use a trait conformance via core, or an extension `#Ext`)") />
+                return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "cannot define methods on a built-in type you do not own (use a trait conformance via core, or an extension `#Ext`)", failureDomain: self.writtenFunctionRefusalDomain(function: i, origin: origin)) />
             }
             i += 1
         }
         return <Result.Ok value=() />
     }
 
-    inout fn checkTraitProvidedMethodOwners() -> Result[(), CompileDiagnostic] {
+    inout fn checkTraitProvidedMethodOwnersForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val i: U64 = 0
         while i < self.arena.functionCount() {
             val f: Func = self.arena.functionAt(index: i)
@@ -53,7 +67,7 @@ pub impl Comp {
                     val ownerMod: U64 = self.traitModuleByOwner(owner: f.provTraitOwner)
                     if ownerMod != 4000000000U64 {
                         if self.moduleOf(offset: self.fnAnchor(f: f)) != ownerMod {
-                            return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "provided methods for a trait must be declared in the trait owner's module; use a named extension for third-party additions (spec/08,15)") />
+                            return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "provided methods for a trait must be declared in the trait owner's module; use a named extension for third-party additions (spec/08,15)", failureDomain: self.writtenFunctionRefusalDomain(function: i, origin: origin)) />
                         }
                     }
                 }
@@ -63,7 +77,7 @@ pub impl Comp {
         return <Result.Ok value=() />
     }
 
-    inout fn checkTraitSubjectConformOwners() -> Result[(), CompileDiagnostic] {
+    inout fn checkTraitSubjectConformOwnersForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val i: U64 = 0
         while i < self.decls.conformCount() {
             val cf: Conform = self.decls.conformAt(index: i)
@@ -71,7 +85,7 @@ pub impl Comp {
                 val ownerMod: U64 = self.traitModuleByOwner(owner: cf.subjectTraitOwner)
                 if ownerMod != 4000000000U64 {
                     if cf.sourceModule != ownerMod {
-                        return <Result.Err error=self.diagnosticAt(offset: cf.defOffset, msg: "bare inter-trait conformance `impl B as A` must be declared in the subject trait's owner module; use a named extension for third-party additions (spec/08,09)") />
+                        return <Result.Err error=self.diagnosticAt(offset: cf.defOffset, msg: "bare inter-trait conformance `impl B as A` must be declared in the subject trait's owner module; use a named extension for third-party additions (spec/08,09)", failureDomain: self.writtenConformanceRefusalDomain(conformance: i, anchor: cf.defOffset, origin: origin)) />
                     }
                 }
             }
@@ -621,13 +635,19 @@ pub impl Comp {
     }
 
     inout fn checkMoveFnReceivers() -> Result[(), CompileDiagnostic] {
+        return self.checkMoveFnReceiversForAdmission(origin: <FrontendDeclarationOrigin.Raw />)
+    }
+}
+
+impl Comp {
+    inout fn checkMoveFnReceiversForAdmission(origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
         mut val i: U64 = 0
         while i < self.arena.functionCount() {
             val f: Func = self.arena.functionAt(index: i)
             if f.hasRecv {
                 if f.selfMove {
                     if !(self.arena.typeTermIsUnique(ref: f.recvTy)) {
-                        return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "`move fn` (consuming self) is only allowed on a unique type") />
+                        return <Result.Err error=self.diagnosticAt(offset: self.fnAnchor(f: f), msg: "`move fn` (consuming self) is only allowed on a unique type", failureDomain: self.writtenFunctionRefusalDomain(function: i, origin: origin)) />
                     }
                 }
             }
