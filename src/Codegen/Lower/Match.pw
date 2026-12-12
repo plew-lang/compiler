@@ -88,7 +88,7 @@ pub impl Comp {
             names.append(pattern.typeName)
             if !pattern.isStruct { names.append(pattern.variant) }
         }
-        val head = (try self.patternTypePathHead(names: names, isStruct: pattern.isStruct, written: true))
+        val head = (try self.patternTypePathHead(names: names, isStruct: pattern.isStruct))
         val typeName = names[head]
         mut val variant = <Span start=0U64 end=0U64 />
         if !pattern.isStruct { variant = names[head + 1U64] }

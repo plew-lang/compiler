@@ -1,10 +1,10 @@
-// A SyntaxFile decoder reads written source, so a rule it refuses while
-// lowering is a source violation. The value-AST adapter lowers a caller-built
-// tree through the same sinks and keeps the diagnostic without that authority.
-use /Frontend only { Comp, FrontendInput, openFrontend }
+// A rule refused while lowering is a source violation only inside the owned
+// source declaration construction. Caller-owned analysis, public lowering
+// entries and caller-built trees reach the same refusals without that authority.
+use /Frontend only { Comp, FrontendInput, openFrontend, analyzeFrontendDeclarations }
 use /SourceAccess only { SourceAccess, SourceResource }
 use /Diag only { CompileDiagnostic, FailureDomain }
-use @Plew/Syntax only { Lexer, lex, P, parseProgramAst }
+use @Plew/Syntax only { Lexer, lex, P, parseProgramAst, Span }
 use @Std/Io only { print }
 
 fn main() {
@@ -24,6 +24,7 @@ fn main() {
     verifyWritten(text: "use ./LoweringRefusalModels fn main() {{ val item = <LoweringRefusalModels.Choice.Some[I64] value=41I64 /> }}",
                   message: "only the constructed type accepts type arguments")
     verifyConstructed(source: "struct Pair[T, T] {{}}", message: duplicate)
+    verifyPublicEntry(message: duplicate)
     print("ok")
 }
 
@@ -34,6 +35,27 @@ fn verifyWritten(text: String, message: String) {
         <SourceResource path="plew:std/LoweringRefusalModels.pw".bytes() text="pub trait Read {{ fn read() -> I64 }} pub enum Choice {{ Some(value: I64) }}" />
     ] />
     requireFailure(result: openFrontend(input: <FrontendInput.File path=path />, sources: sources), message: message, source: true)
+    mut val callerOwned = <Comp />
+    requireFailure(result: analyzeFrontendDeclarations(c: inout callerOwned, input: <FrontendInput.File path=path />, sources: sources), message: message, source: false)
+}
+
+// The public span entry takes any spans. Neither a fresh compiler nor one
+// returned by the owned frontend lets its caller claim a source violation.
+fn verifyPublicEntry(message: String) {
+    val spans: Array[Span] = [<Span start=0U64 end=1U64 />, <Span start=2U64 end=3U64 />]
+    mut val fresh = <Comp />
+    fresh.appendSrc(from: "T T".bytes())
+    requireFailure(result: fresh.lowerTypeParamSpans(spans: spans, anchor: 0U64), message: message, source: false)
+    val path = "plew:std/LoweringRefusalProbe.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text="fn main() {{}}" />] />
+    mut val opened = match openFrontend(input: <FrontendInput.File path=path />, sources: sources) {
+        Result.Ok(value: val compiler) => compiler
+        Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
+    }
+    val start = opened.arena.bytes.count()
+    opened.appendSrc(from: "T T".bytes())
+    val written: Array[Span] = [<Span start=start end=start + 1U64 />, <Span start=start + 2U64 end=start + 3U64 />]
+    requireFailure(result: opened.lowerTypeParamSpans(spans: written, anchor: start), message: message, source: false)
 }
 
 fn verifyConstructed(source: String, message: String) {

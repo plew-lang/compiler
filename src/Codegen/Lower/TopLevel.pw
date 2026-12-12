@@ -105,7 +105,7 @@ impl Comp {
                 while pi < syntaxSigParamCount(file: self.syntax, sig: sig) {
                     val param: SyntaxParam = syntaxParam(file: self.syntax, id: syntaxSigParam(file: self.syntax, sig: sig, index: pi))
                     if !(param.noLabel) {
-                        return <Result.Err error=self.diagnosticAt(offset: param.span.start, msg: "extern(c) function parameters take no label — write `<name>~:` (C functions have no argument labels; put labels on a Plew wrapper)", failureDomain: <FailureDomain.Source />) />
+                        return <Result.Err error=self.diagnosticAt(offset: param.span.start, msg: "extern(c) function parameters take no label — write `<name>~:` (C functions have no argument labels; put labels on a Plew wrapper)", failureDomain: self.loweringRefusalDomain()) />
                     }
                     pi += 1U64
                 }

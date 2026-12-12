@@ -548,7 +548,7 @@ pub impl Comp {
                     headIndex = (try self.typePathHead(names: names))
                     index = 0U64
                     while index < names.count() {
-                        if index != headIndex && syntaxExprTypeSegment(file: self.syntax, expr: e, index: index).args.count != 0U64 { return <Result.Err error=self.diagnosticAt(offset: names[index].start, msg: "only the constructed type accepts type arguments", failureDomain: <FailureDomain.Source />) /> }
+                        if index != headIndex && syntaxExprTypeSegment(file: self.syntax, expr: e, index: index).args.count != 0U64 { return <Result.Err error=self.diagnosticAt(offset: names[index].start, msg: "only the constructed type accepts type arguments", failureDomain: self.loweringRefusalDomain()) /> }
                         index += 1U64
                     }
                     typeName = names[headIndex]

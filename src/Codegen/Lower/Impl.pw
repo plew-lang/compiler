@@ -388,7 +388,7 @@ pub impl Comp {
         if im.traitPath.count == 0U64 { return <Result.Ok value=im /> }
         val ty = (try self.resolveSyntaxTypePath(t: <SyntaxType name=im.traitName namePath=im.traitPath args=im.traitArgs span=im.traitNameSpan extView=<Span start=0 end=0 /> viewNames=<SyntaxSlice start=0 count=0 /> projectionTrait=<Span start=0 end=0 /> projectionTraitArgs=<SyntaxSlice start=0 count=0 /> projectionTraitArgLabels=<SyntaxSlice start=0 count=0 /> projectionAssoc=<Span start=0 end=0 /> isAny=false argLabels=<SyntaxSlice start=0 count=0 /> isSendable=false isRecord=false />))
         if ty.projectionAssoc.end > ty.projectionAssoc.start {
-            return <Result.Err error=self.diagnosticAt(offset: im.traitNameSpan.start, msg: "an impl conformance requires a trait declaration, not an associated-type projection", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: im.traitNameSpan.start, msg: "an impl conformance requires a trait declaration, not an associated-type projection", failureDomain: self.loweringRefusalDomain()) />
         }
         return <Result.Ok value=<SyntaxImpl recvType=im.recvType implParams=im.implParams implParamSendable=im.implParamSendable isTraitImpl=im.isTraitImpl traitName=ty.name traitNameSpan=ty.name traitArgs=ty.args whereParams=im.whereParams whereTraits=im.whereTraits whereTypes=im.whereTypes whereTraitTypes=im.whereTraitTypes isPub=im.isPub members=im.members span=im.span extName=im.extName /> />
     }
@@ -1596,12 +1596,12 @@ impl Comp {
 
 pub impl Comp {
 
-    inout fn validateTraitRequirement(requirement: Func, written: Bool) -> Result[(), CompileDiagnostic] {
+    inout fn validateTraitRequirement(requirement: Func) -> Result[(), CompileDiagnostic] {
         mut val index = 0U64
         while index < requirement.params.count() {
             val parameter = self.funcParamAt(params: requirement.params, index: index)
             if parameter.hasDefault {
-                return <Result.Err error=self.diagnosticAt(offset: parameter.nameStart, msg: "trait requirements cannot declare default arguments; put the default on the implementation and declare the omitted-argument form as a separate requirement", failureDomain: self.loweringRefusalDomain(written: written)) />
+                return <Result.Err error=self.diagnosticAt(offset: parameter.nameStart, msg: "trait requirements cannot declare default arguments; put the default on the implementation and declare the omitted-argument form as a separate requirement", failureDomain: self.loweringRefusalDomain()) />
             }
             index += 1U64
         }
@@ -1709,7 +1709,7 @@ impl Comp {
         mut val ri: U64 = 0
         while ri < t.reqs.count() {
             val requirement = try self.lowerSigToFunc(sig: t.reqs[ri], isExtern: false, isCExtern: false)
-            try self.validateTraitRequirement(requirement: requirement.function, written: false)
+            try self.validateTraitRequirement(requirement: requirement.function)
             reqs.append(requirement.function)
             requirements.append(requirement)
             ri += 1
@@ -1904,7 +1904,7 @@ impl Comp {
         while i < syntaxTraitReqCount(file: self.syntax, trait: t) {
             val requirement = syntaxSig(file: self.syntax, id: syntaxTraitReq(file: self.syntax, trait: t, index: i))
             val lowered = try self.lowerSyntaxSigToFuncForAdmission(sig: requirement, isExtern: false, isCExtern: false, origin: origin)
-            try self.validateTraitRequirement(requirement: lowered.function, written: true)
+            try self.validateTraitRequirement(requirement: lowered.function)
             reqs.append(lowered.function)
             requirements.append(lowered)
             i += 1U64

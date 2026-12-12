@@ -167,7 +167,7 @@ pub impl Comp {
             spans.append(self.internBytes(s: names[i]))
             i += 1
         }
-        return <Result.Ok value=(try self.lowerTypeParamBinds(names: spans, anchor: anchor, sendableFlags: sendableFlags, written: false)) />
+        return <Result.Ok value=(try self.lowerTypeParamBinds(names: spans, anchor: anchor, sendableFlags: sendableFlags)) />
     }
 
     // SyntaxFile already owns identifier spellings in the compiler source arena.
@@ -181,13 +181,12 @@ pub impl Comp {
             names.append(<Bind nameStart=span.start nameLen=span.end - span.start fieldStart=span.start fieldLen=span.end - span.start offset=span.start />)
             i += 1U64
         }
-        return <Result.Ok value=(try self.lowerTypeParamBinds(names: names, anchor: anchor, sendableFlags: sendableFlags, written: true)) />
+        return <Result.Ok value=(try self.lowerTypeParamBinds(names: names, anchor: anchor, sendableFlags: sendableFlags)) />
     }
 
     // The sole semantic binder sink for both value-AST and SyntaxFile decoders.
     // It assigns lexical ParamIds and enforces distinctness within one bracket list.
-    // `written` says the names were read from a SyntaxFile, not a caller-built tree.
-    inout fn lowerTypeParamBinds(names: Array[Bind], anchor: U64, sendableFlags: Array[Bool] = [], written: Bool) -> Result[Array[Bind], CompileDiagnostic] {
+    inout fn lowerTypeParamBinds(names: Array[Bind], anchor: U64, sendableFlags: Array[Bool] = []) -> Result[Array[Bind], CompileDiagnostic] {
         mut val out: Array[Bind] = []
         mut val i: U64 = 0U64
         while i < names.count() {
@@ -198,7 +197,7 @@ pub impl Comp {
             mut val k: U64 = 0
             while k < out.count() {
                 if intern(c: inout self, start: out[k].nameStart, len: out[k].nameLen) == bId {
-                    return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "duplicate type-parameter name (each `[T]` in a generic must be distinct — spec/06)", failureDomain: self.loweringRefusalDomain(written: written)) />
+                    return <Result.Err error=self.diagnosticAt(offset: anchor, msg: "duplicate type-parameter name (each `[T]` in a generic must be distinct — spec/06)", failureDomain: self.loweringRefusalDomain()) />
                 }
                 k += 1
             }
@@ -730,11 +729,13 @@ pub impl Comp {
 }
 
 impl Comp {
-    // A SyntaxFile decoder reads written source, so a rule it refuses is a
-    // source violation. The value-AST adapters lower caller-built trees through
-    // the same sinks and cannot claim one.
-    fn loweringRefusalDomain(written: Bool) -> FailureDomain {
-        if written { return <FailureDomain.Source /> }
+    // A rule refused while lowering is a source violation only inside the
+    // owned source declaration construction: that construction starts from
+    // fresh private state and lowers nothing but the admitted source files.
+    // Public lowering entries, caller-owned analysis and caller-built trees
+    // reach the same refusals without that state and stay Unclassified.
+    fn loweringRefusalDomain() -> FailureDomain {
+        if self.sourceDeclarationConstructionActive() { return <FailureDomain.Source /> }
         return <FailureDomain.Unclassified />
     }
 }

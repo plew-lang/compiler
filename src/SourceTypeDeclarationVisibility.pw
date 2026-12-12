@@ -20,6 +20,13 @@ impl Comp {
         self.sourceTypeDeclarationState = <SourceTypeDeclarationState.Lowering session=self.sourceFactSession() />
         return <Result.Ok value=() />
     }
+    // True only between the owned constructor's fresh start and its seal.
+    fn sourceDeclarationConstructionActive() -> Bool {
+        return match self.sourceTypeDeclarationState {
+            SourceTypeDeclarationState.Lowering(session: val session) => session == self.sourceFactSession()
+            _ => false
+        }
+    }
     inout fn sealSourceTypeDeclarationFrontier() -> Result[(), CompileDiagnostic] {
         val session = match self.sourceTypeDeclarationState {
             SourceTypeDeclarationState.Raw => { return <Result.Ok value=() /> }
