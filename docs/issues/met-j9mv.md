@@ -24,8 +24,8 @@ The cumulative reconciliation below identifies the producers and final consumers
 
 ## Cumulative Restart Reconciliation
 
-Inspected input: compiler `2983c47ff7ba0b1d693d656094e9fd0dbeca63dc`
-(`codex/source-aggregate-facts`), clean source tree. This is read-only reconciliation
+Inspected input: compiler `2983c47ff7ba0b1d693d656094e9fd0dbeca63dc`,
+clean source tree. This is read-only reconciliation
 of the migration families, not proof of complete language coverage or a repair.
 The design checkout and the candidate remain separate. The implementation must
 preserve the successful increments already in this candidate.

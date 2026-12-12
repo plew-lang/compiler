@@ -19,7 +19,7 @@ Contract: tests/README.md Test validity and coverage review and docs/design/veri
 
 ## Scope and Completion
 
-Trace producer events through process_watch and outer run_gate. Decide stale phase handling from agents/codex-execution contract, distinguish phase reentry with real new work, add nested alternating-old-phase/real counter/LLVM progress and cleanup controls. No deadline relaxation or heartbeat acceptance; seek judgment only if existing contract cannot settle semantics.
+Trace producer events through process_watch and outer run_gate. Decide stale phase handling from agents/execution contract, distinguish phase reentry with real new work, add nested alternating-old-phase/real counter/LLVM progress and cleanup controls. No deadline relaxation or heartbeat acceptance; seek judgment only if existing contract cannot settle semantics.
 
 Repair requires task-start TDD, fixed candidate/input identity, relevant actual consumer checks, scoped independent review and applicable gates. This is a separately owned follow-up, not a child or dependency of com-jno0 or its audits. No phase-three certification implied.
 
@@ -27,7 +27,7 @@ Repair requires task-start TDD, fixed candidate/input identity, relevant actual 
 
 ## Observational Measurement Progress Consumer
 
-Batch0132 adds scripts/diagnostics/measure-self-compile.sh record_line as a distinct finite consumer reached by test-measure-self-compile-input-fingerprint.sh and test-measure-self-compile-sampling.py. Every [trace-phase] line, even an identical stale line, resets last_progress and increments event_count. This conflicts with agents/codex-execution.md semantic-progress contract (source-backed; no real 60second stall executed). Reconcile duplicate/stale phase against actual advancing phase/counter and completion while retaining logs, exact exit, sampler draining/reaping and the unchanged60second deadline. Existing process_watch/outer run_gate controls remain complementary, not proof of this consumer; no all-watchdog matrix or compiler trace-policy change.
+Batch0132 adds scripts/diagnostics/measure-self-compile.sh record_line as a distinct finite consumer reached by test-measure-self-compile-input-fingerprint.sh and test-measure-self-compile-sampling.py. Every [trace-phase] line, even an identical stale line, resets last_progress and increments event_count. This conflicts with agents/execution.md semantic-progress contract (source-backed; no real 60second stall executed). Reconcile duplicate/stale phase against actual advancing phase/counter and completion while retaining logs, exact exit, sampler draining/reaping and the unchanged60second deadline. Existing process_watch/outer run_gate controls remain complementary, not proof of this consumer; no all-watchdog matrix or compiler trace-policy change.
 
 ## Scoped Test Audit Intake com-ti5b
 
