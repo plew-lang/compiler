@@ -2,7 +2,7 @@
 id: com-nkoa
 status: open
 deps: []
-links: [com-1hd3, com-rv7l]
+links: [com-1hd3, com-rv7l, com-9rt3, com-lsbk]
 created: 2026-10-13T01:03:13Z
 type: task
 priority: 4

@@ -1,6 +1,6 @@
 ---
 id: com-2jrh
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-13T01:03:13Z
@@ -26,3 +26,9 @@ Specify an equivalence condition and test conditional moves, flags, destruction 
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Outside: optional optimization**.
 
 Cleanup CFG sharing is optional; each current exit must already perform the correct cleanup.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Closed in triage 2026-12-13: optional speculative optimization with no evidence of benefit (priority 4 requires justification). Reopen with a measurement that motivates it.

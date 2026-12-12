@@ -1,6 +1,6 @@
 ---
 id: com-h4dh
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-13T01:03:13Z
@@ -26,3 +26,9 @@ Identify complete dependency keys and invalidation boundaries, compare independe
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Outside: optional optimization**.
 
 Cross-instance analysis sharing is optional and needs concrete equivalence proofs; immutable source artifact sharing is not optional duplicated authority.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Closed in triage 2026-12-13: optional speculative optimization with no evidence of benefit (priority 4 requires justification). Reopen with a measurement that motivates it.

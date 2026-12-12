@@ -1,6 +1,6 @@
 ---
 id: com-t0kz
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-13T01:03:13Z
@@ -26,3 +26,9 @@ Specify content identity, invalidation and corruption handling, demonstrate cach
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Outside: optional optimization**.
 
 Caching sanitizer preparation is optional; complete instrumentation/coverage and standard gates remain required.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Closed in triage 2026-12-13: optional speculative optimization with no evidence of benefit (priority 4 requires justification). Reopen with a measurement that motivates it.

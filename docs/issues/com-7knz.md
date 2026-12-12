@@ -1,6 +1,6 @@
 ---
 id: com-7knz
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-13T01:56:55Z
@@ -364,3 +364,9 @@ This review does not authorize compiler implementation, build or integration.
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Evidence: design review, not an implementation work unit**.
 
 Retains adopted design resolutions and deferred feature boundaries. Its input and review completion do not certify implementation. Current findings are assigned by com-nsxb and this scoped conformance plan; do not make every new facility in the design review a current-feature blocker.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Closed in triage 2026-12-13: the review is complete (see Findings) and current findings are assigned through com-nsxb and the com-604k/com-esri conformance plan; this file remains the review record.

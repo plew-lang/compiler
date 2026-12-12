@@ -21,3 +21,9 @@ Evidence: ../../../evidence/performance-regression-history/value-passing-impleme
 
 Test distinct Borrow/Inout/Move function identities, literal-to-finalized-to-dynamic-call consistency, successful construction-only lazy controls, actual invocation and ownership/mutation controls across check/AOT/lazy. Establish target RED before product edits, remove competing mode reconstruction, obtain independent review. Do not claim fixes from source shape or declaration success alone.
 
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Triage 2026-12-13: full Inout/Move closure invocation is closer to new support than conformance; triaged under com-ujmx. Whether a current subset (no internal preparation errors) belongs in phases 3-5 is an open decision.

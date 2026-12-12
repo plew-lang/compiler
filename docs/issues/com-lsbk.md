@@ -1,8 +1,8 @@
 ---
 id: com-lsbk
-status: open
+status: closed
 deps: []
-links: []
+links: [com-nkoa]
 created: 2026-10-13T01:03:13Z
 type: task
 priority: 4
@@ -26,3 +26,9 @@ Compare the same input with a fixed compiler/toolchain and inspect actual load/s
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Outside: optional optimization**.
 
 Aggregate argument reduction is optional; current admitted ABI/ownership must remain valid.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Closed in triage 2026-12-13: the recorded observation (aggregate arguments surviving argpromotion) has no measured benefit; the related byval observation stays with com-nkoa under com-9rt3. Reopen with a measurement that motivates it.

@@ -299,3 +299,9 @@ Batch0133 adds the optional scripts/diagnostics/leak-survey.sh header reference 
 ## Qualified Test Intake com-ti5b Row28
 
 [Exact scope and retained roles](../../../evidence/existing-feature-conformance/audit-intake/test-dispositions-001-033.json) route only the current required subset to met-fvzp. This original mixed parent remains open for its other explicit future/optional scopes; subset completion cannot close the whole parent.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Triage 2026-12-13: the required subset is met-fvzp under com-604k; this mixed parent keeps only optional prose work, triaged under com-ujmx.

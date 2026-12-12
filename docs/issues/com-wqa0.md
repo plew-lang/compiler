@@ -1,7 +1,7 @@
 ---
 id: com-wqa0
 status: closed
-deps: [com-qb05, com-17yh, com-v2xk, com-4kti, com-fyxe]
+deps: [com-17yh, com-v2xk, com-4kti, com-fyxe]
 links: []
 created: 2026-10-23T10:41:58Z
 type: task
@@ -100,3 +100,9 @@ introduced.
 D4, area/parent reconciliation and G2a/G2b remain separately owned. Runtime
 production is still `c1b731bd`; its prior generation2 median6.830579 is reused
 only as that checkpoint, not a new performance measurement.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Triage 2026-12-13: removed the stale com-qb05 prerequisite left after this issue closed under independent review; com-qb05 stays tracked under met-si6j.

@@ -69,6 +69,17 @@ epics it advances. When work pauses at a recorded checkpoint, or waits only for
 a later combined gate, return it to `open`; its body keeps the checkpoint and
 the resumption condition.
 
+Every open issue needs an owner: a tk dependency (or parent) from the epic or
+phase issue that will do it, so it surfaces when that work is selected. Work no
+current phase owns joins the deferred-work triage epic [com-ujmx](com-ujmx.md)
+instead of floating. A link or body mention is not ownership. Check after
+creating or re-scoping issues, from the compiler root:
+`python3 -B ../agents/tools/issue_owners.py` (no output means every open issue
+is owned). Its anchors are in-progress issues and the issues the meta worklog or
+progress plan names; naming an epic there is how a phase selects it. An epic no
+anchor reaches is reported with its children. When the triage epic closes, its
+successor takes its place here and in the progress plan.
+
 Short lists and evidence links suffice; do not create another status ledger.
 Distinguish confirmed defects from unverified cases. Add dependencies only for
 actual prerequisites. Assignees, dates and estimates are optional.

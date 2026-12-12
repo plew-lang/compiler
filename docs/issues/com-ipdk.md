@@ -1,6 +1,6 @@
 ---
 id: com-ipdk
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-13T01:03:13Z
@@ -26,3 +26,9 @@ Compare dense and proposed analyses on large async inputs, demonstrate identical
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Outside: optional optimization**.
 
 Sparse liveness is an optional algorithm; current frame live roots and release correctness remain required.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Closed in triage 2026-12-13: optional speculative optimization with no evidence of benefit (priority 4 requires justification). Reopen with a measurement that motivates it.

@@ -1,8 +1,8 @@
 ---
 id: com-0mwd
-status: open
+status: closed
 deps: []
-links: []
+links: [com-2alm]
 created: 2026-10-13T01:03:13Z
 type: task
 priority: 4
@@ -26,3 +26,9 @@ Define legal cases and fallback, prove producer-to-final-consumer result/ownersh
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Outside: optional optimization**.
 
 Direct construction into result storage is optional cost removal; existing copy/move/cleanup semantics stay mandatory.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Closed in triage 2026-12-13: direct construction into result storage is destination fusion owned by com-2alm under the copy-suppression plan com-9rt3.

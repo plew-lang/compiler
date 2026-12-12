@@ -31,3 +31,9 @@ The direct nominal-type parser consumes the post-dot token into the segment span
 - Reproduce the syntax acceptance and assert the earliest error at the offending token. Cover missing and non-name segments in reachable direct, materialized and legacy entry points.
 - Keep valid qualified module types, qualified projections, and generic member paths. The parser should preserve written names without making lookup decisions.
 - Confirm source failure and the original syntax diagnostic through the compiler, with independent review. Limit the change to dotted type segment admission.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Triage 2026-12-13: existing-feature conformance gap; required by com-604k (main integration scope).

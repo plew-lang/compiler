@@ -5,7 +5,7 @@ deps: []
 links: []
 created: 2026-10-13T00:55:05Z
 type: task
-priority: 1
+priority: 2
 assignee: Koji Murata
 tags: [frontend, mid, diagnostics, verification]
 ---
@@ -13,7 +13,7 @@ tags: [frontend, mid, diagnostics, verification]
 
 Adopted divergence/value-use/following-code semantics are in the specification, but the retained type-checking implementation migration and existing-test synchronization are incomplete. Centralize classification and sequential/branch composition instead of recognizing terminal syntax independently in each checker/lowerer. Source completion and diagnostic cause differ from analytical CFG non-continuation.
 
-The paused remediation candidate and validation evidence remain in the meta worklog, not in this issue. The checked-body storage/reader design is adopted; current-subset restart and completion follow the conformance plan and met-si6j. The former divergence memo identified standalone_block_return.pw and old unreachable-warning fixtures for intent/spec-impact reassessment; do not silently keep the old meaning or change unrelated test purposes.
+The existing-feature part is scoped into [com-fuo8](com-fuo8.md); this parent keeps the unimplemented remainder. The checked-body storage/reader design is adopted; current-subset restart and completion follow the conformance plan and met-si6j. The former divergence memo identified standalone_block_return.pw and old unreachable-warning fixtures for intent/spec-impact reassessment; do not silently keep the old meaning or change unrelated test purposes.
 
 ## Design
 
@@ -47,3 +47,9 @@ issue; this static pass did not reproduce the entire language regression corpus.
 [com-604k](com-604k.md), scope record [com-esri](com-esri.md): **Mixed: split current subset**.
 
 Existing completion/divergence final consumers are com-fuo8, plus continuation ownership in com-gyup. Preserve already implemented SourceCompletion/isDiverging lanes. Absent loop/value-bearing break syntax remains separate missing implementation; it is not required to close the current-subset child.
+
+## Notes
+
+**2026-12-12T19:23:44Z**
+
+Triage 2026-12-13: priority 1 -> 2 (does not block the selected goal; com-fuo8 carries the scoped existing work); the remainder is triaged under the post-integration epic.
