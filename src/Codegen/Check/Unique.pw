@@ -572,11 +572,11 @@ impl Comp {
     }
 
     fn writtenNominalRefusalDomain(scope: U64, anchor: U64, origin: FrontendDeclarationOrigin) -> FailureDomain {
-        return self.declarationRefusalDomain(written: self.sourceTypeUses.nominalScopeAt(token: scope, anchor: anchor), origin: origin)
+        return self.declarationRefusalDomain(written: self.sourceTypeUses.hasNominalScope(token: scope, anchor: anchor), origin: origin)
     }
 
     fn writtenConformanceRefusalDomain(conformance: U64, anchor: U64, origin: FrontendDeclarationOrigin) -> FailureDomain {
-        return self.declarationRefusalDomain(written: self.sourceTypeUses.conformanceScopeAt(index: conformance, anchor: anchor), origin: origin)
+        return self.declarationRefusalDomain(written: self.sourceTypeUses.hasConformanceScope(index: conformance, anchor: anchor), origin: origin)
     }
 
     // `deinit` is only valid on a `unique struct` (spec/03,05): a copyable type would

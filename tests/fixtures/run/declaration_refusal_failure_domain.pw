@@ -33,7 +33,20 @@ fn main() {
            message: "provided methods for a trait must be declared in the trait owner's module; use a named extension for third-party additions (spec/08,15)", recheck: <Recheck.ProvidedMethodOwner />)
     verify(text: "use ./DeclarationRefusalOwner only {{ Stepper }} pub trait Marker {{}} pub impl Stepper as Marker {{}} fn main() {{}}",
            message: "bare inter-trait conformance `impl B as A` must be declared in the subject trait's owner module; use a named extension for third-party additions (spec/08,09)", recheck: <Recheck.SubjectConformanceOwner />)
+    // A record type lowers to a synthesized struct with no written nominal
+    // receipt. Until com-gqgo gives the record rule its own producer, this
+    // refusal must stay without source authority even in the owned admission.
+    verifyUnwritten(text: "unique struct File {{ val fd: I64 }} fn consume(pair: move (a: File, b: I64)) {{}} fn main() {{}}",
+                    message: "a struct with a unique field must be declared `unique`")
     print("ok")
+}
+
+fn verifyUnwritten(text: String, message: String) {
+    val path = "plew:std/DeclarationRefusalProbe.pw"
+    val input = <FrontendInput.File path=path />
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text=text />] />
+    requireFailure(result: openFrontend(input: input, sources: sources), message: message, source: false)
+    requireFailure(result: openFrontendForRequests(input: input, sources: sources), message: message, source: false)
 }
 
 fn verify(text: String, message: String, recheck: Recheck) {
