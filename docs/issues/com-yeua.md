@@ -2196,7 +2196,8 @@ two points, both fixed in `b51b28f19`:
 The second review (`e3a0fc910..b51b28f19`) accepted the source change and
 rejected the candidate for manual internal tests in `tests/compiler/frontend`
 that still required Source from caller-owned analysis or caller-built trees.
-The normal suite does not run that directory. A sweep built each manual test
+The normal suite runs only the tests of that directory that a registered
+script consumes ([com-lcu9](com-lcu9.md)). A sweep built each manual test
 that asserts a failure domain against the source before both slices
 (`4b1596d74`) and against the candidate, and ran every literal the test
 compares as a scenario argument: 52 tests built with the plain procedure, 274

@@ -14,12 +14,13 @@ tags: [tests, frontend, verification]
 
 ## Problem
 
-`tests/compiler/{frontend,codegen,mid}` holds 251 internal tests that the normal
-suite (`tests/harness/test.sh`) does not run. Each is executed by hand from the
-procedure in its README, so a source change that invalidates one is not seen.
-Two findings in [com-yeua](com-yeua.md#existing-lowering-producers) came from
-this: eight tests kept a Source expectation that the lowering refusal rule had
-changed, and several documented modes were failing before that change.
+`tests/compiler/{frontend,codegen,mid}` holds 251 `.pw` files. Scripts called
+from a harness consume 29 of them and scripts that no harness calls consume 15.
+The other 207, 205 of them with a `main`, have no script: each is executed by
+hand from the procedure in its README, so a source change that invalidates one
+is not seen. Two findings in [com-yeua](com-yeua.md#existing-lowering-producers)
+came from this: eight tests kept a Source expectation that the lowering refusal
+rule had changed, and several documented modes were failing before that change.
 
 A plain build-and-run of every test at compiler source `b51b28f19`
 ([baseline](../../../evidence/rejection-domains/diagnostic-domain-implementation/manual-compiler-test-baseline.json))
@@ -30,26 +31,44 @@ runner-driven tests and tests that take file paths, so those counts are
 candidates. Documented modes that fail with the documented arguments, and
 failed the same way at `4b1596d74`:
 
-| Test | Mode | Result |
-|---|---|---|
-| `ImplProjectionBoundOrigin` | `recovery` | panic: an unrelated impl borrowed the previous impl's clauses |
-| `ImplProjectionBoundOrigin` | `receiverRecovery` | panic: the partial implementation unexpectedly succeeded |
-| `ImplProjectionBoundOrigin` | `signatureAdmission` | panic: the value adapter admitted a different trait instance |
-| `AuthoredSignatureAdmission` | `roles` | panic: demand-role exclusion control was not exercised |
-| `AuthoredSignatureAdmission` | `valueSlots` | panic: called unwrap on an Err Result |
-| `QualifiedTypePathEdges` | `precedingExtension`, `precedingTrait` | prints `0` |
+| Test | Arguments | Result | First failing commit |
+|---|---|---|---|
+| `ImplProjectionBoundOrigin` | `value recovery` | panic: an unrelated impl borrowed the previous impl's clauses | `9f8373f7f` (2026-12-06) |
+| `ImplProjectionBoundOrigin` | `value receiverRecovery` | panic: the partial implementation unexpectedly succeeded | `9f8373f7f` (2026-12-06) |
+| `ImplProjectionBoundOrigin` | `value signatureAdmission` | panic: the value adapter admitted a different trait instance | `b90fe4103` (2026-11-13) |
+| `AuthoredSignatureAdmission` | `valueSlots` | panic: called unwrap on an Err Result | `b90fe4103` (2026-11-13) |
+| `AuthoredSignatureAdmission` | `roles` | panic: demand-role exclusion control was not exercised | `e7294bc68` (2026-11-13) |
+| `QualifiedTypePathEdges` | `precedingExtension`, `precedingTrait` | prints `0` | `de87d9bed` (2026-11-13) |
 
-Whether each is a stale expectation or a compiler regression is not known.
-`ProjectionBoundContextControls recovery` was one of them and was stale: since
-`9f8373f7f` lowering retains a short projection without a trait source
-unselected. The first two rows above read the same way; the others are not
-inspected.
+Each mode passed at the commit before the one named
+([history](../../../evidence/rejection-domains/diagnostic-domain-implementation/manual-compiler-test-history.json)).
+None of the four commits changed the test it broke; each changed the rule the
+test controls and added fixtures or other tests for the new behavior.
+`9f8373f7f` makes lowering retain a short projection without a trait source
+unselected, so the two modes it broke hold a stale expectation, as
+`ProjectionBoundContextControls recovery` did. Whether the five modes broken on
+2026-11-13 hold a stale expectation or show a compiler defect is not decided.
 
-The `recovery` and `receiverRecovery` modes of `ImplProjectionBoundOrigin` also
-require `FailureDomain.Source` from a caller-built `ImplAst` passed to the
-public `lowerImpl`. The panic above hides it. Under the declaration rule in
-[diagnostics](../design/diagnostics.md) that refusal is Unclassified, so the
-repair of those modes changes or removes the Source expectation as well.
+The `value recovery` and `value receiverRecovery` modes of
+`ImplProjectionBoundOrigin` also require `FailureDomain.Source` from a
+caller-built `ImplAst` passed to the public `lowerImpl`. The panic above hides
+it. Under the declaration rule in [diagnostics](../design/diagnostics.md) that
+refusal is Unclassified, so the repair of those modes changes or removes the
+Source expectation as well.
+
+## How the tests left the gates
+
+The test rule in [tests/README](../../tests/README.md#adding-or-changing-a-test)
+requires a harness call for a new checker script and lets a diagnostic stay
+manual when it says so. It does not require a manual diagnostic to be run again
+after a later source change, and nothing lists the manual diagnostics an area
+owns. Of the 205 tests without a script, 9 date from September 2026, 191 were
+added between 2026-11-06 and 2026-11-30 and 5 on 2026-12-01, each beside the
+change it controlled and executed then. The private frontend runner
+(`test-private-frontend.py`, `35f094467`, 2026-12-03) put later internal checks
+into the normal and ASan harnesses; no test without a script was added after
+it, and the earlier ones were not moved. A harness that imports the compiler
+takes 11 to 14 seconds to compile before linking.
 
 ## Guarantee and Scope
 
