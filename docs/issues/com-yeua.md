@@ -2202,17 +2202,32 @@ that asserts a failure domain against the source before both slices
 compares as a scenario argument: 52 tests built with the plain procedure, 274
 invocations, 8 tests and 45 invocations differed, all from `1` to a refused
 assertion. Those eight now require the same message with Unclassified where
-the input is caller-owned or caller-built, and keep Source for the refusals
-that did not move (`ExtensionPublicationAdmission` imports,
-`FrozenLegacyTypeProjection` `extension`). After the change every invocation
-of the eight equals the result before the slices. The owned-entry Source for
-their messages is asserted in `lowering_refusal_failure_domain`.
+the input is caller-owned or caller-built. `ExtensionPublicationAdmission`
+keeps Source for its three import refusals: their producer in
+`Check/ModuleBindings.pw` assigns Source directly and is listed below, and the
+test flips with it. After the change every invocation of the eight equals the
+result before the slices. The owned-entry Source for their messages is
+asserted in `lowering_refusal_failure_domain`, except "name is not public in
+the specified namespace" from a value view source, which needs two modules and
+has no owned-entry control.
+
+The confirming review found one error in that change, fixed afterwards.
+`FrozenLegacyTypeProjection extension` kept Source for a refusal whose three
+producers did move, and did not reach it: the scenario passed a type argument,
+so the extension-argument rule refused first and the mode printed `0` before
+and after the slices. A before/after comparison does not show an invocation
+that failed on both sides. The scenario now passes no argument and requires
+the projection refusal as Unclassified; all seven modes print `1`.
 
 Limits of that sweep: 67 of the 119 domain-asserting manual tests do not build
 with the plain compile-and-link procedure (part harnesses and tests with their
 own runner) and were not executed. None of the unswept manual tests names one
 of the moved messages that are written as literals at their producer; messages
 passed through a variable were not matched.
+
+Other documented modes of the manual tests fail the same way before and
+after the slices; [com-lcu9](com-lcu9.md) owns their triage and the missing
+gate.
 
 `ProjectionBoundContextControls recovery` failed before these slices: since
 `9f8373f7f` lowering retains a short projection without a trait source
@@ -2250,3 +2265,10 @@ Open, to settle inside this task:
   `Resolve/Record.pw`, `Resolve/Preparation.pw`, `Mono/Resolve.pw`,
   `Verify/Ops.pw`, `PreparedProgram.pw` and `DeclarationProgram.pw` after the
   seal; `Backend/Llvm/CAbi.pw` and `CallExt.pw`.
+  `Check/AuthoredTypes.pw` assigns Source directly at its admission refusals
+  and is reached through the public `admitAuthoredFunctionViews`. Manual tests
+  that require Source from these producers on caller-owned input flip with
+  them: `ExtensionPublicationAdmission` imports,
+  `ProjectionBoundContextControls requirementSignatureValue`,
+  `ImplProjectionBoundOrigin signatureAdmission`,
+  `AuthoredSignatureAdmission`.

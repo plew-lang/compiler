@@ -380,8 +380,8 @@ associated projection storage, canonical owner and original source coordinates.
 `QualifiedTypePathEdges.pw` runs without arguments and with `precedingExtension`,
 `precedingTrait`, `missing`, `extra`, `named`, `suffixArguments`, `multipleSuffix`,
 `extensionProjection`, `afterProjection`, `namespaceArguments`. These inspect
-receiver/projection separation and require intended Source reasons on invalid
-paths. Each native invocation must match its companion golden with exit0 and
+receiver/projection separation and require the intended refusal on invalid
+paths, Unclassified because the analysis is caller-owned. Each native invocation must match its companion golden with exit0 and
 empty stderr.
 
 `MaterializedTypePathControls.pw` runs without arguments and with `legacy`,

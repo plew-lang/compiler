@@ -1,6 +1,6 @@
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend, TypeAst, Span }
 use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain }
+use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain, DiagnosticSeverity }
 use @Plew/Syntax only { NameSegmentAst, ViewSourceAst, rangeEquals, parseItem, TopItemAst, DeclAst, DeclId }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
@@ -28,7 +28,9 @@ fn main() {
     val extension = compiler.internBytes(s: "E")
     val extensionSpan = <Span start=extension.nameStart end=extension.nameStart + extension.nameLen />
     val label = compiler.internBytes(s: "key")
-    val arguments: Array[TypeAst] = if scenario == "missing" { give [] } else if scenario == "extra" { give [integer, integer] } else { give [integer] }
+    // The extension scenario carries no arguments so that the projection rule,
+    // not the extension-argument rule, is the refusal it reaches.
+    val arguments: Array[TypeAst] = if scenario == "missing" || scenario == "extension" { give [] } else if scenario == "extra" { give [integer, integer] } else { give [integer] }
     mut val labels: Array[String] = []
     mut val labelSpans: Array[Span] = []
     for val argument in arguments {
@@ -50,8 +52,7 @@ fn main() {
     match compiler.lowerSyntaxType(id: id) {
         Result.Err(error: val diagnostic) => {
             val expected = if scenario == "named" { give "trait view source accepts positional type arguments only" } else if scenario == "extension" { give "associated-type projection source must name a trait" } else { give "a trait view requires all positional type arguments" }
-            val classified = if scenario == "extension" { give diagnostic.isSourceRejection() } else { give refusedWithoutSourceAuthority(diagnostic: diagnostic) }
-            if invalid && classified && diagnostic.message() == expected { print("1") } else { emitDiagnostic(diagnostic: diagnostic) print("0") }
+            if invalid && refusedWithoutSourceAuthority(diagnostic: diagnostic) && diagnostic.message() == expected { print("1") } else { emitDiagnostic(diagnostic: diagnostic) print("0") }
         }
         Result.Ok(value: val lowered) => {
             if invalid { print("0") return }
@@ -71,5 +72,6 @@ fn main() {
 // message as Unclassified. The owned entries' Source is checked by
 // tests/fixtures/run/lowering_refusal_failure_domain.pw.
 fn refusedWithoutSourceAuthority(diagnostic: CompileDiagnostic) -> Bool {
+    match diagnostic.severity() { DiagnosticSeverity.Warning => { return false } DiagnosticSeverity.Error => {} }
     return match diagnostic.failureDomain() { FailureDomain.Unclassified => true _ => false }
 }
