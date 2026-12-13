@@ -1,7 +1,7 @@
 ---
 id: met-si6j
 status: in_progress
-deps: [met-ucze, met-ia09, met-acfl, met-6e6k, com-gyup, met-rzt4, com-fuo8, com-4bib, com-s248, com-lzpe, com-bkqq, com-wka4, com-0w38, com-cuoy, com-bvc8, com-zdod, com-9hde, com-4k31, com-8lj3, met-fp1z, com-isam]
+deps: [met-ucze, met-ia09, met-acfl, met-6e6k, com-gyup, met-rzt4, com-fuo8, com-4bib, com-s248, com-lzpe, com-bkqq, com-wka4, com-0w38, com-cuoy, com-bvc8, com-zdod, com-9hde, com-4k31, com-8lj3, met-fp1z, com-isam, com-lcu9, com-kq6m]
 links: []
 created: 2026-10-13T01:29:29Z
 type: epic
@@ -163,6 +163,12 @@ are counted once, and these totals do not estimate remaining effort.
 
 **Immediate execution checkpoints:**
 
+Before com-yeua resumes, [com-lcu9](com-lcu9.md) inventories the tests that no
+gate runs, gates the ones kept and removes the rest: com-yeua's remaining
+slices change the contracts those tests control. [com-kq6m](com-kq6m.md)
+(inferred containers that hold a unique value) is taken with com-yeua's
+unique-containment slice.
+
 1. com-x95z's finite projection-admission investigation is closed. First finish
    com-zdod's complete view terms -> com-9hde's Syntax/Lower path -> met-c1pg's
    structural graph-input/identity repair, then resume com-yeua. Exact call
@@ -196,7 +202,7 @@ or defer known repairs into final gate tickets.
 | Step | Existing action owners and selected work | Exit to the next boundary |
 |---|---|---|
 | 1. Bound the recovery | com-2hx2 -> com-sn9w / com-lbnc -> com-x7r3. Reuse accepted API, test and failure audits; inspect their missing phase-three semantic paths rather than repeating whole-compiler audits. Reconcile existing four lexical repair owners and outstanding overload/boxing classifications. | Independently reviewed finite repair scopes, preserved valid closed work, and actual area/G1 dependencies. Further broad semantic repairs wait for this assignment; unrelated static investigation need not wait for all runner repairs. |
-| 2. Make the evidence trustworthy | Select com-yeua -> com-fsuq early, as the current restart order specifies. com-k4c9 separately repairs gen consumption. Repair other affected assertion, supervisor and measurement prerequisites before relying on them. | Actual producer-to-consumer RED/GREEN and preserved positive, source-rejection, signal/timeout and program-panic distinctions. Do not equate source-domain classification with the intended rejection reason. API assertions supplement, not replace, real CLI/runner/sanitizer integration. |
+| 2. Make the evidence trustworthy | Select com-yeua -> com-fsuq early, as the current restart order specifies. com-lcu9 first puts the ungated internal tests under a gate or removes them. com-k4c9 separately repairs gen consumption. Repair other affected assertion, supervisor and measurement prerequisites before relying on them. | Actual producer-to-consumer RED/GREEN and preserved positive, source-rejection, signal/timeout and program-panic distinctions. Do not equate source-domain classification with the intended rejection reason. API assertions supplement, not replace, real CLI/runner/sanitizer integration. |
 | 3. Close common source admission | G1's source-input/failure owners com-bd93, com-tvgb, com-gye8, com-twjr, com-a08g, com-2nb3 and com-9d4c, alongside com-yeua. Keep Syntax changes and exact dependency uptake in their existing owner. | Failed/partial/cyclic inputs and failed owners cannot publish successful source facts; the original typed cause survives. These are explicit G1 prerequisites even where they also affect phase four. No blanket conversion to panic or unrelated driver rewrite. |
 | 4. Execute bounded semantic slices | Use the five area rows below and actual ready prerequisites. Prefer the known source acceptance/call-selection and type/proof producers needed by a slice, then its retained publication, explicit instantiation and final readers. A slice closes the affected producer-to-final-use contract; do not implement all writers first and leave readers for a later mega-task. | Each required leaf has its own scoped validation, removed competing authority and independent completion review. Narrow excessive API inputs in the same affected responsibility path; a wrapper or an extra verifier does not complete the migration. |
 | 5. Re-admit areas and mode contracts | Close met-ucze, met-ia09, met-6e6k, met-acfl and com-fuo8 only after their required descendants and shared repairs. Reconcile already closed A/F/parser/ownership contracts at their actual changed boundaries. | All eleven criteria have applicable source/removal/control evidence owners, including requested check/build/run/gen bodies. Reopen only affected closed work; do not attribute an old gate to a new candidate or repeat every old review by default. |

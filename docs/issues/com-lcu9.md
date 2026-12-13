@@ -1,15 +1,15 @@
 ---
 id: com-lcu9
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-13T05:12:58Z
 type: task
-priority: 2
+priority: 1
 assignee: Koji Murata
 tags: [tests, frontend, verification]
 ---
-# Put the manual compiler tests under a gate and triage their current failures
+# Inventory the manual tests: gate the ones kept, remove the rest and retire the manual category
 
 
 ## Problem
@@ -87,21 +87,72 @@ rejection lanes cannot observe, such as Unclassified for a caller-owned entry.
 
 ## Guarantee and Scope
 
-Every manual compiler test either runs in a gate that fails when it fails, or
-is removed with the reason recorded. Each test declares its invocations and
-expected results in a form the gate reads, instead of prose. Each failure in
-the baseline is classified as a stale expectation, a compiler defect with its
-own issue, or an invocation the plain procedure got wrong.
+No committed test is manual. The inventory covers every `.pw` under
+`tests/compiler/{frontend,codegen,mid}` and every checker under `tests/`
+outside `harness/` that no standard profile (`test`, `gen`, `deps`, `asan`, the
+self-host tooling gate) reaches, including the tooling probes that
+[tests/README](../../tests/README.md) calls manual or scoped.
+
+- **Kept:** a test that is the control of a contract the design still states.
+  It runs in a standard profile that fails when it fails, with its invocations
+  and expected results declared in a form the gate reads instead of README
+  prose.
+- **Removed:** a test whose assertion a gated test already makes on the same
+  decision path (the gated test is named), whose contract or API no longer
+  exists (the design text or commit is named), or that only observes an
+  intermediate state of one increment that no contract names. The original
+  intent is read from the adding commit and its task before deciding.
+- **Failing:** each failure is a stale expectation brought back to the current
+  contract, a wrong invocation, or a compiler defect with its own issue. The
+  seven modes above are decided first.
+- **Recurrence:** a structural check registered in the normal harness
+  enumerates the same files and fails for one that no declared gate consumes.
+  The test rule no longer has a manual category: a probe used only to take RED
+  and GREEN for one increment stays in ignored `tmp/`, and a committed test is
+  registered in the change that adds it.
+- **Notes:** every statement that a test is manual, scoped or not picked up by
+  the harness leaves the READMEs, test comments, design documents and the
+  progress plan, together with the manual procedures the gate replaces.
+
+Decision owner: the test rule in tests/README. Path: test file -> declared
+invocations -> gate runner -> normal harness result -> `./validate test`
+summary. Competing authority removed: the README procedures as the only record
+of how a test runs and what it expects.
 
 ## Excluded
 
-Changing what the tests assert beyond bringing a stale expectation back to its
-original intent, and the fixture suite.
+Changing what a kept test asserts beyond bringing a stale expectation back to
+its intent; the fixture suite; ASan execution of the newly gated tests beyond
+the profiles a test already documents; repairing a compiler defect the
+inventory finds (its own issue owns it).
+
+## Scenarios
+
+1. A kept standalone harness: build once, every declared invocation runs, a
+   wrong stdout, a nonzero exit or runtime stderr fails the gate.
+2. A kept harness appended to a frozen owning module: same, with the module
+   prefix unchanged.
+3. A harness that fails to compile or link fails the gate; it is not skipped.
+4. A file in the directories that no gate declares fails the structural check
+   (control: add an undeclared file in scratch).
+5. A declared file that is missing fails the gate.
+6. The existing registered runners and their profiles keep their results.
+7. Each removed test: the named gated control passes on the same path, or the
+   named contract is absent from design and source.
+
+## Cost
+
+A harness that imports the compiler compiles in 11 to 14 seconds. Measure the
+added wall time of the normal profile on the 8-CPU development machine with one
+build per harness under the harness CPU budget. When that cost is not
+acceptable, harnesses that share an owning module are combined into one program
+as the private frontend runner does; assertions are not dropped for cost.
 
 ## Completion
 
-Record the documented invocations of every test from the READMEs. Run them at
-the current source and classify each failure. Choose where the gate runs and
-its cost, with the build time of a harness that imports the compiler measured.
-Repair or remove each test, run the gate green, and obtain an independent
-review.
+The inventory table (file, adding commit and task, contract, decision, reason,
+gate) is stored as evidence and reviewed. Every kept test is green in the gate
+at the current source or has its defect issue; every removal has its reason;
+the structural check and its control are registered; the manual notes are
+gone; `./validate test` shows no new failure; an independent review covers the
+keep/remove decisions, the expectations changed and the gate's detection.
