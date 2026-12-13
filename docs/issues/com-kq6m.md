@@ -18,7 +18,8 @@ The compiler accepts an array or an anonymous record that holds a `unique`
 value when the container type is inferred. [spec/03](../../../spec/spec/01-basics/03-values.md)
 makes forming an anonymous record with a unique value a compile error, and
 [spec/06](../../../spec/spec/02-type-system/06-generics.md) lets an ordinary
-`[T]` binder, which is how `Array[T]` is declared, accept copyable types only.
+`[T]` binder, which is how [spec/02](../../../spec/spec/01-basics/02-basic-types.md)
+and the standard library declare `Array[T]`, accept copyable types only.
 
 At compiler `b51b28f19`, with
 
@@ -74,7 +75,9 @@ unique values behind `Ref` handles.
 ## Completion
 
 Establish RED with reject fixtures for each accepted row and the internal
-error row. Decide from the recorded source facts which final terms are value
+error row. Write the fixtures without the `deinit` of the reproduction above,
+so that a later rule about where a destructor is declared cannot become their
+refusal reason. Decide from the recorded source facts which final terms are value
 formations, so that temporary inference terms are not refused. Check whether
 the compiler, the standard library or existing fixtures rely on the accepted
 forms before changing acceptance, and record each one found. Run the normal

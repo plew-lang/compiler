@@ -45,6 +45,12 @@ Whether each is a stale expectation or a compiler regression is not known.
 unselected. The first two rows above read the same way; the others are not
 inspected.
 
+The `recovery` and `receiverRecovery` modes of `ImplProjectionBoundOrigin` also
+require `FailureDomain.Source` from a caller-built `ImplAst` passed to the
+public `lowerImpl`. The panic above hides it. Under the declaration rule in
+[diagnostics](../design/diagnostics.md) that refusal is Unclassified, so the
+repair of those modes changes or removes the Source expectation as well.
+
 ## Guarantee and Scope
 
 Every manual compiler test either runs in a gate that fails when it fails, or

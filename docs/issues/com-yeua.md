@@ -2208,8 +2208,9 @@ keeps Source for its three import refusals: their producer in
 test flips with it. After the change every invocation of the eight equals the
 result before the slices. The owned-entry Source for their messages is
 asserted in `lowering_refusal_failure_domain`, except "name is not public in
-the specified namespace" from a value view source, which needs two modules and
-has no owned-entry control.
+the specified namespace" from a value view source. No owned-entry control
+fixes that route yet; the control's second module would need a non-public
+extension for it.
 
 The confirming review found one error in that change, fixed afterwards.
 `FrozenLegacyTypeProjection extension` kept Source for a refusal whose three
@@ -2265,6 +2266,11 @@ Open, to settle inside this task:
   `Resolve/Record.pw`, `Resolve/Preparation.pw`, `Mono/Resolve.pw`,
   `Verify/Ops.pw`, `PreparedProgram.pw` and `DeclarationProgram.pw` after the
   seal; `Backend/Llvm/CAbi.pw` and `CallExt.pw`.
+  `Check/Visibility.pw` (`checkImports`, called from the nominal dependency
+  admission that a Raw origin also reaches) and `Check/Unique.pw`
+  (`checkGenericUniqueArguments`, to be settled with the unique containment
+  slice) assign Source directly; whether caller-owned input reaches them is
+  not checked.
   `Check/AuthoredTypes.pw` assigns Source directly at its admission refusals
   and is reached through the public `admitAuthoredFunctionViews`. Manual tests
   that require Source from these producers on caller-owned input flip with
