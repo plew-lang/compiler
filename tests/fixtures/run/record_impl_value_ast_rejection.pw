@@ -1,4 +1,5 @@
 use /Frontend only { Comp }
+use /Diag only { FailureDomain }
 use @Plew/Syntax as Syntax
 use @Std/Io only { print }
 
@@ -16,9 +17,12 @@ fn main() {
     match compiler.lowerTopItem(item: items[0U64]) {
         Result.Ok(value: _) => { panic("record impl was accepted") }
         Result.Err(error: val diagnostic) => {
-            if !diagnostic.isSourceRejection() || diagnostic.message() != "cannot declare an impl for an anonymous record (spec/02)" {
+            if diagnostic.message() != "cannot declare an impl for an anonymous record (spec/02)" {
                 panic("expected an anonymous record impl rejection")
             }
+            // A caller-built tree is not admitted source: the refusal keeps
+            // its message without claiming a source violation.
+            match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("a caller-built impl claimed a source violation") } }
             if compiler.arena.functionCount() != functionCount { panic("impl member was registered") }
             print("record impl rejected before member registration")
         }

@@ -134,18 +134,18 @@ impl Comp {
         match bindings.uniqueBinding(moduleId: moduleId, nameId: nameId) {
             Optional.Some(v: val binding) => {
                 if requirePublic && !binding.isPublic {
-                    return <Result.Err error=self.diagnosticAt(offset: written.start, msg: "name is not public in the specified namespace", failureDomain: <FailureDomain.Source />) />
+                    return <Result.Err error=self.diagnosticAt(offset: written.start, msg: "name is not public in the specified namespace", failureDomain: self.loweringRefusalDomain()) />
                 }
                 mut val traitOwner = 0U64
                 mut val identity = binding.ownerNameId
                 match binding.kind {
                     ScopeBindingKind.Trait => { traitOwner = binding.declarationOffset }
                     ScopeBindingKind.Extension => { identity = bindings.extensionId(moduleId: moduleId, nameId: nameId).unwrap() }
-                    _ => { return <Result.Err error=self.diagnosticAt(offset: written.start, msg: "view source must name a trait or extension (spec/09)", failureDomain: <FailureDomain.Source />) /> }
+                    _ => { return <Result.Err error=self.diagnosticAt(offset: written.start, msg: "view source must name a trait or extension (spec/09)", failureDomain: self.loweringRefusalDomain()) /> }
                 }
                 return <Result.Ok value=<ResolvedViewSource writtenStart=written.start writtenLen=written.end - written.start surfaceId=identity traitInstance=<TraitInstanceKey owner=traitOwner positionalArgs=[] /> /> />
             }
-            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: written.start, msg: "unknown view source (spec/09)", failureDomain: <FailureDomain.Source />) /> }
+            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: written.start, msg: "unknown view source (spec/09)", failureDomain: self.loweringRefusalDomain()) /> }
         }
     }
 

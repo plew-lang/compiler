@@ -31,6 +31,8 @@ fn main() {
     verifyWritten(text: "trait Required {{}} trait Marker {{}} struct Token {{}} impl Token as Required {{}} impl Token as Marker where Self: Required {{}} fn main() {{}}",
                   message: "where predicate must depend on a type parameter (spec/06)")
     verifyWritten(text: "impl () {{}} fn main() {{}}", message: recordSubject)
+    verifyWritten(text: "fn f[T](value: T#Missing) {{}} fn main() {{}}", message: "unknown view source (spec/09)")
+    verifyWritten(text: "struct Plain {{}} fn f[T](value: T#Plain) {{}} fn main() {{}}", message: "view source must name a trait or extension (spec/09)")
     verifyConstructed(source: "struct Pair[T, T] {{}}", message: duplicate)
     verifyConstructed(source: "impl () {{}}", message: recordSubject)
     verifyPublicEntry(message: duplicate)
