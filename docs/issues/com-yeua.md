@@ -13,8 +13,8 @@ tags: [diagnostics, frontend, driver, verification]
 
 ## Current boundary
 
-The current normal-suite residual is 198 failures at compiler `eaaf227ce`
-([comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/normal-after-declaration-refusals.json)).
+The current normal-suite residual is 188 failures at compiler `e3a0fc910`
+([comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/normal-after-lowering-refusals.json)).
 The [producer reconciliation](../../../evidence/rejection-domains/diagnostic-domain-implementation/residual-producer-reconciliation.json)
 groups the residual by first diagnostic and producer site. Most reject cases
 refuse correctly and fail only because their producer does not establish
@@ -2132,3 +2132,58 @@ giving the arena-wide scans an origin argument.
 Gen, deps, ASan/LSan, bootstrap and the formal self-host measurement were not
 run for this slice. Its cost is one origin argument per declaration check and
 receipt lookups on refusal only.
+
+## Lowering refusal slice
+
+A rule refused while lowering is Source only while the owned source
+declaration construction is active: the private state that
+`beginSourceTypeDeclarationConstruction` sets from fresh state under
+`SourceAdmission` and that the seal ends. The
+[diagnostics design](../design/diagnostics.md#input-failures-and-internal-invariants)
+states the rule and its invariant: nothing but the syntax of admitted source
+files is lowered inside that construction.
+
+Covered: duplicate type-parameter names, default arguments on trait
+requirements, labels on `extern(c)` parameters, qualified pattern paths, type
+arguments on namespace segments (the syntax type path and the construction
+expression), and a projected impl target. Ten reject and part-reject fixtures
+moved to Source with unchanged diagnostics; the normal suite went from 198 to
+188 failures with no new or changed failure. The internal control
+`lowering_refusal_failure_domain` checks eight refusals through the owned
+entry and caller-owned analysis, a value-AST tree through `lowerTopItem`, and
+the public span entry on a fresh compiler and on one the owned frontend
+returned.
+[Evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/lowering-refusal-domains.json).
+
+The first candidate `a344d8586` passed a caller-supplied `written` flag to
+public sinks. Independent review rejected it: any caller could claim Source.
+`e3a0fc910` removes the flag. Re-review of `eaaf227ce..e3a0fc910` found no
+contract violation.
+
+| Finding | Disposition |
+|---|---|
+| Source authority was a free argument of public functions | Fixed at `e3a0fc910` by the private construction state |
+| Refusals that depend on module bindings were Source for caller-owned analysis and prewritten state | Fixed by the same state: it requires the owned admission and a fresh compiler |
+| The control covered one value-AST case and only the owned entry | Extended with caller-owned analysis and the public span entry. A second value-AST case and the request entry remain to add with the alignment below |
+| Source now follows the construction period, not the refused input | Recorded as a design invariant. No structural guard prevents a later change from lowering a synthesized tree inside the period |
+| The session comparison in the predicate cannot fail | Decide with the alignment below: remove it or mark it as an integrity check |
+| Desugared nodes that the Syntax parser synthesizes were not audited | Open; inspect with the alignment below |
+
+### Open: align existing lowering producers
+
+About 38 sites in `src/Codegen/Lower` still assign Source directly
+(`SourceSelection.pw`, `Types.pw`, `Registration.pw`, `Decl.pw`, `Impl.pw`,
+`ProjectionBounds.pw`). They return Source for caller-owned analysis and, on
+value-AST paths, for caller-built trees. Three mechanisms now coexist: direct
+Source, an `origin` argument (`Registration.pw`, and
+`lowerSyntaxExternForAdmission`, whose new refusal uses the state instead),
+and the construction state. One message has three outcomes: "namespace
+segments do not accept type arguments" is always Source in
+`bindTypeSourcePath`, state-dependent in `resolveSyntaxTypePath` and
+Unclassified in `normalizeProjectionType`.
+
+This is the next finite slice of this task. Establish RED with caller-owned
+analysis and a caller-built tree that obtain Source today, move the lowering
+sites to the construction state, and keep `origin` only where a check runs
+after the seal. Existing reject fixtures for these messages must stay Source
+through the owned entries.

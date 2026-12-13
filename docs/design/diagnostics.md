@@ -47,6 +47,17 @@ Returned results, request caches and stage conversions preserve that field along
 with the original diagnostic. An internal-domain returned failure does not by
 itself establish the admitted-state precondition for panic.
 
+Declaration producers rely on one of two retained proofs. A declaration check
+that reads compiler state assigns `Source` only when the owned frontend
+admission requested it and the refused declaration has its written receipt. A
+rule refused while lowering assigns `Source` only while the owned source
+declaration construction is active. That construction starts from fresh
+private state and lowers only the syntax of admitted source files; lowering a
+synthesized or caller-built tree inside it would grant that tree source
+authority and is not allowed. Public checks, public lowering entries,
+caller-owned analysis and caller-built trees produce the same diagnostic as
+`Unclassified`.
+
 `CompileDiagnostic` is a closed structured diagnostic value. A rendered report
 retains severity, domain, owned location, message and notes together. A dedicated
 semantic-refusal variant may retain a checking result whose classification
