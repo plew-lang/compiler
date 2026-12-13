@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual native diagnostic: one global owner, separate executable module."""
+"""Native check: one global owner, separate executable module."""
 import argparse
 import json
 import os

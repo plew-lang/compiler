@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Controlled failure-domain checks on the actual normal, expose and ASan B paths.
 
-This task-start regression deliberately fails until com-fsuq has an authoritative
-source-rejection channel. It is not yet registered in the standard harness.
 No Plew compiler, generated application or sanitizer instrumentation is run.
 """
 import argparse
@@ -36,7 +34,8 @@ with tempfile.TemporaryDirectory(prefix='plew-rejection-domains-') as directory:
     copied = ('tests/harness/case-phase.sh', 'tests/harness/asan-compile-corpus.sh',
               'scripts/support/normal-case-dispatch.py', 'scripts/support/watch-command.py',
               'scripts/support/trace-command.py', 'scripts/support/process_watch.py',
-              'scripts/support/compiler_failure_result.py')
+              'scripts/support/compiler_failure_result.py',
+              'scripts/support/normal_case_artifacts.py')
     for name in copied:
         p = root / name
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -51,6 +50,11 @@ with tempfile.TemporaryDirectory(prefix='plew-rejection-domains-') as directory:
         for suffix in ['.pw', '.err']:
             p = Path('tests/fixtures/reject') / (name + suffix)
             (root / p).write_bytes((ROOT / p).read_bytes())
+    # Stand-ins for the two checker calls the ASan stage makes after B; they are not the classifier under control.
+    for name in ['tests/compiler/frontend/test-closure-capture-limits.py', 'tests/compiler/frontend/test-private-frontend.py']:
+        p = root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('raise SystemExit(0)\n')
     compiler = root / 'plewc_asan'
     compiler.write_text('#!' + sys.executable + '\n' + '''import os,sys,signal
 from pathlib import Path

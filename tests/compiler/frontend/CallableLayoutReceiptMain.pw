@@ -1,4 +1,4 @@
-// Append to a frozen copy of src/Frontend.pw, in the owning module.
+// Appended to a frozen copy of src/Frontend.pw, in the owning module.
 fn expectLayoutReceiptFailure(compiler: inout Comp, function: U64, message: String) {
     match compiler.collectCallableLayoutTypes(function: function, environment: <InstanceEnvironment />) {
         Result.Ok(value: _) => { panic("callable layout accepted a broken authored receipt") }

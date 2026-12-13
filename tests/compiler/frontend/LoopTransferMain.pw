@@ -1,4 +1,4 @@
-// Append to a frozen Frontend root: real source recording must own the refusal.
+// Appended to a frozen Frontend root: real source recording must own the refusal.
 fn main() {
     for name in ["while_condition_plain_break", "while_condition_plain_continue", "while_condition_binding_break", "while_condition_binding_continue", "while_condition_chain_break", "while_condition_chain_continue", "while_condition_nested_if_break", "while_condition_nested_if_continue", "block_break_outside_loop", "block_continue_outside_loop"] {
         mut val compiler = <Comp />

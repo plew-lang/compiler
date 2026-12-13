@@ -1,7 +1,12 @@
 // A prepared source call retains the equations connecting authored and proof bounds.
+// The controlled calls are the ones written in the input file. A call of another
+// file (the standard library) can retain only the equations of its selected
+// result; no bound of such a plan depends on them, so their absence is refused
+// where the caller states the equations it requires.
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Ir only { SelectedCallConstraints, ProjectionNormalizationStep }
+use ../../../src/Diag only { DiagnosticLocation, FailureDomain }
 use @Std/Process only { argAt }
 use @Std/Io only { print }
 fn main() {
@@ -11,6 +16,7 @@ fn main() {
         Result.Err(error: val error) => { panic(error.message()) }
     }
     val scenario = argAt(3I64)
+    val removal = scenario == "missing" || scenario == "predicateMissing"
     mut val checked = false
     for index in 0U64..<compiler.callTemplateCount() {
         match compiler.preparedCallConstraints(index: index) {
@@ -19,10 +25,17 @@ fn main() {
                 val plan = snapshot.constraints()
                 if plan.normalizations.count() != 0U64 {
                     val template = compiler.callTemplateAt(index: index)
+                    mut val authored = false
+                    if template.siteKey.ownerFnIdx < compiler.arena.functionCount() {
+                        match compiler.diagnosticLocationAt(offset: compiler.arena.functionAt(index: template.siteKey.ownerFnIdx).defOffset) {
+                            DiagnosticLocation.File(path: val path, line: _) => { authored = path == argAt(1I64) }
+                            _ => {}
+                        }
+                    }
                     compiler.checkSelectedCallConstraintPlan(template: template, expected: plan.bounds, plan: plan).unwrap()
                     mut val equations = plan.normalizations
-                    if scenario == "missing" || scenario == "predicateMissing" { equations = [] }
-                    if scenario == "predicateMissing" {
+                    if removal { equations = [] }
+                    if scenario == "predicateMissing" && authored {
                         if plan.bounds.count() != 1U64 || plan.bounds[0U64].constraint.assocPredicates.count() == 0U64 { panic("predicate-only control has no associated predicate") }
                         val bound = plan.bounds[0U64]
                         val proof = compiler.thawStaticConformanceProof(id: plan.proofs[0U64])
@@ -41,11 +54,26 @@ fn main() {
                     if scenario == "missingSelectedProof" { proofs[0U64] = 0U64 }
                     if scenario != "" {
                         val changed = <SelectedCallConstraints owner=plan.owner bounds=plan.bounds proofs=proofs normalizations=equations />
-                        if compiler.checkSelectedCallConstraintPlan(template: template, expected: plan.bounds, plan: changed).isOk() { panic("source call accepted missing or altered projection evidence") }
+                        if removal {
+                            // Stating the saved equations as required accepts the intact
+                            // plan and refuses the one that lost them, for every call.
+                            compiler.checkSelectedCallConstraintPlan(template: template, expected: plan.bounds, plan: plan, requiredNormalizations: plan.normalizations).unwrap()
+                            match compiler.checkSelectedCallConstraintPlan(template: template, expected: plan.bounds, plan: changed, requiredNormalizations: plan.normalizations) {
+                                Result.Ok(value: _) => { panic("source call accepted missing or altered projection evidence") }
+                                Result.Err(error: val error) => {
+                                    if error.message() != "selected call is missing a required projection equation" { panic(error.message()) }
+                                    match error.failureDomain() { FailureDomain.Internal => {} _ => { panic("a missing required equation is not an internal refusal") } }
+                                }
+                            }
+                        }
+                        // The bounds of an authored call depend on its equations: comparing
+                        // them with the proofs refuses the removal without a required list,
+                        // and no query repairs it. Altered evidence is refused for every call.
+                        if (!removal || authored) && compiler.checkSelectedCallConstraintPlan(template: template, expected: plan.bounds, plan: changed).isOk() { panic("source call accepted missing or altered projection evidence") }
                     }
                     if compiler.activeAssumptionAdmission.count() != 0U64 { panic("source call rejection leaked the active prerequisite stack") }
                     compiler.checkSelectedCallConstraintPlan(template: template, expected: plan.bounds, plan: plan).unwrap()
-                    checked = true
+                    if authored { checked = true }
                 }
             }
         }

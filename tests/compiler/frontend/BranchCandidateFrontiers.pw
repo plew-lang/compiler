@@ -29,7 +29,7 @@ fn checkRanks(text: String, expected: Array[U64]) {
                 val closures = compiler.semanticClosureCount()
                 for repeat in 0U64..<2U64 {
                     for index in 0U64..<candidates.count() {
-                        val actual = compiler.callableArgMatchRank(f: compiler.arena.functionAt(index: candidates[index]), args: arguments).unwrap()
+                        val actual = compiler.callableArgMatchRank(function: candidates[index], args: arguments).unwrap()
                         if actual != expected[index] { panic("later branch crossed the candidate frontier") }
                     }
                     if compiler.callTemplateCount() != templates || compiler.semanticClosureCount() != closures { panic("ranking published a template or closure") }

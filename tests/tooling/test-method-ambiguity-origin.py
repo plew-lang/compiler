@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scoped rejection-domain controls; selection semantics stay unchanged."""
+"""Rejection-domain controls of method ambiguity; selection semantics stay unchanged."""
 import argparse
 import json
 from pathlib import Path

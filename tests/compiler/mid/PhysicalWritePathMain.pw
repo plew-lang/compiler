@@ -19,7 +19,7 @@ fn main() {
         for tag in [1U64, 2U64, 3U64, 4U64, 5U64] {
             compiler.mid.projections = [<MidProjectionNode tag=tag typeTerm=integer />]
             val place = <MidPlaceNode local=0U64 projections=<MidRange start=0U64 len=1U64 /> />
-            val expected = tag == 1U64 || tag == 4U64 || (tag == 3U64 && root == mutable)
+            val expected = tag == 1U64 || (tag == 3U64 && root == mutable)
             if canonicalMidWritablePhysicalPath(locals: compiler.mid.locals, projections: compiler.mid.projections, types: compiler.arena.typeHeads(), body: body, place: place) != expected { panic("physical path changed root/tag behavior") }
         }
     }

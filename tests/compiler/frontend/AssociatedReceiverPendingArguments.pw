@@ -24,9 +24,9 @@ fn main() {
         if function.nameId != name.nameId || function.recvId != owner.nameId || !function.isAssoc { continue }
         found = true
         val args = <ArgRange start=0U64 len=0U64 />
-        val raw = compiler.groundedMethodArgMatchRank(f: function, args: args, recvRef: bare).unwrap()
-        val written = compiler.groundedMethodArgMatchRank(f: function, args: args, recvRef: concrete).unwrap()
-        val pattern = compiler.groundedMethodArgMatchRank(f: function, args: args, recvRef: function.recvTy).unwrap()
+        val raw = compiler.groundedMethodArgMatchRank(callee: index, args: args, recvRef: bare).unwrap()
+        val written = compiler.groundedMethodArgMatchRank(callee: index, args: args, recvRef: concrete).unwrap()
+        val pattern = compiler.groundedMethodArgMatchRank(callee: index, args: args, recvRef: function.recvTy).unwrap()
         if raw != 2U64 || written != 2U64 || pattern != 2U64 { panic("omitted receiver arguments lost pending context") }
     }
     if !found { panic("factory candidate missing") }

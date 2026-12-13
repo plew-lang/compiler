@@ -16,8 +16,9 @@ does not imply that the others passed.
 | `fixtures/gen/`, `fixtures/genreject/` | Macro generation accepted/rejected programs | gen profile |
 | `fixtures/genast/` | Input AST generation expectations | gen profile, `compiler/codegen/test-gen-input-ast.sh` |
 | `compiler/architecture/` | Implementation responsibility and structural invariants | explicit checks in normal harness |
-| `compiler/codegen/` | Generated LLVM, ABI, Mid emission and trace assertions | explicit checks in normal/gen harnesses; exception below |
-| `compiler/frontend/` | Compiler API and focused frontend capability tests | manual diagnostics and explicit normal/ASan profiles; see its README |
+| `compiler/codegen/` | Generated LLVM, ABI, Mid emission and trace assertions | explicit checks in normal/gen/ASan harnesses; internal harness gate |
+| `compiler/frontend/` | Compiler API and focused frontend capability tests | internal harness gate and explicit normal/ASan checks; see its README |
+| `compiler/mid/` | Mid verifier, access plan and declaration-time effect probes | internal harness gate; see its README |
 | `tooling/` | Runner, watchdog, build/measurement and sanitizer orchestration correctness | normal harness and focused Python/shell checks |
 | `sanitizer/` | Sanitizer detection control and raw ownership supplement | ASan E |
 | `harness/` | Normal, generation, dependency and ASan suite orchestration | four standard entries plus the internal A/B stage |
@@ -46,7 +47,7 @@ for diagnosis; use the receipt's case/source/directory to find them. A PASS with
 inspect directory existence and the run result rather than treating it as a test
 failure or assuming all files remain. Keep unresolved/needed comparisons; apply
 the development workflow's cleanup review when their purpose ends. This policy
-covers common normal workers, not unrelated manual/build/self-host artifacts.
+covers common normal workers, not unrelated build/self-host/scratch artifacts.
 
 `tooling/test-compiler-link-profile.py` is registered through the self-host tooling
 gate. It checks explicit ThinLTO input kinds, selected-tool provenance, native
@@ -62,20 +63,23 @@ then runs the shared Buffer fixtures through lazy execution. Its optional
 `--asan` instruments this native runtime harness with ASan/UBSan; public AOT
 fixtures also participate in the standard normal and ASan suites.
 
-`compiler/codegen/test-global-modules.py` is a manual native diagnostic using
-`GlobalModules.pw`. Set `PLEWC` to the candidate and optionally `LLVM_CONFIG`.
+`compiler/codegen/test-global-modules.py` is registered in the normal harness
+in its default, `--requested`, `--synthetic` and `--exposed` modes, using
+`GlobalModules.pw`.
 It links separate global-definition and executable modules, checks shared
 storage and initialization behavior, and saves evidence under
 `tmp/lazy-build/global-modules/`. Its `--requested` mode checks one executable body per module, cross-module calls,
 and a shared global definition. `--synthetic` exercises standalone closure-body,
-environment-drop and existential-witness requests. Neither mode proves ORC
+environment-drop and existential-witness requests; `--exposed` exercises a C
+entry and its callee in separate modules. No mode proves ORC
 execution or sanitizer safety.
 
-`compiler/codegen/SessionModule.pw` is a native embedding diagnostic. Link its
-generated LLVM with the common runtime, native backend bridge and libLLVM, then compile/run its stdout
-as LLVM. It verifies main-only generation with an invalid unused body and terminal
-session failure when that body is requested. Run it again with `raw-body-failure`
-to verify that an unregistered body returns an Unclassified failure and that the
+`compiler/codegen/SessionModule.pw` is a native embedding harness of the
+internal gate. Its stdout is an LLVM module, which the gate links with the
+runtime and runs (`stdout_module`). It verifies main-only generation with an
+invalid unused body and terminal
+session failure when that body is requested. Its `raw-body-failure` scenario
+verifies that an unregistered body returns an Unclassified failure and that the
 next request retains the same diagnostic without a module.
 
 `compiler/codegen/test-orc-native.py` builds and executes `OrcNative.cpp` against
@@ -110,19 +114,26 @@ shared native backend producer without replacing their native assertions.
 stable entry addresses (including self references), integer/FP/stack arguments,
 new registrations during preparation, unused bodies, and terminal failure.
 `--asan` checks native bridge ownership on LLVM22; JIT instructions are not
-instrumented. The callback is native C++ in this diagnostic, not CompilerSession.
+instrumented. The callback is native C++ in this check, not CompilerSession.
 
 `compiler/codegen/test-session-jit.py` executes a main lowered by CompilerSession
 through the native ORC bridge while leaving an invalid unused body unrequested.
 It checks consuming module transfer on success and terminal failure. `--asan`
 instruments the Plew embedding harness and native bridge, but not the nested
 JIT-generated instructions. Runtime state isolation and source-call lazy stubs
-remain separate product requirements. Set `PLEWC` to the candidate.
+remain separate product requirements.
 
-`compiler/codegen/test-mid-return-transfer.py` is a manual diagnostic, not a
-standard gate. Its `--asan` option does not instrument Plew LLVM load/store
-accesses; use the standard ASan gate for memory-safety evidence. Tooling tests
-may also be invoked explicitly; filenames alone do not register a test.
+`compiler/codegen/test-compiler-callback.py` (default and `--execution`),
+`test-orc-lazy.py` and `test-session-jit.py` are registered in the normal
+harness and, with `--asan`, in the ASan gate.
+
+`compiler/codegen/test-mid-return-transfer.py` is registered in the normal
+harness for its `mid_return_bytes_cow` case, the buffer wrapper of a returned
+byte array; its other cases only repeat the golden comparison of run fixtures
+that the run phase makes. Its `--asan`
+option does not instrument Plew LLVM load/store
+accesses; use the standard ASan gate for memory-safety evidence. A filename
+alone does not register a test.
 Dependency tests create isolated packages in scratch; their implementation is
 `harness/test-deps.sh`, not another copied fixture corpus.
 
@@ -139,25 +150,30 @@ It checks the shared private record decoder, observed statuses, fresh invocation
 identity, post-record signal and the actual watchdog timeout path. It does not
 replace the compiler producer and normal/expose/ASan B integration controls.
 `tooling/test-compiler-failure-channel.py` and
-`tooling/test-failure-channel-values.py` are manual scoped producer probes for
-com-yeua, including the actual CLI and the Plew terminal adapter respectively.
+`tooling/test-failure-channel-values.py` are registered in the normal harness.
+They are the producer controls of that channel, on the actual CLI and on the
+Plew terminal adapter respectively.
 
-`tooling/test-llvm-progress.py` is invoked by the normal direct-object checker.
-It checks native quiet/progress/verbose modes, output identity and diagnostics,
+`tooling/test-llvm-progress.py` and `tooling/test-native-object.py` are invoked
+by the normal direct-object checker. The latter runs the end-to-end embedded
+LLVM backend checks on the built object worker. The former checks native
+quiet/progress/verbose modes, output identity and diagnostics,
 output failure and retention of sanitizer instrumentation. It can also target a
-standalone LLVM20/22 object worker. `tooling/LlvmProgressRepeat.cpp` is a manual embedding probe, linked with the
-production native backend archive, for repeated object requests and one-shot
-verbose initialization. It is not an automatically enumerated fixture.
+standalone LLVM20/22 object worker. `tooling/LlvmProgressRepeat.cpp` is the embedding probe that
+`test-llvm-progress.py` runs for repeated object requests and repeated
+verbose initialization in one process.
 It does not certify full sanitizer execution
 or arbitrary long single-pass responsiveness. The distribution checker asserts
 the same bounded native progress contract; external LLVM-tool traces remain
 separate.
 
-`tooling/test-thinlto-object.py` is a scoped native-producer probe. It checks
+`tooling/test-thinlto-object.py` checks the native ThinLTO producer:
 real summaries, Thin/machine link execution, error publication and borrowed-module
-lifetime on the selected LLVM. `--sanitize-worker` instruments the producer and
-lifetime harness with ASan/LSan. `--compiler PATH` additionally compares both
-private CLI modes using real Plew code and the shared runtime C. This probe is
+lifetime on the selected LLVM. The normal harness runs it with `--compiler`,
+which additionally compares both
+private CLI modes using real Plew code and the shared runtime C. The ASan gate
+runs it with `--sanitize-worker`, which instruments the producer and
+lifetime harness with ASan/LSan. This check is
 separate from application sanitizer output and does not promote a compiler.
 
 ## Shared inputs and companions
@@ -185,9 +201,44 @@ this invocation; E still executes every manifest input and is never skipped.
 
 `frontend/NamedCallableValueFailureDomains.pw` checks retained named-declaration
 refusals through Raw, lazy and whole owning consumers. `NamedDeclarationMain.pw`
-is appended to a frozen Frontend root for private provenance tests; it is not a
+runs inside the Frontend module for private provenance tests; it is not a
 standalone public API test. The normal harness registers
 `tooling/test-named-callable-value-origin.py` for CLI and alias/lazy controls.
+
+## Internal harness gate
+
+A harness under `compiler/{frontend,codegen,mid}` is a Plew program that imports
+or extends the compiler source and checks an implementation contract.
+`compiler/internal-harnesses.json` is the one place that states how each is
+built, every invocation and its exact expected result:
+
+- **Harness:** the file, the owning module when the harness must read private
+  declarations (it is appended to a private copy of that module), and either
+  its cases (arguments, expected stdout, stderr and exit status) or the checker
+  script that owns the cases of a probe whose inputs it generates.
+- **Adapters:** named test-only source edits, applied to the private copy
+  before the build: an accessor appended to a module, or lines inserted next to
+  one line of a body as an observation point. An adapter is declared once at
+  the top level and named by the harnesses that need it; the production source
+  is never edited.
+- **Consumed:** a `.pw` that is not built on its own (a module a harness
+  imports, the input of a checker script), with the registered consumers that
+  read it.
+
+`compiler/test-internal-harnesses.py` builds each harness once and runs every
+declared invocation; its docstring owns the manifest format. The normal harness
+calls it: result lines are `PASS internal/<file>` and
+`FAIL internal/<file>(<stage>)`, and the summary line counts `internal=N`. A
+harness that does not compile or link fails; it is not skipped. A README
+describes what a test controls, not how to run it.
+
+`tooling/test-registration.py` is registered in the normal harness and enforces
+the [registration rule](#adding-or-changing-a-test): every `.pw` directly under
+those three directories is a declared harness or a consumed file, every input
+directory below them is named by a registered consumer, and every
+`test-*.py`/`test-*.sh` under `tests/` outside `harness/` is reached from a
+profile entry, from a script that is, or as the checker of a declared harness.
+Its `--self-test` controls run first on miniature trees.
 
 ## Adding or changing a test
 
@@ -211,8 +262,15 @@ Keep grounds in a short comment, task or canonical link.
    language construct, or compile mode. Explain that distinction in its comment;
    matching stdout alone neither proves redundancy nor justifies a new copy.
 4. Place inputs with companions; place assertions under their owning category.
-   Add explicit harness calls for new checker scripts and update this map if
-   their suite coverage differs. A manual diagnostic must say it is manual.
+   No committed test is manual: register it in a standard profile in the change
+   that adds it. An internal harness is registered by its entry in
+   `compiler/internal-harnesses.json`; a checker script by a call from a profile
+   entry (`harness/*`, `../scripts/`), from a script that is itself registered,
+   or as the checker of a declared harness. Update this map if its suite
+   coverage differs. A probe used only to take RED and GREEN for one
+   increment stays in ignored `tmp/` and is not committed.
+   `tooling/test-registration.py` fails the normal harness for a file that no
+   declared gate consumes.
 5. Update sanitizer E's shared-input manifest for new ownership paths as needed.
    Never substitute compiler crashes for expected rejection, skip missing
    expectations, or weaken instrumentation to make the suite green.
@@ -231,9 +289,9 @@ results under the TDD rules. Reuse existing green controls only after checking
 their grounds and paths. API/removal guarantees also need structural evidence.
 
 For corpus audits, enumerate assertions from actual harness discovery, explicit
-scripts and generated cases, including manual/unregistered checks. Compare this
+scripts, the internal harness manifest and generated cases. Compare this
 set with controls derived independently from spec/design. Classify findings as
-valid, wrong expectation, weak/unintended path, unregistered, missing control,
-unresolved semantics or separately unsupported feature. Check original intent
+valid, wrong expectation, weak/unintended path, reached from no profile, missing
+control, unresolved semantics or separately unsupported feature. Check original intent
 before changing/deleting expectations and follow existing stopping conditions.
 Audit closure requires scoped evidence and owned follow-ups, not completed repairs.

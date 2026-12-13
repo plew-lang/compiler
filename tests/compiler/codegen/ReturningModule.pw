@@ -17,7 +17,7 @@ fn lowerInput(path: String, shouldFail: Bool) {
     }
     match lowerLlvm(c: inout compiler) {
         LlvmLoweringResult.Success(module: val module) => {
-            if shouldFail { panic("invalid literal reached an LLVM module") }
+            if shouldFail { panic("refused input reached an LLVM module") }
             print("module returned")
         }
         LlvmLoweringResult.Failure(diagnostic: val diagnostic) => {

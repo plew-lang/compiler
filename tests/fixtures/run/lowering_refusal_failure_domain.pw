@@ -33,7 +33,7 @@ fn main() {
     verifyWritten(text: "impl () {{}} fn main() {{}}", message: recordSubject)
     verifyWritten(text: "fn f[T](value: T#Missing) {{}} fn main() {{}}", message: "unknown view source (spec/09)")
     verifyWritten(text: "struct Plain {{}} fn f[T](value: T#Plain) {{}} fn main() {{}}", message: "view source must name a trait or extension (spec/09)")
-    // The manual frontend tests reach these through caller-owned analysis;
+    // The internal frontend harnesses reach these through caller-owned analysis;
     // this is where their owned-entry classification is checked.
     verifyWritten(text: "trait P[K] {{}} struct S {{}} impl S as Missing[I64] {{}} fn main() {{}}", message: "unknown trait in impl conformance")
     verifyWritten(text: "trait P[K] {{}} struct S {{}} impl S as P {{}} fn main() {{}}", message: "an impl conformance requires all positional trait type arguments")

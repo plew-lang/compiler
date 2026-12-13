@@ -82,7 +82,7 @@ fn requireRaw(diagnostic: CompileDiagnostic, compiler: Comp, numeric: Bool = fal
         val wrong = direct.pushArgs(args: [<Arg expr=value isInout=false labelStart=label.labelStart labelLen=label.labelLen hasLabel=label.hasLabel />])
         val name = direct.internBytes(s: "consume")
         val first = direct.arena.firstFunctionNamed(nameId: name.nameId)
-        match direct.callableArgMatchRank(f: direct.arena.functionAt(index: first), args: wrong) {
+        match direct.callableArgMatchRank(function: first, args: wrong) {
             Result.Ok(value: val rank) => { if rank != 1U64 { panic("labels-only control missed fallback") } }
             Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
         }

@@ -1,0 +1,3 @@
+use ./A
+use ./B
+fn main() {}

@@ -1,4 +1,4 @@
-// Manual implementation control: pooled type-head reads preserve lexical
+// Implementation control: pooled type-head reads preserve lexical
 // substitution, legacy spelling, existential heads, views and contextual Self/Item.
 use @Std/Core only { assert }
 use @Std/Io only { print }

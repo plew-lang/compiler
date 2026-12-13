@@ -1,4 +1,4 @@
-// Append to Frontend: real invocation boundaries and retained-path mutation.
+// Appended to Frontend: real invocation boundaries and retained-path mutation.
 fn main() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/LoopTransfer/Scopes.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

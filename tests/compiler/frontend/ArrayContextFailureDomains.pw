@@ -224,7 +224,8 @@ fn staleConstruction() {
         _ => { panic("missing stale Make control") }
     }
     val diagnostic = failure(compiler: inout raw, function: function)
-    requireRaw(diagnostic: diagnostic)
+    match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("stale construction changed domain") } }
+    if diagnostic.isSourceRejection() || diagnostic.message() != "construction lost its authored head" || diagnostic.arrayContext().isSome() { panic("stale construction was not refused as a lost head") }
     if raw.sourceFailureHasOwner(diagnostic: diagnostic) { panic("stale construction acquired producer authority") }
 }
 fn main() {

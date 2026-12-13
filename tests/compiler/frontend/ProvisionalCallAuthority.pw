@@ -41,7 +41,7 @@ fn main() {
                     call = index
                     val candidates = compiler.visibleFreeFunctions(nameStart: start, nameLen: length)
                     if candidates.count() != 1U64 { panic("missing diagnostic-only frontier") }
-                    if compiler.callableArgMatchRank(f: compiler.arena.functionAt(index: candidates[0U64]), args: arguments).unwrap() != 1U64 { panic("test did not reach a selector-only candidate") }
+                    if compiler.callableArgMatchRank(function: candidates[0U64], args: arguments).unwrap() != 1U64 { panic("test did not reach a selector-only candidate") }
                 }
             }
             _ => {}

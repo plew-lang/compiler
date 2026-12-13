@@ -1,4 +1,4 @@
-// Append to a frozen Frontend root; no product APIs are exposed for this probe.
+// Appended to a frozen Frontend root; no product APIs are exposed for this probe.
 fn noOperatorCause(compiler: Comp, diagnostic: CompileDiagnostic) {
     if diagnostic.operatorRequirement().isSome() || diagnostic.isSourceRejection() || compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("invalid request acquired operator source authority") }
 }

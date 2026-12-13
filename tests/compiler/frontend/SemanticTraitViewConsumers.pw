@@ -1,4 +1,4 @@
-// Manual com-zdod consumers: these invoke existing production compatibility,
+// com-zdod consumers: these invoke existing production compatibility,
 // argument recovery and recursive view-cycle entries, not a copied matcher.
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }

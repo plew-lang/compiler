@@ -1,9 +1,5 @@
 // Unknown associated output retains its exact interface proof scope.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { StaticConformanceProof, DeclarationBoundRef, DeclarationTypeScope, DeclarationScopeOrigin, FuncBindRange, WitnessMatch, WitnessConditionPlan, ProjectionNormalizationStep, TypeRef }
 use @Std/Process only { argAt }
-use @Std/Io only { print }
 fn root(compiler~: inout Comp, proof: StaticConformanceProof, depth: U64 = 0U64) -> U64 {
     if depth > 32U64 { panic("interface scope control has cyclic provenance") }
     match proof {

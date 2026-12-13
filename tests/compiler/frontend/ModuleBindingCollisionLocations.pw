@@ -1,4 +1,4 @@
-// Manual returning-service/rendering contrast for both collision origins.
+// Returning-service/rendering contrast for both collision origins.
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Diag only { emitDiagnostic, DiagnosticLocation }

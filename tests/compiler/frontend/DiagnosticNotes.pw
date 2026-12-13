@@ -1,4 +1,4 @@
-// Manual leaf-level rendering: notes are retained even with no primary location,
+// Leaf-level rendering: notes are retained even with no primary location,
 // and never change the primary warning/domain's source-rejection classification.
 use ../../../src/Diag only { CompileDiagnostic, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic }
 use @Std/Io only { print }

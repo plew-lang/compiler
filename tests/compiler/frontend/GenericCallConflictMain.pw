@@ -1,7 +1,16 @@
 // Appended to an exact Frontend snapshot; no production API is made public.
 fn requireGenericConflict(prepared: Bool, unavailableArrayContext: Bool = false, selectedAdapter: Bool = false) {
     mut val compiler = <Comp />
-    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="GenericConflict.pw" text="fn acceptBoth[T](first: T, second: T) {{}}\nfn main() {{ acceptBoth(first: 5I32, second: 6I64) }}" />, sources: <SourceAccess />).unwrap()
+    // A bare binder that an earlier operand fixed is a rigid replacement for a
+    // prepared operand, so two scalars reach Conflict only as typed terms. The
+    // prepared producer still decides Conflict where an explicit slot of a
+    // contextual function literal disagrees with the known binder.
+    val text = if prepared {
+        give "fn acceptBoth[T, Other](first: T, callback: fn(value: T, other: Other) -> T) {{}}\nfn main() {{ acceptBoth(first: 5I32, callback: fn(value: I64, other) {{ return value }}) }}"
+    } else {
+        give "fn acceptBoth[T](first: T, second: T) {{}}\nfn main() {{ acceptBoth(first: 5I32, second: 6I64) }}"
+    }
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="GenericConflict.pw" text=text />, sources: <SourceAccess />).unwrap()
     val mainName = compiler.internBytes(s: "main")
     val function = compiler.arena.firstFunctionNamed(nameId: mainName.nameId)
     val called = compiler.internBytes(s: "acceptBoth")
@@ -61,7 +70,7 @@ fn requireGenericConflict(prepared: Bool, unavailableArrayContext: Bool = false,
     val interfacesBefore = compiler.interfaceCalls.count()
     // A supplied Selected callee is not a completed substitution. Exercise the
     // adapter contract without claiming this inconsistent source ranked Selected.
-    val adapter = if selectedAdapter { give <FreeCallLookup.Selected function=callee /> } else { give context }
+    val adapter = if selectedAdapter { give <FreeCallLookup.Selected function=callee operands=<Optional.None /> /> } else { give context }
     val diagnostic = match compiler.recordFreeCallArgumentContexts(exprId: expression, context: adapter, args: arguments, origin: origin, expectedOrigin: <SourceExpectedContext.None />) {
         Result.Err(error: val diagnostic) => diagnostic
         Result.Ok(value: _) => { panic("generic conflict was accepted") }

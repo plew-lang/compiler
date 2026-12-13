@@ -3,6 +3,7 @@ use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend, analyzeFr
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/SourceTypeAdmissions only { SourceSignatureSlot }
 use ../../../src/Ir only { InstanceEnvironment, CallableConstraintEvidence, StaticConformanceProof, WitnessMatch, WitnessBind, DeclarationBoundRef }
+use ../../../src/Diag only { CompileDiagnostic, FailureDomain }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 use @Plew/Syntax only { parseItem, TopItemAst, rangeEquals }
@@ -14,6 +15,31 @@ fn sourceOffset(compiler~: Comp, text~: String) -> U64 {
         index += 1U64
     }
     panic("source marker absent")
+}
+
+// The declaration sweep seals signature admission (com-30u1). A declaration
+// lowered afterwards keeps its registered signature and gains no receipt, and
+// a consumer that reads it is refused in the Internal domain.
+fn requireMissingReceipt(diagnostic~: CompileDiagnostic, consumer~: String) {
+    if diagnostic.message() != "authored signature has no admitted trait views" { panic(consumer + ": " + diagnostic.message()) }
+    match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic(consumer + " did not report the missing receipt as Internal") } }
+}
+
+fn requireUnadmittedConsumers(compiler: inout Comp, function: U64, environment: InstanceEnvironment) {
+    match compiler.groundedSelectedCalleeParameterTypes(callee: function, environment: environment) {
+        Result.Ok(value: _) => { panic("call parameter consumer read a signature without a receipt") }
+        Result.Err(error: val diagnostic) => { requireMissingReceipt(diagnostic, "call parameter consumer") }
+    }
+    match compiler.groundedSelectedCalleeReturn(callee: function, environment: environment) {
+        Result.Ok(value: _) => { panic("call result consumer read a signature without a receipt") }
+        Result.Err(error: val diagnostic) => { requireMissingReceipt(diagnostic, "call result consumer") }
+    }
+    val body = compiler.internBodyInstance(fnIdx: function, environment: environment)
+    match compiler.prepareFinalCallableSignature(bodyId: body) {
+        Result.Ok(value: _) => { panic("body signature consumer read a signature without a receipt") }
+        Result.Err(error: val diagnostic) => { requireMissingReceipt(diagnostic, "body signature consumer") }
+    }
+    if compiler.arena.bodySignature(bodyId: body).ready { panic("a signature without a receipt was published") }
 }
 
 fn checkFinalCalls() {
@@ -63,7 +89,7 @@ fn main() {
     // nominal declaration identities have already been sealed by this loader.
     val shape = if scenario == "valueAdapter" { give "T#Project[I64].Item" } else { give "Box[T#Project[I64].Item]" }
     val declaration = "fn inspect[T](left:" + shape + ", right:" + shape + ") -> " + shape + " where T:Project[I64] {{ return left }}"
-    val source = "trait Project[K] {{ type Item }} struct Source {{}} impl Source as Project[I64] {{ type Item=I64 }} struct Generic[X] {{}} impl[X] Generic[X] as Project[I64] {{ type Item=X }} struct Box[T] {{}} " + (if scenario == "valueAdapter" { give "\n// " + declaration + "\n" } else { give declaration }) + " fn concrete(value:Source) {{}} fn wrongConcrete(value:Generic[I64]) {{}} fn expected(value:Box[I64]) {{}} fn integer(value:I64) {{}} fn noise(value:Bool) {{}} fn foreign[U](value:U) {{}} fn main() {{}}\n// fn late() {{}}\n"
+    val source = "trait Project[K] {{ type Item }} struct Source {{}} impl Source as Project[I64] {{ type Item=I64 }} struct Generic[X] {{}} impl[X] Generic[X] as Project[I64] {{ type Item=X }} struct Box[T] {{}} " + (if scenario == "valueAdapter" { give "\n// " + declaration + "\n" } else { give declaration }) + " fn concrete(value:Source) {{}} fn wrongConcrete(value:Generic[I64]) {{}} fn wrongSubject(value:Generic[Bool]) {{}} fn expected(value:Box[I64]) {{}} fn integer(value:I64) {{}} fn noise(value:Bool) {{}} fn foreign[U](value:U) {{}} fn early() {{}} fn main() {{}}\n// fn late() {{}}\n"
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="RetainedFreeSignatureConsumers.pw" />, sources: <SourceAccess stdRoot=[] />) {
         Result.Ok(value: _) => {}
@@ -94,13 +120,20 @@ fn main() {
             if compiler.groundedSelectedCalleeParameterTypes(callee: late, environment: <InstanceEnvironment />).isOk() || compiler.groundedSelectedCalleeReturn(callee: late, environment: <InstanceEnvironment />).isOk() { panic("source registry alone admitted an empty signature") }
             val pending = compiler.internBodyInstance(fnIdx: late, environment: <InstanceEnvironment />)
             if compiler.prepareFinalCallableSignature(bodyId: pending).isOk() { panic("body publication bypassed empty signature admission") }
+            // The sweep has sealed admission: this call is an idempotent Ok and
+            // the late declaration stays without a receipt.
             compiler.admitAuthoredFunctionViews().unwrap()
-            compiler.prepareFinalCallableSignature(bodyId: pending).unwrap()
-            if !compiler.arena.bodySignature(bodyId: pending).ready { panic("empty signature could not recover after admission") }
+            requireUnadmittedConsumers(compiler: inout compiler, function: late, environment: <InstanceEnvironment />)
+            // The exact-environment check of an empty signature and its
+            // recovery use a declaration the sweep admitted.
+            val early = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "early").nameId)
+            val published = compiler.internBodyInstance(fnIdx: early, environment: <InstanceEnvironment />)
+            compiler.prepareFinalCallableSignature(bodyId: published).unwrap()
+            if !compiler.arena.bodySignature(bodyId: published).ready { panic("admitted empty signature was not published") }
             val invalidEnvironment = <InstanceEnvironment args=[0U64] />
-            if compiler.groundedSelectedCalleeParameterTypes(callee: late, environment: invalidEnvironment).isOk() || compiler.groundedSelectedCalleeReturn(callee: late, environment: invalidEnvironment).isOk() { panic("empty signature accepted a foreign substitution") }
-            val validParameters = compiler.groundedSelectedCalleeParameterTypes(callee: late, environment: <InstanceEnvironment />).unwrap()
-            if validParameters.count() != 0U64 || compiler.groundedSelectedCalleeReturn(callee: late, environment: <InstanceEnvironment />).unwrap() != 0U64 { panic("empty signature did not recover after invalid environment") }
+            if compiler.groundedSelectedCalleeParameterTypes(callee: early, environment: invalidEnvironment).isOk() || compiler.groundedSelectedCalleeReturn(callee: early, environment: invalidEnvironment).isOk() { panic("empty signature accepted a foreign substitution") }
+            val validParameters = compiler.groundedSelectedCalleeParameterTypes(callee: early, environment: <InstanceEnvironment />).unwrap()
+            if validParameters.count() != 0U64 || compiler.groundedSelectedCalleeReturn(callee: early, environment: <InstanceEnvironment />).unwrap() != 0U64 { panic("empty signature did not recover after invalid environment") }
             print("ok")
             return
         }
@@ -108,11 +141,30 @@ fn main() {
     }
     val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "inspect").nameId)
     val concrete = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: if scenario == "wrongOutput" { give "wrongConcrete" } else { give "concrete" }).nameId)
-    val expected = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: if scenario == "valueAdapter" { give "integer" } else { give "expected" }).nameId)
+    val expected = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "expected").nameId)
     val receiver = compiler.funcParamAt(params: compiler.arena.functionAt(index: concrete).params, index: 0U64).ty
     val expectedType = compiler.funcParamAt(params: compiler.arena.functionAt(index: expected).params, index: 0U64).ty
     val base = <InstanceEnvironment params=compiler.copyFuncBinds(binds: compiler.arena.functionAt(index: owner).typeParams) args=[receiver] />
     val admitted = compiler.environmentWithCallableConstraints(fnIdx: owner, environment: base, evidence: <CallableConstraintEvidence.Declaration />).unwrap()
+    if scenario == "valueAdapter" {
+        // The declaration the value adapter lowered after the sweep has its
+        // registered signature and a proved environment, and no receipt: the
+        // root reader and the call and body consumers refuse it instead of
+        // grounding the declaration terms again.
+        if compiler.sourceTypeUses.signatureFor(function: owner).isNone() { panic("value adapter control lost its registered signature") }
+        match compiler.readAdmittedSignatureRoot(function: owner, slot: <SourceSignatureSlot.Parameter index=0U64 />, environment: admitted) {
+            Result.Ok(value: _) => { panic("a declaration lowered after the sealed admission gained a receipt") }
+            Result.Err(error: val diagnostic) => { requireMissingReceipt(diagnostic, "signature root reader") }
+        }
+        requireUnadmittedConsumers(compiler: inout compiler, function: owner, environment: admitted)
+        match compiler.enqueueFinalBody(fnIdx: owner, args: [receiver], recvInstRef: 0U64) {
+            Result.Ok(value: _) => { panic("body publication read a signature without a receipt") }
+            Result.Err(error: val diagnostic) => { requireMissingReceipt(diagnostic, "body publication") }
+        }
+        if compiler.activeAssumptionAdmission.count() != 0U64 { panic("signature rejection leaked prerequisite state") }
+        print("ok")
+        return
+    }
     val saved = compiler.readAdmittedSignatureRoot(function: owner, slot: <SourceSignatureSlot.Parameter index=0U64 />, environment: admitted).unwrap()
     if !compiler.typeRefEq(a: saved, b: expectedType) { panic("saved recipe setup lost the expected concrete type") }
     if compiler.readAdmittedSignatureRoot(function: owner, slot: <SourceSignatureSlot.Parameter index=0U64 />, environment: base).isOk() { panic("missing-evidence setup is not missing") }
@@ -155,7 +207,13 @@ fn main() {
                         StaticConformanceProof.ConcreteWitness(witness: val witness) => {
                             if witness.binds.count() != 1U64 { panic("wrong-output control did not select a generic witness") }
                             val binding = witness.binds[0U64]
-                            val wrong = <StaticConformanceProof.ConcreteWitness witness=<WitnessMatch selfRef=witness.selfRef conformIdx=witness.conformIdx binds=[<WitnessBind binder=binding.binder paramId=binding.paramId term=boolean />] conditions=witness.conditions /> />
+                            // The output reader refuses a substitution that
+                            // disagrees with the witness subject (com-zzf3), so
+                            // a proof with another output is a whole witness of
+                            // another subject: `Generic[Bool]`, whose output is
+                            // Bool where this receiver's saved one is I64.
+                            val subject = compiler.funcParamAt(params: compiler.arena.functionAt(index: compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "wrongSubject").nameId)).params, index: 0U64).ty
+                            val wrong = <StaticConformanceProof.ConcreteWitness witness=<WitnessMatch selfRef=subject conformIdx=witness.conformIdx binds=[<WitnessBind binder=binding.binder paramId=binding.paramId term=boolean />] conditions=witness.conditions /> />
                             val bound = compiler.arena.callableConstraintBoundAt(evidence: full, index: 0U64)
                             val member = compiler.internBytes(s: "Item").nameId
                             if !compiler.typeRefEq(a: compiler.associatedOutputInProof(proof: wrong, traitOwner: bound.constraint.key.owner, assocId: member).unwrap(), b: boolean) { panic("wrong-output proof did not change the associated result") }

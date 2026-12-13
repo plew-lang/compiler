@@ -1,9 +1,5 @@
 // An internally admitted equation replays under its explicit caller environment.
 // This is not a production-producer admission test for the entire parent plan.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { InstanceEnvironment, CallableConstraintEvidence, TraitConstraint, TraitInstanceKey, ConformanceProofDemand, StaticConformanceProof, StaticProofInstantiation, WitnessMatch, WitnessConditionPlan, ProjectionNormalizationStep }
-use @Std/Io only { print }
 use @Std/Process only { argAt }
 
 fn main() {

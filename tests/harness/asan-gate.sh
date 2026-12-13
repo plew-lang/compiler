@@ -166,6 +166,33 @@ for private_profile in call-inference obligation-evidence; do
     fi
 done
 
+# Internal harnesses whose manifest entry declares this profile: built instrumented and
+# run under ASan and LeakSanitizer against their declared results.
+if ! PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/test-internal-harnesses.py --asan --out "$TMP/internal-harnesses"; then
+    echo "FAIL internal-harnesses ASan/LSan"
+    fail=1
+fi
+
+# Native hosts of compiler sessions, instrumented: callbacks, execution, lazy JIT.
+for callback_mode in "" --execution; do
+    if ! PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-compiler-callback.py $callback_mode --asan; then
+        echo "FAIL compiler-callback$callback_mode ASan/LSan"
+        fail=1
+    fi
+done
+if ! LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-orc-lazy.py --asan; then
+    echo "FAIL orc-lazy ASan/LSan"
+    fail=1
+fi
+if ! PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-session-jit.py --asan; then
+    echo "FAIL session-jit ASan/LSan"
+    fail=1
+fi
+if ! python3 -B ./tests/tooling/test-thinlto-object.py --llvm-config "$LC" --output-dir "$TMP/thinlto-object" --sanitize-worker; then
+    echo "FAIL thinlto-object ASan/LSan"
+    fail=1
+fi
+
 echo "== D. panic corpus under ASan (abort paths) =="
 # detect_leaks stays 0 here: abort() never reaches LSan's exit-time sweep, so
 # leak checking on this corpus would be silently vacuous, not strict.

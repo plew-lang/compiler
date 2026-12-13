@@ -1,4 +1,4 @@
-// Append to an exact Frontend snapshot; no product API is widened.
+// Appended to an exact Frontend snapshot; no product API is widened.
 fn typingRequire(result: Result[(), CompileDiagnostic]) {
     match result { Result.Ok(value: _) => {} Result.Err(error: val diagnostic) => { panic(diagnostic.message()) } }
 }

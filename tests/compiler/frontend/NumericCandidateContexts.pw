@@ -17,8 +17,8 @@ fn checkAmbiguity(path: String, name: String = "choose") {
                     val candidates = compiler.visibleFreeFunctions(nameStart: start, nameLen: length)
                     if candidates.count() != 2U64 { panic("missing numeric candidate frontier") }
                     for repeat in 0U64..<2U64 {
-                        if compiler.callableArgMatchRank(f: compiler.arena.functionAt(index: candidates[0U64]), args: arguments).unwrap() != 2U64 { panic("first numeric context lost a value wrapper") }
-                        if compiler.callableArgMatchRank(f: compiler.arena.functionAt(index: candidates[1U64]), args: arguments).unwrap() != 2U64 { panic("second numeric context lost a value wrapper") }
+                        if compiler.callableArgMatchRank(function: candidates[0U64], args: arguments).unwrap() != 2U64 { panic("first numeric context lost a value wrapper") }
+                        if compiler.callableArgMatchRank(function: candidates[1U64], args: arguments).unwrap() != 2U64 { panic("second numeric context lost a value wrapper") }
                     }
                     if compiler.semanticExprTerm(exprId: operand) != 0U64 { panic("candidate probe published a numeric operand") }
                     match compiler.typeCache.callee[index] {

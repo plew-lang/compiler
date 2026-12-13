@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual source-recording probe; inspect private access facts without shipping a test API."""
+"""Source-recording probe; inspect private access facts without shipping a test API."""
 import argparse
 import hashlib
 import json
@@ -90,7 +90,7 @@ def main():
         frontend = folder/'src/Frontend.pw'; frontend.write_text(frontend.read_text()+HOOK)
         if label == 'omitted-control':
             path = folder/'src/Codegen/Resolve/Record.pw'; text = path.read_text()
-            line = '        try self.recordArgumentAccessUses(parentExpr: exprId, callee: self.arena.functionCount(), args: args)\n'
+            line = '        try self.recordArgumentAccessUsesWithOrigin(parentExpr: exprId, callee: self.arena.functionCount(), args: args, origin: origin, expectedOrigin: expectedOrigin)\n'
             assert text.count(line) == 1
             path.write_text(text.replace(line, '', 1))
         probe = folder/'tests/compiler/frontend/AccessProbe.pw'; probe.parent.mkdir(parents=True); probe.write_text(PROBE)

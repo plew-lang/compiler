@@ -18,7 +18,7 @@ fn checkReceiver(compiler: inout Comp, typeName: String) {
         val candidate = compiler.decls.callableAt(index: index)
         val function = compiler.arena.functionAt(index: candidate.funcIdx)
         if function.nameId != name.nameId { continue }
-        val rank = compiler.groundedMethodArgMatchRank(f: function, args: <ArgRange start=0U64 len=0U64 />, recvRef: receiver).unwrap()
+        val rank = compiler.groundedMethodArgMatchRank(callee: candidate.funcIdx, args: <ArgRange start=0U64 len=0U64 />, recvRef: receiver).unwrap()
         val proof = compiler.providedBodyProof(f: function, receiverRef: receiver).unwrap()
         if function.originConformIdx != 0U64 && compiler.proofIsMissing(proof: proof) {
             if rank == 2U64 { panic("provided candidate has no conformance proof") }

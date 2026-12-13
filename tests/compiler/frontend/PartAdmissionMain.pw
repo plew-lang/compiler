@@ -1,4 +1,4 @@
-// Appended to the real Frontend root by the private diagnostic runner.
+// Appended to the real Frontend root.
 fn main() {
     mut val missingSource = 0U64
     for source in ["fn rejected() {{}}", "struct Rejected {{}}", "extern(c) {{ fn rejected() }}", "val rejected: I64 = 1I64", "pub fn rejected() {{}}"] {

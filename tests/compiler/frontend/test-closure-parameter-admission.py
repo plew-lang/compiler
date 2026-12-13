@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual closure parameter admission and shadowing controls."""
+"""Closure parameter admission and shadowing controls."""
 from pathlib import Path
 import argparse
 import hashlib

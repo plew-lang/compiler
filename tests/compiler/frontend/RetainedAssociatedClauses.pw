@@ -1,9 +1,5 @@
 // The producer retains the original impl-owned obligation, proof and equations.
 // This representation test does not certify migration of the old consumer.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { TraitBound, ConformanceProofDemand, TraitConstraint, TraitInstanceKey, StaticConformanceProof, StaticProofInstantiation, PatternTypeInput, PatternBindInput, DeclarationBoundRef }
-use @Std/Io only { print }
 use @Std/Process only { argAt }
 fn main() {
     val scenario = argAt(1I64)
@@ -56,7 +52,7 @@ fn main() {
             _ => { panic("nested binding control lost its original selected child") }
         }
     }
-    if generic {
+    if generic && !actual {
         if row.normalizations.count() == 0U64 { panic("associated producer lost its required equations") }
         val parameter = compiler.conformBindAt(binds: declaration.typeParams, index: 0U64)
         for step in row.normalizations {
@@ -64,17 +60,65 @@ fn main() {
             val root = compiler.typeTermProjectionReceiver(t: projection)
             if compiler.arena.typeAt(index: root).paramId != parameter.paramId { panic("associated equation lost its original impl binder") }
         }
-    } else if row.normalizations.count() != 0U64 { panic("closed projection-free clause acquired unrelated equations") }
+    } else if !generic && row.normalizations.count() != 0U64 { panic("closed projection-free clause acquired unrelated equations") }
     if actual && (compiler.arena.typeContainsAssociatedProjection(ref: row.bound.subject) || compiler.arena.typeContainsAssociatedProjection(ref: option)) { panic("actual-output control contains an expected-side projection") }
     val assumptions = compiler.conformanceDeclarationAssumptions(conformIndex: witness.conformIdx - 1U64)
     compiler.checkProjectionNormalizations(normalizations: row.normalizations, offset: row.bound.offset, assumptions: assumptions).unwrap()
     val expected = <TraitBound subject=compiler.replayProjectionNormalizations(ref: row.bound.subject, normalizations: row.normalizations, offset: row.bound.offset).unwrap() constraint=compiler.replayConstraintNormalizations(constraint: row.bound.constraint, normalizations: row.normalizations, offset: row.bound.offset).unwrap() offset=row.bound.offset />
     compiler.checkRetainedWitnessClause(expected: expected, proof: compiler.thawStaticConformanceProof(id: row.proof), normalizations: row.normalizations, offset: row.bound.offset, assumptions: assumptions).unwrap()
-    if scenario == "actualMissing" {
-        if compiler.checkRetainedWitnessClause(expected: row.bound, proof: compiler.thawStaticConformanceProof(id: row.proof), normalizations: [], offset: row.bound.offset, assumptions: assumptions).isOk() { panic("associated output comparison repaired its missing saved equation") }
-        compiler.checkRetainedWitnessClause(expected: expected, proof: compiler.thawStaticConformanceProof(id: row.proof), normalizations: row.normalizations, offset: row.bound.offset, assumptions: assumptions).unwrap()
+    if actual {
+        // A projection that occurs only in the selected child's output is
+        // derived by that child's admitted Output binding, under the parent
+        // impl's own binder and assumptions. The row holds no copy of it.
+        val rowProof = compiler.thawStaticConformanceProof(id: row.proof)
+        val child = compiler.selectedConstraintWitness(proof: rowProof).unwrap()
+        val childDeclaration = compiler.decls.conformAt(index: child.conformIdx - 1U64)
+        val outputMember = compiler.internBytes(s: "Output").nameId
+        mut val bindingIndex = 0U64
+        mut val bindingFound = false
+        for index in 0U64..<childDeclaration.assocBindingIds.count() {
+            val candidate = compiler.conformFuncIdAt(ids: childDeclaration.assocBindingIds, index: index)
+            if compiler.decls.assocBindings[candidate].nameId == outputMember {
+                bindingIndex = candidate
+                bindingFound = true
+            }
+        }
+        if !bindingFound { panic("actual-output control lost its selected output binding") }
+        val receipt = match compiler.authoredAssociatedBindings.get(key: bindingIndex) {
+            Optional.Some(v: val admitted) => admitted,
+            Optional.None => { panic("associated producer lost its required equations") },
+        }
+        if receipt.conformance + 1U64 != child.conformIdx || receipt.proofs.count() == 0U64 { panic("associated producer lost its required equations") }
+        val immediate = compiler.associatedOutputTermInProof(proof: rowProof, traitOwner: required.nameStart, assocId: outputMember).unwrap()
+        val read = compiler.readSelectedProjectionOutput(proof: rowProof, traitOwner: required.nameStart, assocId: outputMember).unwrap()
+        if !compiler.arena.typeContainsAssociatedProjection(ref: immediate) || !compiler.typeRefEq(a: read.term, b: option) { panic("actual-output control lost its child-only projection") }
+        if read.normalizations.count() == 0U64 { panic("associated producer lost its required equations") }
+        val parameter = compiler.conformBindAt(binds: declaration.typeParams, index: 0U64)
+        mut val derived = false
+        for step in read.normalizations {
+            val projection = compiler.arena.typeAt(index: step.source)
+            val root = compiler.typeTermProjectionReceiver(t: projection)
+            if compiler.arena.typeAt(index: root).paramId != parameter.paramId { panic("associated equation lost its original impl binder") }
+            if compiler.typeRefEq(a: step.source, b: immediate) && step.output != 0U64 && compiler.typeRefEq(a: step.output, b: option) { derived = true }
+        }
+        if !derived { panic("associated producer lost its required equations") }
+        compiler.checkProjectionNormalizations(normalizations: read.normalizations, offset: row.bound.offset, assumptions: assumptions).unwrap()
+        if scenario == "actualMissing" {
+            // Remove the derivation at its owner; the comparison must not find
+            // the equation again by a new selection.
+            compiler.authoredAssociatedBindings.remove(key: bindingIndex)
+            match compiler.checkRetainedWitnessClause(expected: expected, proof: rowProof, normalizations: row.normalizations, offset: row.bound.offset, assumptions: assumptions) {
+                Result.Ok(value: _) => { panic("associated output comparison repaired its missing saved equation") }
+                Result.Err(error: val diagnostic) => {
+                    if diagnostic.message() != "associated output lost its admitted binding" { panic("missing output derivation was refused for another reason: " + diagnostic.message()) }
+                    match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("missing admitted binding left the internal domain") } }
+                }
+            }
+            compiler.authoredAssociatedBindings[bindingIndex] = receipt
+            compiler.checkRetainedWitnessClause(expected: expected, proof: rowProof, normalizations: row.normalizations, offset: row.bound.offset, assumptions: assumptions).unwrap()
+        }
     }
     if !compiler.arena.hasConformanceAssociatedEvidence(conformance: 0U64) || compiler.arena.hasConformanceAssociatedEvidence(conformance: compiler.decls.conformCount() + 1U64) { panic("empty and absent associated publications were conflated") }
-    if compiler.activeConditionAdmission.count() != 0U64 || compiler.activeAssumptionAdmission.count() != 0U64 { panic("associated producer control leaked admission state") }
+    if compiler.activeConditionAdmission.count() != 0U64 || compiler.activeAssumptionAdmission.count() != 0U64 || compiler.activeAssociatedBindingReads.count() != 0U64 { panic("associated producer control leaked admission state") }
     print("1")
 }

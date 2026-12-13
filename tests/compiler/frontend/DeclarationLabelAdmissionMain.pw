@@ -1,4 +1,4 @@
-// Append to the Frontend root in an isolated native snapshot.
+// Appended to the Frontend root in an isolated native snapshot.
 fn main() {
     mut val raw = <Comp />
     raw.appendSrc(from: "xx".bytes())

@@ -1,8 +1,4 @@
 // A declaration dependency reader consumes the complete retained equation graph.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { StaticConformanceProof, ConformanceProofDemand, TraitConstraint, TraitInstanceKey, DeclarationBoundRef, DeclarationTypeScope, DeclarationScopeOrigin, FuncBindRange, TypeRef, WitnessBind, WitnessMatch, WitnessConditionPlan, ProjectionNormalizationStep }
-use @Std/Io only { print }
 use @Std/Process only { argAt }
 fn main() {
     mut val compiler = <Comp />
@@ -18,7 +14,7 @@ fn main() {
     if scenario != "" {
         val witness = compiler.selectedConstraintWitness(proof: proof).unwrap()
         val plan = compiler.arena.witnessConditionPlanAt(index: witness.conditions - 1U64)
-        if plan.normalizations.count() != 2U64 || plan.normalizations[0U64].output != plan.normalizations[1U64].source { panic("expected a two-step retained projection chain") }
+        if plan.normalizations.count() != 2U64 || !compiler.typeRefEq(a: plan.normalizations[1U64].output, b: plan.normalizations[0U64].source) { panic("expected a two-step retained projection chain") }
         if scenario == "foreignBinder" {
             val foreign = compiler.arena.functionAt(index: compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "foreign").nameId))
             val term = compiler.funcParamAt(params: foreign.params, index: 0U64).ty
@@ -49,7 +45,7 @@ fn main() {
         if scenario == "childBinding" {
             val child = compiler.selectedConstraintWitness(proof: compiler.thawStaticConformanceProof(id: plan.proofs[1U64])).unwrap()
             if child.conditions != 0U64 || child.binds.count() != 1U64 { panic("expected an unconditional selected child with one binding") }
-            val projection = plan.normalizations[0U64].output
+            val projection = plan.normalizations[1U64].output
             val original = compiler.arena.typeAt(index: child.selfRef)
             val receiver = compiler.pushType(t: <TypeRef nameStart=original.nameStart nameLen=original.nameLen nameId=original.nameId hasDecl=original.hasDecl declOffset=original.declOffset args=[projection] />)
             if !compiler.arena.typeContainsAssociatedProjection(ref: receiver) { panic("child binding control lost its raw projection") }
@@ -66,11 +62,13 @@ fn main() {
             print("ok")
             return
         }
-        mut val equations = [plan.normalizations[0U64]]
+        // The prerequisite equation precedes the equation that depends on it.
+        mut val equations: Array[ProjectionNormalizationStep] = []
         if scenario == "wrongOutput" {
-            val step = plan.normalizations[1U64]
+            val step = plan.normalizations[0U64]
             equations.append(<ProjectionNormalizationStep source=step.source proof=step.proof output=receiver />)
         }
+        equations.append(plan.normalizations[1U64])
         val next = compiler.arena.witnessConditionPlanCount() + 1U64
         val changed = <WitnessMatch conformIdx=witness.conformIdx binds=witness.binds selfRef=witness.selfRef conditions=next />
         val stored = compiler.arena.publishWitnessConditionPlan(plan: <WitnessConditionPlan witness=changed proofs=plan.proofs normalizations=equations />)

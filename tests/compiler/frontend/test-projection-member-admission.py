@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual missing projection-member admission and deferred body controls."""
+"""Missing projection-member admission and deferred body controls."""
 from pathlib import Path
 import argparse
 import hashlib

@@ -1,4 +1,4 @@
-// Append to a frozen Frontend module; exercise the existing public Raw API.
+// Appended to a frozen Frontend module; exercise the existing public Raw API.
 fn queryOwner(compiler: Comp, name: U64) -> U64 {
     for index in 0U64..<compiler.decls.traitCount() {
         val trait = compiler.decls.traitAt(index: index)

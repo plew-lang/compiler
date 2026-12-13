@@ -1,6 +1,6 @@
 use @Plew/Syntax only { parseItem }
 
-// Append to a frozen Frontend root. Exercise actual type-use ownership.
+// Appended to a frozen Frontend root. Exercise actual type-use ownership.
 fn main() {
     for file in ["Main", "NamesMain", "QualifiedAmbiguity"] {
     val ambiguous = file == "QualifiedAmbiguity"

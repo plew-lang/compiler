@@ -1,8 +1,4 @@
 // Selected associated outputs need their own saved normalization equations.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { InstanceEnvironment, TraitConstraint, TraitInstanceKey, ConformanceProofDemand, StaticConformanceProof, StaticProofInstantiation, DeclarationBoundRef, WitnessMatch, WitnessConditionPlan, ProjectionNormalizationStep, ResolvedViewSource }
-use @Std/Io only { print }
 use @Std/Process only { argAt }
 
 fn main() {
@@ -44,7 +40,10 @@ fn main() {
     if scenario == "view" {
         val carrier = compiler.decls.traitAt(index: compiler.decls.firstTraitNamed(nameId: compiler.internBytes(s: "Carrier").nameId))
         val view = compiler.decls.traitAt(index: compiler.decls.firstTraitNamed(nameId: compiler.internBytes(s: "View").nameId))
-        val output = compiler.associatedOutputInProof(proof: compiler.thawStaticConformanceProof(id: plan.proofs[0U64]), traitOwner: carrier.nameStart, assocId: compiler.internBytes(s: "Item").nameId).unwrap()
+        // The view argument needs the immediate output term; the selected reader
+        // already returns it normalized through the child's admitted binding.
+        val output = compiler.associatedOutputTermInProof(proof: compiler.thawStaticConformanceProof(id: plan.proofs[0U64]), traitOwner: carrier.nameStart, assocId: compiler.internBytes(s: "Item").nameId).unwrap()
+        if !compiler.arena.typeContainsAssociatedProjection(ref: output) { panic("view control lost its immediate actual-output projection") }
         val viewed = compiler.typeRefWithViewSources(ref: subject, sources: [<ResolvedViewSource traitInstance=<TraitInstanceKey owner=view.nameStart positionalArgs=[output] /> />])
         mut val equations: Array[ProjectionNormalizationStep] = []
         val normalized = compiler.recordConditionTypeNormalization(ref: viewed, assumptions: [], normalizations: inout equations).unwrap()
@@ -56,30 +55,79 @@ fn main() {
         print("1")
         return
     }
-    if scenario == "retained" && plan.normalizations.count() == 0U64 { panic("selected associated output normalization was not retained") }
+    // The selected child's admitted Item binding owns the actual-output
+    // derivation: its recipe replays the saved prerequisite under the child's
+    // own substitution. The parent plan holds no copy of that equation.
+    val carrierTrait = compiler.decls.traitAt(index: compiler.decls.firstTraitNamed(nameId: compiler.internBytes(s: "Carrier").nameId))
+    val itemMember = compiler.internBytes(s: "Item").nameId
+    val childProof = compiler.thawStaticConformanceProof(id: plan.proofs[0U64])
+    val child = compiler.selectedConstraintWitness(proof: childProof).unwrap()
+    val childDeclaration = compiler.decls.conformAt(index: child.conformIdx - 1U64)
+    mut val bindingIndex = 0U64
+    mut val bindingFound = false
+    for index in 0U64..<childDeclaration.assocBindingIds.count() {
+        val candidate = compiler.conformFuncIdAt(ids: childDeclaration.assocBindingIds, index: index)
+        if compiler.decls.assocBindings[candidate].nameId == itemMember {
+            bindingIndex = candidate
+            bindingFound = true
+        }
+    }
+    if !bindingFound { panic("predicate control lost its selected output binding") }
+    val receipt = match compiler.authoredAssociatedBindings.get(key: bindingIndex) {
+        Optional.Some(v: val admitted) => admitted,
+        Optional.None => { panic("selected associated output normalization was not retained") },
+    }
+    val immediate = compiler.associatedOutputTermInProof(proof: childProof, traitOwner: carrierTrait.nameStart, assocId: itemMember).unwrap()
+    val read = compiler.readSelectedProjectionOutput(proof: childProof, traitOwner: carrierTrait.nameStart, assocId: itemMember).unwrap()
+    if scenario == "retained" {
+        if receipt.conformance + 1U64 != child.conformIdx || receipt.proofs.count() == 0U64 { panic("selected associated output normalization was not retained") }
+        if !compiler.arena.typeContainsAssociatedProjection(ref: immediate) || compiler.arena.typeContainsAssociatedProjection(ref: read.term) { panic("retained control lost its actual-output projection") }
+        mut val derived = false
+        for equation in read.normalizations { if compiler.typeRefEq(a: equation.source, b: immediate) && equation.output != 0U64 { derived = true } }
+        if !derived { panic("selected associated output normalization was not retained") }
+        compiler.checkProjectionNormalizations(normalizations: read.normalizations, offset: 0U64).unwrap()
+        if !compiler.typeRefEq(a: compiler.replayProjectionNormalizations(ref: immediate, normalizations: read.normalizations, offset: 0U64).unwrap(), b: read.term) { panic("retained derivation does not replay to the selected output") }
+    }
     mut val actual = witness
-    val missing = scenario == "missing" || scenario == "nestedMissing" || scenario == "viewPlanMissing"
+    val receiptMissing = scenario == "missing" || scenario == "nestedMissing"
+    val planMissing = scenario == "viewPlanMissing"
     val malformed = scenario == "wrongProof" || scenario == "wrongReceiver" || scenario == "wrongArguments" || scenario == "wrongOutput" || scenario == "cycle"
-    if missing || scenario == "viewChildContext" {
+    if planMissing || scenario == "viewChildContext" {
         mut val proofs = plan.proofs
-        if scenario == "viewPlanMissing" || scenario == "viewChildContext" {
-            val child = compiler.selectedConstraintWitness(proof: compiler.thawStaticConformanceProof(id: proofs[0U64])).unwrap()
-            if child.conditions == 0U64 { panic("view child context control lost its retained plan") }
-            val childPlan = compiler.arena.witnessConditionPlanAt(index: child.conditions - 1U64)
-            if childPlan.normalizations.count() == 0U64 { panic("view child context control lost its output equations") }
-            if scenario == "viewPlanMissing" {
-                // Remove the dependency at both reachable owners. Removing
-                // only the outer copy leaves legitimate selected-child evidence.
-                val childConditions = compiler.arena.publishWitnessConditionPlan(plan: <WitnessConditionPlan witness=childPlan.witness proofs=childPlan.proofs normalizations=[] />)
-                proofs = [compiler.freezeStaticConformanceProof(proof: <StaticConformanceProof.ConcreteWitness witness=<WitnessMatch conformIdx=child.conformIdx selfRef=child.selfRef binds=child.binds conditions=childConditions /> />)]
-            }
+        if child.conditions == 0U64 { panic("view child context control lost its retained plan") }
+        val childPlan = compiler.arena.witnessConditionPlanAt(index: child.conditions - 1U64)
+        if childPlan.normalizations.count() == 0U64 { panic("view child context control lost its output equations") }
+        if planMissing {
+            // Remove the dependency at both reachable owners. Removing
+            // only the outer copy leaves legitimate selected-child evidence.
+            val childConditions = compiler.arena.publishWitnessConditionPlan(plan: <WitnessConditionPlan witness=childPlan.witness proofs=childPlan.proofs normalizations=[] />)
+            proofs = [compiler.freezeStaticConformanceProof(proof: <StaticConformanceProof.ConcreteWitness witness=<WitnessMatch conformIdx=child.conformIdx selfRef=child.selfRef binds=child.binds conditions=childConditions /> />)]
         }
         val conditions = compiler.arena.publishWitnessConditionPlan(plan: <WitnessConditionPlan witness=plan.witness proofs=proofs normalizations=[] />)
         actual = <WitnessMatch conformIdx=witness.conformIdx selfRef=witness.selfRef binds=witness.binds conditions=conditions />
     }
+    val proof = <StaticConformanceProof.AssumedBound source=<DeclarationBoundRef.Conformance index=declaration.bounds.start /> />
+    mut val refusal = ""
     if malformed {
-        if plan.normalizations.count() == 0U64 { panic("malformed control lost its actual-output equation") }
-        val step = plan.normalizations[0U64]
+        // A plan may still carry a saved equation, and every saved equation is
+        // checked. Take the valid one from its owner, then store a forged copy.
+        if read.normalizations.count() == 0U64 { panic("malformed control lost its actual-output equation") }
+        mut val step = read.normalizations[0U64]
+        mut val stepFound = false
+        for equation in read.normalizations {
+            if compiler.typeRefEq(a: equation.source, b: immediate) && equation.output != 0U64 {
+                step = equation
+                stepFound = true
+            }
+        }
+        if !stepFound { panic("malformed control lost its actual-output equation") }
+        val saved = compiler.arena.publishWitnessConditionPlan(plan: <WitnessConditionPlan witness=plan.witness proofs=plan.proofs normalizations=[step] />)
+        val carrying = <WitnessMatch conformIdx=witness.conformIdx selfRef=witness.selfRef binds=witness.binds conditions=saved />
+        compiler.checkWitnessConditionEvidence(witness: carrying, offset: 0U64).unwrap()
+        match compiler.instantiateConstraintProof(proof: proof, receiverRef: subject, environment: <InstanceEnvironment receiverRef=box proof=<StaticConformanceProof.ConcreteWitness witness=carrying /> />, selfRef: box, itemRef: 0U64).unwrap() {
+            StaticProofInstantiation.Ready(proof: _) => {}
+            _ => { panic("valid saved actual-output equation did not replay") }
+        }
         val boolean = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "boolean").nameId)
         val boolType = compiler.funcParamAt(params: compiler.arena.functionAt(index: boolean).params, index: 0U64).ty
         val source = if scenario == "wrongReceiver" {
@@ -87,21 +135,44 @@ fn main() {
         } else if scenario == "wrongArguments" {
             give compiler.rebuildProjectionTerm(source: compiler.arena.typeAt(index: step.source).projectionRebuildSource(), receiver: compiler.typeTermProjectionReceiver(t: compiler.arena.typeAt(index: step.source)), traitArgs: [step.output])
         } else { give step.source }
-        val proof = if scenario == "wrongProof" { give plan.proofs[0U64] } else { give step.proof }
+        val forgedProof = if scenario == "wrongProof" { give plan.proofs[0U64] } else { give step.proof }
         val output = if scenario == "wrongOutput" { give boolType } else if scenario == "cycle" { give step.source } else { give step.output }
-        val equation = <ProjectionNormalizationStep source=source proof=proof output=output />
+        val equation = <ProjectionNormalizationStep source=source proof=forgedProof output=output />
         if scenario == "cycle" {
             match compiler.replayProjectionNormalizations(ref: step.source, normalizations: [equation], offset: 0U64) {
-                Result.Err(error: _) => {}
+                Result.Err(error: val diagnostic) => { if diagnostic.message() != "selected condition projection evidence is cyclic" { panic("saved-equation cycle was refused for another reason: " + diagnostic.message()) } }
                 Result.Ok(value: _) => { panic("reachable saved-equation cycle was not rejected") }
             }
         }
+        // Admission compares the saved output with the proof's own immediate
+        // output before any replay, so a self-cycle is refused as a wrong output.
+        refusal = if scenario == "wrongOutput" || scenario == "cycle" { give "selected condition projection evidence has a different output" } else { give "selected condition projection evidence has a different receiver or trait" }
         val conditions = compiler.arena.publishWitnessConditionPlan(plan: <WitnessConditionPlan witness=plan.witness proofs=plan.proofs normalizations=[equation] />)
         actual = <WitnessMatch conformIdx=witness.conformIdx selfRef=witness.selfRef binds=witness.binds conditions=conditions />
     }
-    val proof = <StaticConformanceProof.AssumedBound source=<DeclarationBoundRef.Conformance index=declaration.bounds.start /> />
+    if receiptMissing {
+        // Remove the derivation at its owner. Nothing else may supply it.
+        compiler.authoredAssociatedBindings.remove(key: bindingIndex)
+        refusal = "associated output lost its admitted binding"
+    }
     val result = compiler.instantiateConstraintProof(proof: proof, receiverRef: subject, environment: <InstanceEnvironment receiverRef=box proof=<StaticConformanceProof.ConcreteWitness witness=actual /> />, selfRef: box, itemRef: 0U64)
-    if missing || malformed {
+    if receiptMissing || malformed {
+        match result {
+            Result.Err(error: val diagnostic) => {
+                if diagnostic.message() != refusal { panic("actual-output evidence was refused for another reason: " + diagnostic.message()) }
+                if receiptMissing { match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("missing admitted binding left the internal domain") } } }
+            }
+            Result.Ok(value: _) => { panic("missing or malformed actual-output evidence was not rejected") }
+        }
+        match compiler.checkWitnessConditionEvidence(witness: actual, offset: 0U64) {
+            Result.Err(error: val diagnostic) => {
+                if diagnostic.message() != refusal { panic("whole-plan admission refused for another reason: " + diagnostic.message()) }
+                if receiptMissing { match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("missing admitted binding left the internal domain") } } }
+            }
+            Result.Ok(value: _) => { panic("whole-plan admission repaired missing or malformed output evidence") }
+        }
+        if receiptMissing { compiler.authoredAssociatedBindings[bindingIndex] = receipt }
+    } else if planMissing {
         match result {
             Result.Err(error: _) => {}
             Result.Ok(value: _) => { panic("missing or malformed actual-output evidence was not rejected") }
@@ -118,7 +189,7 @@ fn main() {
             _ => { panic("valid actual-output predicate did not replay") }
         }
     }
-    if compiler.activeConditionAdmission.count() != 0U64 { panic("predicate replay leaked its admission stack") }
+    if compiler.activeConditionAdmission.count() != 0U64 || compiler.activeAssociatedBindingReads.count() != 0U64 { panic("predicate replay leaked its admission stack") }
     compiler.checkWitnessConditionEvidence(witness: witness, offset: 0U64).unwrap()
     val recovery = compiler.instantiateConstraintProof(proof: proof, receiverRef: subject, environment: <InstanceEnvironment receiverRef=box proof=selected />, selfRef: box, itemRef: 0U64).unwrap()
     match recovery {

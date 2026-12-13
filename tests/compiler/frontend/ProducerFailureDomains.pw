@@ -1,6 +1,6 @@
 // Actual producers and source-owner cache, without invoking the compiler CLI.
 use ../../../src/Diag only { CompileDiagnostic, FailureDomain, emitDiagnostic }
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
+use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend, openFrontend }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Ir only { SemanticCompletionOwner, Expr, TypeRef, Func }
 use ../../../src/DeclarationProgram only { DeclarationProgramError, declarationProgramDiagnostic }
@@ -58,6 +58,31 @@ fn requireSourceTypeFailure(text: String) {
     }
 }
 
+fn requireOwnedSourceTypeFailure(text: String) {
+    match openFrontend(input: <FrontendInput.Text text=text path="SourceTypeFailure.pw" />, sources: <SourceAccess />) {
+        Result.Err(error: val diagnostic) => {
+            if !diagnostic.isSourceRejection() { panic("owned source type failure lost domain") }
+        }
+        Result.Ok(value: _) => { panic("invalid source type was accepted by the owned frontend") }
+    }
+}
+
+fn requireRawTypeFailure(text: String) {
+    mut val compiler: Comp = <Comp />
+    match analyzeFrontend(c: inout compiler,
+        input: <FrontendInput.Text text=text path="SourceTypeFailure.pw" />,
+        sources: <SourceAccess />) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.isSourceRejection() { panic("caller-owned analysis gained source authority") }
+            match diagnostic.failureDomain() {
+                FailureDomain.Unclassified => {}
+                _ => { panic("caller-owned value mismatch is not Unclassified") }
+            }
+        }
+        Result.Ok(value: _) => { panic("invalid source type was accepted") }
+    }
+}
+
 fn requireUnknownTypeRemainsUnresolved() {
     mut val compiler = <Comp />
     compiler.arena.reserveTypeSentinel()
@@ -96,7 +121,8 @@ fn requireUnknownTypeRemainsUnresolved() {
 fn main() {
     requireUnknownTypeRemainsUnresolved()
     val source = sourceFailure()
-    requireSourceTypeFailure(text: "fn main() {{ val value: I64 = true }}")
+    requireOwnedSourceTypeFailure(text: "fn main() {{ val value: I64 = true }}")
+    requireRawTypeFailure(text: "fn main() {{ val value: I64 = true }}")
     requireSourceTypeFailure(text: "fn invalidGeneric[T](value: T) -> I64 {{ return value }}\nfn main() {{}}")
     requireSourceTypeFailure(text: "fn main() {{ val value = 256U8 }}")
     requireSourceTypeFailure(text: "fn main() {{ val value: U8 = 256 }}")

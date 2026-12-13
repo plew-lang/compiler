@@ -1,6 +1,6 @@
-// Append to a frozen Frontend root with diagnostic-only receiver-proof guards.
-// Product Comp and query bodies are unchanged; the diagnostic runner injects
-// the two counters and checks the poison guard's detection with a second main.
+// Appended to a frozen Frontend root with diagnostic-only receiver-proof guards.
+// Product Comp and query bodies are unchanged; the `receiver-proof-guard`
+// adapter of internal-harnesses.json adds the two counters and the poison guard.
 fn main() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/run/member_discovery_label_frontier.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

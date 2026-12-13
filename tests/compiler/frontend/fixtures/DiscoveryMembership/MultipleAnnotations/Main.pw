@@ -1,0 +1,6 @@
+use @Std/Core only { Eq }
+@[Eq]
+struct First {}
+@[Eq]
+struct Second {}
+fn main() {}

@@ -1,4 +1,4 @@
-// Append to an exact Frontend snapshot. This probe does not widen product APIs.
+// Appended to an exact Frontend snapshot. This probe does not widen product APIs.
 fn main() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="Opaque.pw" text="fn bad[T](seed: T) {{ val number: T = 5 }}\nfn main() {{}}" />, sources: <SourceAccess />).unwrap()

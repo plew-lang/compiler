@@ -38,24 +38,32 @@ def main():
     with tempfile.TemporaryDirectory(prefix='plew direct object ') as temporary:
         directory = Path(temporary)
         worker = args.worker.absolute() if args.worker else directory / 'llvm-object'
+        config = shutil.which(args.llvm_config)
+        if not config and args.llvm_config == 'llvm-config':
+            config = '/opt/homebrew/opt/llvm/bin/llvm-config'
+        def query(option):
+            return subprocess.check_output([config, option], text=True).strip()
+        prefix = Path(config).parent.parent
+        library = prefix / 'lib'
+        if not (library / 'libLLVM.dylib').is_file():
+            library = Path(query('--libdir'))
+        # One backend object serves the worker and the embedding probe that repeats requests.
+        clangxx = [Path(query('--bindir')) / 'clang++', '-std=c++17', '-O2', '-isystem', query('--includedir'),
+                   '-I', ROOT / 'native']
+        backend = directory / 'llvm_backend.o'
+        run([*clangxx, '-c', ROOT / 'native/llvm_backend.cpp', '-o', backend], clang=True)
         if not args.worker:
-            config = shutil.which(args.llvm_config)
-            if not config and args.llvm_config == 'llvm-config':
-                config = '/opt/homebrew/opt/llvm/bin/llvm-config'
-            def query(option):
-                return subprocess.check_output([config, option], text=True).strip()
-            prefix = Path(config).parent.parent
-            library = prefix / 'lib'
-            if not (library / 'libLLVM.dylib').is_file():
-                library = Path(query('--libdir'))
-            run([Path(query('--bindir')) / 'clang++', '-std=c++17', '-O2',
-                 '-isystem', query('--includedir'), ROOT / 'native/llvm_backend.cpp',
-                 ROOT / 'native/llvm_object_main.cpp', '-L' + str(library), '-lLLVM', '-o', worker], clang=True)
-        run([sys.executable, ROOT / 'tests/tooling/test-llvm-progress.py', '--worker', worker])
+            run([*clangxx, backend, ROOT / 'native/llvm_object_main.cpp', '-L' + str(library), '-lLLVM', '-o', worker], clang=True)
+        repeat = directory / 'llvm-progress-repeat'
+        run([*clangxx, backend, ROOT / 'tests/tooling/LlvmProgressRepeat.cpp', '-L' + str(library), '-lLLVM', '-o', repeat], clang=True)
+        run([sys.executable, ROOT / 'tests/tooling/test-llvm-progress.py', '--worker', worker, '--repeat', repeat])
         runtime = directory / 'runtime.c'
         runtime.write_bytes(run([compiler, '--runtime']).stdout)
         runtime_object = directory / 'runtime.o'
         run(['/usr/bin/clang', '-O2', '-c', runtime, '-o', runtime_object], clang=True)
+        native = run([sys.executable, ROOT / 'tests/tooling/test-native-object.py', '--worker', worker,
+                      '--compiler', compiler, '--runtime-object', runtime_object])
+        sys.stdout.write(native.stdout.decode())
         direct, reference = directory / 'direct.o', directory / 'reference.o'
         llvm = directory / 'reference.ll'
         cases = ['run/async_match', 'run/unique_enum_arc', 'run/closure_return_boundaries',

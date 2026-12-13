@@ -1,4 +1,4 @@
-// Append to the private Frontend root in an isolated native diagnostic snapshot.
+// Appended to the private Frontend root in an isolated native diagnostic snapshot.
 fn parameterGroupProbeParam(offset: U64, suppressed: Bool = false, length: U64 = 1U64) -> Param {
     return <Param nameStart=offset nameLen=length tyStart=0U64 tyLen=0U64 tyIsArray=false ty=0U64 isInout=false isMove=false isBorrow=false noLabel=suppressed hasDefault=false defaultExpr=0U64 />
 }

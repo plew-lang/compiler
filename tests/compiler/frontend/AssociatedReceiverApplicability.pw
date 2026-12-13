@@ -24,7 +24,7 @@ fn main() {
                 val observed = compiler.findAssoc(recvStart: info.nameStart, recvLen: info.nameLen, nameStart: start, nameLen: length, args: arguments, recvRef: receiver).unwrap()
                 if observed >= compiler.arena.functionCount() { panic("missing associated diagnostic observation") }
                 val function = compiler.arena.functionAt(index: observed)
-                if compiler.groundedMethodArgMatchRank(f: function, args: arguments, recvRef: receiver).unwrap() != 2U64 { panic("fixture does not have full receiver-grounded applicability") }
+                if compiler.groundedMethodArgMatchRank(callee: observed, args: arguments, recvRef: receiver).unwrap() != 2U64 { panic("fixture does not have full receiver-grounded applicability") }
                 val selected = compiler.resolveAssocForResolvedReceiver(surfaceRef: receiver, sourceId: 0U64, sourceOwner: 0U64, nameStart: start, nameLen: length, args: arguments, useOffset: start).unwrap()
                 if selected != observed { panic("associated selection lost receiver-grounded applicability") }
                 checked += 1U64

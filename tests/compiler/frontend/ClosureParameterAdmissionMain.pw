@@ -1,4 +1,4 @@
-// Append to a frozen Frontend root; tests private provenance boundaries.
+// Appended to a frozen Frontend root; tests private provenance boundaries.
 fn closureProbeInitializer(compiler: Comp, function: U64) -> U64 {
     val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: function).body, index: 0U64)
     return match compiler.arena.stmts[statement] {

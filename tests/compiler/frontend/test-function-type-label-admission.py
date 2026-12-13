@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual function-type label admission and deferred body controls."""
+"""Function-type label admission and deferred body controls."""
 from pathlib import Path
 import argparse
 import hashlib

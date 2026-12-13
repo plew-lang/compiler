@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual declaration admission controls against an explicitly selected carrier."""
+"""Declaration admission controls against an explicitly selected carrier."""
 from pathlib import Path
 import argparse
 import hashlib

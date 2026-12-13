@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual private-channel producer values, including actual post-diagnostic abort."""
+"""Private-channel producer values, including actual post-diagnostic abort."""
 import argparse
 import hashlib
 import json

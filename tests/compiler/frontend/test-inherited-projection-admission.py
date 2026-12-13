@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Associated-member check/JIT controls; --native-backend also links and runs AOT."""
+"""Associated-member controls on the real CLI: check, AOT and ORC agree, and each accepted AOT output is linked and run."""
 from pathlib import Path
 import argparse, hashlib, json, sys, subprocess
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT/'scripts/support'))
 from compiler_failure_result import run_compiler
+import native_build,clang_environment
 parser=argparse.ArgumentParser()
 parser.add_argument('--carrier',required=True,type=Path)
 parser.add_argument('--out',required=True,type=Path)
-parser.add_argument('--native-backend',type=Path,help='fixed backend archive for actual native AOT execution')
 args=parser.parse_args()
 carrier=args.carrier.resolve();out=args.out.resolve();out.mkdir(exist_ok=False)
 base='trait Parent { type Output }\ntrait Child: Parent {}\nstruct P {}\nimpl P as Parent { type Output = I64 }\nimpl P as Child {}\n'
@@ -36,20 +36,18 @@ for name in ['Closure','Provided','Unused','ExpectedResult','ExpectedResultContr
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 inputs={str(p):sha(p) for p in [carrier,Path(__file__),ROOT/'Plew.toml',ROOT/'Plew.lock',*carrier.with_name('std').rglob('*.pw')]}
 inputs.update({path:sha(p) for path,p in fixtures.items()})
-backend=args.native_backend.resolve() if args.native_backend else None
+# An emitted module is not an executed program: the AOT output of every accepted case is linked
+# with the carrier's runtime, as the run fixtures are, and its stdout is compared.
 runtime_object=out/'runtime.o'
-if backend:
- import native_build,clang_environment
- clang_environment.apply()
- clang=Path('/opt/homebrew/opt/llvm@22/bin/clang')
- for p in [backend,clang,ROOT/'scripts/support/native_build.py',ROOT/'scripts/support/clang_environment.py',ROOT/'scripts/support/compiler_failure_result.py']:
-  inputs[str(p)]=sha(p)
- runtime=run_compiler([str(carrier),'--runtime'],capture_output=True,timeout=120,cwd=ROOT)
- (out/'runtime.c').write_bytes(runtime.stdout);(out/'runtime.stderr').write_bytes(runtime.stderr)
- if runtime.returncode:raise RuntimeError('fixed carrier runtime generation failed')
- with (out/'runtime-clang.stderr').open('wb') as diagnostics:
-  built=native_build.run([clang,'-O0','-w','-c',out/'runtime.c','-o',runtime_object],clang=True,trace_log=out/'runtime-clang.trace',stdout=subprocess.DEVNULL,stderr=diagnostics)
- if built.returncode:raise RuntimeError('runtime native compilation failed')
+clang_environment.apply()
+for p in [ROOT/'scripts/support/native_build.py',ROOT/'scripts/support/clang_environment.py',ROOT/'scripts/support/compiler_failure_result.py']:
+ inputs[str(p)]=sha(p)
+runtime=run_compiler([str(carrier),'--runtime'],capture_output=True,timeout=120,cwd=ROOT)
+(out/'runtime.c').write_bytes(runtime.stdout);(out/'runtime.stderr').write_bytes(runtime.stderr)
+if runtime.returncode:raise RuntimeError('fixed carrier runtime generation failed')
+with (out/'runtime-clang.stderr').open('wb') as diagnostics:
+ built=native_build.run(['clang','-O0','-w','-c',out/'runtime.c','-o',runtime_object],clang=True,trace_log=out/'runtime-clang.trace',stdout=subprocess.DEVNULL,stderr=diagnostics)
+if built.returncode:raise RuntimeError('runtime native compilation failed')
 rows=[]
 for name,(accepted,body) in cases.items():
  expected_output=b'' if name=='Direct' else b'7\n'
@@ -59,10 +57,10 @@ for name,(accepted,body) in cases.items():
   (directory/(mode+'.stdout')).write_bytes(result.stdout);(directory/(mode+'.stderr')).write_bytes(result.stderr)
   passed=(result.returncode==0 and (mode!='orc' or result.stdout==expected_output)) if accepted else (result.returncode==1 and result.record()['failure_domain']=='source' and errors.get(name,b'ambiguous') in result.stderr)
   native={}
-  if backend and mode=='aot' and accepted and result.returncode==0:
+  if mode=='aot' and accepted and result.returncode==0:
    executable=directory/'program'
    with (directory/'aot-link.stderr').open('wb') as diagnostics:
-    linked=native_build.run([clang,'-O0','-w','-x','ir',directory/'aot.stdout','-x','none',runtime_object,backend,'-L/opt/homebrew/opt/llvm@22/lib','-lLLVM','-lc++','-Wl,-export_dynamic','-o',executable],clang=True,trace_log=directory/'aot-link.trace',stdout=subprocess.DEVNULL,stderr=diagnostics)
+    linked=native_build.run(['clang','-O0','-w','-x','ir',directory/'aot.stdout','-x','none',runtime_object,'-o',executable],clang=True,trace_log=directory/'aot-link.trace',stdout=subprocess.DEVNULL,stderr=diagnostics)
    native['link_status']=linked.returncode;passed=linked.returncode==0
    if passed:
     try:
@@ -73,6 +71,6 @@ for name,(accepted,body) in cases.items():
      native['timeout']=True;passed=False
   rows.append(dict(case=name,mode=mode,expected_accept=accepted,expected_stdout=expected_output.decode(),pass_=passed,aot_native=native,**result.record(),stderr=result.stderr.decode()))
 unchanged=all(sha(Path(p))==v for p,v in inputs.items())
-(out/'result.json').write_text(json.dumps(dict(inputs=inputs,inputs_unchanged=unchanged,aot_execution=bool(backend),cases=rows),indent=2)+'\n')
+(out/'result.json').write_text(json.dumps(dict(inputs=inputs,inputs_unchanged=unchanged,cases=rows),indent=2)+'\n')
 print(dict(cases=len(rows),passed=sum(x['pass_'] for x in rows),inputs_unchanged=unchanged,failed_cases=sorted({x['case'] for x in rows if not x['pass_']})))
 sys.exit(not unchanged or not all(x['pass_'] for x in rows))

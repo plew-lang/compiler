@@ -1,5 +1,456 @@
 {
+ "adapters": {
+  "trait-entry-probe": [
+   {
+    "module": "Ir",
+    "append": "pub impl Decls { fn queryProbeTraitEntry(owner: U64) -> U64 { return self.traitsByOffset.getOr(key: owner, fallback: 0U64) } inout fn setQueryProbeTraitEntry(owner: U64, entry: U64) { self.traitsByOffset[owner] = entry } }"
+   }
+  ],
+  "selection-scope-probe": [
+   {
+    "module": "SourceTypeUses",
+    "append": "pub impl SourceTypeUses { inout fn selectionProbeScope(scope: U64) { self.active = scope } }"
+   }
+  ],
+  "projection-declaration-probe": [
+   {
+    "module": "Ir",
+    "append": "pub impl Arena { inout fn changeProjectionProbeDeclaration(index: U64, hasDecl: Bool, declOffset: U64, hasAssocTraitDecl: Bool, assocTraitDeclOffset: U64) { self.applyResolvedTypeDeclaration(index: index, hasDecl: hasDecl, declOffset: declOffset, hasAssocTraitDecl: hasAssocTraitDecl, assocTraitDeclOffset: assocTraitDeclOffset) } }"
+   }
+  ],
+  "receiver-match-counter": [
+   {
+    "module": "Frontend",
+    "after": "pub struct Comp {",
+    "insert": "    mut val probeReceiverMatches: U64 = 0U64"
+   },
+   {
+    "module": "Codegen/Mono/Call",
+    "after": "    inout fn bodyReceiverMatchesDeclaration(function: Func, environment: InstanceEnvironment) -> Bool {",
+    "insert": "        self.probeReceiverMatches += 1U64"
+   }
+  ],
+  "receiver-proof-guard": [
+   {
+    "module": "Frontend",
+    "after": "pub struct Comp {",
+    "insert": "    mut val memberDiscoveryForbiddenProofOwner: U64 = 0U64\n    mut val memberDiscoveryProofQueries: U64 = 0U64"
+   },
+   {
+    "module": "Codegen/Mono/Resolve",
+    "after": "    inout fn traitMemberInstanceProofs(baseRef: U64, traitId: U64, traitOwner: U64, assumptions: Array[DeclarationBoundRef], includeConcrete: Bool = false) -> Result[Array[StaticConformanceProof], CompileDiagnostic] {",
+    "insert": "        if self.memberDiscoveryForbiddenProofOwner != 0U64 { self.memberDiscoveryProofQueries += 1U64 if traitOwner == self.memberDiscoveryForbiddenProofOwner { panic(\"forbidden receiver-proof query\") } }"
+   }
+  ],
+  "early-signature-admission": [
+   {
+    "module": "Codegen/Check/AuthoredTypes",
+    "before": "        self.authoredSignatureAdmission = <AuthoredSignatureAdmissionPhase.Checking />",
+    "insert": "        try self.probeEarlySignatureAdmission()"
+   }
+  ]
+ },
  "harnesses": [
+  {
+   "file": "codegen/ReturningModule.pw",
+   "cases": [
+    {
+     "args": [
+      "tests/fixtures/run/zero_sized_value_lifetime.pw",
+      "tests/fixtures/reject/unused_borrow_inout_argument.pw",
+      "std/"
+     ],
+     "stdout_file": "codegen/ReturningModule.out"
+    }
+   ]
+  },
+  {
+   "file": "codegen/SessionModule.pw",
+   "cases": [
+    {
+     "stdout_module": true
+    },
+    {
+     "args": [
+      "raw-body-failure"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "frontend/ArrayContextFailureDomains.pw",
+   "asan": true,
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ArrayContextFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ArrayContextScopeMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ArrayViewAdmission.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ArrayViewAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssignmentFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/AssignmentFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedMemberQueryMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "trait-entry-probe"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/AssociatedReceiverApplicability.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/AssociatedReceiverApplicability.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedReceiverPendingArguments.pw",
+   "cases": [
+    {
+     "stdout_file": "frontend/AssociatedReceiverPendingArguments.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionAuthoredSelectorMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionConformanceMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionDuplicateRootMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionGraphReplayMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionLegacyReceiverMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionProofContextMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionReadinessMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "selection-scope-probe"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionReceiverDistinctMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionReceiverEqualityMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionReceiverMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AssociatedSelectionUnpreparedMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/AuthoredNestedSignature.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "array"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "record"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "function"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "siblings"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "short"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "once"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "result"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "receiverView"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missingReceiverView"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "selectorArgument"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "receiverArgument"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "proofBinders"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "proofOutputDependency"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AuthoredProjectionBoundOrigin.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "default"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "valueDefault"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AuthoredRecipeIntegrity.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [
+      "valid"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "shape"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "term"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "label"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "forged"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreign"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "representation"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "validRepresentation"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "representationSource"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "derived"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "receiver"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "representationPosition"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "memoPosition"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nestedReceiver"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
   {
    "file": "frontend/AuthoredSignatureAdmission.pw",
    "cases": [
@@ -124,6 +575,576 @@
    ]
   },
   {
+   "file": "frontend/AuthoredTraitQueryEnvironment.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "conditional"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "matching"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "concrete"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "projected"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "projectedNoPremise"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "conversion"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "callBoundary"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "boxingBoundary"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    },
+    {
+     "args": [
+      "globalBoundary"
+     ],
+     "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AuthoredTypeUseProvenance.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/AuthoredTypeUseRoles.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/BareLexicalSelectionMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "trait-entry-probe",
+    "selection-scope-probe"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/BranchCandidateFrontiers.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/BranchCandidateFrontiers.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/CallableLayoutReceiptMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/CallableLayoutSignatures.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/CallableLayoutSignatures.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/CandidateReceiverRankMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/CaptureLimitFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/CaptureLimitFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/CaptureTypeSupportDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/CaptureTypeSupportDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ClosureParameterAdmissionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ClosureParameterFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ConformanceOnlyExtensionOwners.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ConstructionHeadSelectionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ContextualCallResultCompletion.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ContextualCallResultCompletion.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/DeclarationLabelAdmissionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/DeclarationLabelFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/DeclarationLabels.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/DestructionShape.pw",
+   "cases": [
+    {
+     "args": [
+      "tests/compiler/frontend/DestructionShapeInput.pw",
+      "std/"
+     ],
+     "stdout": "destruction-shape:ok\n"
+    },
+    {
+     "args": [
+      "src/Compiler.pw",
+      "std/"
+     ],
+     "stdout": "destruction-shape:ok\n",
+     "timeout": 600
+    }
+   ]
+  },
+  {
+   "file": "frontend/DiagnosticNotes.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/DiagnosticNotes.out",
+     "stderr_file": "frontend/DiagnosticNotes.stderr"
+    }
+   ]
+  },
+  {
+   "file": "frontend/DiagnosticValues.pw",
+   "cases": [
+    {
+     "stdout_file": "frontend/DiagnosticValues.out",
+     "stderr_file": "frontend/DiagnosticValues.err"
+    }
+   ]
+  },
+  {
+   "file": "frontend/DiscoveryMembershipFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/DiscoveryMembershipMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/EmptyArrayCandidateContexts.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/EmptyArrayCandidateContexts.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ExpectedResultBoundaryMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ExpressionZeroFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ExpressionZeroFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ExtensionFinalIdentity.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ExtensionIdentityBindings.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ExtensionPublicationAdmission.pw",
+   "cases": [
+    {
+     "args": [
+      "PrivatePrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "PrivatePublic"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "PublicPrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "PublicPublic"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ImportPrivatePrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ImportPrivatePublic"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ImportPublicPrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ImportPublicPublic"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "PublicEmpty"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "PrivateEmpty"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ImportPublicEmpty"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ImportPrivateEmpty"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "QualifiedPublic"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "QualifiedPrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "QualifiedBarrel"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "Interpolation"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/FailureDomains.pw",
+   "cases": [
+    {
+     "stdout_file": "frontend/FailureDomains.out",
+     "stderr_file": "frontend/FailureDomains.err"
+    }
+   ]
+  },
+  {
+   "file": "frontend/FreeCallAmbiguityFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/FreeCallAmbiguityFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/FreeCallCacheOutcomes.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/FreeCallCacheOutcomes.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/FreeCallVisibilityFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/FreeCallVisibilityFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/FrozenLegacyTypeProjection.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreign"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "extra"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "named"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "extension"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "omittedLabels"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/FunctionTypeLabelAdmissionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/FunctionTypeLabelFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/FunctionTypeLabelLegacyMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/FunctionTypeLabelRawMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/GenericCallConflictFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/GenericCallConflictFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/GenericCallConflictMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/GlobalCallableDependencyOrder.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/GlobalCallableDependencyOrder.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/GlobalCallableSnapshotOrigin.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/GlobalCallableSnapshotOrigin.out"
+    }
+   ]
+  },
+  {
    "file": "frontend/ImplProjectionBoundOrigin.pw",
    "cases": [
     {
@@ -197,6 +1218,1139 @@
    ]
   },
   {
+   "file": "frontend/ImplTraitInstanceAdmission.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "valid"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "zero"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "extra"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "unknown"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "astValid"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "astZero"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "astMissing"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "astExtra"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "astUnknown"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "astSpanlessMissing"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "astSpanlessValid"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "direct"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "barrel"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "alias"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "barrelMissing"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    },
+    {
+     "args": [
+      "hidden"
+     ],
+     "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedCheckedProgramMain.pw",
+   "owner": "CheckedProgram",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedDeclarationProgramMain.pw",
+   "owner": "DeclarationProgram",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedParameterizedMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedPlacedSignatureMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedReaderModesMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedSelectionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedSelectionRetentionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/InheritedShortSelectionMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "trait-entry-probe",
+    "selection-scope-probe"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/LegacyExtensionIdentity.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "spanless"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "trait"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "spanlessTrait"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "unknown"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "spanlessUnknown"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreign"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "spanlessForeign"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "method"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "spanlessMethod"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreignMethod"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "spanlessForeignMethod"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/LexicalCallBindingFacts.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/LexicalCallBindingFacts.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/LexicalHeaderSelectionMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "selection-scope-probe"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/LexicalTypeBinderBinding.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/LexicalTypeBinderBinding.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/LoopTransferContextMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/LoopTransferLifecycleMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/LoopTransferMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/LoopTransferOriginMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/LoopTransferPathMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/LoopTransferRawMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/LoweredTraitViewSources.pw",
+   "cases": [
+    {
+     "args": [
+      "annotation"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "plain"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "projection"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "multiple"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "macro"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "legacyViews"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "legacyExt"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "extra"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "named"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "extensionArguments"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "unknown"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "fileDirect"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "fileBarrel"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    },
+    {
+     "args": [
+      "fileAlias"
+     ],
+     "stdout_file": "frontend/LoweredTraitViewSources.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MaterializedTypePathControls.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "legacy"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreign"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "empty"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "shorthand"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nominal"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "any"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "shorthandInstance"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MemberCallCacheOutcomes.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/MemberCallCacheOutcomes.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MemberCandidateIdentities.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/MemberCandidateIdentities.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MemberDeclarationMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/MemberPreparedArgumentContexts.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/MemberPreparedArgumentContexts.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MethodAmbiguityFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/MethodAmbiguityFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MethodScopePresenceMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/MidFailureDomains.pw",
+   "cases": [
+    {
+     "stdout_file": "frontend/MidFailureDomains.out",
+     "stderr_file": "frontend/MidFailureDomains.err"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MissingFieldFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/MissingFieldFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MissingOperatorFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/MissingOperatorFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/MissingOperatorMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/MissingRequirementRootMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ModuleBindingAdmission.pw",
+   "cases": [
+    {
+     "args": [
+      "ValidOverloads"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "SeparateScopes"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "SameIdentityPaths"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "ImportedOverloads"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "ExtensionFragments"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "TypeFunction"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "FunctionGlobal"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "TypeTrait"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "TraitExtension"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "EmptyExtension"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "ImportedTypeLocalTrait"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "NamespaceGlobal"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "DifferentImportedKinds"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    },
+    {
+     "args": [
+      "ReexportCollision"
+     ],
+     "stdout_file": "frontend/ModuleBindingAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ModuleBindingCollisionLocations.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n",
+     "stderr": "plewc: error: tests/compiler/frontend/fixtures/ModuleBindings/TypeTrait.pw:2: duplicate module binding name (spec/15): only valid free-function overloads may share a name\nplewc: note: tests/compiler/frontend/fixtures/ModuleBindings/TypeTrait.pw:1: previous binding is here\n"
+    },
+    {
+     "args": [
+      "DifferentImportedKinds"
+     ],
+     "stdout": "1\n",
+     "stderr": "plewc: error: tests/compiler/frontend/fixtures/ModuleBindings/DifferentImportedKinds.pw:1: duplicate module binding name (spec/15): only valid free-function overloads may share a name\nplewc: note: tests/compiler/frontend/fixtures/ModuleBindings/DifferentImportedKinds.pw:2: previous binding is here\n"
+    },
+    {
+     "args": [
+      "ImportedTypeLocalTrait"
+     ],
+     "stdout": "1\n",
+     "stderr": "plewc: error: tests/compiler/frontend/fixtures/ModuleBindings/ImportedTypeLocalTrait.pw:1: duplicate module binding name (spec/15): only valid free-function overloads may share a name\nplewc: note: tests/compiler/frontend/fixtures/ModuleBindings/ImportedTypeLocalTrait.pw:2: previous binding is here\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ModuleBindingPublicationControls.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "MixedReexport"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "MixedNamespace"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "MixedAliasPrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "MixedReexportPrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "MixedNamespacePrivate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "SameNamespacePaths"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "LocalImportedOverloads"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ExternFunctionValueCollision"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ExternTypeTraitCollision"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ExternSeparateNames"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NamedCallableValueFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NamedCallableValueFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NamedDeclarationMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/NamedOperationAuthority.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NamedOperationAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NamespaceCallableValueFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NamespaceCallableValueFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NamespaceDeclarationMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/NamespaceTypeBinderBinding.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NamespaceTypeBinderBinding.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NestedClosureLimitDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NestedClosureLimitDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NominalMemberNamesMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/NominalTypeUseProvenance.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NominalTypeUseProvenance.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NonCallableBindingFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NonCallableBindingFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/NumericCandidateContexts.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/NumericCandidateContexts.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/OpaqueBlockFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/OpaqueBlockFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/OpaqueNumericFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/OpaqueNumericFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/OpaqueNumericMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/OwnershipFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/OwnershipFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ParameterGroupAdmissionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ParameterGroupFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/PartAdmissionFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/PartAdmissionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/PartSyntaxBoundsMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/PhaseTrace.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/PhaseTrace.out",
+     "stderr_file": "frontend/PhaseTrace.err"
+    }
+   ]
+  },
+  {
+   "file": "frontend/PreparedContextualOperands.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/PreparedContextualOperands.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/PreparedMemberInference.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/PreparedMemberInference.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProducerFailureDomains.pw",
+   "cases": [
+    {
+     "stdout_file": "frontend/ProducerFailureDomains.out",
+     "stderr_file": "frontend/ProducerFailureDomains.err"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProjectionBoundContextControls.pw",
+   "cases": [
+    {
+     "args": [
+      "later"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nonmember"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "recovery"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "legacy"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "whereSyntax"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "whereValue"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "requirementWhereSyntax"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "requirementWhereValue"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "requirementSignatureValue"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProjectionMemberAdmissionMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "projection-declaration-probe"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/ProjectionMemberFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProvidedCandidateProofAdmission.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ProvidedCandidateProofAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProvidedMemberBoundaryMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProvidedResultBoundaryMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProvisionalCallAuthority.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ProvisionalCallAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ProvisionalMemberAuthority.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ProvisionalMemberAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/PublicSurfaceFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/PublicSurfaceFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/QualifiedMemberDiscoveryMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "receiver-proof-guard"
+   ],
+   "cases": [
+    {
+     "stdout": "label frontier preserved\n"
+    }
+   ]
+  },
+  {
    "file": "frontend/QualifiedTypePathEdges.pw",
    "cases": [
     {
@@ -264,6 +2418,2471 @@
      "stdout": "1\n"
     }
    ]
+  },
+  {
+   "file": "frontend/QualifiedTypeViewConsumers.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "QualifiedTypeReexport"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/QualifiedValueViewApplications.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueBarrel"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueAlias"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueQualified"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueQualifiedAlias"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueDirect",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueBarrel",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueAlias",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueQualified",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ValueQualifiedAlias",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RawProjectionBinding.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RawProjectionBinding.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RecursiveExpectedResultMain.pw",
+   "owner": "CheckedProgram",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/RequirementClosureRankMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/RequirementResultBoundaryMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ResultOnlyRequirementRootMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedAssociatedClauses.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedAssociatedClauses.out"
+    },
+    {
+     "args": [
+      "generic"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedClauses.out"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedClauses.out"
+    },
+    {
+     "args": [
+      "actual"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedClauses.out"
+    },
+    {
+     "args": [
+      "actualMissing"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedClauses.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedAssociatedReader.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "actual"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "missingTable"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "emptyTable"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "duplicateRow"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "foreignRow"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "missingEquation"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "wrongArgument"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "wrongPredicate"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "wrongEquation"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "wrongSubject"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "wrongMember"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "wrongTrait"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "foreignClause"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "cycle"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedConformanceClauses.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missingNormalization"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "wrongProof"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "wrongSubject"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missingPlan"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "noCallerMap"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreignMap"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "wrongSubstitution"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "cycle"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedConstraintSnapshots.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreignArgument"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreignReceiver"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreignProof"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreignFunction"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreignClause"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "duplicate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "empty"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "unresolvedArgument"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "unresolvedPredicate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "wrongArgument"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "wrongPredicate"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "identity"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "wrongSubject"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "predicate"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedDeclarationDependencyContext.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedDeclarationDependencyContext.out"
+    },
+    {
+     "args": [
+      "missingOutput"
+     ],
+     "stdout_file": "frontend/RetainedDeclarationDependencyContext.out"
+    },
+    {
+     "args": [
+      "wrongOutput"
+     ],
+     "stdout_file": "frontend/RetainedDeclarationDependencyContext.out"
+    },
+    {
+     "args": [
+      "foreignBinder"
+     ],
+     "stdout_file": "frontend/RetainedDeclarationDependencyContext.out"
+    },
+    {
+     "args": [
+      "foreignProofScope"
+     ],
+     "stdout_file": "frontend/RetainedDeclarationDependencyContext.out"
+    },
+    {
+     "args": [
+      "childBinding"
+     ],
+     "stdout_file": "frontend/RetainedDeclarationDependencyContext.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedEquationSubstitution.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedEquationSubstitution.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedFreeSignatureConsumers.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "finalCalls",
+      "tests/fixtures/run/retained_free_signature_calls.pw",
+      "std/"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "cachedMissing"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "foreignArgument"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "foreignBinder"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "missingBody"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "missingParameter"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "missingProof"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "missingResult"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "stableChildren"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "unadmitted"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "valueAdapter"
+     ],
+     "stdout": "ok\n"
+    },
+    {
+     "args": [
+      "wrongOutput"
+     ],
+     "stdout": "ok\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedInterfaceProjectionScope.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_nested_contract.pw",
+      "std/"
+     ],
+     "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_nested_contract.pw",
+      "std/",
+      "wrongScope"
+     ],
+     "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_nested_contract.pw",
+      "std/",
+      "missing"
+     ],
+     "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_nested_contract.pw",
+      "std/",
+      "unknownMember"
+     ],
+     "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/reject/retained_associated_interface_missing_promise.pw",
+      "std/",
+      "unavailable"
+     ],
+     "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_nested_conditions.pw",
+      "std/",
+      "frontendOnly"
+     ],
+     "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_condition.pw",
+      "std/",
+      "frontendOnly"
+     ],
+     "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedMethodSignatureConsumers.pw",
+   "cases": [
+    {
+     "args": [
+      "tests/fixtures/run/retained_method_signature.pw",
+      "std/"
+     ],
+     "stdout_file": "frontend/RetainedMethodSignatureConsumers.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/self_projected_iterable_runtime.pw",
+      "std/",
+      "provided"
+     ],
+     "stdout_file": "frontend/RetainedMethodSignatureConsumers.out"
+    },
+    {
+     "args": [
+      "receiverReplay",
+      "tests/fixtures/run/provided_signature_concrete_receiver_projection.pw",
+      "std/"
+     ],
+     "stdout_file": "frontend/RetainedMethodSignatureConsumers.out"
+    },
+    {
+     "args": [
+      "receiverReplay",
+      "tests/fixtures/run/provided_signature_nested_receiver_projection.pw",
+      "std/"
+     ],
+     "stdout_file": "frontend/RetainedMethodSignatureConsumers.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedPredicateAcquisition.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedPredicateAcquisition.out"
+    },
+    {
+     "args": [
+      "mixed"
+     ],
+     "stdout_file": "frontend/RetainedPredicateAcquisition.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedPredicateNormalizations.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "retained"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "view"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "nestedMissing"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "viewPlan"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "viewPlanMissing"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "viewChildContext"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "symbolic"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "wrongProof"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "wrongReceiver"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "wrongArguments"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "wrongOutput"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    },
+    {
+     "args": [
+      "cycle"
+     ],
+     "stdout_file": "frontend/RetainedPredicateNormalizations.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedProjectionPrerequisites.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedProjectionPrerequisites.out"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout_file": "frontend/RetainedProjectionPrerequisites.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedProofEquationContexts.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "childMissing"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "nestedMissing"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "child"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "retainedOutput"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "wrongOutput"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "foreignEquation"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "cycle"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    },
+    {
+     "args": [
+      "associated"
+     ],
+     "stdout_file": "frontend/RetainedProofEquationContexts.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RetainedSignatureAdmissionMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "early-signature-admission"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/RetainedSourceCallNormalizations.pw",
+   "cases": [
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_condition.pw",
+      "std/"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_condition.pw",
+      "std/",
+      "missing"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_condition.pw",
+      "std/",
+      "wrongOutput"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_condition.pw",
+      "std/",
+      "wrongProof"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_associated_interface_condition.pw",
+      "std/",
+      "missingSelectedProof"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_source_call_predicate_normalization.pw",
+      "std/"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_source_call_predicate_normalization.pw",
+      "std/",
+      "predicateMissing"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_source_call_predicate_normalization.pw",
+      "std/",
+      "wrongOutput"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_source_call_predicate_normalization.pw",
+      "std/",
+      "wrongProof"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    },
+    {
+     "args": [
+      "tests/fixtures/run/retained_source_call_predicate_normalization.pw",
+      "std/",
+      "missingSelectedProof"
+     ],
+     "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/RootUseFailureDomains.pw",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/RootUseMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/ScopeBindingBuilderFailure.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ScopeBindingBuilderFailure.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ScopeBindingIndex.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ScopeBindingIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SelectedRequirementPlanMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/SemanticProjectionMatching.pw",
+   "cases": [
+    {
+     "args": [
+      "designated"
+     ],
+     "stdout_file": "frontend/SemanticProjectionMatching.out"
+    },
+    {
+     "args": [
+      "sameControl"
+     ],
+     "stdout_file": "frontend/SemanticProjectionMatching.out"
+    },
+    {
+     "args": [
+      "rigidDistinct"
+     ],
+     "stdout_file": "frontend/SemanticProjectionMatching.out"
+    },
+    {
+     "args": [
+      "traitDistinct"
+     ],
+     "stdout_file": "frontend/SemanticProjectionMatching.out"
+    },
+    {
+     "args": [
+      "memberDistinct"
+     ],
+     "stdout_file": "frontend/SemanticProjectionMatching.out"
+    },
+    {
+     "args": [
+      "argumentDistinct"
+     ],
+     "stdout_file": "frontend/SemanticProjectionMatching.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SemanticTraitViewConsumers.pw",
+   "cases": [
+    {
+     "args": [
+      "compatibility"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "compatibilityControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "compatibilityMirrorControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "argumentStored"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "argumentExplicit"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "argumentControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "argumentDuplicateControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "genericCycleViewArgument"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "genericCycleControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "traitSourceActivation"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "bodyInstanceKeys"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "existentialArguments"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "existentialControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "existentialMirror"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "existentialOwner"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "invalidGenericViewRef"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordArguments"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordBodyKeys"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordExtension"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordExtensionOrderControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordFieldControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordNoArgsOwner"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordOwner"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "recordOwnerControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "runtimeBuilderEraseControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "runtimeNestedControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    },
+    {
+     "args": [
+      "runtimeRawErase"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewConsumers.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SemanticTraitViewMatching.pw",
+   "cases": [
+    {
+     "args": [
+      "extensionDuplicate"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "extensionDuplicateReverse"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "extensionDifferent"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "extensionDifferentReverse"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "arrayDuplicate"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "arrayDifferent"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "arrayDifferentReverse"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "projectionSame"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "projectionDesignated"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "projectionTraitDistinct"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    },
+    {
+     "args": [
+      "projectionRigidDistinct"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewMatching.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SemanticTraitViewTerms.pw",
+   "cases": [
+    {
+     "args": [
+      "differentArguments"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "useProvenance"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "children"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "closedness"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "projectionPresence"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "topLevelView"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "closedControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "environment"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "nestedEnvironment"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "callerOwned"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "witness"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "legacyGrounding"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "projectionNormalization"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "rigidViewMismatch"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "alphaViewMismatch"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "completeViewSet"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "genericBinding"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "genericBindingControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "occursView"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "duplicateBuilder"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "nominalBinderCollision"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "qualifiedAlphaDifferent"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "qualifiedAlphaOwnerDistinct"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "qualifiedAlphaSame"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "rigidParamScope"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "rigidParamScopeControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "designatedMatchingControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "rigidMatching"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    },
+    {
+     "args": [
+      "rigidMatchingControl"
+     ],
+     "stdout_file": "frontend/SemanticTraitViewTerms.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ShortProjectionBoundInstances.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "qualified"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "pair"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "differentInstances"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "noBound"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "open"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "zero"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "bare",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "qualified",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nested",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "pair",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "zero",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "dependent"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "dependent",
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "zero",
+      "legacy"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "recursive"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SimpleSignatureReceiverMain.pw",
+   "owner": "Frontend",
+   "adapters": [
+    "receiver-match-counter"
+   ],
+   "cases": [
+    {}
+   ]
+  },
+  {
+   "file": "frontend/SourceIndexFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/SourceIndexFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SourceIndexMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/SourceIterationRefusalBoundary.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/SourceIterationRefusalBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SourceTypingFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/SourceTypingFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SourceTypingMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/SourceViewApplications.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "Plain"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SourceWhereRefusalBoundary.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/SourceWhereRefusalBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/StaticMemberAmbiguityFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/StaticMemberAmbiguityFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/SupertraitAdmissionMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/TemplateDependencyUnfinalized.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/TemplateDependencyUnfinalized.out",
+     "stderr_file": "frontend/TemplateDependencyUnfinalized.err"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TraitCycleCanonicalIdentity.pw",
+   "cases": [
+    {
+     "args": [
+      "legacy"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "same"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "distinct"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "recordSame"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "recordLabelDistinct"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "recordChildDistinct"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewSame"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewDistinct"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "extensionLegacy"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "extensionSet"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "extensionDistinct"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "projectionMirror"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewSameSpellingDistinct"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "projectionDistinctInstances"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "projectionSameInstance"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewArgumentSame"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewArgumentDistinct"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewArgumentDuplicate"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewNestedDuplicate"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerAlias"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerAliasReverse"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerAliasNested"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerForeign"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerMixed"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerMixedReverse"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerNested"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    },
+    {
+     "args": [
+      "viewOwnerStampedControl"
+     ],
+     "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TraitCycleFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/TraitCycleFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TraitCycleInputAdmission.pw",
+   "cases": [
+    {
+     "args": [
+      "missingOwner"
+     ],
+     "stdout_file": "frontend/TraitCycleInputAdmission.out"
+    },
+    {
+     "args": [
+      "invalidRef"
+     ],
+     "stdout_file": "frontend/TraitCycleInputAdmission.out"
+    },
+    {
+     "args": [
+      "unknownNominal"
+     ],
+     "stdout_file": "frontend/TraitCycleInputAdmission.out"
+    },
+    {
+     "args": [
+      "foreignOwner"
+     ],
+     "stdout_file": "frontend/TraitCycleInputAdmission.out"
+    },
+    {
+     "args": [
+      "invalidRange"
+     ],
+     "stdout_file": "frontend/TraitCycleInputAdmission.out"
+    },
+    {
+     "args": [
+      "traitArity"
+     ],
+     "stdout_file": "frontend/TraitCycleInputAdmission.out"
+    },
+    {
+     "args": [
+      "unknownActiveExtension"
+     ],
+     "stdout_file": "frontend/TraitCycleInputAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TraitCyclePatternInputs.pw",
+   "cases": [
+    {
+     "args": [
+      "viewedBinder"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "foreignBinder"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "duplicateBinder"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "nominalArity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "nameIdentity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "binderNameIdentity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "primitiveArity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "functionArity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "recordProjectionInvalidChild"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "recordProjectionValid"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "rawMissingProjectionMember"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "rawMissingMemberWithSourceSite"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "rawMissingMemberWithUseList"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "parameterArity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "cyclicTypeTerm"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "invalidViewOwner"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "viewOwnerNameMismatch"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "unknownExtension"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "multipleTraitViews"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "duplicateTraitView"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "viewArity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "viewExtraArity"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "viewArgumentRef"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "extensionArguments"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "viewArgumentBinder"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "differentViewInstances"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    },
+    {
+     "args": [
+      "viewMetadataAfterNormalization"
+     ],
+     "stdout_file": "frontend/TraitCyclePatternInputs.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TraitCycleSourceInputs.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/TraitCycleSourceInputs.out"
+    },
+    {
+     "args": [
+      "unknownNominal"
+     ],
+     "stdout_file": "frontend/TraitCycleSourceInputs.out"
+    },
+    {
+     "args": [
+      "primitiveArity"
+     ],
+     "stdout_file": "frontend/TraitCycleSourceInputs.out"
+    },
+    {
+     "args": [
+      "missingProjectionMember"
+     ],
+     "stdout_file": "frontend/TraitCycleSourceInputs.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeGroundHead.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/TypeGroundHead.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeHeadResolution.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/TypeHeadResolution.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeTermPublication.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/TypeTermPublication.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeVisibilityDeclarationMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeVisibilityImplementationMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeVisibilityInventoryMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeVisibilityMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeVisibilityOriginMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeVisibilityRequestMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/TypeVisibilitySlotMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "frontend/UniqueCaptureFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/UniqueCaptureFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/UniqueCopyFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/UniqueCopyFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ValueViewApplicationConsumers.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "multiple"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "extra"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "named"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "indexOnly"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "adapter"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "adapterNested"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "adapterMultiple"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "adapterMissing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "adapterExtra"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "adapterNamed"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "adapterIndexOnly"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ViewSourceOwnerAdmission.pw",
+   "cases": [
+    {
+     "args": [
+      "TraitOnly"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "ExtensionOnly"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "DistinctSourceKinds"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "DistinctExtensionOwners"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/VisibilityFailureDomains.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/VisibilityFailureDomains.out"
+    }
+   ]
+  },
+  {
+   "file": "mid/DeclarationAccess.pw",
+   "checker": "mid/test-declaration-access.py"
+  },
+  {
+   "file": "mid/DeclarationIteration.pw",
+   "checker": "mid/test-declaration-iteration.py"
+  },
+  {
+   "file": "mid/DeclarationLocalAccess.pw",
+   "checker": "mid/test-declaration-local-access.py"
+  },
+  {
+   "file": "mid/GuardedAppendPlan.pw",
+   "owner": "CheckedProgram",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
+  },
+  {
+   "file": "mid/PhysicalWritePathMain.pw",
+   "owner": "Mid/Verify",
+   "cases": [
+    {
+     "args": []
+    }
+   ]
   }
- ]
+ ],
+ "consumed": {
+  "codegen/CallbackTarget.pw": [
+   "codegen/test-compiler-callback.py"
+  ],
+  "codegen/CompilerCallback.pw": [
+   "codegen/test-compiler-callback.py"
+  ],
+  "codegen/CompilerRun.pw": [
+   "codegen/test-compiler-callback.py"
+  ],
+  "codegen/DirectArrayClassifierFacts.pw": [
+   "codegen/test-direct-array-classifier.py"
+  ],
+  "codegen/DirectArrayClassifierMain.pw": [
+   "codegen/test-direct-array-classifier.py"
+  ],
+  "codegen/ExistentialEndpointPreflightMain.pw": [
+   "codegen/test-existential-endpoint-preflight.py"
+  ],
+  "codegen/ExistentialMidSignatureMain.pw": [
+   "codegen/test-existential-mid-signature.py"
+  ],
+  "codegen/ExitArguments.pw": [
+   "tests/tooling/test-lazy-cli.py"
+  ],
+  "codegen/Expose.pw": [
+   "codegen/test-bounds-lowering.py",
+   "codegen/test-expose.py"
+  ],
+  "codegen/ExposeLibrary.pw": [
+   "codegen/Expose.pw"
+  ],
+  "codegen/GlobalModules.pw": [
+   "codegen/test-global-modules.py"
+  ],
+  "codegen/MidStatementAppendMain.pw": [
+   "codegen/test-mid-statement-append.py"
+  ],
+  "codegen/OwnershipGlueMain.pw": [
+   "codegen/test-ownership-glue.py"
+  ],
+  "codegen/PhysicalSignature.pw": [
+   "architecture/test-completed-async-protocol.py",
+   "architecture/test-completed-glue-protocol.py",
+   "architecture/test-retired-value-abi.py",
+   "codegen/test-physical-signature.py",
+   "tests/tooling/test-native-build-watch.py"
+  ],
+  "codegen/ReadyAsyncPlanMain.pw": [
+   "codegen/test-ready-async-plan.py"
+  ],
+  "codegen/ReadyClosurePlanMain.pw": [
+   "codegen/test-ready-closure-plan.py"
+  ],
+  "codegen/ReadyLocalPlanMain.pw": [
+   "codegen/test-ready-local-plan.py"
+  ],
+  "codegen/ReadyWitnessPlanMain.pw": [
+   "codegen/test-ready-witness-plan.py"
+  ],
+  "codegen/RunTarget.pw": [
+   "codegen/test-compiler-callback.py"
+  ],
+  "codegen/SessionJit.pw": [
+   "codegen/test-session-jit.py"
+  ],
+  "frontend/AssociatedLiteralSignatureChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/CallInferenceMain.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/CallTypeArgumentConstraintChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/CallableCollisionChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/DestructionShapeInput.pw": [
+   "frontend/DestructionShape.pw"
+  ],
+  "frontend/ExistentialInterfaceMain.pw": [
+   "frontend/test-existential-interfaces.py"
+  ],
+  "frontend/ExistentialWitnessMain.pw": [
+   "frontend/test-existential-witnesses.py"
+  ],
+  "frontend/FailureChannel.pw": [
+   "tests/tooling/test-failure-channel-values.py"
+  ],
+  "frontend/ForwardingReceiverChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/FrontendInputs.pw": [
+   "frontend/test-program-preparation.py"
+  ],
+  "frontend/GiveTargetChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/ImplicitCallConstraintChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/InvariantDiagnostics.pw": [
+   "frontend/FrontendInputs.pw"
+  ],
+  "frontend/MatchCoverageChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/OperandRefusalChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/PreparedProgram.pw": [
+   "codegen/test-mid-canonical-production.sh",
+   "frontend/test-program-preparation.py"
+  ],
+  "frontend/ProjectedResultSelectorChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/ProvidedSourceEndpointMain.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/RawDictionaryIndexChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/ReturnTargetChecks.pw": [
+   "frontend/test-private-frontend.py"
+  ],
+  "frontend/StringLiteralValues.pw": [
+   "frontend/test-program-preparation.py"
+  ],
+  "mid/DeclarationAccessInput.pw": [
+   "mid/test-declaration-access.py"
+  ]
+ }
 }

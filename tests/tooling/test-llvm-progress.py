@@ -14,13 +14,16 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--worker', type=Path, required=True)
+    parser.add_argument('--repeat', type=Path, required=True,
+                        help='LlvmProgressRepeat.cpp linked with the native backend of the worker')
     args = parser.parse_args()
     worker = args.worker.resolve()
+    repeat = args.repeat.resolve()
     wrapper = [sys.executable, '-B', str(ROOT / 'scripts/support/watch-command.py'), '--']
     environment = dict(os.environ, PLEW_LLVM_TRACE='0')
 
-    def run(arguments, *, verbose=False, expected=0):
-        result = subprocess.run([*wrapper, str(worker), *map(str, arguments)],
+    def run(arguments, *, verbose=False, expected=0, program=worker):
+        result = subprocess.run([*wrapper, str(program), *map(str, arguments)],
                                 env=dict(environment, PLEW_LLVM_TRACE='1' if verbose else '0'),
                                 capture_output=True)
         assert result.returncode == expected, (arguments, result.returncode, result.stderr)
@@ -89,6 +92,18 @@ def main():
         assert b'llvm:asan completed=' in sanitized.stderr
         assert b'__asan_' in output.read_bytes()
         print('PASS llvm-progress sanitizer pipeline is retained', flush=True)
+
+        # An embedding host makes two traced requests in one process: the second request
+        # starts from its own observation state, and asking again for the process-global
+        # verbose options is safe.
+        for verbose in (False, True):
+            target = directory / ('repeat-verbose' if verbose else 'repeat')
+            target.mkdir()
+            repeated = run([target], verbose=verbose, program=repeat)
+            assert repeated.stdout == b'PASS repeated native progress requests\n', repeated
+            assert sorted(path.name for path in target.iterdir()) == ['repeat-0.o', 'repeat-1.o'], repeated
+            assert (b'Executing Pass' in repeated.stderr) == verbose, repeated.stderr
+        print('PASS llvm-progress repeated requests in one process', flush=True)
 
 
 if __name__ == '__main__':

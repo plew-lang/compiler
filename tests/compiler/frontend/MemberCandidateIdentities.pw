@@ -71,7 +71,7 @@ fn run(path: String, instances: Bool) {
     val firstProof = compiler.providedBodyProof(f: first, receiverRef: first.recvTy).unwrap()
     val secondProof = compiler.providedBodyProof(f: second, receiverRef: second.recvTy).unwrap()
     if compiler.proofIsMissing(proof: firstProof) || compiler.proofIsMissing(proof: secondProof) { panic("real provided proof missing") }
-    if instances && compiler.sameMemberProofEndpoint(selected: firstProof, candidate: secondProof, traitOwner: first.originTraitOwner) { panic("different source instances were collapsed") }
+    if instances && compiler.sameMemberProofEndpoint(selected: firstProof, candidate: secondProof, traitOwner: first.originTraitOwner, normalizations: []).unwrap() { panic("different source instances were collapsed") }
     mut val arguments: ArgRange = <ArgRange start=0U64 len=0U64 />
     for index in 0U64..<compiler.arena.exprs.count() {
         match compiler.arena.exprs[index] {

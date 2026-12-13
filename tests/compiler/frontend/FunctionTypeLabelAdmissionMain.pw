@@ -1,4 +1,4 @@
-// Append to a frozen Frontend root. These are actual type-use admission calls.
+// Appended to a frozen Frontend root. These are actual type-use admission calls.
 fn requireRawTypeSignature(result: Result[(), CompileDiagnostic], internal: Bool = false) {
     match result {
         Result.Err(error: val diagnostic) => {

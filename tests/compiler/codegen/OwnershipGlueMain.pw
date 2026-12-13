@@ -1,4 +1,4 @@
-// Append to an unchanged Backend snapshot; source cleanup executes separately.
+// Appended to an unchanged Backend snapshot; source cleanup executes separately.
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }
 use ./SourceAccess only { SourceAccess }
 extern(c) {

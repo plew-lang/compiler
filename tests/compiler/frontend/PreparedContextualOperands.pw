@@ -41,7 +41,7 @@ fn rawRank(text: String, expected: U64, prepared: Bool = false, ownerName: Strin
                 for child in children { childStates.append((recorded: compiler.hasSemanticExprTypeFact(exprId: child), term: compiler.semanticExprTerm(exprId: child))) }
                 val templates = compiler.callTemplateCount()
                 for repeat in 0U64..<2U64 {
-                    val rank = compiler.callableArgMatchRank(f: compiler.arena.functionAt(index: candidates[0U64]), args: arguments).unwrap()
+                    val rank = compiler.callableArgMatchRank(function: candidates[0U64], args: arguments).unwrap()
                     passed = passed && rank == expected
                     if compiler.hasSemanticExprTypeFact(exprId: operand) != prepared || compiler.semanticExprTerm(exprId: operand) != prior || compiler.callTemplateCount() != templates { panic("candidate probe changed source facts") }
                     for index in 0U64..<children.count() {

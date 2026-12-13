@@ -150,13 +150,150 @@ else
     fail=$((fail + 1)); failed="$failed source-typing-origin"
 fi
 
-for origin_gate in named-callable-value-origin missing-operator-origin opaque-block-origin index-requirement-origin dynamic-protocol-requirement; do
-    if python3 -B "./tests/tooling/test-$origin_gate.py" --compiler "$PLEWC" --out "$RUNTIME_DIR/$origin_gate"; then
+# Each script is named by its file so that the registration check finds it.
+for origin_script in \
+    tests/tooling/test-named-callable-value-origin.py \
+    tests/tooling/test-missing-operator-origin.py \
+    tests/tooling/test-opaque-block-origin.py \
+    tests/tooling/test-index-requirement-origin.py \
+    tests/tooling/test-dynamic-protocol-requirement.py \
+    tests/tooling/test-expression-zero-origin.py \
+    tests/tooling/test-free-function-ambiguity-origin.py \
+    tests/tooling/test-method-ambiguity-origin.py \
+    tests/tooling/test-static-member-ambiguity-origin.py \
+    tests/tooling/test-inherited-existential-protocol.py \
+    tests/tooling/test-loop-transfer-refusal-origin.py \
+    tests/tooling/test-qualified-callable-value-origin.py; do
+    origin_gate=$(basename "$origin_script" .py); origin_gate=${origin_gate#test-}
+    if python3 -B "./$origin_script" --compiler "$PLEWC" --out "$RUNTIME_DIR/$origin_gate"; then
         echo "PASS $origin_gate"
     else
         fail=$((fail + 1)); failed="$failed $origin_gate"
     fi
 done
+
+# Every committed test is reached from a profile; the miniature controls of that rule run first.
+if python3 -B ./tests/tooling/test-registration.py --self-test; then
+    echo "PASS test-registration"
+else
+    fail=$((fail + 1)); failed="$failed test-registration"
+fi
+
+# Internal contracts of the compiler: one build per harness declared in
+# tests/compiler/internal-harnesses.json, every declared invocation compared exactly.
+# The result lines pass through as they arrive; the runner reports completed/total on stderr.
+PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/test-internal-harnesses.py | tee "$RUNTIME_DIR/internal-harnesses.out" || true
+ipass=$(grep -c '^PASS' "$RUNTIME_DIR/internal-harnesses.out" || true)
+[ "$ipass" -gt 0 ] || { fail=$((fail + 1)); failed="$failed internal-harnesses(no-result)"; }
+for n in $(sed -n 's/^FAIL //p' "$RUNTIME_DIR/internal-harnesses.out"); do
+    fail=$((fail + 1)); failed="$failed $n"
+done
+
+# Admission controls on the real CLI: check, AOT and ORC agree on each generated declaration.
+for admission_script in \
+    tests/compiler/frontend/test-closure-parameter-admission.py \
+    tests/compiler/frontend/test-declaration-labels.py \
+    tests/compiler/frontend/test-discovery-membership.py \
+    tests/compiler/frontend/test-function-type-label-admission.py \
+    tests/compiler/frontend/test-inherited-projection-admission.py \
+    tests/compiler/frontend/test-parameter-group-admission.py \
+    tests/compiler/frontend/test-projection-member-admission.py \
+    tests/compiler/frontend/test-projection-member-controls.py; do
+    admission_gate=$(basename "$admission_script" .py); admission_gate=${admission_gate#test-}
+    if python3 -B "./$admission_script" --carrier "$PLEWC" --out "$RUNTIME_DIR/$admission_gate"; then
+        echo "PASS $admission_gate"
+    else
+        fail=$((fail + 1)); failed="$failed $admission_gate"
+    fi
+done
+if python3 -B ./tests/compiler/frontend/test-array-context-failure-domain.py --carrier "$PLEWC" --output "$RUNTIME_DIR/array-context-failure-domain" --modes check aot orc; then
+    echo "PASS array-context-failure-domain"
+else
+    fail=$((fail + 1)); failed="$failed array-context-failure-domain"
+fi
+
+# Whole programs among the committed frontend source graphs, on the real CLI: one result per
+# declared file. A run that ends without naming a failure is itself one.
+if python3 -B ./tests/compiler/frontend/test-source-graph-programs.py --carrier "$PLEWC" --out "$RUNTIME_DIR/source-graph-programs" > "$RUNTIME_DIR/source-graph-programs.out"; then
+    echo "PASS source-graph-programs"
+else
+    cat "$RUNTIME_DIR/source-graph-programs.out"
+    source_graph_failed=$(sed -n 's/^FAIL //p' "$RUNTIME_DIR/source-graph-programs.out")
+    for n in ${source_graph_failed:-source-graph-programs(no-result)}; do
+        fail=$((fail + 1)); failed="$failed $n"
+    done
+fi
+
+# The failure channel between the compiler process and its supervisors.
+if python3 -B ./tests/tooling/test-compiler-failure-channel.py --compiler "$PLEWC" --out "$RUNTIME_DIR/compiler-failure-channel"; then
+    echo "PASS compiler-failure-channel"
+else
+    fail=$((fail + 1)); failed="$failed compiler-failure-channel"
+fi
+if LLVM_CONFIG="$LC" python3 -B ./tests/tooling/test-failure-channel-values.py --compiler "$PLEWC" --out "$RUNTIME_DIR/failure-channel-values"; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed failure-channel-values"
+fi
+if python3 -B ./tests/tooling/test-rejection-domains.py --report "$RUNTIME_DIR/rejection-domains/report.json"; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed rejection-domains"
+fi
+
+if python3 -B ./tests/tooling/test-thinlto-object.py --llvm-config "$LC" --output-dir "$RUNTIME_DIR/thinlto-object" --compiler "$PLEWC"; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed thinlto-object"
+fi
+
+# Recording of lexical call access: the positive run and the control that omits the recording.
+if python3 -B ./tests/compiler/frontend/test-lexical-call-access.py --compiler "$PLEWC" --out "$RUNTIME_DIR/lexical-call-access"; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed lexical-call-access"
+fi
+
+# Common preparation returns the diagnostics the CLI prints and links without LLVM.
+if python3 -B ./tests/compiler/frontend/test-program-preparation.py --compiler "$PLEWC" --out "$RUNTIME_DIR/program-preparation"; then
+    echo "PASS program-preparation"
+else
+    fail=$((fail + 1)); failed="$failed program-preparation"
+fi
+
+# The buffer wrapper of a returned byte array; the script's other cases are run fixtures of the run phase.
+if python3 -B ./tests/compiler/codegen/test-mid-return-transfer.py --compiler "$PLEWC" --output "$RUNTIME_DIR/mid-return-transfer" --case mid_return_bytes_cow >"$RUNTIME_DIR/mid-return-transfer.log" 2>&1; then
+    echo "PASS mid-return-transfer"
+else
+    tail -n 5 "$RUNTIME_DIR/mid-return-transfer.log"
+    fail=$((fail + 1)); failed="$failed mid-return-transfer"
+fi
+
+# Compiler sessions driven from a native host: callbacks, execution, global modules, lazy JIT.
+for callback_mode in "" --execution; do
+    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-compiler-callback.py $callback_mode; then
+        :
+    else
+        fail=$((fail + 1)); failed="$failed compiler-callback$callback_mode"
+    fi
+done
+for global_mode in "" --requested --synthetic --exposed; do
+    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-global-modules.py $global_mode; then
+        echo "PASS global-modules$global_mode"
+    else
+        fail=$((fail + 1)); failed="$failed global-modules$global_mode"
+    fi
+done
+if LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-orc-lazy.py; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed orc-lazy"
+fi
+if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-session-jit.py; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed session-jit"
+fi
 
 if python3 -B ./tests/tooling/test-module-cycle-diagnostics.py --compiler "$PLEWC"; then
     echo "PASS module-cycle-diagnostics"
@@ -657,6 +794,6 @@ for n in $(printf '%s\n' "$pr_results" | sed -n 's/^FAIL //p'); do
 done
 
 echo "----"
-echo "plewc: run=$pass  midcoverage=$mcpass  midborrowedread=$mbrrpass  panic=$ppass  reject=$rpass  part=$qpass  partreject=$prpass  skip=$skip  fail=$fail"
+echo "plewc: run=$pass  internal=$ipass  midcoverage=$mcpass  midborrowedread=$mbrrpass  panic=$ppass  reject=$rpass  part=$qpass  partreject=$prpass  skip=$skip  fail=$fail"
 [ -n "$failed" ] && echo "failing:$failed"
 [ "$fail" -eq 0 ]

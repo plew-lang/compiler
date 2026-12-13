@@ -1,4 +1,4 @@
-// Manual internal regression for com-zdod. Exercise the production semantic
+// Internal regression for com-zdod. Exercise the production semantic
 // selector, publication, equality and traversal; source syntax is a later task.
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }

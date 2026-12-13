@@ -1,8 +1,4 @@
 // Source-oriented proof queries must not apply an unrelated body substitution.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, analyzeFrontend }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { ConformanceProofDemand, ConformanceProofResult, DeclarationBoundRef, PatternTypeInput, PatternBindInput }
-use @Std/Io only { print }
 use @Std/Process only { argAt }
 
 fn found(answer~: ConformanceProofResult) -> Bool {

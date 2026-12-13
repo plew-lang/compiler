@@ -1,4 +1,4 @@
-// Append to Frontend: Lower provenance alone never publishes Source authority.
+// Appended to Frontend: Lower provenance alone never publishes Source authority.
 fn main() {
     for name in ["while_condition_plain_break", "while_condition_plain_continue", "block_break_outside_loop", "block_continue_outside_loop"] {
         mut val compiler = <Comp />

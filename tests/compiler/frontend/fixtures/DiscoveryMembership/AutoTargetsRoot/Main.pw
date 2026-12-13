@@ -1,0 +1,3 @@
+use ./Owner.gen
+use ./Owner
+fn main() {}

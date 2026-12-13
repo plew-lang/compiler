@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual named/requirement parameter-group controls, independent of body demand."""
+"""Named/requirement parameter-group controls, independent of body demand."""
 from pathlib import Path
 import argparse
 import hashlib

@@ -5,12 +5,14 @@ Checked over the tree at --root (default: this checkout):
 
 1. Each `.pw` directly under tests/compiler/{frontend,codegen,mid} is declared
    in tests/compiler/internal-harnesses.json: as a harness the internal runner
-   builds and runs, or under `consumed` with the registered consumers (a
-   checker script or a declared harness) that read it. A consumer must name the
-   file.
+   builds and runs, or under `consumed` with the registered consumers that
+   read it: a checker script, a declared harness, or another consumed file
+   whose own consumers are registered (a module a harness imports). A consumer
+   must name the file.
 2. Each input directory below those three is named by a registered consumer.
 3. Each `test-*.py` / `test-*.sh` under tests/ outside tests/harness is named
-   by a profile entry (tests/harness/*, scripts/**) or by a script that is.
+   by a profile entry (tests/harness/*, scripts/**), by a script that is, or
+   as the `checker` of a declared harness once the internal runner is reached.
 
 A violation names the file. `--self-test` runs the controls of these rules on
 miniature trees first.
@@ -45,6 +47,8 @@ def check(root):
         entries += [p for p in sorted((root / 'scripts').rglob('*')) if p.is_file() and p.suffix in ('.py', '.sh', '')]
     reached = {p: read(p) for p in entries}
     pending = list(scripts)
+    runner = base / 'test-internal-harnesses.py'
+    manifest_path = base / 'internal-harnesses.json'
     progressed = True
     while progressed:
         progressed = False
@@ -53,11 +57,17 @@ def check(root):
                 reached[script] = read(script)
                 pending.remove(script)
                 progressed = True
+        if runner in reached and manifest_path not in reached and manifest_path.is_file():
+            try:
+                checkers = [h.get('checker') for h in json.loads(read(manifest_path)).get('harnesses', [])]
+            except json.JSONDecodeError:
+                checkers = []
+            reached[manifest_path] = '\n'.join(c for c in checkers if isinstance(c, str))
+            progressed = True
     problems += [f'checker script is reached from no profile: {p.relative_to(root)}' for p in pending]
     registered_scripts = {p for p in scripts if p in reached}
 
     # Rule 1: harness files.
-    manifest_path = base / 'internal-harnesses.json'
     try:
         manifest = json.loads(read(manifest_path))
     except (OSError, json.JSONDecodeError) as error:
@@ -84,15 +94,25 @@ def check(root):
         problems.append('the internal harness runner is reached from no profile')
     for script in registered_scripts:
         consumers[str(script.relative_to(base)) if base in script.parents else str(script.relative_to(root))] = reached[script]
-    for name, users in sorted(consumed.items()):
+    waiting = dict(sorted(consumed.items()))
+    for name, users in list(waiting.items()):
         if not isinstance(users, list) or not users:
             problems.append(f'consumed input names no consumer: {name}')
-            continue
-        for user in users:
-            if user not in consumers:
-                problems.append(f'consumer of {name} is not registered: {user}')
-            elif not names(consumers[user], Path(name).stem):
-                problems.append(f'consumer {user} does not name {name}')
+            del waiting[name]
+    progressed = True
+    while progressed:
+        # A consumed file becomes a consumer once every consumer it names is one.
+        progressed = False
+        for name, users in list(waiting.items()):
+            if all(user in consumers for user in users):
+                del waiting[name]
+                progressed = True
+                missing = [user for user in users if not names(consumers[user], Path(name).stem)]
+                problems += [f'consumer {user} does not name {name}' for user in missing]
+                if not missing and (base / name).is_file():
+                    consumers[name] = read(base / name)
+    for name, users in waiting.items():
+        problems += [f'consumer of {name} is not registered: {user}' for user in users if user not in consumers]
     for area in AREAS:
         for path in sorted((base / area).glob('*.pw')):
             name = str(path.relative_to(base))
@@ -133,13 +153,18 @@ def self_test():
         'tests/compiler/test-internal-harnesses.py': '',
         'tests/compiler/frontend/test-probe.py': 'reads Consumed.pw',
         'tests/compiler/frontend/Declared.pw': 'reads fixtures/Group and Imported',
+        'tests/compiler/frontend/Probe.pw': '',
+        'tests/compiler/frontend/test-probe-cases.py': '',
         'tests/compiler/frontend/Consumed.pw': '',
-        'tests/compiler/frontend/Imported.pw': '',
+        'tests/compiler/frontend/Imported.pw': 'uses Nested',
+        'tests/compiler/frontend/Nested.pw': '',
         'tests/compiler/frontend/fixtures/Group/Input.pw': '',
         'tests/compiler/frontend/Cases/Input.pw': '',
         'tests/compiler/internal-harnesses.json': json.dumps({
-            'harnesses': [{'file': 'frontend/Declared.pw', 'cases': [{'args': ['tests/compiler/frontend/Cases/Input.pw']}]}],
-            'consumed': {'frontend/Consumed.pw': ['frontend/test-probe.py'], 'frontend/Imported.pw': ['frontend/Declared.pw']}}),
+            'harnesses': [{'file': 'frontend/Declared.pw', 'cases': [{'args': ['tests/compiler/frontend/Cases/Input.pw']}]},
+                          {'file': 'frontend/Probe.pw', 'checker': 'frontend/test-probe-cases.py'}],
+            'consumed': {'frontend/Consumed.pw': ['frontend/test-probe.py'], 'frontend/Imported.pw': ['frontend/Declared.pw'],
+                         'frontend/Nested.pw': ['frontend/Imported.pw']}}),
     }
     def problems_of(change):
         with tempfile.TemporaryDirectory() as directory:
@@ -158,6 +183,11 @@ def self_test():
         ('an input directory nobody names', lambda r: write(r, {'tests/compiler/frontend/fixtures/Orphan/Input.pw': ''}), 'fixtures/Orphan'),
         ('a runner no profile reaches',
          lambda r: write(r, {'tests/harness/test.sh': 'python3 tests/compiler/frontend/test-probe.py\n'}), 'runner is reached from no profile'),
+        ('a consumed file whose consumer is consumed by nobody registered',
+         lambda r: write(r, {'tests/compiler/frontend/Declared.pw': 'reads fixtures/Group'}), 'is not registered: frontend/Imported.pw'),
+        ('a checker of a harness when the runner is not reached',
+         lambda r: write(r, {'tests/harness/test.sh': 'python3 tests/compiler/frontend/test-probe.py\n'}),
+         'reached from no profile: tests/compiler/frontend/test-probe-cases.py'),
         ('a file declared twice', lambda r: write(r, {'tests/compiler/internal-harnesses.json': json.dumps({
             'harnesses': [{'file': 'frontend/Declared.pw', 'cases': [{}]}, {'file': 'frontend/Consumed.pw', 'cases': [{}]}],
             'consumed': {'frontend/Consumed.pw': ['frontend/test-probe.py'], 'frontend/Imported.pw': ['frontend/Declared.pw']}})}),

@@ -1,4 +1,4 @@
-// Append to a frozen Frontend root. Private provenance is never a public API.
+// Appended to a frozen Frontend root. Private provenance is never a public API.
 fn main() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/reject/named_fn_value_return.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

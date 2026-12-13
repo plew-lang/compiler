@@ -28,11 +28,14 @@ fn requirementResultBoundary(compiler: inout Comp, scope: U64, subject: U64, exp
         if !compiler.typeRefEq(a: inferred[0U64], b: boolean) { panic("requirement parameter matching inferred the method binder from fixed Self") }
     }
     val proposal = compiler.prepareStaticRequirementResult(signature: signature, current: [0U64], expectedTerm: expected, owner: compiler.arena.functionCount()).unwrap()
-    if proposal.isSome() != accepted { panic("requirement result completion confused the fixed subject with its method binder") }
-    if proposal.isSome() {
-        val completed = proposal.unwrap()
-        if !compiler.typeRefEq(a: completed.arguments[0U64], b: boolean) ||
-            !compiler.typeRefEq(a: completed.result.resultType, b: expected) { panic("requirement result publication changed the subject or method argument") }
+    val ready = match proposal { ContextualCallResultPreparation.Ready(result: _) => true _ => false }
+    if ready != accepted { panic("requirement result completion confused the fixed subject with its method binder") }
+    match proposal {
+        ContextualCallResultPreparation.Ready(result: val completed) => {
+            if !compiler.typeRefEq(a: completed.arguments[0U64], b: boolean) ||
+                !compiler.typeRefEq(a: completed.result.resultType, b: expected) { panic("requirement result publication changed the subject or method argument") }
+        }
+        _ => {}
     }
 }
 

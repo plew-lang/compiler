@@ -1,4 +1,4 @@
-// Append to a frozen copy of src/Frontend.pw, in the owning module.
+// Appended to a frozen copy of src/Frontend.pw, in the owning module.
 fn main() {
     mut val compiler = <Comp />
     val input = <FrontendInput.File path="tests/fixtures/run/requirement_nested_projection_bound.pw" />

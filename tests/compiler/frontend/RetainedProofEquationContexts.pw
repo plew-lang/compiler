@@ -1,8 +1,4 @@
 // Child proof binding terms consume saved equations, never a fresh query.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { InstanceEnvironment, TraitBound, ConformanceProofDemand, TraitConstraint, TraitInstanceKey, StaticConformanceProof, StaticProofInstantiation, PatternTypeInput, PatternBindInput, DeclarationBoundRef, ProjectionNormalizationStep, WitnessMatch, WitnessConditionPlan }
-use @Std/Io only { print }
 use @Std/Process only { argAt }
 fn main() {
     val scenario = argAt(1I64)
@@ -117,8 +113,46 @@ fn main() {
     val output = compiler.associatedOutputInProof(proof: recovered, traitOwner: required.nameStart, assocId: compiler.internBytes(s: "Output").nameId).unwrap()
     if !compiler.typeRefEq(a: output, b: expected) { panic("returned proof lost its retained associated-output context") }
     if scenario == "retainedOutput" {
+        // An unconditional child has no condition plan. Its output context is
+        // the admitted recipe of its own binding, with the saved proof of the
+        // projection; raw derivation and semantic replay stay separate reads.
         val child = compiler.selectedConstraintWitness(proof: recovered).unwrap()
-        if child.conditions == 0U64 || compiler.arena.witnessConditionPlanAt(index: child.conditions - 1U64).normalizations.count() == 0U64 { panic("unconditional child dropped its output context") }
+        val childDeclaration = compiler.decls.conformAt(index: child.conformIdx - 1U64)
+        val outputMember = compiler.internBytes(s: "Output").nameId
+        mut val bindingIndex = 0U64
+        mut val bindingFound = false
+        for index in 0U64..<childDeclaration.assocBindingIds.count() {
+            val candidate = compiler.conformFuncIdAt(ids: childDeclaration.assocBindingIds, index: index)
+            if compiler.decls.assocBindings[candidate].nameId == outputMember {
+                bindingIndex = candidate
+                bindingFound = true
+            }
+        }
+        if !bindingFound { panic("retained output control lost its selected output binding") }
+        val receipt = match compiler.authoredAssociatedBindings.get(key: bindingIndex) {
+            Optional.Some(v: val admitted) => admitted,
+            Optional.None => { panic("unconditional child dropped its output context") },
+        }
+        if receipt.conformance + 1U64 != child.conformIdx || receipt.proofs.count() == 0U64 { panic("unconditional child dropped its output context") }
+        val immediate = compiler.associatedOutputTermInProof(proof: recovered, traitOwner: required.nameStart, assocId: outputMember).unwrap()
+        if !compiler.arena.typeContainsAssociatedProjection(ref: immediate) { panic("retained output control lost its raw projection") }
+        val read = compiler.readSelectedProjectionOutput(proof: recovered, traitOwner: required.nameStart, assocId: outputMember).unwrap()
+        mut val derived = false
+        for step in read.normalizations { if compiler.typeRefEq(a: step.source, b: immediate) && step.output != 0U64 { derived = true } }
+        if !derived { panic("unconditional child dropped its output context") }
+        compiler.checkProjectionNormalizations(normalizations: read.normalizations, offset: 0U64).unwrap()
+        if !compiler.typeRefEq(a: compiler.replayProjectionNormalizations(ref: immediate, normalizations: read.normalizations, offset: 0U64).unwrap(), b: expected) { panic("retained output context does not replay to the returned output") }
+        // Without that context the later read fails; it is not found again.
+        compiler.authoredAssociatedBindings.remove(key: bindingIndex)
+        match compiler.associatedOutputInProof(proof: recovered, traitOwner: required.nameStart, assocId: outputMember) {
+            Result.Ok(value: _) => { panic("later output read repaired its missing context by query") }
+            Result.Err(error: val diagnostic) => {
+                if diagnostic.message() != "associated output lost its admitted binding" { panic("missing output context was refused for another reason: " + diagnostic.message()) }
+                match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("missing admitted binding left the internal domain") } }
+            }
+        }
+        compiler.authoredAssociatedBindings[bindingIndex] = receipt
+        if !compiler.typeRefEq(a: compiler.associatedOutputInProof(proof: recovered, traitOwner: required.nameStart, assocId: outputMember).unwrap(), b: expected) { panic("restored output context changed the returned output") }
     }
     val reread = match compiler.instantiateConstraintProof(proof: recovered, receiverRef: item, environment: <InstanceEnvironment />, selfRef: 0U64, itemRef: 0U64).unwrap() {
         StaticProofInstantiation.Ready(proof: val actual) => actual,

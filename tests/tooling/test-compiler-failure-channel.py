@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manual real CLI transport probe; negative-consumer admission is separate."""
+"""Real CLI transport controls of the failure channel; negative-consumer admission is separate."""
 import argparse
 import hashlib
 import json

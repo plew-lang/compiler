@@ -1,4 +1,4 @@
-// Append to Frontend: placements must read the canonical source signature.
+// Appended to Frontend: placements must read the canonical source signature.
 fn main() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ExecutableProvidedExpectedResult.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {

@@ -1,11 +1,11 @@
 // Raw provenance is not admission authority. A complete saved recipe must
 // agree with canonical children, labels and exact authored occurrences.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/SourceTypeUses only { SourceTypeScopeKind, SourceTypeRecipeOrigin }
-use ../../../src/Diag only { FailureDomain }
-use ../../../src/Ir only { TypeRef }
-use @Std/Io only { print }
+//
+// Appended to the Frontend root (`owner: "Frontend"` in internal-harnesses.json).
+// The declaration sweep seals signature admission (com-30u1): afterwards the
+// public admission call is an idempotent Ok that validates nothing. Every
+// public analysis entry runs that sweep, so the forged owner below reaches the
+// sweep's validator only when this harness reopens the private phase.
 use @Std/Process only { argAt }
 
 fn main() {
@@ -72,8 +72,18 @@ fn main() {
     val labels: Array[U64] = if scenario == "shape" { give [] } else if scenario == "label" { give [123U64] } else { give [0U64] }
     compiler.sourceTypeUses.record(term: aggregate, site: anchor, parameters: [], children: children, labels: labels)
     if !compiler.sourceTypeUses.bindFunction(token: scope, function: function) || !compiler.sourceTypeUses.bindSignature(token: scope, function: function, parameters: [], result: 0U64) || !compiler.sourceTypeUses.finish(token: scope, succeeded: true) { panic("recipe owner setup failed") }
+    match compiler.authoredSignatureAdmission {
+        AuthoredSignatureAdmissionPhase.Complete => {}
+        _ => { panic("the declaration sweep did not seal signature admission") }
+    }
+    if compiler.authoredSignatureViews.contains(key: function) { panic("the forged owner had a receipt before its admission") }
+    // The reopened sweep admits only owners without a receipt: the forged one.
+    compiler.authoredSignatureAdmission = <AuthoredSignatureAdmissionPhase.Open />
     match compiler.admitAuthoredFunctionViews() {
-        Result.Ok(value: _) => { if !valid { panic("malformed source recipe was admitted") } }
+        Result.Ok(value: _) => {
+            if !valid { panic("malformed source recipe was admitted") }
+            if !compiler.authoredSignatureViews.contains(key: function) { panic("the valid recipe was not admitted by the validator") }
+        }
         Result.Err(error: val diagnostic) => {
             if valid { panic(diagnostic.message()) }
             match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("malformed recipe failed in another domain") } }

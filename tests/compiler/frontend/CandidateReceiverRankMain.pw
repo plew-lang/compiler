@@ -19,7 +19,7 @@ fn requireCandidateReceiverRanking() {
     if receiver.args.count() == 0U64 { panic("candidate setup lost its generic receiver pattern") }
     val bare = compiler.pushType(t: <TypeRef nameStart=receiver.nameStart nameLen=receiver.nameLen args=[] hasDecl=receiver.hasDecl declOffset=receiver.declOffset />)
     val count = compiler.failedGenericCallConflicts.count()
-    val rank = match compiler.groundedMethodArgMatchRank(f: function, args: arguments, recvRef: bare) {
+    val rank = match compiler.groundedMethodArgMatchRank(callee: callee, args: arguments, recvRef: bare) {
         Result.Err(error: _) => { panic("candidate ranking demanded completed receiver inference") }
         Result.Ok(value: val rank) => rank
     }

@@ -1,5 +1,6 @@
-// Manual scoped embedding probe: observation state is per object request, and
-// verbose LLVM command-line initialization is safe to request more than once.
+// Embedding probe run by test-llvm-progress.py: observation state is per object
+// request, and verbose LLVM command-line initialization is safe to request more
+// than once.
 #include "llvm_backend.h"
 #include <llvm-c/IRReader.h>
 #include <cstdio>

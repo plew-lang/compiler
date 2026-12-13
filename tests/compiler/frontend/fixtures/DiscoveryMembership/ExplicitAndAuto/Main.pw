@@ -1,0 +1,5 @@
+use @Std/Core only { Eq }
+part ./Main.gen
+@[Eq]
+struct Item {}
+fn main() {}

@@ -1,4 +1,4 @@
-// Inject into CheckedProgram to inspect the actual instantiated Access plan.
+// Appended to CheckedProgram to inspect the actual instantiated Access plan.
 use ./Mid/Ir only { MidCanonicalArena, MidGuardedAppendNode, MidBodyNode, MidBlockNode, MidPlaceNode, MidRange, MidOperandNode, MidTerminatorNode, MidStatementNode }
 use ./Mid/Access only { elaborateCanonicalMidAccesses, MidAccessError }
 use ./Mid/AccessScopes only { canonicalMidAccessScopesValid }

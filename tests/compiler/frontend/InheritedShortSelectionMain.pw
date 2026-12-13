@@ -49,8 +49,7 @@ fn main() {
     val parameter = compiler.funcBindAt(binds: equalityFunction.typeParams, index: 1U64)
     if equalityProjection.assocTraitId != compiler.internBytes(s: "Out").nameId || receiver.args.count() != 1U64 || compiler.arena.typeAt(index: receiver.args[0U64]).paramId != parameter.paramId { panic("short receiver equality was not retained through publication") }
     for scenario in ["ShortAmbiguous", "ShortWrongReceiver"] {
-        mut val rejected = <Comp />
-        match analyzeFrontendForRequests(c: inout rejected, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/"+scenario+".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
+        match openFrontendForRequests(input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/"+scenario+".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
             Result.Err(error: val diagnostic) => { if !diagnostic.isSourceRejection() { panic("short refusal lost source ownership: "+diagnostic.message()) } }
             Result.Ok(value: _) => { panic("short selection merged distinct declarations or receivers") }
         }

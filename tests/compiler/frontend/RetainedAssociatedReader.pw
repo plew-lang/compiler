@@ -1,11 +1,10 @@
 // An associated clause consumes its selected impl-owned row, never a caller query.
-use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
-use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Ir only { InstanceEnvironment, TraitBound, ConformanceProofDemand, TraitConstraint, TraitInstanceKey, StaticConformanceProof, StaticProofInstantiation, PatternTypeInput, PatternBindInput, DeclarationBoundRef, ProjectionNormalizationStep, WitnessMatch, WitnessConditionPlan, ConformanceAssociatedEvidence, TraitAssocPredicate, AssociatedBoundEvidence }
-use @Std/Io only { print }
 use @Std/Process only { argAt }
 fn main() {
     val scenario = argAt(1I64)
+    // A registered copy of a conformance cannot own the associated output of
+    // the source impl, so no copy replays and a forged row proof is never read.
+    if scenario == "clone" || scenario == "wrongProof" { panic("removed mode: a copied conformance is not an admissible associated-output owner") }
     val actual = scenario == "actual"
     val nested = scenario == "nested"
     val generic = scenario != "" && scenario != "retainedOutput"
@@ -56,8 +55,11 @@ fn main() {
     mut val callProof = abstract
     mut val requested = item
     val malformedSource = scenario == "wrongMember" || scenario == "wrongTrait" || scenario == "foreignClause" || scenario == "cycle"
-    val malformedRow = scenario == "missingTable" || scenario == "emptyTable" || scenario == "duplicateRow" || scenario == "foreignRow" || scenario == "missingEquation" || scenario == "wrongArgument" || scenario == "wrongPredicate" || scenario == "wrongProof" || scenario == "wrongEquation"
-    if scenario == "clone" || malformedRow {
+    val malformedRow = scenario == "missingTable" || scenario == "emptyTable" || scenario == "duplicateRow" || scenario == "foreignRow" || scenario == "missingEquation" || scenario == "wrongArgument" || scenario == "wrongPredicate" || scenario == "wrongEquation"
+    if malformedRow {
+        // The row table is published once per conformance, so a malformed
+        // table needs a registered copy. Each mode names its own refusal below;
+        // the copy itself would be refused later, at the associated output read.
         val owner = compiler.decls.conformCount()
         compiler.decls.registerConform(declaration)
         val base = <WitnessMatch conformIdx=owner + 1U64 binds=witness.binds selfRef=witness.selfRef />
@@ -75,7 +77,6 @@ fn main() {
             val constraint = <TraitConstraint key=<TraitInstanceKey owner=row.bound.constraint.key.owner positionalArgs=if scenario == "wrongArgument" { give [boolType] } else { give row.bound.constraint.key.positionalArgs } /> assocPredicates=if scenario == "wrongPredicate" { give [<TraitAssocPredicate member=row.bound.constraint.assocPredicates[0U64].member value=boolType span=0U64 />] } else { give row.bound.constraint.assocPredicates } />
             rows = [<ConformanceAssociatedEvidence clause=row.clause bound=<TraitBound subject=row.bound.subject constraint=constraint offset=row.bound.offset /> proof=row.proof normalizations=row.normalizations />]
         }
-        if scenario == "wrongProof" { rows = [<ConformanceAssociatedEvidence clause=row.clause bound=row.bound proof=row.normalizations[0U64].proof normalizations=row.normalizations />] }
         if scenario == "wrongEquation" {
             val step = row.normalizations[0U64]
             rows = [<ConformanceAssociatedEvidence clause=row.clause bound=row.bound proof=row.proof normalizations=[<ProjectionNormalizationStep source=step.source proof=step.proof output=boolType />] />]
@@ -107,8 +108,20 @@ fn main() {
     }
     val result = compiler.instantiateConstraintProof(proof: callProof, receiverRef: requested, environment: callEnvironment, selfRef: boxed, itemRef: 0U64)
     if malformedRow || malformedSource || scenario == "wrongSubject" {
+        val rowRefusal = if scenario == "missingTable" || scenario == "emptyTable" || scenario == "duplicateRow" {
+            give "associated constraint has an incomplete retained clause table"
+        } else if scenario == "foreignRow" {
+            give "associated constraint has a missing or duplicate retained clause"
+        } else if scenario == "wrongArgument" || scenario == "wrongPredicate" {
+            give "retained associated clause differs from its declared bound"
+        } else if scenario == "wrongEquation" {
+            give "retained projection substitution has a different output"
+        } else { give "" }
         match result {
-            Result.Err(error: _) => {}
+            Result.Err(error: val diagnostic) => {
+                if malformedRow && ((scenario == "missingEquation" && diagnostic.message() == "associated output has a foreign implementation owner") || (scenario != "missingEquation" && diagnostic.message() != rowRefusal)) { panic("malformed associated row was refused for another reason: " + diagnostic.message()) }
+                if scenario == "wrongArgument" || scenario == "wrongPredicate" { match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("foreign declared bound left the internal domain") } } }
+            }
             Result.Ok(value: val state) => {
                 if scenario != "missingEquation" { panic("malformed associated evidence did not return an error") }
                 match state { StaticProofInstantiation.Ready(proof: _) => { panic("missing or foreign associated evidence was accepted") } _ => {} }
