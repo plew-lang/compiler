@@ -94,7 +94,7 @@ os.execv(os.environ['REAL_CAT'],[os.environ['REAL_CAT'],*sys.argv[1:]])
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('#!/bin/sh\nprintf "%s" "$APP_OUTPUT"\n')
         golden = path.with_suffix('.out')
-        script = ('set -e\npass=0; mcpass=0; mbrrpass=0; ppass=0; rpass=0; '
+        script = ('set -e\npass=0; ipass=0; mcpass=0; mbrrpass=0; ppass=0; rpass=0; '
                   'prpass=0; skip=0; fail=0; failed=""\n' + part_block + normal_end
                   if phase == 'part' else 'set -e\nLC=true; rpass=0\n' + gen_loop + gen_end)
         for name, expected, output, success, fault in scenarios:
@@ -113,7 +113,7 @@ os.execv(os.environ['REAL_CAT'],[os.environ['REAL_CAT'],*sys.argv[1:]])
             p = subprocess.run(['/bin/sh', '-c', script], cwd=root,
                                env={**env, 'GOLDEN_PATH': str(golden), 'GOLDEN_FAULT': fault,
                                     'APP_OUTPUT': output}, capture_output=True, text=True, timeout=30)
-            summary = (f'plewc: run=0  midcoverage=0  midborrowedread=0  panic=0  reject=0  part={int(success)}  partreject=0  skip=0  fail={int(not success)}'
+            summary = (f'plewc: run=0  internal=0  midcoverage=0  midborrowedread=0  panic=0  reject=0  part={int(success)}  partreject=0  skip=0  fail={int(not success)}'
                        if phase == 'part' else f'llvm-gen: pass={int(success)}  reject=0  skip=0  fail={int(not success)}')
             ok = p.returncode == (0 if success else 1) and summary in p.stdout
             terminal = p.stderr if phase == 'gen' else p.stdout
