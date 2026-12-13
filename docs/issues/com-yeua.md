@@ -13,8 +13,8 @@ tags: [diagnostics, frontend, driver, verification]
 
 ## Current boundary
 
-The current normal-suite residual is 188 failures at compiler `e3a0fc910`
-([comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/normal-after-lowering-refusals.json)).
+The current normal-suite residual is 188 failures at compiler `b51b28f19`
+([comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/normal-after-lowering-alignment.json)).
 The [producer reconciliation](../../../evidence/rejection-domains/diagnostic-domain-implementation/residual-producer-reconciliation.json)
 groups the residual by first diagnostic and producer site. Most reject cases
 refuse correctly and fail only because their producer does not establish
@@ -2164,26 +2164,56 @@ contract violation.
 |---|---|
 | Source authority was a free argument of public functions | Fixed at `e3a0fc910` by the private construction state |
 | Refusals that depend on module bindings were Source for caller-owned analysis and prewritten state | Fixed by the same state: it requires the owned admission and a fresh compiler |
-| The control covered one value-AST case and only the owned entry | Extended with caller-owned analysis and the public span entry. A second value-AST case and the request entry remain to add with the alignment below |
+| The control covered one value-AST case and only the owned entry | Extended with caller-owned analysis, the request entry, the public span entry and a second value-AST case |
 | Source now follows the construction period, not the refused input | Recorded as a design invariant. No structural guard prevents a later change from lowering a synthesized tree inside the period |
-| The session comparison in the predicate cannot fail | Decide with the alignment below: remove it or mark it as an integrity check |
-| Desugared nodes that the Syntax parser synthesizes were not audited | Open; inspect with the alignment below |
+| The session comparison in the predicate cannot fail | Open below |
+| Desugared nodes that the Syntax parser synthesizes were not audited | Open below |
 
-### Open: align existing lowering producers
+### Existing lowering producers
 
-About 38 sites in `src/Codegen/Lower` still assign Source directly
-(`SourceSelection.pw`, `Types.pw`, `Registration.pw`, `Decl.pw`, `Impl.pw`,
-`ProjectionBounds.pw`). They return Source for caller-owned analysis and, on
-value-AST paths, for caller-built trees. Three mechanisms now coexist: direct
-Source, an `origin` argument (`Registration.pw`, and
-`lowerSyntaxExternForAdmission`, whose new refusal uses the state instead),
-and the construction state. One message has three outcomes: "namespace
-segments do not accept type arguments" is always Source in
-`bindTypeSourcePath`, state-dependent in `resolveSyntaxTypePath` and
-Unclassified in `normalizeProjectionType`.
+The 34 sites in `src/Codegen/Lower` that assigned Source directly now use the
+same construction state (`b51b28f19`): where clauses, source selections, the
+view source binder, type source paths, projections, impl subjects and expose
+rules. They were Source for caller-owned analysis and for caller-built trees.
+The normal suite stayed at 188 failures with no new or changed failure
+([comparison](../../../evidence/rejection-domains/diagnostic-domain-implementation/normal-after-lowering-alignment.json)).
 
-This is the next finite slice of this task. Establish RED with caller-owned
-analysis and a caller-built tree that obtain Source today, move the lowering
-sites to the construction state, and keep `origin` only where a check runs
-after the seal. Existing reject fixtures for these messages must stay Source
-through the owned entries.
+Two producers in the directory keep a different proof on purpose. The callable
+and conformance overlap checks take the admission `origin` because
+`admitCallableDeclarations` and the overlap check also run after the seal.
+`registerDeclaredFuncForAdmission` therefore reads the state for its expose
+rules and passes `origin` to the checks it shares with later phases; both
+agree on every current call.
+
+Independent review of `e3a0fc910..fdbbd33ff` rejected the first candidate on
+two points, both fixed in `b51b28f19`:
+
+| Finding | Disposition |
+|---|---|
+| `record_impl_value_ast_rejection` required Source for a caller-built tree and failed | The control was written under com-0w38 to tell the intended refusal from any other; it now requires the message as Unclassified |
+| The view source binder was excluded as called after the seal, but every caller is in lowering | Moved to the construction state with a RED from caller-owned analysis |
+
+Open, to settle inside this task:
+
+- `patternTypeSemanticFailure` (`Registration.pw`) runs after the seal and
+  assigns Source from the written type-use receipt alone. The declaration
+  rule also requires the owned admission. Pass `origin` into
+  `checkPatternTypeInput`.
+- "an extension view does not take type arguments" still has three producers:
+  the lowering state, the receipt above, and a direct Source in
+  `Verify/Decl.pw`.
+- The internal control reaches six of the fifteen moved functions. Nothing
+  detects a site that returns to a direct Source; a structural gate over
+  `src/Codegen/Lower` with an allowlist would.
+- The session comparison in `sourceDeclarationConstructionActive` cannot
+  fail. Remove it or mark it as an integrity check.
+- Desugared nodes that the Syntax parser synthesizes are not audited. The
+  compiler itself builds no value-AST inside the construction.
+- Direct Source outside lowering without an admission or receipt, found by
+  the review and not yet reconciled with the residual producer list:
+  `Check/ModuleBindings.pw`, `Loader.pw` and frontend discovery collisions
+  inside the construction; `Verify/Decl.pw`, `Check/Conformance.pw`,
+  `Check/Literal.pw`, `Check/Make.pw`, `Resolve/Locals.pw`,
+  `Resolve/Record.pw`, `Resolve/Preparation.pw`, `Mono/Resolve.pw`,
+  `Verify/Ops.pw`, `PreparedProgram.pw` and `DeclarationProgram.pw` after the
+  seal; `Backend/Llvm/CAbi.pw` and `CallExt.pw`.
