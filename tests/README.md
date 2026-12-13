@@ -128,9 +128,9 @@ remain separate product requirements.
 harness and, with `--asan`, in the ASan gate.
 
 `compiler/codegen/test-mid-return-transfer.py` is registered in the normal
-harness for its `mid_return_bytes_cow` case, the buffer wrapper of a returned
-byte array; its other cases only repeat the golden comparison of run fixtures
-that the run phase makes. Its `--asan`
+harness: it links the return-transfer run fixtures at `-O2` (the run phase
+links them at O0) and checks the buffer wrapper of a returned byte array.
+Its `--asan`
 option does not instrument Plew LLVM load/store
 accesses; use the standard ASan gate for memory-safety evidence. A filename
 alone does not register a test.
@@ -224,20 +224,29 @@ built, every invocation and its exact expected result:
 - **Consumed:** a `.pw` that is not built on its own (a module a harness
   imports, the input of a checker script), with the registered consumers that
   read it.
+- **Enumerated:** an input directory that a registered consumer reads whole
+  (it runs every file it finds there), with those consumers.
 
 `compiler/test-internal-harnesses.py` builds each harness once and runs every
 declared invocation; its docstring owns the manifest format. The normal harness
 calls it: result lines are `PASS internal/<file>` and
 `FAIL internal/<file>(<stage>)`, and the summary line counts `internal=N`. A
-harness that does not compile or link fails; it is not skipped. A README
-describes what a test controls, not how to run it.
+harness that does not compile or link fails; it is not skipped. The runner ends
+with the number it declared, and the normal harness fails a run whose result
+lines do not add up to it. The ASan gate runs the harnesses that declare
+`"asan": true`. `tooling/test-internal-harness-gate.py` holds the controls of
+both: the runner's result for each kind of failure, and the count for a runner
+that stops early. A README describes what a test controls, not how to run it.
 
 `tooling/test-registration.py` is registered in the normal harness and enforces
 the [registration rule](#adding-or-changing-a-test): every `.pw` directly under
-those three directories is a declared harness or a consumed file, every input
-directory below them is named by a registered consumer, and every
-`test-*.py`/`test-*.sh` under `tests/` outside `harness/` is reached from a
-profile entry, from a script that is, or as the checker of a declared harness.
+those three directories is a declared harness or a consumed file, every file in
+a directory below them is read by a registered consumer (named with its
+directory by one consumer, imported by a covered module, or in an enumerated
+directory), and every `test-*.py` / `test-*.sh` outside `harness/` is called
+from a file of `harness/`, from a script that is, or as a declared checker. A
+name in a comment or a docstring registers nothing. The check reads text; it
+does not execute the profiles, so a name inside another string still counts.
 Its `--self-test` controls run first on miniature trees.
 
 ## Adding or changing a test

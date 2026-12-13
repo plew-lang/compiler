@@ -173,21 +173,44 @@ for origin_script in \
 done
 
 # Every committed test is reached from a profile; the miniature controls of that rule run first.
-if python3 -B ./tests/tooling/test-registration.py --self-test; then
+# Each violation is a failure of its own, so a new one shows while another is open.
+if python3 -B ./tests/tooling/test-registration.py --self-test > "$RUNTIME_DIR/registration.out"; then
     echo "PASS test-registration"
 else
-    fail=$((fail + 1)); failed="$failed test-registration"
+    cat "$RUNTIME_DIR/registration.out"
+    registration_failed=$(sed -n 's/^FAIL //p' "$RUNTIME_DIR/registration.out")
+    for n in ${registration_failed:-test-registration(no-result)}; do
+        fail=$((fail + 1)); failed="$failed $n"
+    done
 fi
 
 # Internal contracts of the compiler: one build per harness declared in
 # tests/compiler/internal-harnesses.json, every declared invocation compared exactly.
 # The result lines pass through as they arrive; the runner reports completed/total on stderr.
-PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/test-internal-harnesses.py | tee "$RUNTIME_DIR/internal-harnesses.out" || true
-ipass=$(grep -c '^PASS' "$RUNTIME_DIR/internal-harnesses.out" || true)
-[ "$ipass" -gt 0 ] || { fail=$((fail + 1)); failed="$failed internal-harnesses(no-result)"; }
+# internal-harness gate: begin
+{ PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/test-internal-harnesses.py || echo "internal-harnesses: failed"; } | tee "$RUNTIME_DIR/internal-harnesses.out"
+ipass=$(grep -c '^PASS internal/' "$RUNTIME_DIR/internal-harnesses.out" || true)
+ifail=0
 for n in $(sed -n 's/^FAIL //p' "$RUNTIME_DIR/internal-harnesses.out"); do
-    fail=$((fail + 1)); failed="$failed $n"
+    ifail=$((ifail + 1)); fail=$((fail + 1)); failed="$failed $n"
 done
+# The runner ends with what it declared and ran. A run whose result lines do not add up to
+# that line, or whose exit disagrees with its failures, was interrupted and is not a result.
+internal_exit=$(grep -c '^internal-harnesses: failed$' "$RUNTIME_DIR/internal-harnesses.out" || true)
+if [ $((ipass + ifail)) -eq 0 ] \
+    || ! grep -q "^internal-harnesses: declared=$((ipass + ifail)) pass=$ipass fail=$ifail\$" "$RUNTIME_DIR/internal-harnesses.out" \
+    || { [ "$ifail" -eq 0 ] && [ "$internal_exit" -ne 0 ]; } || { [ "$ifail" -ne 0 ] && [ "$internal_exit" -eq 0 ]; }; then
+    fail=$((fail + 1)); failed="$failed internal-harnesses(incomplete)"
+fi
+# internal-harness gate: end
+
+# The controls of that gate: what the runner reports for each kind of failure, and what the
+# block above counts when a runner stops early.
+if python3 -B ./tests/tooling/test-internal-harness-gate.py; then
+    :
+else
+    fail=$((fail + 1)); failed="$failed internal-harness-gate"
+fi
 
 # Admission controls on the real CLI: check, AOT and ORC agree on each generated declaration.
 for admission_script in \
@@ -255,17 +278,22 @@ else
 fi
 
 # Common preparation returns the diagnostics the CLI prints and links without LLVM.
-if python3 -B ./tests/compiler/frontend/test-program-preparation.py --compiler "$PLEWC" --out "$RUNTIME_DIR/program-preparation"; then
-    echo "PASS program-preparation"
+# Its output passes through as progress; each failing case is a failure of its own.
+{ python3 -B ./tests/compiler/frontend/test-program-preparation.py --compiler "$PLEWC" --out "$RUNTIME_DIR/program-preparation" || echo "program-preparation: failed"; } | tee "$RUNTIME_DIR/program-preparation.out"
+if grep -q '^program-preparation: failed$' "$RUNTIME_DIR/program-preparation.out"; then
+    preparation_failed=$(sed -n 's/^FAIL //p' "$RUNTIME_DIR/program-preparation.out")
+    for n in ${preparation_failed:-program-preparation(no-result)}; do
+        fail=$((fail + 1)); failed="$failed $n"
+    done
 else
-    fail=$((fail + 1)); failed="$failed program-preparation"
+    echo "PASS program-preparation"
 fi
 
-# The buffer wrapper of a returned byte array; the script's other cases are run fixtures of the run phase.
-if python3 -B ./tests/compiler/codegen/test-mid-return-transfer.py --compiler "$PLEWC" --output "$RUNTIME_DIR/mid-return-transfer" --case mid_return_bytes_cow >"$RUNTIME_DIR/mid-return-transfer.log" 2>&1; then
+# Returned values through the optimized link: the run fixtures of return transfer at -O2 and
+# the buffer wrapper of a returned byte array.
+if python3 -B ./tests/compiler/codegen/test-mid-return-transfer.py --compiler "$PLEWC" --output "$RUNTIME_DIR/mid-return-transfer"; then
     echo "PASS mid-return-transfer"
 else
-    tail -n 5 "$RUNTIME_DIR/mid-return-transfer.log"
     fail=$((fail + 1)); failed="$failed mid-return-transfer"
 fi
 

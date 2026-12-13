@@ -17,7 +17,8 @@ subprocess.run([*watch,'/usr/bin/clang','-O2',str(out/'check.o'),str(out/'runtim
 (out/'std').symlink_to(c/'std',target_is_directory=True)
 results=[]
 # The probe analyses a caller-owned Comp. An owned projection refusal is located at its
-# retained occurrence; the caller-owned one keeps the declaration start (met-o5z0).
+# retained occurrence; the caller-owned one keeps the declaration start (commit dc6c0974b:
+# "Raw legacy location behavior is unchanged").
 raw_lines={'assoc_type_projection_unknown_assoc':(13,1)}
 def raw(name,stderr):
  if name not in raw_lines:return stderr

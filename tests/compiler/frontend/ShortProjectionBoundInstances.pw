@@ -22,7 +22,7 @@ fn main() {
                 match diagnostic.failureDomain() { FailureDomain.Limit => { print(diagnostic.message() == "associated-type short projection analysis limit exceeded") } _ => { print("0") } }
             } else if scenario == "differentInstances" { print(refusedWithoutSourceAuthority(diagnostic: diagnostic) && diagnostic.message() == "associated-type short projection is ambiguous — write the canonical `T#Trait.Item` form (spec/08)") }
             else if scenario == "noBound" { print(refusedWithoutSourceAuthority(diagnostic: diagnostic) && diagnostic.message() == noSource) }
-            else if scenario == "open" { print(diagnostic.isSourceRejection() && diagnostic.message() == noSource) }
+            else if scenario == "open" { print(refusedWithoutSourceAuthority(diagnostic: diagnostic) && diagnostic.message() == noSource) }
             else { emitDiagnostic(diagnostic: diagnostic) print("0") }
             return
         }

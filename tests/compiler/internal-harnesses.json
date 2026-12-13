@@ -48,6 +48,12 @@
     "before": "        self.authoredSignatureAdmission = <AuthoredSignatureAdmissionPhase.Checking />",
     "insert": "        try self.probeEarlySignatureAdmission()"
    }
+  ],
+  "associated-row-proof-probe": [
+   {
+    "module": "Ir",
+    "append": "pub impl Arena { inout fn replaceProbeAssociatedProof(conformance: U64, clause: U64, proof: U64) -> Bool { val head = self.conformanceAssociatedHeads.getOr(key: conformance, fallback: 0U64) if head == 0U64 || !self.hasStaticConformanceProof(id: proof) { return false } mut val rows: Array[ConformanceAssociatedEvidence] = [] mut val replaced = 0U64 for entry in self.conformanceAssociatedProofs[head - 1U64] { if entry.clause == clause { rows.append(<ConformanceAssociatedEvidence clause=entry.clause bound=entry.bound proof=proof normalizations=entry.normalizations />) replaced += 1U64 } else { rows.append(entry) } } if replaced != 1U64 { return false } self.conformanceAssociatedProofs[head - 1U64] = rows return true } }"
+   }
   ]
  },
  "harnesses": [
@@ -2584,6 +2590,9 @@
   {
    "file": "frontend/RetainedAssociatedReader.pw",
    "owner": "Frontend",
+   "adapters": [
+    "associated-row-proof-probe"
+   ],
    "cases": [
     {
      "args": [],
@@ -2676,6 +2685,12 @@
     {
      "args": [
       "cycle"
+     ],
+     "stdout_file": "frontend/RetainedAssociatedReader.out"
+    },
+    {
+     "args": [
+      "wrongProof"
      ],
      "stdout_file": "frontend/RetainedAssociatedReader.out"
     }
@@ -4777,7 +4792,6 @@
    "tests/tooling/test-lazy-cli.py"
   ],
   "codegen/Expose.pw": [
-   "codegen/test-bounds-lowering.py",
    "codegen/test-expose.py"
   ],
   "codegen/ExposeLibrary.pw": [
@@ -4883,6 +4897,11 @@
   ],
   "mid/DeclarationAccessInput.pw": [
    "mid/test-declaration-access.py"
+  ]
+ },
+ "enumerated": {
+  "frontend/obligation": [
+   "frontend/test-private-frontend.py"
   ]
  }
 }

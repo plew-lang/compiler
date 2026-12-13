@@ -3,8 +3,8 @@ use @Std/Process only { argAt }
 fn main() {
     val scenario = argAt(1I64)
     // A registered copy of a conformance cannot own the associated output of
-    // the source impl, so no copy replays and a forged row proof is never read.
-    if scenario == "clone" || scenario == "wrongProof" { panic("removed mode: a copied conformance is not an admissible associated-output owner") }
+    // the source impl, so no copy replays.
+    if scenario == "clone" { panic("removed mode: a copied conformance is not an admissible associated-output owner") }
     val actual = scenario == "actual"
     val nested = scenario == "nested"
     val generic = scenario != "" && scenario != "retainedOutput"
@@ -88,6 +88,14 @@ fn main() {
         val outerProof = <StaticConformanceProof.ConcreteWitness witness=<WitnessMatch conformIdx=boxWitness.conformIdx binds=boxWitness.binds selfRef=boxWitness.selfRef conditions=outerCondition /> />
         callEnvironment = compiler.selectedConstraintEnvironment(witness: compiler.selectedConstraintWitness(proof: outerProof).unwrap(), proof: outerProof).unwrap()
     }
+    val forgedProof = scenario == "wrongProof"
+    if forgedProof {
+        // The row proof is interpreted after the associated output read, which
+        // refuses every copy, so only the row of the selected impl reaches it.
+        // That table is published once: the manifest adapter replaces the proof
+        // of its row in place and keeps the impl, its binding and its clause.
+        if !compiler.arena.replaceProbeAssociatedProof(conformance: witness.conformIdx - 1U64, clause: row.clause, proof: row.normalizations[0U64].proof) { panic("associated reader row proof was not replaced") }
+    }
     if malformedSource {
         mut val projection = original.projection
         mut val clause = original.clause
@@ -107,7 +115,7 @@ fn main() {
         requested = compiler.funcParamAt(params: boolean.params, index: 0U64).ty
     }
     val result = compiler.instantiateConstraintProof(proof: callProof, receiverRef: requested, environment: callEnvironment, selfRef: boxed, itemRef: 0U64)
-    if malformedRow || malformedSource || scenario == "wrongSubject" {
+    if malformedRow || forgedProof || malformedSource || scenario == "wrongSubject" {
         val rowRefusal = if scenario == "missingTable" || scenario == "emptyTable" || scenario == "duplicateRow" {
             give "associated constraint has an incomplete retained clause table"
         } else if scenario == "foreignRow" {
@@ -121,6 +129,10 @@ fn main() {
             Result.Err(error: val diagnostic) => {
                 if malformedRow && ((scenario == "missingEquation" && diagnostic.message() == "associated output has a foreign implementation owner") || (scenario != "missingEquation" && diagnostic.message() != rowRefusal)) { panic("malformed associated row was refused for another reason: " + diagnostic.message()) }
                 if scenario == "wrongArgument" || scenario == "wrongPredicate" { match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("foreign declared bound left the internal domain") } } }
+                if forgedProof {
+                    if diagnostic.message() != "conformance constraint has a different subject" { panic("forged associated row proof was refused for another reason: " + diagnostic.message()) }
+                    match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("forged associated row proof changed its failure domain") } }
+                }
             }
             Result.Ok(value: val state) => {
                 if scenario != "missingEquation" { panic("malformed associated evidence did not return an error") }
@@ -139,6 +151,8 @@ fn main() {
         }
     }
     if compiler.activeConditionReplay.count() != 0U64 || compiler.activeConditionAdmission.count() != 0U64 || compiler.activeAssumptionAdmission.count() != 0U64 { panic("associated reader leaked active state") }
+    // The same request replays below once the published proof is back.
+    if forgedProof && !compiler.arena.replaceProbeAssociatedProof(conformance: witness.conformIdx - 1U64, clause: row.clause, proof: row.proof) { panic("associated reader row proof was not restored") }
     match compiler.instantiateConstraintProof(proof: abstract, receiverRef: item, environment: recoveryEnvironment, selfRef: boxed, itemRef: 0U64).unwrap() {
         StaticProofInstantiation.Ready(proof: val actual) => {
             compiler.checkStaticProofEvidence(proof: actual, offset: 0U64).unwrap()

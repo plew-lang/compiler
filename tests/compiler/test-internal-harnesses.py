@@ -32,10 +32,16 @@ and every invocation with its exact expected result:
   checker instead of cases: a script under tests/compiler that owns the
           cases of a probe whose inputs it generates. It runs as
           `<checker> --probe <built harness> --std std --out <directory>` and
-          must exit 0.
+          must exit 0 after printing at least one `PASS <case>` line and no
+          `FAIL <case>` line.
 
 One result line per harness: `PASS internal/<file>` or
-`FAIL internal/<file>(<stage>)`. A harness that does not compile or link fails.
+`FAIL internal/<file>(<stage>)`, without whitespace. A harness that does not
+compile or link fails, and a fault of the runner while it handles a harness
+is that harness's failure. The last line is
+`internal-harnesses: declared=<n> pass=<p> fail=<f>`; a caller that does not
+find it, or whose count of result lines differs, has not seen a complete run
+(controls: tests/tooling/test-internal-harness-gate.py).
 """
 import argparse
 import concurrent.futures
@@ -84,6 +90,8 @@ def load(manifest):
         name = harness.get('file')
         if not isinstance(name, str) or not (BASE / name).is_file():
             raise ValueError(f'declared harness is missing: {name}')
+        if BASE.resolve() not in (BASE / name).resolve().parents:
+            raise ValueError(f'declared harness is outside tests/compiler: {name}')
         if name in seen:
             raise ValueError(f'harness is declared twice: {name}')
         seen.add(name)
@@ -129,7 +137,7 @@ def load(manifest):
                     raise ValueError(f'expected {stream} of {name} is missing: {expected}')
             if 'stdout_module' in case and (case['stdout_module'] is not True or 'stdout' in case or 'stdout_file' in case):
                 raise ValueError(f'invalid stdout_module in {name}')
-            if not isinstance(case.get('exit', 0), int):
+            if not isinstance(case.get('exit', 0), int) or isinstance(case.get('exit', 0), bool):
                 raise ValueError(f'invalid exit in {name}')
             limit = case.get('timeout', RUN_SECONDS)
             if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
@@ -178,7 +186,7 @@ class Runner:
         # LeakSanitizer reports at exit; without it a leaked failure event would pass.
         self.environment = dict(os.environ, ASAN_OPTIONS='detect_leaks=1:abort_on_error=0') if asan else None
         self.lock = threading.Lock()
-        self.done, self.total = 0, 0
+        self.done, self.total, self.passed = 0, 0, 0
 
     def stage(self, work, name, command, *, clang=False, output=None):
         completed = native_build.logged(command, stdout_path=output or work / (name + '.stdout'),
@@ -286,6 +294,7 @@ class Runner:
         command = [sys.executable, '-B', str(BASE / harness['checker']), '--probe', str(work / 'harness'),
                    '--std', str(ROOT / 'std'), '--out', str(work / 'checker')]
         # The checker's own result lines are this harness's progress; they go to stderr under its name.
+        passed = failed = 0
         with (work / 'checker.stdout').open('wb') as kept, (work / 'checker.stderr').open('wb') as error:
             process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=error)
             expired = threading.Event()
@@ -296,6 +305,7 @@ class Runner:
                     kept.write(raw)
                     text = raw.decode(errors='replace').rstrip()
                     if text.startswith(('PASS ', 'FAIL ')):
+                        passed, failed = passed + text.startswith('PASS '), failed + text.startswith('FAIL ')
                         with self.lock:
                             print(f'check internal/{harness["file"]}: {text}', file=sys.stderr, flush=True)
                 code = process.wait()
@@ -303,9 +313,28 @@ class Runner:
                 timer.cancel()
         if expired.is_set():
             return 'checker:timeout'
-        return None if code == 0 else f'checker:exit={code}'
+        if code != 0:
+            return f'checker:exit={code}'
+        # A checker that reports no case, or a failed one with exit 0, has not checked the probe.
+        return None if passed and not failed else f'checker:pass={passed},fail={failed}'
 
     def one(self, harness):
+        name = harness['file']
+        try:
+            failure = self.judge(harness)
+        except Exception as error:  # A runner fault is this harness's failure, never a missing line.
+            failure = 'runner:' + type(error).__name__
+            with self.lock:
+                print(f'internal/{name}: {error!r}'[:2000], file=sys.stderr, flush=True)
+        line = f'PASS internal/{name}' if failure is None else f'FAIL internal/{name}({failure})'
+        with self.lock:
+            self.done += 1
+            self.passed += failure is None
+            print(line, flush=True)
+            print(f'plewc: internal-harnesses {self.done}/{self.total} complete: {line}', file=sys.stderr, flush=True)
+        return failure is None
+
+    def judge(self, harness):
         name = harness['file']
         work = self.out / name[:-3].replace('/', '__')
         if work.exists():
@@ -322,15 +351,9 @@ class Runner:
             failure = ','.join(failures) if failures else None
         if failure is None:
             shutil.rmtree(work)
-            line = f'PASS internal/{name}'
         else:
             (work / 'failure.txt').write_text(failure + '\n')
-            line = f'FAIL internal/{name}({failure})'
-        with self.lock:
-            self.done += 1
-            print(line, flush=True)
-            print(f'plewc: internal-harnesses {self.done}/{self.total} complete: {line}', file=sys.stderr, flush=True)
-        return failure is None
+        return failure
 
 
 def main():
@@ -377,6 +400,8 @@ def main():
         return 1
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         results = list(pool.map(runner.one, harnesses))
+    # The caller checks this line: a run that ends without it, or whose result lines do not add up, is not a result.
+    print(f'internal-harnesses: declared={len(harnesses)} pass={runner.passed} fail={len(harnesses) - runner.passed}', flush=True)
     return 0 if all(results) else 1
 
 
