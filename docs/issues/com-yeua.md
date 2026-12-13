@@ -2193,6 +2193,33 @@ two points, both fixed in `b51b28f19`:
 | `record_impl_value_ast_rejection` required Source for a caller-built tree and failed | The control was written under com-0w38 to tell the intended refusal from any other; it now requires the message as Unclassified |
 | The view source binder was excluded as called after the seal, but every caller is in lowering | Moved to the construction state with a RED from caller-owned analysis |
 
+The second review (`e3a0fc910..b51b28f19`) accepted the source change and
+rejected the candidate for manual internal tests in `tests/compiler/frontend`
+that still required Source from caller-owned analysis or caller-built trees.
+The normal suite does not run that directory. A sweep built each manual test
+that asserts a failure domain against the source before both slices
+(`4b1596d74`) and against the candidate, and ran every literal the test
+compares as a scenario argument: 52 tests built with the plain procedure, 274
+invocations, 8 tests and 45 invocations differed, all from `1` to a refused
+assertion. Those eight now require the same message with Unclassified where
+the input is caller-owned or caller-built, and keep Source for the refusals
+that did not move (`ExtensionPublicationAdmission` imports,
+`FrozenLegacyTypeProjection` `extension`). After the change every invocation
+of the eight equals the result before the slices. The owned-entry Source for
+their messages is asserted in `lowering_refusal_failure_domain`.
+
+Limits of that sweep: 67 of the 119 domain-asserting manual tests do not build
+with the plain compile-and-link procedure (part harnesses and tests with their
+own runner) and were not executed. None of the unswept manual tests names one
+of the moved messages that are written as literals at their producer; messages
+passed through a variable were not matched.
+
+`ProjectionBoundContextControls recovery` failed before these slices: since
+`9f8373f7f` lowering retains a short projection without a trait source
+unselected, so `lowerFuncDecl` no longer refuses it. The mode now checks the
+property it was written for directly: the occurrence stays unselected after the
+failed declaration. All nine documented modes pass.
+
 Open, to settle inside this task:
 
 - `patternTypeSemanticFailure` (`Registration.pw`) runs after the seal and

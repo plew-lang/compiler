@@ -1,6 +1,6 @@
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Diag only { emitDiagnostic }
+use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain }
 use @Plew/Syntax only { rangeEquals }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
@@ -34,8 +34,17 @@ fn main() {
         }
         Result.Err(error: val diagnostic) => {
             val expected = if scenario == "QualifiedPrivate" { give "name is not public in the specified namespace" } else { give "imported name is not exported by the specified module (declare it `pub` in that module)" }
-            if rejected && diagnostic.isSourceRejection() && diagnostic.message() == expected { print("1") }
+            val classified = if scenario == "QualifiedPrivate" { give refusedWithoutSourceAuthority(diagnostic: diagnostic) } else { give diagnostic.isSourceRejection() }
+            if rejected && classified && diagnostic.message() == expected { print("1") }
             else { emitDiagnostic(diagnostic: diagnostic) print("0") }
         }
     }
+}
+
+// A caller-owned analysis or a caller-built tree has no source authority
+// (docs/design/diagnostics.md): a rule refused while lowering keeps its
+// message as Unclassified. The owned entries' Source is checked by
+// tests/fixtures/run/lowering_refusal_failure_domain.pw.
+fn refusedWithoutSourceAuthority(diagnostic: CompileDiagnostic) -> Bool {
+    return match diagnostic.failureDomain() { FailureDomain.Unclassified => true _ => false }
 }

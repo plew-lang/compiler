@@ -5,7 +5,7 @@ use ../../../src/SourceAccess only { SourceAccess }
 use @Plew/Syntax only { MemberAst, MemberKind, BlockAst }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
-use ../../../src/Diag only { FailureDomain, emitDiagnostic }
+use ../../../src/Diag only { FailureDomain, emitDiagnostic, CompileDiagnostic }
 fn main() {
     val scenario = argAt(1I64)
     val withMethod = scenario == "method" || scenario == "spanlessMethod" || scenario == "foreignMethod" || scenario == "spanlessForeignMethod"
@@ -46,7 +46,7 @@ fn main() {
                     _ => {}
                 }
             }
-            if unknown && diagnostic.isSourceRejection() && diagnostic.message() == "unknown view source (spec/09)" { print("1") return }
+            if unknown && refusedWithoutSourceAuthority(diagnostic: diagnostic) && diagnostic.message() == "unknown view source (spec/09)" { print("1") return }
             emitDiagnostic(diagnostic: diagnostic)
             print("0")
             return
@@ -61,4 +61,12 @@ fn main() {
         if compiler.arena.functionCount() != functionCount + 1U64 || compiler.arena.functionAt(index: functionCount).extId != identity || compiler.arena.functionAt(index: functionCount).defOffset != siteSpan.start { print("0") return }
     }
     print(if compiler.decls.conformAt(index: compiler.decls.conformCount() - 1U64).extId == identity && compiler.decls.conformAt(index: compiler.decls.conformCount() - 1U64).defOffset == siteSpan.start { give "1" } else { give "0" })
+}
+
+// A caller-owned analysis or a caller-built tree has no source authority
+// (docs/design/diagnostics.md): a rule refused while lowering keeps its
+// message as Unclassified. The owned entries' Source is checked by
+// tests/fixtures/run/lowering_refusal_failure_domain.pw.
+fn refusedWithoutSourceAuthority(diagnostic: CompileDiagnostic) -> Bool {
+    return match diagnostic.failureDomain() { FailureDomain.Unclassified => true _ => false }
 }

@@ -341,7 +341,8 @@ ExprAst adapter. Run without arguments and with `nested`, `multiple`, `missing`,
 `adapterMissing`, `adapterExtra`, `adapterNamed`, `adapterIndexOnly`; each must
 exit0 with empty stderr and the companion golden. Success inspects exact owner,
 arguments/children and original source-name range. Refusals require the selected
-branch's Source diagnostic at its original line; the materialized invalid type
+branch's diagnostic at its original line, Unclassified because this caller-owned
+analysis has no source authority; the materialized invalid type
 receipt also retains its exact offset. Adapter setup must succeed before Lower
 is exercised. A comment carries the source text for an explicit programmatic
 AST without forcing the setup analysis to consume that expression. These are

@@ -548,8 +548,9 @@ Before closing R2/R3, reconcile existing internal setup for canonical IDs in
 TraitCycleCanonicalIdentity, TraitCyclePatternInputs and SemanticTraitViewConsumers;
 preserve their original comparison/cycle/domain assertions, and replace the
 newly invalid same-module trait/extension name collision with a valid independent
-kind contrast. LoweredTraitViewSources keeps its unknown-name Source assertion
-at the new shared admission diagnostic. Do not rewrite opaque numeric IDs in
+kind contrast. LoweredTraitViewSources keeps its unknown-name assertion
+at the new shared admission diagnostic (its domain is Unclassified since com-yeua:
+the test's caller-owned analysis has no source authority). Do not rewrite opaque numeric IDs in
 pure structural comparison tests merely because semantic source IDs changed.
 Expanded fragment/reexport/conformance-only/numeric-collision controls, fresh
 compiler execution, exact Syntax pin and whole-task gates remain required.

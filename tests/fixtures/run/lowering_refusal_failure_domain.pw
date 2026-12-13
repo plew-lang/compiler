@@ -33,6 +33,16 @@ fn main() {
     verifyWritten(text: "impl () {{}} fn main() {{}}", message: recordSubject)
     verifyWritten(text: "fn f[T](value: T#Missing) {{}} fn main() {{}}", message: "unknown view source (spec/09)")
     verifyWritten(text: "struct Plain {{}} fn f[T](value: T#Plain) {{}} fn main() {{}}", message: "view source must name a trait or extension (spec/09)")
+    // The manual frontend tests reach these through caller-owned analysis;
+    // this is where their owned-entry classification is checked.
+    verifyWritten(text: "trait P[K] {{}} struct S {{}} impl S as Missing[I64] {{}} fn main() {{}}", message: "unknown trait in impl conformance")
+    verifyWritten(text: "trait P[K] {{}} struct S {{}} impl S as P {{}} fn main() {{}}", message: "an impl conformance requires all positional trait type arguments")
+    val paths = "trait P[K] {{ type Item }} trait Q {{}} struct S {{}} impl S as P[I64] {{ type Item = I64 }} impl S as Q {{}} extension E {{ pub impl S {{ fn marker() {{}} }} }} "
+    verifyWritten(text: paths + "fn target(value: S#P.Item) {{}} fn main() {{}}", message: "a trait view requires all positional type arguments")
+    verifyWritten(text: paths + "fn target(value: S#P[K=I64].Item) {{}} fn main() {{}}", message: "trait view source accepts positional type arguments only")
+    verifyWritten(text: paths + "fn target(value: S#E.Item) {{}} fn main() {{}}", message: "associated-type projection source must name a trait")
+    verifyWritten(text: paths + "fn target(value: S#P[I64].Item#E) {{}} fn main() {{}}", message: "a projection must be the final type source path")
+    verifyWritten(text: paths + "fn target(value: S#P[I64].Item.More) {{}} fn main() {{}}", message: "invalid associated-type projection path")
     verifyConstructed(source: "struct Pair[T, T] {{}}", message: duplicate)
     verifyConstructed(source: "impl () {{}}", message: recordSubject)
     verifyPublicEntry(message: duplicate)

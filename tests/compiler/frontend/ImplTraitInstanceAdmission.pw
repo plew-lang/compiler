@@ -1,6 +1,6 @@
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend, ImplAst, TypeAst, Span }
 use ../../../src/SourceAccess only { SourceAccess }
-use ../../../src/Diag only { emitDiagnostic }
+use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
@@ -38,14 +38,22 @@ fn main() {
                 Result.Err(error: val diagnostic) => {
                     if valid { emitDiagnostic(diagnostic: diagnostic) print("0") return }
                     val expected = if scenario == "astUnknown" { give "unknown trait in impl conformance" } else { give "an impl conformance requires all positional trait type arguments" }
-                    if diagnostic.isSourceRejection() && diagnostic.message() == expected { print("1") } else { emitDiagnostic(diagnostic: diagnostic) print("0") }
+                    if refusedWithoutSourceAuthority(diagnostic: diagnostic) && diagnostic.message() == expected { print("1") } else { emitDiagnostic(diagnostic: diagnostic) print("0") }
                 }
             }
         }
         Result.Err(error: val diagnostic) => {
             if valid { emitDiagnostic(diagnostic: diagnostic) print("0") return }
             val expected = if scenario == "unknown" || scenario == "hidden" { give "unknown trait in impl conformance" } else { give "an impl conformance requires all positional trait type arguments" }
-            if diagnostic.isSourceRejection() && diagnostic.message() == expected { print("1") } else { emitDiagnostic(diagnostic: diagnostic) print("0") }
+            if refusedWithoutSourceAuthority(diagnostic: diagnostic) && diagnostic.message() == expected { print("1") } else { emitDiagnostic(diagnostic: diagnostic) print("0") }
         }
     }
+}
+
+// A caller-owned analysis or a caller-built tree has no source authority
+// (docs/design/diagnostics.md): a rule refused while lowering keeps its
+// message as Unclassified. The owned entries' Source is checked by
+// tests/fixtures/run/lowering_refusal_failure_domain.pw.
+fn refusedWithoutSourceAuthority(diagnostic: CompileDiagnostic) -> Bool {
+    return match diagnostic.failureDomain() { FailureDomain.Unclassified => true _ => false }
 }

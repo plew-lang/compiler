@@ -48,7 +48,9 @@ fn exerciseRequirementWhere(valueAdapter: Bool) {
     }
     match rejected {
         Result.Err(error: val diagnostic) => {
-            match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic(diagnostic.message()) } }
+            // A caller-built trait and a caller-owned analysis have no source
+            // authority (docs/design/diagnostics.md): the refusal stays Unclassified.
+            match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic(diagnostic.message()) } }
             match diagnostic.location() {
                 DiagnosticLocation.File(path: val file, line: val line) => {
                     if file != path || line != 3I64 { panic("requirement where rejection lost its source location") }
@@ -139,7 +141,8 @@ fn exerciseWhereAdmission(valueAdapter: Bool) {
     }
     match rejected {
         Result.Err(error: val diagnostic) => {
-            match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic(diagnostic.message()) } }
+            // Caller-built and caller-owned, as above: no source authority.
+            match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic(diagnostic.message()) } }
             match diagnostic.location() {
                 DiagnosticLocation.File(path: val file, line: val line) => {
                     if file != path || line != 3I64 { panic("where rejection lost its source location") }
@@ -227,13 +230,28 @@ fn main() {
         Result.Ok(value: _) => { panic("recursive bound preparation was accepted") }
     }
     if compiler.lowerProjectionDepth != 0U64 || compiler.sourceTypeUses.currentScope() != 0U64 || compiler.cur.typeParams.count() != 0U64 { panic("failed bound preparation leaked lexical state") }
-    match compiler.lowerFuncDecl(d: declaration(compiler, empty)) {
-        Result.Err(error: val diagnostic) => {
-            match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic("empty bound frame failed in another domain") } }
-            if !rangeEquals(bytes: diagnostic.message().bytes(), start: 0U64, len: "associated-type short projection has no unique trait source".bytes().count(), kw: "associated-type short projection has no unique trait source") { panic(diagnostic.message()) }
+    // Lowering retains a short projection without a trait source unselected
+    // (met-2yhf); its refusal belongs to the later type-use check, covered by
+    // ProjectionMemberAdmissionMain and reject/assoc_type_projection_short_no_source.
+    // A premise borrowed from the failed declaration would have selected
+    // Project for this occurrence instead.
+    compiler.lowerFuncDecl(d: declaration(compiler, empty)).unwrap()
+    val emptyOwner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "empty").nameId)
+    val emptySignature = compiler.sourceTypeUses.signatureFor(function: emptyOwner).unwrap()
+    mut val emptyProjections = 0U64
+    mut val emptyIndex = 0U64
+    while emptyIndex < compiler.sourceTypeUses.useCount() {
+        val occurrence = compiler.sourceTypeUses.useAt(index: emptyIndex).unwrap()
+        if occurrence.scope == emptySignature.scope {
+            val term = compiler.arena.typeAt(index: occurrence.term)
+            if term.assocNameId != 0U64 {
+                if term.assocTraitId != 0U64 { panic("empty bound frame borrowed a stale outer premise") }
+                emptyProjections += 1U64
+            }
         }
-        Result.Ok(value: _) => { panic("empty bound frame borrowed a stale outer premise") }
+        emptyIndex += 1U64
     }
+    if emptyProjections != 1U64 { panic("empty bound frame lost its authored short projection") }
     if compiler.lowerProjectionDepth != 0U64 || compiler.sourceTypeUses.currentScope() != 0U64 || compiler.cur.typeParams.count() != 0U64 { panic("empty bound frame leaked lexical state") }
     compiler.lowerFuncDecl(d: goodDeclaration).unwrap()
     compiler.admitAuthoredFunctionViews().unwrap()
