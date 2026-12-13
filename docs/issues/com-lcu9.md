@@ -70,6 +70,21 @@ into the normal and ASan harnesses; no test without a script was added after
 it, and the earlier ones were not moved. A harness that imports the compiler
 takes 11 to 14 seconds to compile before linking.
 
+Until 2026-10-25 an internal check was written as a run fixture that imports
+the compiler (`use /Frontend`); 361 such fixtures are in the normal suite, 305
+of them from September and October. The first manual test of November is
+`2be873d02` (2026-11-06) in [com-yeua](com-yeua.md). Its README entry calls it a
+"manual scoped TDD probe" that certifies nothing by itself, and names the
+rejection lanes that read the failure domain as the gate still required. No
+record states why a probe was chosen over a run fixture. What the records show:
+the run lane executes a binary without arguments against one golden, and 62 of
+the 205 tests select scenarios by argument; the probe imports the source, so its
+RED and GREEN were taken on one fixed carrier without rebuilding the compiler;
+and the reject lane held 680 known failures at that point. The repairs that
+com-yeua exposed from 2026-11-06 on (trait cycles, type views, signatures) kept
+the form. The probes then became the only control of contracts that the
+rejection lanes cannot observe, such as Unclassified for a caller-owned entry.
+
 ## Guarantee and Scope
 
 Every manual compiler test either runs in a gate that fails when it fails, or
