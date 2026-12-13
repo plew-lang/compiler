@@ -72,6 +72,37 @@ Written type uses ([com-gqgo](com-gqgo.md) and the type-use slice of com-yeua),
 capability markers and `Optional[allowunique T]` ([met-b2la](met-b2la.md)), and
 unique values behind `Ref` handles.
 
+## Repair Design
+
+Not decided. Three unrelated mechanisms refuse a unique value in a container
+today, and none is the one the design names:
+
+- `checkArrayElemsNotUnique` scans `monoWork.arrayElems`, a monomorphization
+  work list of written `Array[E]` types.
+- `checkSourceGenericUniqueArguments` walks every recorded type term of a body
+  after the fact and refuses an applied type with a unique argument, with
+  `Array` exempted. It neither reads the binder's declared range nor points at
+  the instantiation ("used as one somewhere").
+- A record is refused only because the field-contagion check rejects the struct
+  that lowering synthesizes for it ([com-gqgo](com-gqgo.md)).
+
+[Capability contracts](../design/types-and-evidence.md#capability-and-conditional-selection-contracts)
+make declaration checking publish the allowed capability range of each binder,
+and [capability discharge](../design/generics.md#capability-discharge-and-witness-admission)
+makes the instantiation consume that saved contract, without rewalking and
+without a second source diagnostic. Under that contract `Array[T]` is an
+ordinary copyable-only binder with no exemption, and the same discharge covers
+written and inferred arguments. The design does not yet state where the
+anonymous-record rule is decided (a formation rule of the record type, or the
+capability of a structural aggregate), nor which recorded term of an inferred
+expression is the instantiation that discharges.
+
+Before RED, derive the producer, the saved contract and the final consumers
+from those two sections and write them here. A point the design does not
+decide is a design question to raise, not one to settle in the repair. The
+written-type slices ([com-gqgo](com-gqgo.md), the unique containment slice of
+[com-yeua](com-yeua.md)) take the same decision and wait for it.
+
 ## Completion
 
 Establish RED with reject fixtures for each accepted row and the internal
