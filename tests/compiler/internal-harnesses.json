@@ -1,0 +1,269 @@
+{
+ "harnesses": [
+  {
+   "file": "frontend/AuthoredSignatureAdmission.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "unrelated"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "wrong"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "foreign"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "declaration"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "standaloneMissing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "standaloneDirect"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "direct"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "resultMissing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nestedMissing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "nested"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "concrete"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "slots"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "valueSlots"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "roles"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "inherited"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "extension"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "store"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "standaloneReader"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "receiverTrait"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/ImplProjectionBoundOrigin.pw",
+   "cases": [
+    {
+     "args": [
+      "syntax"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "syntax",
+      "shadow"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value",
+      "shadow"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "syntax",
+      "later"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value",
+      "later"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value",
+      "qualified"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value",
+      "recovery"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value",
+      "receiverRecovery"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "value",
+      "signatureAdmission"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "file": "frontend/QualifiedTypePathEdges.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "precedingExtension"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "precedingTrait"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "missing"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "extra"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "named"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "suffixArguments"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "multipleSuffix"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "extensionProjection"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "afterProjection"
+     ],
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "namespaceArguments"
+     ],
+     "stdout": "1\n"
+    }
+   ]
+  }
+ ]
+}

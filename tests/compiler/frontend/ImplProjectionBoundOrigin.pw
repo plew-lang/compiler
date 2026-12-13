@@ -3,6 +3,7 @@ use ../../../src/Diag only { FailureDomain }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/SourceTypeUses only { SourceImplementationKind, SourceTypeScopeKind, SourceTypeUseRole }
 use ../../../src/Ir only { DeclarationBoundRef, InstanceEnvironment }
+use ../../../src/SourceTypeAdmissions only { SourceSignatureSlot }
 use @Plew/Syntax only { ImplAst, parseItem, rangeEquals, TopItemAst }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
@@ -66,7 +67,9 @@ fn exerciseValueRecovery() {
     val bad = "impl[T] Box[T] where T:Project[T.Item] {{ fn broken(value:T.Item) {{}} }}"
     val missing = "impl[T] Box[T] {{ fn missing(value:T.Item) {{}} }}"
     val good = "impl[T] Box[T] where T:Zero {{ fn restored(value:T.Item) {{}} }}"
-    val partial = "impl[T] Box[T] where T:Project[I64] {{ fn prefix(value:T.Item) {{}} fn failure[U](value:U.Item) {{}} }}"
+    // The second member omits the positional argument of its trait view, a
+    // rule lowering still refuses.
+    val partial = "impl[T] Box[T] where T:Project[I64] {{ fn prefix(value:T.Item) {{}} fn failure[U](value:U#Project.Item) {{}} }}"
     val conformance = "impl[T] Box[T] as Marker where T:Project[I64] {{}}"
     val duplicate = "impl[U] Box[U] as Marker where U:Project[I64] {{}}"
     val source = header + "\n// " + bad + "\n// " + missing + "\n// " + good + "\n// " + partial + "\n// " + conformance + "\n// " + duplicate + "\nfn main() {{}}"
@@ -81,12 +84,25 @@ fn exerciseValueRecovery() {
     if compiler.lowerProjectionDepth != 0U64 || compiler.sourceTypeUses.currentScope() != 0U64 || compiler.cur.typeParams.count() != 0U64 {
         panic("a failed impl left its original frame active")
     }
-    match compiler.lowerImpl(im: parseImplementation(compiler, missing)) {
-        Result.Err(error: val diagnostic) => {
-            match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic(diagnostic.message()) } }
+    // Lowering retains a short projection without a trait source unselected
+    // (met-2yhf); its refusal belongs to the later type-use check, covered by
+    // reject/assoc_type_projection_short_no_source. A clause borrowed from the
+    // failed impl would have selected Project for this occurrence instead.
+    val missingSite = sourceOffset(compiler, "missing(value:T.Item") + "missing(value:".bytes().count()
+    compiler.lowerImpl(im: parseImplementation(compiler, missing)).unwrap()
+    mut val missingSeen = false
+    mut val missingIndex = 0U64
+    while missingIndex < compiler.sourceTypeUses.useCount() {
+        val occurrence = compiler.sourceTypeUses.useAt(index: missingIndex).unwrap()
+        if occurrence.site == missingSite {
+            val term = compiler.arena.typeAt(index: occurrence.term)
+            if term.assocNameId == 0U64 { panic("the unrelated impl did not record its projection") }
+            if term.assocTraitId != 0U64 { panic("an unrelated impl borrowed the previous impl's clauses") }
+            missingSeen = true
         }
-        Result.Ok(value: _) => { panic("an unrelated impl borrowed the previous impl's clauses") }
+        missingIndex += 1U64
     }
+    if !missingSeen { panic("the unrelated impl recorded no occurrence for its projection") }
     val parsed = parseImplementation(compiler, good)
     val legacy = <ImplAst recvType=parsed.recvType implParams=parsed.implParams implParamSpans=parsed.implParamSpans isTraitImpl=parsed.isTraitImpl traitName=parsed.traitName traitArgs=parsed.traitArgs whereParams=parsed.whereParams whereTraits=parsed.whereTraits isPub=parsed.isPub members=parsed.members span=parsed.span />
     compiler.lowerImpl(im: legacy).unwrap()
@@ -96,7 +112,9 @@ fn exerciseValueRecovery() {
     val initialFunctionBounds = compiler.decls.funcBounds.count()
     match compiler.lowerImpl(im: parseImplementation(compiler, partial)) {
         Result.Err(error: val diagnostic) => {
-            match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic(diagnostic.message()) } }
+            if diagnostic.message() != "a trait view requires all positional type arguments" { panic(diagnostic.message()) }
+            // A caller-built tree has no source authority (docs/design/diagnostics.md).
+            match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic(diagnostic.message()) } }
         }
         Result.Ok(value: _) => { panic("the partial implementation unexpectedly succeeded") }
     }
@@ -124,9 +142,11 @@ fn exerciseValueRecovery() {
 }
 
 fn exerciseFailedMethodReceiver() {
-    val header = "trait Subject {{}} "
+    val header = "trait Subject {{}} trait Project[Kind] {{ type Item }} "
     val good = "impl Subject {{ fn accepted() {{}} }}"
-    val partial = "impl Subject {{ fn prefix() {{}} fn failure[U](value:U.Item) {{}} }}"
+    // The second member omits the positional argument of its trait view, a
+    // rule lowering still refuses.
+    val partial = "impl Subject {{ fn prefix() {{}} fn failure[U](value:U#Project.Item) {{}} }}"
     val source = header + "\n// " + good + "\n// " + partial + "\nfn main() {{}}"
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="MethodReceiverRecovery.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()
@@ -135,7 +155,9 @@ fn exerciseFailedMethodReceiver() {
     val rejected = compiler.arena.functionCount()
     match compiler.lowerImpl(im: parseImplementation(compiler, partial)) {
         Result.Err(error: val diagnostic) => {
-            match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic(diagnostic.message()) } }
+            if diagnostic.message() != "a trait view requires all positional type arguments" { panic(diagnostic.message()) }
+            // A caller-built tree has no source authority (docs/design/diagnostics.md).
+            match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic(diagnostic.message()) } }
         }
         Result.Ok(value: _) => { panic("the partial implementation unexpectedly succeeded") }
     }
@@ -170,15 +192,26 @@ fn exerciseValueSignatureAdmission() {
     val source = header + "\n// " + accepted + "\n// " + rejected + "\nfn main() {{}}"
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="ValueSignatureAdmission.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()
+    // The declaration sweep seals signature admission (com-30u1): an impl the
+    // value adapter lowers afterwards is not admitted, with the declared
+    // instance or a different one, and reading either signature is an Internal
+    // refusal. The source refusal of a different instance is checked by
+    // AuthoredSignatureAdmission `wrong`.
+    val first = compiler.arena.functionCount()
     compiler.lowerImpl(im: parseImplementation(compiler, accepted)).unwrap()
     compiler.admitAuthoredFunctionViews().unwrap()
+    val second = compiler.arena.functionCount()
     compiler.lowerImpl(im: parseImplementation(compiler, rejected)).unwrap()
-    match compiler.admitAuthoredFunctionViews() {
-        Result.Err(error: val diagnostic) => {
-            if diagnostic.message() != "trait view requires a conformance for this receiver and exact trait instance (spec/09)" { panic(diagnostic.message()) }
-            match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic("wrong-instance signature did not retain its source failure domain") } }
+    compiler.admitAuthoredFunctionViews().unwrap()
+    if second != first + 1U64 || compiler.arena.functionCount() != second + 1U64 { panic("the value adapter did not register one method per impl") }
+    for function in [first, second] {
+        match compiler.readAdmittedSignatureRoot(function: function, slot: <SourceSignatureSlot.Parameter index=0U64 />, environment: <InstanceEnvironment />) {
+            Result.Ok(value: _) => { panic("a method lowered after the sealed admission gained a receipt") }
+            Result.Err(error: val diagnostic) => {
+                if diagnostic.message() != "authored signature has no admitted trait views" { panic(diagnostic.message()) }
+                match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("missing receipt after the sealed admission was not Internal") } }
+            }
         }
-        Result.Ok(value: _) => { panic("the value adapter admitted a different trait instance") }
     }
     print("1")
 }

@@ -25,7 +25,10 @@ fn main() {
     if projection.assocTraitStart != owner.nameStart || projection.assocNameId != compiler.internBytes(s: "Item").nameId || projection.projectionReceiver == 0U64 { print("0") return }
     val receiver = compiler.arena.typeAt(index: projection.projectionReceiver)
     if scenario == "" { print(receiver.viewSources.count() == 0U64 && projection.viewSources.count() == 0U64) return }
-    if receiver.viewSources.count() != 1U64 || projection.viewSources.count() != 1U64 { print("0") return }
+    // The receiver owns its view sources. The projection row's own view
+    // sources qualify the associated output (TypeTerm.projectionReceiver in
+    // src/Ir.pw), and these paths select none.
+    if receiver.viewSources.count() != 1U64 || projection.viewSources.count() != 0U64 { print("0") return }
     val source = receiver.viewSources[0U64]
     if scenario == "precedingExtension" {
         val extension = compiler.internBytes(s: "E")

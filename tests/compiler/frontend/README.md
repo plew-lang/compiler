@@ -469,8 +469,9 @@ and `value signatureAdmission`. The controls cover same-spelled binders,
 later clauses, nonmember filtering, failed frame restoration and the value
 adapter's legacy name-only rows. Receiver recovery checks that a rejected
 impl cannot authorize its already registered member's implicit receiver premise.
-Signature admission checks that the value adapter rejects a different exact trait
-instance after accepting a method with the declared instance.
+Signature admission checks the sealed boundary: an impl the value adapter lowers
+after the declaration sweep gains no signature receipt, with the declared trait
+instance or a different one, and reading it is an Internal refusal.
 
 `RetainedMethodSignatureConsumers.pw` takes
 `tests/fixtures/run/retained_method_signature.pw` and the standard-library

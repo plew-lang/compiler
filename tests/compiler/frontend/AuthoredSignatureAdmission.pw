@@ -138,12 +138,19 @@ fn main() {
         mut val index = 0U64
         while index < compiler.sourceTypeUses.useCount() {
             val occurrence = compiler.sourceTypeUses.useAt(index: index).unwrap()
-            if occurrence.scope == signature.scope {
-                match occurrence.role {
-                    SourceTypeUseRole.DefaultArgument => { defaultSeen = true }
-                    SourceTypeUseRole.Body => { bodySeen = true }
-                    _ => {}
+            // A default expression is lowered in its own scope under the
+            // declaring callable's scope (com-0cwy).
+            val inDefault = match compiler.sourceTypeUses.scopeAt(token: occurrence.scope) {
+                Optional.Some(v: val scope) => (match scope.kind { SourceTypeScopeKind.DefaultExpression => scope.parent == signature.scope, _ => false }),
+                Optional.None => false,
+            }
+            match occurrence.role {
+                SourceTypeUseRole.DefaultArgument => {
+                    if occurrence.scope == signature.scope { panic("default occurrence was recorded in the signature scope") }
+                    if inDefault { defaultSeen = true }
                 }
+                SourceTypeUseRole.Body => { if occurrence.scope == signature.scope { bodySeen = true } }
+                _ => {}
             }
             index += 1U64
         }
@@ -165,6 +172,20 @@ fn main() {
             val foreign = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "foreign").nameId)
             if compiler.readAdmittedSignatureRoot(function: owner, slot: <SourceSignatureSlot.Parameter index=0U64 />, environment: <InstanceEnvironment params=compiler.copyFuncBinds(binds: compiler.arena.functionAt(index: foreign).typeParams) args=[receiver] />).isOk() { panic("signature accepted a foreign substitution binder") }
             if compiler.readAdmittedSignatureRoot(function: owner, slot: <SourceSignatureSlot.Parameter index=0U64 />, environment: <InstanceEnvironment />).isOk() { panic("uninstantiated source root was treated as a final projection") }
+        }
+        if scenario == "valueSlots" {
+            // The declaration sweep seals signature admission (com-30u1). A
+            // declaration lowered afterwards keeps its exact occurrences, checked
+            // above, but gains no receipt: reading its root is an Internal refusal.
+            match compiler.readAdmittedSignatureRoot(function: owner, slot: <SourceSignatureSlot.Parameter index=0U64 />, environment: environment) {
+                Result.Ok(value: _) => { panic("a declaration lowered after the sealed admission gained a receipt") }
+                Result.Err(error: val diagnostic) => {
+                    if diagnostic.message() != "authored signature has no admitted trait views" { panic(diagnostic.message()) }
+                    match diagnostic.failureDomain() { FailureDomain.Internal => {} _ => { panic("missing receipt after the sealed admission was not Internal") } }
+                }
+            }
+            print("1")
+            return
         }
         val noise = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "noise").nameId)
         compiler.cur.checkFn = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "foreign").nameId)

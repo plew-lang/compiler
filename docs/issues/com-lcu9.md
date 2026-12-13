@@ -43,18 +43,20 @@ failed the same way at `4b1596d74`:
 Each mode passed at the commit before the one named
 ([history](../../../evidence/rejection-domains/diagnostic-domain-implementation/manual-compiler-test-history.json)).
 None of the four commits changed the test it broke; each changed the rule the
-test controls and added fixtures or other tests for the new behavior.
-`9f8373f7f` makes lowering retain a short projection without a trait source
-unselected, so the two modes it broke hold a stale expectation, as
-`ProjectionBoundContextControls recovery` did. Whether the five modes broken on
-2026-11-13 hold a stale expectation or show a compiler defect is not decided.
+test controls and added fixtures or other tests for the new behavior. All
+seven hold a stale expectation; none shows a compiler defect:
 
-The `value recovery` and `value receiverRecovery` modes of
-`ImplProjectionBoundOrigin` also require `FailureDomain.Source` from a
-caller-built `ImplAst` passed to the public `lowerImpl`. The panic above hides
-it. Under the declaration rule in [diagnostics](../design/diagnostics.md) that
-refusal is Unclassified, so the repair of those modes changes or removes the
-Source expectation as well.
+| Mode | Rule the commit changed | Expectation now |
+|---|---|---|
+| `QualifiedTypePathEdges` `precedingExtension`, `precedingTrait` | `de87d9bed`: the receiver owns its view sources and the projection row's own sources qualify the associated output | one view source on the receiver, none on the projection |
+| `AuthoredSignatureAdmission` `roles` | `e7294bc68` (com-0cwy): a default expression is lowered in its own scope under the callable's scope | the default occurrence is in a `DefaultExpression` scope whose parent is the signature scope, never in the signature scope |
+| `AuthoredSignatureAdmission` `valueSlots` | `b90fe4103` (com-30u1): the declaration sweep seals signature admission | a declaration lowered afterwards keeps its exact occurrences; reading its root is the Internal "authored signature has no admitted trait views" |
+| `ImplProjectionBoundOrigin` `value signatureAdmission` | same seal | an impl the value adapter lowers afterwards gains no receipt with either trait instance; both reads are that Internal refusal. The source refusal of a different instance stays with `AuthoredSignatureAdmission wrong` |
+| `ImplProjectionBoundOrigin` `value recovery` | `9f8373f7f` (met-2yhf): lowering retains a short projection without a trait source unselected | the unrelated impl lowers and its projection stays unselected, which a borrowed clause would have selected; the failing member of the partial impl uses a rule lowering still refuses (a trait view without its positional argument), Unclassified because the tree is caller-built |
+| `ImplProjectionBoundOrigin` `value receiverRecovery` | same | the same failing member; the receiver-premise assertions are unchanged |
+
+With these repairs every documented mode of the three tests prints `1` at
+compiler source `b51b28f19`.
 
 ## How the tests left the gates
 
