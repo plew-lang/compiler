@@ -53,6 +53,7 @@ it is reached without this producer.
 Record values inferred without a written record type, generic capability
 markers, and any change to which programs are accepted. If inferred record
 values reach the same refusal, record their producer here before changing them.
+Inferred records reach no refusal at all: [com-kq6m](com-kq6m.md) owns that.
 
 ## Completion
 

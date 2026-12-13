@@ -2220,6 +2220,12 @@ unselected, so `lowerFuncDecl` no longer refuses it. The mode now checks the
 property it was written for directly: the occurrence stays unselected after the
 failed declaration. All nine documented modes pass.
 
+Preparing the unique containment slice found two facts outside this task's
+guarantee. Inferred arrays and anonymous records that hold a unique value are
+accepted ([com-kq6m](com-kq6m.md)). `reject/optional_unique` pins the old
+generic-argument guard for a type the adopted specification accepts
+([met-b2la](met-b2la.md)); its Source classification is unchanged here.
+
 Open, to settle inside this task:
 
 - `patternTypeSemanticFailure` (`Registration.pw`) runs after the seal and

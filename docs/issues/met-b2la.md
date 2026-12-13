@@ -64,6 +64,14 @@ allowunique/unique binders, autounique, capability-qualified existential/associa
 
 Batch0031 adds exactly reject/type_param_unique_marker.pw. Its historical marker rejection is a current unsupported Syntax lane, not an adopted ban on [unique T]. The actual ordinary struct Box owning a unique T violates adopted ownership classification; a unique struct with the same binder is a distinct future positive. Reconcile this exact negative purpose and reason when implementing capability markers without weakening old guards before end-to-end ownership exists. No new feature implementation or actual compilation was done in audit.
 
+## Legacy Optional negative
+
+[reject/optional_unique](../../tests/fixtures/reject/optional_unique.pw) pins the
+old guard for `Optional[File]`, which the adopted `Optional[allowunique T]`
+accepts. It is a current implementation limit, not a specification
+prohibition; it becomes a positive control with this task, and its comment
+describes the superseded rule.
+
 ## Conditional deinit controls
 
 At `f6f5ad3e`, the carrier `227c12d9` ran the destructor of
