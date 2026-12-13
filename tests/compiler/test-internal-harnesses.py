@@ -100,14 +100,18 @@ class Runner:
                                         cwd=ROOT, check=False)
         return completed.returncode == 0
 
-    def prepare(self):
+    def prepare(self, reuse=None):
         self.out.mkdir(parents=True, exist_ok=True)
+        self.clang = llvm_link.selected_clang(self.config)
+        self.libdir = subprocess.check_output([self.config, '--libdir'], text=True).strip()
+        if reuse is not None:
+            self.runtime = reuse / 'runtime.o'
+            self.backend = json.loads((reuse / 'backend.json').read_text())
+            return self.runtime.is_file()
         shared = self.out / 'shared'
         if shared.exists():
             shutil.rmtree(shared)
         shared.mkdir()
-        self.clang = llvm_link.selected_clang(self.config)
-        self.libdir = subprocess.check_output([self.config, '--libdir'], text=True).strip()
         runtime = shared / 'runtime.c'
         if not self.stage(shared, 'runtime', [self.compiler, '--runtime'], output=runtime):
             return False
@@ -115,6 +119,7 @@ class Runner:
         if not self.stage(shared, 'runtime-object', [self.clang, '-w', '-c', runtime, '-o', self.runtime], clang=True):
             return False
         self.backend = llvm_link.compiler_backend(self.config, shared / 'backend.o')
+        (shared / 'backend.json').write_text(json.dumps(self.backend))
         return True
 
     def build(self, harness, work):
@@ -193,6 +198,9 @@ def main():
     parser.add_argument('--manifest', type=Path, default=BASE / 'internal-harnesses.json')
     parser.add_argument('--out', type=Path, default=ROOT / 'tmp/internal-harnesses')
     parser.add_argument('--only', action='append', default=[], help='run the harness with this file or stem')
+    parser.add_argument('--shared', type=Path,
+                        help='reuse the runtime and backend objects a previous run left in this directory '
+                             '(focused reruns with the same compiler; the harness never passes it)')
     parser.add_argument('--jobs', type=int,
                         default=int(os.environ.get('PLEW_TEST_JOBS') or os.environ.get('JOBS') or '1'))
     args = parser.parse_args()
@@ -215,7 +223,7 @@ def main():
     config = os.environ.get('LLVM_CONFIG', '/opt/homebrew/opt/llvm/bin/llvm-config')
     runner = Runner(compiler, config, args.out.resolve())
     print(f'plewc: internal harnesses started ({len(harnesses)} harnesses; {args.jobs} workers)', file=sys.stderr, flush=True)
-    if not runner.prepare():
+    if not runner.prepare(args.shared.resolve() if args.shared else None):
         print('FAIL internal-harnesses(shared runtime)', flush=True)
         return 1
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
