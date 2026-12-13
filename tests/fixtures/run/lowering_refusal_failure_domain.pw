@@ -1,7 +1,7 @@
 // A rule refused while lowering is a source violation only inside the owned
 // source declaration construction. Caller-owned analysis, public lowering
 // entries and caller-built trees reach the same refusals without that authority.
-use /Frontend only { Comp, FrontendInput, openFrontend, analyzeFrontendDeclarations }
+use /Frontend only { Comp, FrontendInput, openFrontend, openFrontendForRequests, analyzeFrontendDeclarations }
 use /SourceAccess only { SourceAccess, SourceResource }
 use /Diag only { CompileDiagnostic, FailureDomain }
 use @Plew/Syntax only { Lexer, lex, P, parseProgramAst, Span }
@@ -23,7 +23,16 @@ fn main() {
                   message: "an impl conformance requires a trait declaration, not an associated-type projection")
     verifyWritten(text: "use ./LoweringRefusalModels fn main() {{ val item = <LoweringRefusalModels.Choice.Some[I64] value=41I64 /> }}",
                   message: "only the constructed type accepts type arguments")
+    val recordSubject = "cannot declare an impl for an anonymous record (spec/02)"
+    verifyWritten(text: "fn marker() {{}} fn unused[T](value: T) where T: marker {{}} fn main() {{}}", message: "where clause must name a trait")
+    verifyWritten(text: "struct Box[T] {{ val item: T }} impl[T] Box[T] where T: Unknown {{}} fn main() {{}}", message: "unknown trait in where clause")
+    verifyWritten(text: "trait Base {{}} trait Marker {{}} extension Extra {{ impl Base as Marker {{}} }} fn f[T](value: T#Extra[I64]) where T: Base {{}} fn main() {{}}",
+                  message: "an extension view does not take type arguments")
+    verifyWritten(text: "trait Required {{}} trait Marker {{}} struct Token {{}} impl Token as Required {{}} impl Token as Marker where Self: Required {{}} fn main() {{}}",
+                  message: "where predicate must depend on a type parameter (spec/06)")
+    verifyWritten(text: "impl () {{}} fn main() {{}}", message: recordSubject)
     verifyConstructed(source: "struct Pair[T, T] {{}}", message: duplicate)
+    verifyConstructed(source: "impl () {{}}", message: recordSubject)
     verifyPublicEntry(message: duplicate)
     print("ok")
 }
@@ -35,6 +44,7 @@ fn verifyWritten(text: String, message: String) {
         <SourceResource path="plew:std/LoweringRefusalModels.pw".bytes() text="pub trait Read {{ fn read() -> I64 }} pub enum Choice {{ Some(value: I64) }}" />
     ] />
     requireFailure(result: openFrontend(input: <FrontendInput.File path=path />, sources: sources), message: message, source: true)
+    requireFailure(result: openFrontendForRequests(input: <FrontendInput.File path=path />, sources: sources), message: message, source: true)
     mut val callerOwned = <Comp />
     requireFailure(result: analyzeFrontendDeclarations(c: inout callerOwned, input: <FrontendInput.File path=path />, sources: sources), message: message, source: false)
 }

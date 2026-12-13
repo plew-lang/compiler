@@ -406,7 +406,7 @@ pub impl Comp {
     // canonical head is retained for members, associated bindings and conformance.
     inout fn checkedImplTraitBind(owner: U64, arity: U64, offset: U64) -> Result[Bind, CompileDiagnostic] {
         if owner == 0U64 {
-            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "unknown trait in impl conformance", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "unknown trait in impl conformance", failureDomain: self.loweringRefusalDomain()) />
         }
         try self.checkTraitPositionalArity(owner: owner, arity: arity, offset: offset, message: "an impl conformance requires all positional trait type arguments")
         val length = self.traitNameLenByOwner(owner: owner)
@@ -1111,7 +1111,7 @@ pub impl Comp {
 impl Comp {
     inout fn checkRecordImplementationSubject(receiver: U64, offset: U64) -> Result[(), CompileDiagnostic] {
         if receiver != 0U64 && self.arena.typeTermAt(index: receiver).isRecord {
-            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "cannot declare an impl for an anonymous record (spec/02)", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: "cannot declare an impl for an anonymous record (spec/02)", failureDomain: self.loweringRefusalDomain()) />
         }
         return <Result.Ok value=() />
     }

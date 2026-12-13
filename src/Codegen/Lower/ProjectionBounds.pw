@@ -254,7 +254,7 @@ impl Comp {
     inout fn admitPreparedProjectionBound(bound: PreparedProjectionBound, parameters: Array[U64], nominalSelf: U64) -> Result[PreparedProjectionBound, CompileDiagnostic] {
         val bound = self.interpretPreparedProjectionBound(bound: bound, nominalSelf: nominalSelf)
         if !self.wherePredicateHasTypeDependency(bound: bound, parameters: parameters) {
-            return <Result.Err error=self.diagnosticAt(offset: bound.source.writtenStart, msg: "where predicate must depend on a type parameter (spec/06)", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: bound.source.writtenStart, msg: "where predicate must depend on a type parameter (spec/06)", failureDomain: self.loweringRefusalDomain()) />
         }
         return <Result.Ok value=bound />
     }

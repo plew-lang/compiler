@@ -598,7 +598,7 @@ impl Comp {
             give traitType.span.start
         } else { give origin.unwrapOr(fallback: 0U64) }
         if traitType.isAny || traitType.isRecord || traitType.projectionAssoc != "" || traitType.projectionTrait != "" || traitType.extView != "" || traitType.viewNames.count() != 0U64 || traitType.viewSources.count() != 0U64 {
-            return <Result.Err error=self.diagnosticAt(offset: site, msg: "where clause must name a trait", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: site, msg: "where clause must name a trait", failureDomain: self.loweringRefusalDomain()) />
         }
         mut val positional = traitType.args.count()
         mut val index = 0U64
@@ -612,7 +612,7 @@ impl Comp {
     inout fn syntaxWhereTraitHead(traitType: SyntaxType) -> Result[ResolvedViewSource, CompileDiagnostic] {
         val name = <Bind nameStart=traitType.name.start nameLen=traitType.name.end - traitType.name.start fieldStart=0U64 fieldLen=0U64 />
         if traitType.isAny || traitType.isRecord || traitType.projectionAssoc.end > traitType.projectionAssoc.start || traitType.projectionTrait.end > traitType.projectionTrait.start || traitType.extView.end > traitType.extView.start || traitType.viewNames.count != 0U64 || traitType.viewSources.count != 0U64 {
-            return <Result.Err error=self.diagnosticAt(offset: traitType.name.start, msg: "where clause must name a trait", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: traitType.name.start, msg: "where clause must name a trait", failureDomain: self.loweringRefusalDomain()) />
         }
         val count = syntaxTypeArgCount(file: self.syntax, ty: traitType)
         mut val positional = count

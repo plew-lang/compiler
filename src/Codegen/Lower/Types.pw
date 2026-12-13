@@ -91,7 +91,7 @@ impl Comp {
         val head = try self.typePathHead(names: names)
         mut val index = 0U64
         while index < head {
-            if arities[index] != 0U64 { return <Result.Err error=self.diagnosticAt(offset: names[index].start, msg: "namespace segments do not accept type arguments", failureDomain: <FailureDomain.Source />) /> }
+            if arities[index] != 0U64 { return <Result.Err error=self.diagnosticAt(offset: names[index].start, msg: "namespace segments do not accept type arguments", failureDomain: self.loweringRefusalDomain()) /> }
             index += 1U64
         }
         val source = try self.bindViewSourceName(siteOffset: siteOffset, name: names[head])
@@ -99,10 +99,10 @@ impl Comp {
         if head + 1U64 < names.count() {
             member = names[head + 1U64]
             if head + 2U64 != names.count() || arities[head + 1U64] != 0U64 {
-                return <Result.Err error=self.diagnosticAt(offset: member.start, msg: "invalid associated-type projection path", failureDomain: <FailureDomain.Source />) />
+                return <Result.Err error=self.diagnosticAt(offset: member.start, msg: "invalid associated-type projection path", failureDomain: self.loweringRefusalDomain()) />
             }
             if source.traitInstance.owner == 0U64 {
-                return <Result.Err error=self.diagnosticAt(offset: names[head].start, msg: "associated-type projection source must name a trait", failureDomain: <FailureDomain.Source />) />
+                return <Result.Err error=self.diagnosticAt(offset: names[head].start, msg: "associated-type projection source must name a trait", failureDomain: self.loweringRefusalDomain()) />
             }
         }
         return <Result.Ok value=<BoundTypeSourcePath head=head source=source member=member /> />
@@ -164,7 +164,7 @@ pub impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: offset, msg: "invalid trait instance owner", failureDomain: <FailureDomain.Input />) />
         }
         if arity != self.decls.traitOwnerAt(index: index).arity {
-            return <Result.Err error=self.diagnosticAt(offset: offset, msg: message, failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: offset, msg: message, failureDomain: self.loweringRefusalDomain()) />
         }
         return <Result.Ok value=() />
     }
@@ -173,10 +173,10 @@ pub impl Comp {
     // source contract. Conformance is checked later, not inferred here.
     inout fn completeTypeViewSource(source: ResolvedViewSource, arguments: Array[U64], hasLabels: Bool) -> Result[ResolvedViewSource, CompileDiagnostic] {
         if source.traitInstance.owner == 0U64 && arguments.count() != 0U64 {
-            return <Result.Err error=self.diagnosticAt(offset: source.writtenStart, msg: "an extension view does not take type arguments", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: source.writtenStart, msg: "an extension view does not take type arguments", failureDomain: self.loweringRefusalDomain()) />
         }
         if hasLabels {
-            return <Result.Err error=self.diagnosticAt(offset: source.writtenStart, msg: "trait view source accepts positional type arguments only", failureDomain: <FailureDomain.Source />) />
+            return <Result.Err error=self.diagnosticAt(offset: source.writtenStart, msg: "trait view source accepts positional type arguments only", failureDomain: self.loweringRefusalDomain()) />
         }
         if source.traitInstance.owner != 0U64 {
             try self.checkTraitPositionalArity(owner: source.traitInstance.owner, arity: arguments.count(), offset: source.writtenStart, message: "a trait view requires all positional type arguments")
@@ -701,7 +701,7 @@ pub impl Comp {
         // scalar consumers are migrated, but never carries the only source fact.
         if t.viewSources.count() > 0U64 {
             for val syntaxSource in t.viewSources {
-                if projection.isSome() { return <Result.Err error=self.diagnosticAt(offset: syntaxSource.span.start, msg: "a projection must be the final type source path", failureDomain: <FailureDomain.Source />) /> }
+                if projection.isSome() { return <Result.Err error=self.diagnosticAt(offset: syntaxSource.span.start, msg: "a projection must be the final type source path", failureDomain: self.loweringRefusalDomain()) /> }
                 mut val names: Array[Span] = []
                 mut val arities: Array[U64] = []
                 for val segment in syntaxSource.path { names.append(segment.nameSpan) arities.append(segment.args.count()) }
@@ -771,7 +771,7 @@ pub impl Comp {
             }
             for val label in t.projectionTraitArgLabels { if label != "" { labelled = true } }
             val source = try self.completeTypeViewSource(source: selected, arguments: arguments, hasLabels: labelled)
-            if source.traitInstance.owner == 0U64 { return <Result.Err error=self.diagnosticAt(offset: t.span.start, msg: "associated-type projection source must name a trait", failureDomain: <FailureDomain.Source />) /> }
+            if source.traitInstance.owner == 0U64 { return <Result.Err error=self.diagnosticAt(offset: t.span.start, msg: "associated-type projection source must name a trait", failureDomain: self.loweringRefusalDomain()) /> }
             projection = <Optional.Some v=<LoweredTypeProjection source=source member=self.lowerTypeName(name: t.projectionAssoc, span: t.projectionAssocSpan) arguments=argumentRecipes /> />
         }
         mut val argLabels: Array[U64] = []
@@ -951,7 +951,7 @@ pub impl Comp {
         mut val vi: U64 = 0U64
         while vi < t.viewSources.count {
             val syntaxSource = syntaxTypeViewSource(file: self.syntax, ty: t, index: vi)
-            if projection.isSome() { return <Result.Err error=self.diagnosticAt(offset: syntaxSource.span.start, msg: "a projection must be the final type source path", failureDomain: <FailureDomain.Source />) /> }
+            if projection.isSome() { return <Result.Err error=self.diagnosticAt(offset: syntaxSource.span.start, msg: "a projection must be the final type source path", failureDomain: self.loweringRefusalDomain()) /> }
             mut val names: Array[Span] = []
             mut val arities: Array[U64] = []
             mut val pathIndex = 0U64
@@ -1035,7 +1035,7 @@ pub impl Comp {
                 index += 1U64
             }
             val source = try self.completeTypeViewSource(source: selected, arguments: arguments, hasLabels: labelled)
-            if source.traitInstance.owner == 0U64 { return <Result.Err error=self.diagnosticAt(offset: t.span.start, msg: "associated-type projection source must name a trait", failureDomain: <FailureDomain.Source />) /> }
+            if source.traitInstance.owner == 0U64 { return <Result.Err error=self.diagnosticAt(offset: t.span.start, msg: "associated-type projection source must name a trait", failureDomain: self.loweringRefusalDomain()) /> }
             projection = <Optional.Some v=<LoweredTypeProjection source=source member=<Bind nameStart=t.projectionAssoc.start nameLen=t.projectionAssoc.end - t.projectionAssoc.start fieldStart=0U64 fieldLen=0U64 /> arguments=argumentRecipes /> />
         }
         mut val argLabels: Array[U64] = []
