@@ -166,8 +166,10 @@ are counted once, and these totals do not estimate remaining effort.
 Before com-yeua resumes, [com-lcu9](com-lcu9.md) inventories the tests that no
 gate runs, gates the ones kept and removes the rest: com-yeua's remaining
 slices change the contracts those tests control. [com-kq6m](com-kq6m.md)
-(inferred containers that hold a unique value) is taken with com-yeua's
-unique-containment slice.
+(inferred containers that hold a unique value) follows directly: it starts
+with the design of where unique containment is decided, and com-yeua's unique
+slices and com-gqgo take their producer from that design. com-yeua's other
+slices do not wait for it.
 
 1. com-x95z's finite projection-admission investigation is closed. First finish
    com-zdod's complete view terms -> com-9hde's Syntax/Lower path -> met-c1pg's

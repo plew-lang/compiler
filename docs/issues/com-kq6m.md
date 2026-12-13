@@ -74,8 +74,15 @@ unique values behind `Ref` handles.
 
 ## Repair Design
 
-Not decided. Three unrelated mechanisms refuse a unique value in a container
-today, and none is the one the design names:
+**Design comes first.** This is not a missing check to add beside the existing
+ones: the place where a unique value in a container is decided has to be
+settled from the design before any test or code changes. The first deliverable
+of this task is that design, written here and in the design documents it
+amends, and reviewed. A point the design documents do not decide is raised as
+a design question with its options; it is not settled inside the repair.
+
+Three unrelated mechanisms refuse a unique value in a container today, and
+none is the one the design names:
 
 - `checkArrayElemsNotUnique` scans `monoWork.arrayElems`, a monomorphization
   work list of written `Array[E]` types.
@@ -92,24 +99,34 @@ and [capability discharge](../design/generics.md#capability-discharge-and-witnes
 makes the instantiation consume that saved contract, without rewalking and
 without a second source diagnostic. Under that contract `Array[T]` is an
 ordinary copyable-only binder with no exemption, and the same discharge covers
-written and inferred arguments. The design does not yet state where the
-anonymous-record rule is decided (a formation rule of the record type, or the
-capability of a structural aggregate), nor which recorded term of an inferred
-expression is the instantiation that discharges.
+written and inferred arguments.
 
-Before RED, derive the producer, the saved contract and the final consumers
-from those two sections and write them here. A point the design does not
-decide is a design question to raise, not one to settle in the repair. The
-written-type slices ([com-gqgo](com-gqgo.md), the unique containment slice of
-[com-yeua](com-yeua.md)) take the same decision and wait for it.
+Questions the design step answers:
+
+1. Which producer publishes the capability range of a binder, and what the
+   saved contract holds, for `Array` and for user generics alike.
+2. Which recorded fact of an inferred expression is the instantiation that
+   discharges the range, so that temporary inference terms are not refused and
+   the diagnostic points at the formation.
+3. Where the anonymous-record rule is decided: a formation rule of the record
+   type, or the capability of a structural aggregate.
+4. Which of the three mechanisms above are removed, and what replaces the
+   fail-closed role each one has today.
+5. How the written-type refusals ([com-gqgo](com-gqgo.md), the unique
+   containment slice of [com-yeua](com-yeua.md)) take their receipt from the
+   same producer. Both wait for this decision.
 
 ## Completion
 
-Establish RED with reject fixtures for each accepted row and the internal
-error row. Write the fixtures without the `deinit` of the reproduction above,
-so that a later rule about where a destructor is declared cannot become their
-refusal reason. Decide from the recorded source facts which final terms are value
-formations, so that temporary inference terms are not refused. Check whether
-the compiler, the standard library or existing fixtures rely on the accepted
-forms before changing acceptance, and record each one found. Run the normal
-suite and the self-host fixed point, and obtain an independent review.
+1. Answer the design questions above from spec and design, record the adopted
+   design and the paths it removes, and obtain an independent review of the
+   design before RED. Stop and ask when a question cannot be derived.
+2. Establish RED with reject fixtures for each accepted row and the internal
+   error row. Write the fixtures without the `deinit` of the reproduction
+   above, so that a later rule about where a destructor is declared cannot
+   become their refusal reason.
+3. Check whether the compiler, the standard library or existing fixtures rely
+   on the accepted forms before changing acceptance, and record each one found.
+4. Implement the adopted design and remove the mechanisms it replaces. Run the
+   normal suite and the self-host fixed point, and obtain an independent
+   review.

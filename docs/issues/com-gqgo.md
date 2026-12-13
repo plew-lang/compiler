@@ -1,7 +1,7 @@
 ---
 id: com-gqgo
 status: open
-deps: []
+deps: [com-kq6m]
 links: []
 created: 2026-12-12T21:46:19Z
 type: bug
