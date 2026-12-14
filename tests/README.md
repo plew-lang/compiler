@@ -246,7 +246,8 @@ those three directories is a declared harness or a consumed file, every file in
 a directory below them is read by a registered consumer (named with its
 directory by one consumer, reached by a relative import of a covered module, or
 in an enumerated directory), every other file beside the harnesses (an expected
-output, a C source) is named by the manifest or by a registered script, and
+output, a C source) is named by the manifest or by a registered script that
+names its directory or stands in it, and
 every `test-*.py` / `test-*.sh` outside `harness/` is called from a file of
 `harness/`, from a script that is, or as a declared checker. A script is named
 by a path that ends at it; its bare file name counts only from its own
@@ -280,7 +281,7 @@ Keep grounds in a short comment, task or canonical link.
    No committed test is manual: register it in a standard profile in the change
    that adds it. An internal harness is registered by its entry in
    `compiler/internal-harnesses.json`; a checker script by a call from a profile
-   entry (`harness/*`, `../scripts/`), from a script that is itself registered,
+   entry (`harness/*`), from a script that is itself registered,
    or as the checker of a declared harness. Update this map if its suite
    coverage differs. A probe used only to take RED and GREEN for one
    increment stays in ignored `tmp/` and is not committed.
