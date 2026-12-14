@@ -250,6 +250,12 @@ the same stem in any directory, and a stop in a later section of program
 preparation was hidden by its known failing case. The same commit puts the
 expected outputs and C sources beside the harnesses under the registration
 rule and stops the run monitor from counting an internal failure twice.
+A recheck of that commit found the five points repaired and two gaps in the
+repair itself (a directory import covered every file below the directory; a
+file beside the harnesses was matched by name in any directory), closed with
+their controls in `f4b0e16e8`. That commit changes only the registration check
+and its README text; the check and its controls were run directly on it, the
+whole profile on `c0cb9fd76`.
 
 Not changed, with the reason:
 
