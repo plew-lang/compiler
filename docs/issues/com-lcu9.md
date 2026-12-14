@@ -150,6 +150,102 @@ build per harness under the harness CPU budget. When that cost is not
 acceptable, harnesses that share an owning module are combined into one program
 as the private frontend runner does; assertions are not dropped for cost.
 
+Measured: the 205 harnesses take 18 min 47 s with four workers (70 CPU
+minutes, about 21 s each); the normal profile went from about 54 to 85
+minutes. Whether that is acceptable is the user's decision.
+
+## Result
+
+The table is [inventory.json](../../../evidence/manual-test-inventory/inventory.json)
+(297 rows: file, adding commit, tasks, contract, decision, reason, gate, and
+the gate result of the recorded run), built by `table.py` beside it from the
+batch records under `batches/`. Thirty-four rows have no task: their adding
+commits touched no issue file and no issue names the file (most predate the
+issue store); the contract is quoted from the design or the test itself.
+
+- **Kept and gated:** 205 internal harnesses in
+  `tests/compiler/internal-harnesses.json` (661 cases; 85 appended to an owning
+  module, 10 with a declared adapter, 3 run by a checker, 1 also in the ASan
+  profile),
+  32 checker scripts called from `tests/harness/test.sh` or
+  `tests/harness/asan-gate.sh` (one of them only after the open decision
+  below), 42 consumed modules and inputs, and the new
+  `test-source-graph-programs.py` for committed source graphs that are whole
+  programs.
+- **Removed (8):** `ParametricBodyCoverage.pw` (intermediate state of one
+  increment), `LoopTransferAuthorityMain.pw`,
+  `RequirementPlanMissingEquationMain.pw`, `test-failure-domains.py`,
+  `fixtures/ImplTraitInstances/BareShorthandInstance.pw` (duplicates; the gated
+  control is named in the table), `StructuralSignatureMemoMain.pw`,
+  `NominalAdmissionFailure.out` (contract gone), and
+  `fixtures/RequiredTraitDelimiters/` (parked RED inputs of met-ksi4, now
+  quoted in that issue).
+- **Stale expectations brought back:** about thirty-five harnesses and eight scripts;
+  each row of the table names the commit that changed the rule. Two scenarios
+  changed shape: `RetainedAssociatedReader` lost `clone` (com-zzf3 removed the
+  contract that a registered copy replays) and got `wrongProof` rebuilt on the
+  real conformance through the `associated-row-proof-probe` adapter.
+- **Recurrence:** `tests/tooling/test-registration.py` and its controls run
+  first in the gate; `tests/tooling/test-internal-harness-gate.py` holds the
+  controls of the runner and of the count in `test.sh`.
+
+### Failures the gate now shows
+
+| Gate entry | Cause | Owner |
+|---|---|---|
+| `registration(... test-distribution.py)` | no profile builds the distribution; the build itself fails | [com-0549](com-0549.md) |
+| `internal/frontend/ShortProjectionBoundInstances.pw(open)` | a bound without required trait arguments ends Internal | [com-zoij](com-zoij.md) |
+| `internal/frontend/RetainedSourceCallNormalizations.pw` (5 cases) | "signature recipe re-entered an active equation" | [com-78e4](com-78e4.md) |
+| `internal/frontend/PreparedMemberInference.pw` | `member_nested_constructor_context` refused since `8bec52729` | [com-kxgu](com-kxgu.md) |
+| `internal/frontend/AssociatedReceiverPendingArguments.pw` | `user_collection`: "signature reader requires its declaration substitution" | com-owb3, com-58zf |
+| `internal/mid/DeclarationLocalAccess.pw` | `mid_float_operand_context` cannot infer | com-s922 |
+| `source-graph/ViewSourceOwners/FragmentAssociatedUse` | associated call through a republished fragment | com-4k31 |
+| `program-preparation/trait_subject_cycle_extension_crossmodule/Main` | accepted part reject whose expectation is open | met-bejv |
+
+Found beside the inventory and left to their owners: the run fixture
+`function_unit_result_mapping_integrity` is stale since com-30u1 ([com-psp4](com-psp4.md));
+the refusal of a forged retained row proof is Unclassified at
+`src/Codegen/Mono/Call.pw` (`readRetainedConformanceClause`) while its sibling
+in `Bounds.pw` is Internal, an input of com-yeua; the standard ASan gate
+stalls on this branch before it reaches the new entries
+([com-8g8d](com-8g8d.md)).
+
+### Runs
+
+- Normal profile, compiler `36ddd6736`: `20261213T221148-test-d03e7b`, 85
+  minutes, `internal=200`, `fail=196`. Against the last run before the gate
+  (`20261213T051423-test-c8dfea`, 188) no failure disappeared and the eight
+  entries of the table above are the only new ones. The controls
+  `internal-harness-gate/*` (9) and the registration controls pass.
+- ASan profile: `./validate asan` ended `stalled` twice
+  (`20261213T213653-asan-34bd41`, `20261213T233740-asan-c33138`) in the raw
+  compiler preparation, before phase C. The six entries this task added to
+  `tests/harness/asan-gate.sh` passed when called with the commands of the
+  script and LLVM 22 on `36ddd6736`: the internal runner with `--asan`
+  (`declared=1 pass=1 fail=0`), `test-compiler-callback.py --asan` and
+  `--execution --asan`, `test-orc-lazy.py --asan`, `test-session-jit.py
+  --asan`, `test-thinlto-object.py --sanitize-worker`. Their execution inside
+  the gate is unverified until com-8g8d.
+
+Against the completion line "`./validate test` shows no new failure": every
+test that ran before the gate has its earlier result; the eight new entries
+are tests the gate runs for the first time, each with its defect issue. Whether
+the task closes with them open is the user's decision, with the cost above.
+
+### Review
+
+The independent review covered the keep/remove decisions, the changed
+expectations and the detection of the gate. Its blocker (a runner that stops
+early was counted as success) and its findings on the registration check
+(self-reference, comments, files inside named directories, one summary entry
+hiding new violations), on `ShortProjectionBoundInstances open` and on the
+removed `wrongProof` are repaired in `36ddd6736`; the end state it named for
+registration, input declarations and adapters is [com-yumg](com-yumg.md). Not
+changed: the source graph runner compares stdout and the exit code of an
+accepted program but not its stderr, because `--check` always prints the
+standard library's unreachable-code warnings; a rejected program is compared
+by its diagnostic text.
+
 ## Completion
 
 The inventory table (file, adding commit and task, contract, decision, reason,

@@ -2231,6 +2231,15 @@ Other documented modes of the manual tests fail the same way before and
 after the slices; [com-lcu9](com-lcu9.md) owns their triage and the missing
 gate.
 
+Input from that inventory: `readRetainedConformanceClause`
+(`src/Codegen/Mono/Call.pw`) refuses a retained row proof whose subject
+differs ("conformance constraint has a different subject") through the
+default `diagnosticAt`, so the refusal is Unclassified, while the sibling
+refusal of a retained row that disagrees with its declaration
+(`src/Codegen/Check/Bounds.pw`) is Internal. The `wrongProof` scenario of
+`tests/compiler/frontend/RetainedAssociatedReader.pw` pins the current
+Unclassified domain and moves with the slice that classifies this producer.
+
 `ProjectionBoundContextControls recovery` failed before these slices: since
 `9f8373f7f` lowering retains a short projection without a trait source
 unselected, so `lowerFuncDecl` no longer refuses it. The mode now checks the
