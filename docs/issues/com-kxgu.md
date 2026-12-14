@@ -40,6 +40,12 @@ Decision owner: contextual result inference for member calls. Path: outer
 member candidate -> argument constructor context -> nested member call result
 -> candidate selection.
 
+## Excluded
+
+Constructor arguments without a nested member call and nested calls whose
+result is fixed by an annotation; the other fixtures that fail with the same
+message for causes their own issues name (com-4k31, com-3jtd, com-bfvd).
+
 ## Completion
 
 The run fixture prints its golden in AOT and ORC; `PreparedMemberInference`

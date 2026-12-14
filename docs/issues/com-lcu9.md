@@ -159,7 +159,8 @@ minutes. Whether that is acceptable is the user's decision.
 The table is [inventory.json](../../../evidence/manual-test-inventory/inventory.json)
 (297 rows: file, adding commit, tasks, contract, decision, reason, gate, and
 the gate result of the recorded run), built by `table.py` beside it from the
-batch records under `batches/`. Thirty-four rows have no task: their adding
+batch records under `batches/`. Twenty-eight rows have no task at this revision (the column follows the
+issue store): their adding
 commits touched no issue file and no issue names the file (most predate the
 issue store); the contract is quoted from the design or the test itself.
 
@@ -212,11 +213,12 @@ stalls on this branch before it reaches the new entries
 
 ### Runs
 
-- Normal profile, compiler `36ddd6736`: `20261213T221148-test-d03e7b`, 85
+- Normal profile, compiler `c0cb9fd76`: `20261214T003303-test-fb0dfa`, 85
   minutes, `internal=200`, `fail=196`. Against the last run before the gate
   (`20261213T051423-test-c8dfea`, 188) no failure disappeared and the eight
-  entries of the table above are the only new ones. The controls
-  `internal-harness-gate/*` (9) and the registration controls pass.
+  entries of the table above are the only new ones; the run at `36ddd6736`
+  (`20261213T221148-test-d03e7b`) has the same failing set. The controls
+  `internal-harness-gate/*` and the registration controls pass.
 - ASan profile: `./validate asan` ended `stalled` twice
   (`20261213T213653-asan-34bd41`, `20261213T233740-asan-c33138`) in the raw
   compiler preparation, before phase C. The six entries this task added to
@@ -234,17 +236,34 @@ the task closes with them open is the user's decision, with the cost above.
 
 ### Review
 
-The independent review covered the keep/remove decisions, the changed
-expectations and the detection of the gate. Its blocker (a runner that stops
-early was counted as success) and its findings on the registration check
-(self-reference, comments, files inside named directories, one summary entry
-hiding new violations), on `ShortProjectionBoundInstances open` and on the
-removed `wrongProof` are repaired in `36ddd6736`; the end state it named for
-registration, input declarations and adapters is [com-yumg](com-yumg.md). Not
-changed: the source graph runner compares stdout and the exit code of an
-accepted program but not its stderr, because `--check` always prints the
-standard library's unreachable-code warnings; a rejected program is compared
-by its diagnostic text.
+The independent review (compiler `c00f9f9c7..58f85c253`) covered the
+keep/remove decisions, the changed expectations and the detection of the gate.
+Its blocker (a runner that stops early was counted as success) and its
+findings on the registration check (self-reference, comments, files inside
+named directories, one summary entry hiding new violations), on
+`ShortProjectionBoundInstances open` and on the removed `wrongProof` are
+repaired in `36ddd6736`. The confirmation review (`58f85c253..f66285dd6`)
+found those repaired except three remainders, repaired in `c0cb9fd76`: a
+script was reached by any text that contained its file name (four pairs of
+scripts share a name across directories), an import covered every file with
+the same stem in any directory, and a stop in a later section of program
+preparation was hidden by its known failing case. The same commit puts the
+expected outputs and C sources beside the harnesses under the registration
+rule and stops the run monitor from counting an internal failure twice.
+
+Not changed, with the reason:
+
+- The end state the reviews named for registration, input declarations and
+  adapters is [com-yumg](com-yumg.md). Until then a name in a trailing comment
+  or inside an unrelated string still registers a script.
+- The source graph runner compares stdout and the exit code of an accepted
+  program but not its stderr, because `--check` always prints the standard
+  library's unreachable-code warnings; a rejected program is compared by its
+  diagnostic text.
+- `test-mid-return-transfer.py` is one gate entry for its fourteen cases.
+- A manifest the runner cannot read is counted as its own failure and as an
+  incomplete run; the checker verdict (exit 0, at least one `PASS`, no `FAIL`)
+  has no control of its own.
 
 ## Completion
 

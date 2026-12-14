@@ -32,8 +32,13 @@ judged against a written rule.
 The internal control is `tests/compiler/frontend/ShortProjectionBoundInstances.pw`,
 scenario `open` (registered by com-lcu9). It analyses through the caller-owned
 entry, so it expects the documented no-source message without Source authority
-(Unclassified); today it gets the Internal refusal above and prints `0`. It
-passed at `590236de3` and already failed at `3af7f3c3e`.
+(Unclassified); today it gets the Internal refusal above and prints `0`. Stored
+compilers narrow the change: the carrier of 2026-11-27 (`149aacd25456`) gives
+the located Source diagnostic, the carrier of 2026-12-05 (`f618dcaef0e4`) and
+every later one the unlocated message; the commits in that window that route
+the shorthand through the new query are `7f77084fc` and `8520aabca` (met-wxn1).
+Complete-instance admission at the remaining view entries is
+[com-3jtd](com-3jtd.md).
 
 ## Guarantee and Scope
 
@@ -63,4 +68,6 @@ from it.
 
 The spec states the rule; reject or run fixtures cover the bound alone, the
 short projection and the qualified projection in check, AOT and ORC; the `open`
-scenario of `ShortProjectionBoundInstances` passes; independent review.
+scenario of `ShortProjectionBoundInstances` expects what the decided rule
+gives at the caller-owned entry (its present expectation assumes the bound
+stays admitted) and passes; independent review.

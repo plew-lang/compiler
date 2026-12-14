@@ -36,6 +36,11 @@ of the owning module (`owner: "Frontend"` in
 (`FunctionUnitResultMappingIntegrityMain.pw`, stdout `1`) passed in that form.
 The run fixture and its golden are removed in the same change.
 
+## Excluded
+
+The validator and the sealing of signature admission (com-30u1), which stay as
+they are; other run fixtures that import the compiler.
+
 ## Completion
 
 The harness is declared and passes; a control that disables the validator makes

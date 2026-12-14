@@ -42,8 +42,10 @@ fn main() {}
 ```
 
 The gated run fixture `tests/fixtures/run/retained_source_call_predicate_normalization.pw`
-(golden `45`) fails the same way in `--check` and `--run`; first failing commit
-`d274fab24`. Five cases of the internal harness
+(golden `45`) fails the same way in `--check` and `--run`. It first failed at
+`d274fab24`; the present message does not exist in the source before
+`6a191dc6c` (2026-11-13), so the refusal at the first failing commit had
+another text. Five cases of the internal harness
 `tests/compiler/frontend/RetainedSourceCallNormalizations.pw` (registered by
 com-lcu9) abort on it.
 
@@ -58,6 +60,13 @@ has no solution stays a located Source rejection.
 Decision owner: the authored type recipe reader. Path: requirement where
 clause -> equation recipe -> projection normalization -> implementation
 signature comparison.
+
+## Excluded
+
+Equations between two different projections, which the passing cases of
+`RetainedSourceCallNormalizations` and the fixture
+`retained_associated_interface_condition` control; the failure domain of the
+remaining recipe refusals (com-yeua).
 
 ## Completion
 
