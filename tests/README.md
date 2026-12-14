@@ -236,17 +236,23 @@ with the number it declared, and the normal harness fails a run whose result
 lines do not add up to it. The ASan gate runs the harnesses that declare
 `"asan": true`. `tooling/test-internal-harness-gate.py` holds the controls of
 both: the runner's result for each kind of failure, and the count for a runner
-that stops early. A README describes what a test controls, not how to run it.
+that stops early. It holds the same control for program preparation, whose
+failing cases are counted one by one and whose final line the normal harness
+requires. A README describes what a test controls, not how to run it.
 
 `tooling/test-registration.py` is registered in the normal harness and enforces
 the [registration rule](#adding-or-changing-a-test): every `.pw` directly under
 those three directories is a declared harness or a consumed file, every file in
 a directory below them is read by a registered consumer (named with its
-directory by one consumer, imported by a covered module, or in an enumerated
-directory), and every `test-*.py` / `test-*.sh` outside `harness/` is called
-from a file of `harness/`, from a script that is, or as a declared checker. A
-name in a comment or a docstring registers nothing. The check reads text; it
-does not execute the profiles, so a name inside another string still counts.
+directory by one consumer, reached by a relative import of a covered module, or
+in an enumerated directory), every other file beside the harnesses (an expected
+output, a C source) is named by the manifest or by a registered script, and
+every `test-*.py` / `test-*.sh` outside `harness/` is called from a file of
+`harness/`, from a script that is, or as a declared checker. A script is named
+by a path that ends at it; its bare file name counts only from its own
+directory. A name in a full-line comment or a docstring registers nothing. The
+check reads text; it does not execute the profiles, so a name inside another
+string still counts.
 Its `--self-test` controls run first on miniature trees.
 
 ## Adding or changing a test

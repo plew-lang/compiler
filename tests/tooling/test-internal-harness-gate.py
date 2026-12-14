@@ -5,7 +5,10 @@
    complete results are counted as they are; a runner that stops before its
    final line, prints nothing, states another total, or exits against its own
    results adds `internal-harnesses(incomplete)`.
-2. The runner itself on a scratch manifest of committed harnesses: a correct
+2. The block that counts program preparation, the same way: each failing case
+   once, and `program-preparation(incomplete)` for a run that stops in a later
+   section, runs no case, or exits against its own lines.
+3. The runner itself on a scratch manifest of committed harnesses: a correct
    declaration passes; a wrong stdout, a wrong exit, an adapter whose anchor
    line is absent and a fault inside the runner each give their own FAIL line
    without whitespace; the final line adds up and the exit is 1.
@@ -22,10 +25,14 @@ RUNNER = ROOT / 'tests/compiler/test-internal-harnesses.py'
 BEGIN, END = '# internal-harness gate: begin\n', '# internal-harness gate: end\n'
 
 
-def aggregation():
+def block_of(begin, end):
     text = (ROOT / 'tests/harness/test.sh').read_text()
-    assert text.count(BEGIN) == 1 and text.count(END) == 1
-    block = text[text.index(BEGIN):text.index(END)]
+    assert text.count(begin) == 1 and text.count(end) == 1
+    return text[text.index(begin):text.index(end)]
+
+
+def aggregation():
+    block = block_of(BEGIN, END)
     stub = ('import os, sys\n'
             'sys.stdout.write(os.environ["STUB_LINES"])\n'
             'sys.stdout.flush()\n'
@@ -56,6 +63,41 @@ def aggregation():
             expected = f'RESULT {passed} {len(failed)}' + ''.join(' ' + n for n in failed)
             assert done.returncode == 0 and done.stdout.splitlines()[-1:] == [expected], (name, expected, done.stdout, done.stderr)
             print('PASS internal-harness-gate/aggregation/' + name.replace(' ', '-'), flush=True)
+
+
+def preparation():
+    """The block that counts program preparation: each FAIL line once, and one more entry for a run that does not end as it says."""
+    block = block_of('# program-preparation gate: begin\n', '# program-preparation gate: end\n')
+    stub = ('import os, sys\n'
+            'sys.stdout.write(os.environ["STUB_LINES"])\n'
+            'sys.stdout.flush()\n'
+            'os._exit(int(os.environ["STUB_EXIT"]))\n')
+    scenarios = [
+        ('complete', 'PASS a\nprogram-preparation: cases=1 fail=0\n', 0, []),
+        ('one failing case', 'FAIL program-preparation/a\nPASS b\nprogram-preparation: cases=2 fail=1\n', 1, ['program-preparation/a']),
+        ('a later section stops it', 'FAIL program-preparation/a\nPASS b\n', 1,
+         ['program-preparation/a', 'program-preparation(incomplete)']),
+        ('stops without a failing case', 'PASS a\n', 1, ['program-preparation(incomplete)']),
+        ('prints nothing', '', 0, ['program-preparation(incomplete)']),
+        ('runs no case', 'program-preparation: cases=0 fail=0\n', 0, ['program-preparation(incomplete)']),
+        ('states another count', 'FAIL program-preparation/a\nprogram-preparation: cases=2 fail=2\n', 1,
+         ['program-preparation/a', 'program-preparation(incomplete)']),
+        ('fails after its final line', 'PASS a\nprogram-preparation: cases=1 fail=0\n', 1, ['program-preparation(incomplete)']),
+        ('succeeds with a failing case', 'FAIL program-preparation/a\nprogram-preparation: cases=1 fail=1\n', 0,
+         ['program-preparation/a', 'program-preparation(incomplete)']),
+    ]
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / 'tests/compiler/frontend').mkdir(parents=True)
+        (root / 'tests/compiler/frontend/test-program-preparation.py').write_text(stub)
+        for name, lines, code, failed in scenarios:
+            script = 'set -e\nfail=0; failed=""; PLEWC=unused; RUNTIME_DIR="$PWD"\n' + block + 'echo "RESULT $fail$failed"\n'
+            done = subprocess.run(['/bin/sh', '-c', script], cwd=root, capture_output=True, text=True, timeout=60,
+                                  env={**os.environ, 'STUB_LINES': lines, 'STUB_EXIT': str(code)})
+            expected = f'RESULT {len(failed)}' + ''.join(' ' + n for n in failed)
+            assert done.returncode == 0 and done.stdout.splitlines()[-1:] == [expected], (name, expected, done.stdout, done.stderr)
+            assert ('PASS program-preparation' in done.stdout.splitlines()) == (not failed), (name, done.stdout)
+            print('PASS internal-harness-gate/program-preparation/' + name.replace(' ', '-'), flush=True)
 
 
 def runner():
@@ -98,4 +140,5 @@ def runner():
 
 if __name__ == '__main__':
     aggregation()
+    preparation()
     runner()

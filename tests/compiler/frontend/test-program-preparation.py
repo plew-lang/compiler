@@ -79,4 +79,6 @@ assert result.stdout==Path(__file__).with_name('StringLiteralValues.out').read_b
 assert result.stderr==b'',result.stderr
 print('PASS returning string literal decoding',flush=True)
 (out/'results.json').write_text(json.dumps({'status':'failed' if failed else 'passed','cases':results,'failed':failed,'dependencies':deps},indent=2))
+# The last line says every section ran; the normal harness requires it.
+print(f'program-preparation: cases={len(cases)} fail={len(failed)}',flush=True)
 sys.exit(1 if failed else 0)

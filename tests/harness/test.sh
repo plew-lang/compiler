@@ -278,16 +278,22 @@ else
 fi
 
 # Common preparation returns the diagnostics the CLI prints and links without LLVM.
-# Its output passes through as progress; each failing case is a failure of its own.
+# Its output passes through as progress; each failing case is a failure of its own, and a run
+# that does not reach its final line, or whose exit disagrees with its lines, is one more.
+# program-preparation gate: begin
 { python3 -B ./tests/compiler/frontend/test-program-preparation.py --compiler "$PLEWC" --out "$RUNTIME_DIR/program-preparation" || echo "program-preparation: failed"; } | tee "$RUNTIME_DIR/program-preparation.out"
-if grep -q '^program-preparation: failed$' "$RUNTIME_DIR/program-preparation.out"; then
-    preparation_failed=$(sed -n 's/^FAIL //p' "$RUNTIME_DIR/program-preparation.out")
-    for n in ${preparation_failed:-program-preparation(no-result)}; do
-        fail=$((fail + 1)); failed="$failed $n"
-    done
-else
+pfail=0
+for n in $(sed -n 's/^FAIL //p' "$RUNTIME_DIR/program-preparation.out"); do
+    pfail=$((pfail + 1)); fail=$((fail + 1)); failed="$failed $n"
+done
+preparation_exit=$(grep -c '^program-preparation: failed$' "$RUNTIME_DIR/program-preparation.out" || true)
+if ! grep -q "^program-preparation: cases=[1-9][0-9]* fail=$pfail\$" "$RUNTIME_DIR/program-preparation.out" \
+    || { [ "$pfail" -eq 0 ] && [ "$preparation_exit" -ne 0 ]; } || { [ "$pfail" -ne 0 ] && [ "$preparation_exit" -eq 0 ]; }; then
+    fail=$((fail + 1)); failed="$failed program-preparation(incomplete)"
+elif [ "$pfail" -eq 0 ]; then
     echo "PASS program-preparation"
 fi
+# program-preparation gate: end
 
 # Returned values through the optimized link: the run fixtures of return transfer at -O2 and
 # the buffer wrapper of a returned byte array.

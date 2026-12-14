@@ -11,12 +11,18 @@ Checked over the tree at --root (default: this checkout):
    must name the file.
 2. Each file in a directory below those three is read by a registered
    consumer: one consumer names both its directory and its stem, a covered
-   `.pw` imports it with `use` or `part`, or its directory is declared under
+   `.pw` imports it with a relative `use` or `part` that resolves to it, or
+   its directory is declared under
    `enumerated` with the registered consumers that read the whole directory
    (each must name the directory).
 3. Each `test-*.py` / `test-*.sh` under tests/ outside tests/harness is named
    by a profile entry (a file of tests/harness), by a script that is, or as
    the `checker` of a declared harness once the internal runner is reached.
+   A name is a path that ends at the script; a bare file name counts only
+   from the script's own directory.
+4. Each other file directly under the three directories (an expected output,
+   a C source) is named by the manifest, or a registered script names it or
+   its stem.
 
 A name counts only outside full-line comments and Python docstrings, and this
 script's own text registers nothing. A name inside another string still
@@ -67,6 +73,20 @@ def names(text, name):
     return re.search(r'(?<![A-Za-z0-9_])' + re.escape(name) + r'(?![A-Za-z0-9_])', text) is not None
 
 
+def reaches(owner, text, script, tests):
+    """Whether text, the code of owner, names script: by a path that ends at it, or bare from its own directory."""
+    relative = str(script.relative_to(tests.parent))
+    for match in re.finditer(re.escape(script.name) + r'(?![A-Za-z0-9_])', text):
+        before = re.search(r'[A-Za-z0-9_./-]*$', text[:match.start()]).group()
+        before = re.sub(r'^(?:\.{1,2}/)+', '', before)
+        if before == '':
+            if owner.parent == script.parent:
+                return True
+        elif before.endswith('/') and ('/' + relative).endswith('/' + before + script.name):
+            return True
+    return False
+
+
 def check(root):
     problems = []
     tests = root / 'tests'
@@ -88,7 +108,7 @@ def check(root):
     while progressed:
         progressed = False
         for script in list(pending):
-            if any(owner != script and script.name in text for owner, text in reached.items()):
+            if any(owner != script and reaches(owner, text, script, tests) for owner, text in reached.items()):
                 reached[script] = '' if script.name == this else code(script)
                 pending.remove(script)
                 progressed = True
@@ -172,17 +192,32 @@ def check(root):
                  if p.is_file() and p.parent != base / area and '__pycache__' not in p.parts]
         covered = {p for p in files if any(directory in p.parents for directory in whole)
                    or any(names(text, p.parent.name) and names(text, stem(p)) for text in consumers.values())}
-        progressed = True
-        while progressed:
-            # A covered module brings in what it imports.
-            progressed = False
-            imports = '\n'.join(line for p in covered if p.suffix == '.pw' for line in code(p).split('\n')
-                                if re.match(r'\s*(?:pub\s+)?(?:use|part)\b', line))
-            for path in files:
-                if path not in covered and names(imports, stem(path)):
-                    covered.add(path)
-                    progressed = True
+        pending = [p for p in covered if p.suffix == '.pw']
+        while pending:
+            # A covered module brings in the files its relative imports resolve to.
+            module = pending.pop()
+            for line in code(module).split('\n'):
+                found = re.match(r'\s*(?:pub\s+)?(?:use|part)\s+(\.{1,2}/[A-Za-z0-9_./]*)', line)
+                if not found:
+                    continue
+                *directories, last = found.group(1).split('/')
+                target = (module.parent / '/'.join(directories)).resolve() / last.split('.')[0]
+                for path in files:
+                    if path not in covered and (path.resolve() == target.with_suffix('.pw') or target in path.resolve().parents):
+                        covered.add(path)
+                        if path.suffix == '.pw':
+                            pending.append(path)
         problems += [f'input is read by no registered consumer: {p.relative_to(root)}' for p in files if p not in covered]
+
+    # Rule 4: the other files beside the tests (expected outputs, C sources).
+    scripts_text = [reached[p] for p in registered_scripts]
+    manifest_text = read(manifest_path)
+    for area in AREAS:
+        for path in sorted((base / area).glob('*')):
+            if not path.is_file() or path.suffix == '.pw' or path in scripts or path.name == 'README.md':
+                continue
+            if not (names(manifest_text, path.name) or any(names(text, path.name) or names(text, stem(path)) for text in scripts_text)):
+                problems.append(f'file beside the tests is named by no gate: {path.relative_to(root)}')
     return problems
 
 
@@ -197,7 +232,7 @@ def self_test():
     valid = {
         'tests/harness/test.sh': 'python3 tests/compiler/test-internal-harnesses.py\npython3 tests/compiler/frontend/test-probe.py\n',
         'tests/compiler/test-internal-harnesses.py': '',
-        'tests/compiler/frontend/test-probe.py': 'reads Consumed.pw and every file of Whole',
+        'tests/compiler/frontend/test-probe.py': 'reads Consumed.pw, links Probe.c and reads every file of Whole',
         'tests/compiler/frontend/Declared.pw': 'reads fixtures/Group/Input and Imported',
         'tests/compiler/frontend/fixtures/Group/Used.pw': '',
         'tests/compiler/frontend/Whole/One.pw': '',
@@ -208,8 +243,11 @@ def self_test():
         'tests/compiler/frontend/Nested.pw': '',
         'tests/compiler/frontend/fixtures/Group/Input.pw': 'use ./Used only { value }',
         'tests/compiler/frontend/Cases/Input.pw': '',
+        'tests/compiler/frontend/Declared.out': '',
+        'tests/compiler/frontend/Probe.c': '',
         'tests/compiler/internal-harnesses.json': json.dumps({
-            'harnesses': [{'file': 'frontend/Declared.pw', 'cases': [{'args': ['tests/compiler/frontend/Cases/Input.pw']}]},
+            'harnesses': [{'file': 'frontend/Declared.pw',
+                           'cases': [{'args': ['tests/compiler/frontend/Cases/Input.pw'], 'stdout_file': 'frontend/Declared.out'}]},
                           {'file': 'frontend/Probe.pw', 'checker': 'frontend/test-probe-cases.py'}],
             'consumed': {'frontend/Consumed.pw': ['frontend/test-probe.py'], 'frontend/Imported.pw': ['frontend/Declared.pw'],
                          'frontend/Nested.pw': ['frontend/Imported.pw']},
@@ -260,6 +298,24 @@ def self_test():
         ('an enumerated directory its consumer does not name',
          lambda r: write(r, {'tests/compiler/frontend/test-probe.py': 'reads Consumed.pw'}),
          'frontend/test-probe.py does not enumerate frontend/Whole'),
+        ('a script whose name another directory registers',
+         lambda r: write(r, {'tests/compiler/codegen/test-probe.py': ''}), 'reached from no profile: tests/compiler/codegen/test-probe.py'),
+        ('a script whose name is the end of a longer name',
+         lambda r: write(r, {'tests/harness/test-gen.sh': 'python3 tests/tooling/old-test-stray.py\n', 'tests/tooling/test-stray.py': ''}),
+         'reached from no profile: tests/tooling/test-stray.py'),
+        ('a script named without its path from another directory',
+         lambda r: write(r, {'tests/harness/test-gen.sh': 'python3 test-stray.py\n', 'tests/tooling/test-stray.py': ''}),
+         'reached from no profile: tests/tooling/test-stray.py'),
+        ('a file that only an import of another directory resolves by stem',
+         lambda r: write(r, {'tests/compiler/frontend/test-probe.py': 'reads Consumed.pw and every file of Whole and Other/Kept',
+                             'tests/compiler/frontend/fixtures/Other/Kept.pw': '', 'tests/compiler/frontend/fixtures/Other/Used.pw': ''}),
+         'read by no registered consumer: tests/compiler/frontend/fixtures/Other/Used.pw'),
+        ('a file that only a package import names',
+         lambda r: write(r, {'tests/compiler/frontend/fixtures/Group/Input.pw': 'use ./Used only { value }\nuse @Std/Core only { other }\n',
+                             'tests/compiler/frontend/fixtures/Group/Core.pw': ''}),
+         'read by no registered consumer: tests/compiler/frontend/fixtures/Group/Core.pw'),
+        ('an expected output nobody names',
+         lambda r: write(r, {'tests/compiler/frontend/Orphan.out': ''}), 'named by no gate: tests/compiler/frontend/Orphan.out'),
         ('a file declared twice', lambda r: write(r, {'tests/compiler/internal-harnesses.json': json.dumps({
             'harnesses': [{'file': 'frontend/Declared.pw', 'cases': [{}]}, {'file': 'frontend/Consumed.pw', 'cases': [{}]}],
             'consumed': {'frontend/Consumed.pw': ['frontend/test-probe.py'], 'frontend/Imported.pw': ['frontend/Declared.pw']}})}),

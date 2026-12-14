@@ -331,7 +331,7 @@ class Runner:
             self.done += 1
             self.passed += failure is None
             print(line, flush=True)
-            print(f'plewc: internal-harnesses {self.done}/{self.total} complete: {line}', file=sys.stderr, flush=True)
+            print(f'plewc: internal-harnesses {self.done}/{self.total} complete: {line.split(" ", 1)[1]}', file=sys.stderr, flush=True)
         return failure is None
 
     def judge(self, harness):

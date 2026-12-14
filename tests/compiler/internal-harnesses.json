@@ -252,91 +252,91 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "array"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "record"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "function"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "siblings"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "short"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "missing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "once"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "result"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "receiverView"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "missingReceiverView"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "selectorArgument"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "receiverArgument"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "proofBinders"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     },
     {
      "args": [
       "proofOutputDependency"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredNestedSignature.out"
     }
    ]
   },
@@ -345,25 +345,25 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredProjectionBoundOrigin.out"
     },
     {
      "args": [
       "default"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredProjectionBoundOrigin.out"
     },
     {
      "args": [
       "valueDefault"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredProjectionBoundOrigin.out"
     }
    ]
   },
@@ -375,85 +375,85 @@
      "args": [
       "valid"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "shape"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "term"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "label"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "forged"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "foreign"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "representation"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "validRepresentation"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "representationSource"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "derived"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "receiver"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "representationPosition"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "memoPosition"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     },
     {
      "args": [
       "nestedReceiver"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     }
    ]
   },
@@ -462,121 +462,121 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "unrelated"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "wrong"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "foreign"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "declaration"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "standaloneMissing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "standaloneDirect"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "direct"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "resultMissing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "nestedMissing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "nested"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "concrete"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "slots"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "valueSlots"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "roles"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "inherited"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "extension"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "store"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "standaloneReader"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     },
     {
      "args": [
       "receiverTrait"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     }
    ]
   },
@@ -649,7 +649,7 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredTypeUseProvenance.out"
     }
    ]
   },
@@ -658,7 +658,7 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/AuthoredTypeUseRoles.out"
     }
    ]
   },
@@ -749,7 +749,7 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ConformanceOnlyExtensionOwners.out"
     }
    ]
   },
@@ -884,7 +884,7 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionFinalIdentity.out"
     }
    ]
   },
@@ -893,7 +893,7 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionIdentityBindings.out"
     }
    ]
   },
@@ -904,97 +904,97 @@
      "args": [
       "PrivatePrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "PrivatePublic"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "PublicPrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "PublicPublic"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "ImportPrivatePrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "ImportPrivatePublic"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "ImportPublicPrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "ImportPublicPublic"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "PublicEmpty"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "PrivateEmpty"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "ImportPublicEmpty"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "ImportPrivateEmpty"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "QualifiedPublic"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "QualifiedPrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "QualifiedBarrel"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     },
     {
      "args": [
       "Interpolation"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     }
    ]
   },
@@ -1039,43 +1039,43 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     },
     {
      "args": [
       "foreign"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     },
     {
      "args": [
       "missing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     },
     {
      "args": [
       "extra"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     },
     {
      "args": [
       "named"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     },
     {
      "args": [
       "extension"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     },
     {
      "args": [
       "omittedLabels"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     }
    ]
   },
@@ -1157,69 +1157,69 @@
      "args": [
       "syntax"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "syntax",
       "shadow"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value",
       "shadow"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "syntax",
       "later"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value",
       "later"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value",
       "qualified"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value",
       "recovery"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value",
       "receiverRecovery"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     },
     {
      "args": [
       "value",
       "signatureAdmission"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     }
    ]
   },
@@ -1413,73 +1413,73 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "spanless"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "trait"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "spanlessTrait"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "unknown"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "spanlessUnknown"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "foreign"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "spanlessForeign"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "method"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "spanlessMethod"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "foreignMethod"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     },
     {
      "args": [
       "spanlessForeignMethod"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/LegacyExtensionIdentity.out"
     }
    ]
   },
@@ -1671,49 +1671,49 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     },
     {
      "args": [
       "legacy"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     },
     {
      "args": [
       "foreign"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     },
     {
      "args": [
       "empty"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     },
     {
      "args": [
       "shorthand"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     },
     {
      "args": [
       "nominal"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     },
     {
      "args": [
       "any"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     },
     {
      "args": [
       "shorthandInstance"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/MaterializedTypePathControls.out"
     }
    ]
   },
@@ -1910,21 +1910,21 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n",
+     "stdout_file": "frontend/ModuleBindingCollisionLocations.out",
      "stderr": "plewc: error: tests/compiler/frontend/fixtures/ModuleBindings/TypeTrait.pw:2: duplicate module binding name (spec/15): only valid free-function overloads may share a name\nplewc: note: tests/compiler/frontend/fixtures/ModuleBindings/TypeTrait.pw:1: previous binding is here\n"
     },
     {
      "args": [
       "DifferentImportedKinds"
      ],
-     "stdout": "1\n",
+     "stdout_file": "frontend/ModuleBindingCollisionLocations.out",
      "stderr": "plewc: error: tests/compiler/frontend/fixtures/ModuleBindings/DifferentImportedKinds.pw:1: duplicate module binding name (spec/15): only valid free-function overloads may share a name\nplewc: note: tests/compiler/frontend/fixtures/ModuleBindings/DifferentImportedKinds.pw:2: previous binding is here\n"
     },
     {
      "args": [
       "ImportedTypeLocalTrait"
      ],
-     "stdout": "1\n",
+     "stdout_file": "frontend/ModuleBindingCollisionLocations.out",
      "stderr": "plewc: error: tests/compiler/frontend/fixtures/ModuleBindings/ImportedTypeLocalTrait.pw:1: duplicate module binding name (spec/15): only valid free-function overloads may share a name\nplewc: note: tests/compiler/frontend/fixtures/ModuleBindings/ImportedTypeLocalTrait.pw:2: previous binding is here\n"
     }
    ]
@@ -1934,67 +1934,67 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "MixedReexport"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "MixedNamespace"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "MixedAliasPrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "MixedReexportPrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "MixedNamespacePrivate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "SameNamespacePaths"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "LocalImportedOverloads"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "ExternFunctionValueCollision"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "ExternTypeTraitCollision"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     },
     {
      "args": [
       "ExternSeparateNames"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     }
    ]
   },
@@ -2220,55 +2220,55 @@
      "args": [
       "later"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "nonmember"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "recovery"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "legacy"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "whereSyntax"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "whereValue"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "requirementWhereSyntax"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "requirementWhereValue"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     },
     {
      "args": [
       "requirementSignatureValue"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ProjectionBoundContextControls.out"
     }
    ]
   },
@@ -2361,67 +2361,67 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "precedingExtension"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "precedingTrait"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "missing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "extra"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "named"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "suffixArguments"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "multipleSuffix"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "extensionProjection"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "afterProjection"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     },
     {
      "args": [
       "namespaceArguments"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypePathEdges.out"
     }
    ]
   },
@@ -2430,13 +2430,13 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypeViewConsumers.out"
     },
     {
      "args": [
       "QualifiedTypeReexport"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedTypeViewConsumers.out"
     }
    ]
   },
@@ -2445,66 +2445,66 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueBarrel"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueAlias"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueQualified"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueQualifiedAlias"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueDirect",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueBarrel",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueAlias",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueQualified",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     },
     {
      "args": [
       "ValueQualifiedAlias",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/QualifiedValueViewApplications.out"
     }
    ]
   },
@@ -2701,55 +2701,55 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "missingNormalization"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "wrongProof"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "wrongSubject"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "missingPlan"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "noCallerMap"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "foreignMap"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "wrongSubstitution"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     },
     {
      "args": [
       "cycle"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConformanceClauses.out"
     }
    ]
   },
@@ -2758,97 +2758,97 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "foreignArgument"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "foreignReceiver"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "foreignProof"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "missing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "foreignFunction"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "foreignClause"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "duplicate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "empty"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "unresolvedArgument"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "unresolvedPredicate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "wrongArgument"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "wrongPredicate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "identity"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "wrongSubject"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     },
     {
      "args": [
       "predicate"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     }
    ]
   },
@@ -2907,7 +2907,7 @@
    "cases": [
     {
      "args": [],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
@@ -2915,73 +2915,73 @@
       "tests/fixtures/run/retained_free_signature_calls.pw",
       "std/"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "cachedMissing"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "foreignArgument"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "foreignBinder"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "missingBody"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "missingParameter"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "missingProof"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "missingResult"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "stableChildren"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "unadmitted"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "valueAdapter"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     },
     {
      "args": [
       "wrongOutput"
      ],
-     "stdout": "ok\n"
+     "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     }
    ]
   },
@@ -3871,110 +3871,110 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "qualified"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "nested"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "pair"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "differentInstances"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "noBound"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "open"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "zero"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "bare",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "qualified",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "nested",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "pair",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "zero",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "dependent"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "dependent",
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "zero",
       "legacy"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     },
     {
      "args": [
       "recursive"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     }
    ]
   },
@@ -4038,13 +4038,13 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/SourceViewApplications.out"
     },
     {
      "args": [
       "Plain"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/SourceViewApplications.out"
     }
    ]
   },
@@ -4615,85 +4615,85 @@
    "cases": [
     {
      "args": [],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "nested"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "multiple"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "missing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "extra"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "named"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "indexOnly"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "adapter"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "adapterNested"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "adapterMultiple"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "adapterMissing"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "adapterExtra"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "adapterNamed"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     },
     {
      "args": [
       "adapterIndexOnly"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     }
    ]
   },
@@ -4704,25 +4704,25 @@
      "args": [
       "TraitOnly"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ViewSourceOwnerAdmission.out"
     },
     {
      "args": [
       "ExtensionOnly"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ViewSourceOwnerAdmission.out"
     },
     {
      "args": [
       "DistinctSourceKinds"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ViewSourceOwnerAdmission.out"
     },
     {
      "args": [
       "DistinctExtensionOwners"
      ],
-     "stdout": "1\n"
+     "stdout_file": "frontend/ViewSourceOwnerAdmission.out"
     }
    ]
   },
