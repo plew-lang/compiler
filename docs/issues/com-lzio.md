@@ -138,41 +138,63 @@ This is a refactor of the test form; what the tests assert does not change.
   test function that no list names, or a listed name with no function, fails.
 - The profile keeps the 60-second progress rule.
 
-## Result (in progress)
+## Result
 
-Implemented (compiler `15f52a57d`, `50665b63e`, `cf9bfe84e`):
+Implemented on compiler `feature/source-aggregate-facts` (`15f52a57d` ..
+`HEAD`):
 
-- **Internal harnesses.** 189 of 205 are members of four programs:
-  `frontend/Tests.pw` (114 standalone), `frontend/FrontendTests.pw` (70
+- **Internal harnesses.** 188 of 205 are members of four programs:
+  `frontend/Tests.pw` (113 standalone), `frontend/FrontendTests.pw` (70
   appended to `Frontend`), `frontend/CheckedProgramTests.pw` (3 appended to
   `CheckedProgram`), `codegen/Tests.pw` (2). A member's `main` became
   `test<Stem>()` and its argument indices moved up by one. Programs of their
   own: the checker probes (3), the ASan harness, the harnesses with adapters
-  (10), the single owners `DeclarationProgram` and `Mid/Verify`. Gate alone,
-  four workers: 19 minutes before, 3.8 minutes after
-  (`tmp/lzio/gate`, same failing set).
+  (10), the single owners `DeclarationProgram` and `Mid/Verify`, and
+  `DiagnosticValues` (program preparation compiles it as an entry). The link
+  of a combined program passes `-debug-pass=Executions`: its code generation
+  takes most of a minute without an IR pass to report and crossed the
+  60-second progress rule under load.
 - **Compiler-importing fixtures.** 350 run/panic fixtures are members of
-  `run/Tests.pw` (ASan-instrumented as one program in the ASan profile). A
-  panic expectation became the exact `panic: ...` stderr; the two passing
-  tests that print diagnostics to stderr got stderr goldens (before, run
+  `run/Tests.pw`, which the ASan profile also builds instrumented as one
+  program. A panic expectation became the exact `panic: ...` stderr; the two
+  passing tests that print diagnostics to stderr got stderr goldens (run
   fixtures ignored stderr). Twenty-one stay fixtures: two do not compile,
   nineteen are inputs of other checks (the ASan ownership list, return
-  transfer, an origin check, diagnostics scripts). Build and run of the 350:
-  78 seconds, against about 21 minutes of the run phase they took before; the
-  same 12 fail.
-- **Global module control.** One harness build serves the four modes (59 s
-  in all, against four builds).
+  transfer, an origin check, diagnostics scripts).
+- **Global module control.** One harness build serves the four modes.
 - **Independent checks.** The 63 groups of checks that ran one after another
-  are units of `tests/harness/normal-checks.sh`, run JOBS-wide through xargs
-  beside the case phases and the internal gate; a unit without its result is
-  a failure. Each phase and unit prints its wall seconds on stderr
-  (`plewc: phase ...`, `plewc: check ...`). Controls:
-  `tests/tooling/test-normal-checks.py`.
-- Controls of the program form in `tests/tooling/test-internal-harness-gate.py`:
-  a member that panics fails alone while the other members of its program
-  keep their results; wrong stdout and exit fail under their own names; a
-  program that does not build fails each member with `program:<stage>`; a
-  main that does not dispatch exactly the declared members fails the manifest.
+  after the internal gate are units of `tests/harness/normal-checks.sh`, run
+  JOBS-wide through xargs beside the case phases and the internal gate, with
+  the default SIGINT/SIGQUIT the foreground had; a unit without its result is
+  a failure. Each phase and unit prints its wall seconds on stderr.
+- Controls: `tests/tooling/test-internal-harness-gate.py` (a member that
+  panics fails alone while the other members keep their results; wrong stdout
+  and exit under their own names; a program that does not build fails each
+  member with `program:<stage>`; a main that does not dispatch exactly the
+  declared members fails the manifest) and `tests/tooling/test-normal-checks.py`
+  (unit listing, unknown unit, merge, launch signals). The controls that cut
+  blocks out of `test.sh` (dispatch, required goldens, capture-limit
+  registration) follow the moved text.
+
+### Runs (same failing set)
+
+| Run | Compiler | Wall | Failing |
+|---|---|---|---|
+| `20261214T003303-test-fb0dfa` (before) | `c0cb9fd76` | 85.3 min | 196 |
+| `20261216T180525-test-bab1ac` (after) | `HEAD` of this task | 26.8 min | 196, the same set (moved tests under their new names) |
+| `20261216T173854-test-94853d` | one commit earlier | 24.4 min | 197: `lazy-cli`, whose SIGINT the background launch ignored |
+
+Phases of the after run (wall seconds, the checks overlap them): setup and
+tooling controls 117, run 606, internal gate 518, panic 14, reject 127, part
+34, partreject 9, checks still running after the phases 181. Longest units:
+`ready_local_plan_owner` 1124 (eight scripts in one group), program
+preparation 656, self-host measurement 366, compiler callback 310.
+
+Where the rest goes: the run phase (about 10 minutes for 1,494 cheap
+fixtures and 21 compiler-importing ones) and the internal gate (about 9
+minutes, mostly the five combined programs and sixteen single builds, now
+under the load of the concurrent checks); the unit `ready_local_plan_owner`
+is the longest single path.
 
 ## Excluded
 
