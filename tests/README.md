@@ -33,6 +33,15 @@ would compile the whole compiler once per test. It stays a fixture only while
 another check reads it as input (the ASan ownership list, return transfer, an
 origin check, a diagnostics script) or while it does not compile.
 
+The normal harness runs its independent checks as units of
+`harness/normal-checks.sh`: `test.sh` lists them and runs them JOBS-wide through
+xargs while the case phases and the internal gate run, then adds each unit's
+failures; a unit that leaves no result fails the profile. A unit depends on no
+other unit or phase, and checks that share a working directory stay in one
+unit. Each phase and unit prints its wall seconds on stderr (`plewc: phase`,
+`plewc: check`). `tooling/test-normal-checks.py` holds the controls of the
+listing and the merge.
+
 The normal harness uses `harness/case-phase.sh` and the common
 `scripts/support/normal-case-dispatch.py` collector for all five fixture phases.
 The collector checks dispatcher status and exactly one terminal result per

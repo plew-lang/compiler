@@ -95,7 +95,7 @@ os.execv(os.environ['REAL_CAT'],[os.environ['REAL_CAT'],*sys.argv[1:]])
         path.write_text('#!/bin/sh\nprintf "%s" "$APP_OUTPUT"\n')
         golden = path.with_suffix('.out')
         script = ('set -e\npass=0; ipass=0; mcpass=0; mbrrpass=0; ppass=0; rpass=0; '
-                  'prpass=0; skip=0; fail=0; failed=""\n' + part_block + normal_end
+                  'prpass=0; skip=0; fail=0; failed=""\nphase_time() { :; }\n' + part_block + normal_end
                   if phase == 'part' else 'set -e\nLC=true; rpass=0\n' + gen_loop + gen_end)
         for name, expected, output, success, fault in scenarios:
             if golden.exists():

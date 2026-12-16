@@ -138,6 +138,42 @@ This is a refactor of the test form; what the tests assert does not change.
   test function that no list names, or a listed name with no function, fails.
 - The profile keeps the 60-second progress rule.
 
+## Result (in progress)
+
+Implemented (compiler `15f52a57d`, `50665b63e`, `cf9bfe84e`):
+
+- **Internal harnesses.** 189 of 205 are members of four programs:
+  `frontend/Tests.pw` (114 standalone), `frontend/FrontendTests.pw` (70
+  appended to `Frontend`), `frontend/CheckedProgramTests.pw` (3 appended to
+  `CheckedProgram`), `codegen/Tests.pw` (2). A member's `main` became
+  `test<Stem>()` and its argument indices moved up by one. Programs of their
+  own: the checker probes (3), the ASan harness, the harnesses with adapters
+  (10), the single owners `DeclarationProgram` and `Mid/Verify`. Gate alone,
+  four workers: 19 minutes before, 3.8 minutes after
+  (`tmp/lzio/gate`, same failing set).
+- **Compiler-importing fixtures.** 350 run/panic fixtures are members of
+  `run/Tests.pw` (ASan-instrumented as one program in the ASan profile). A
+  panic expectation became the exact `panic: ...` stderr; the two passing
+  tests that print diagnostics to stderr got stderr goldens (before, run
+  fixtures ignored stderr). Twenty-one stay fixtures: two do not compile,
+  nineteen are inputs of other checks (the ASan ownership list, return
+  transfer, an origin check, diagnostics scripts). Build and run of the 350:
+  78 seconds, against about 21 minutes of the run phase they took before; the
+  same 12 fail.
+- **Global module control.** One harness build serves the four modes (59 s
+  in all, against four builds).
+- **Independent checks.** The 63 groups of checks that ran one after another
+  are units of `tests/harness/normal-checks.sh`, run JOBS-wide through xargs
+  beside the case phases and the internal gate; a unit without its result is
+  a failure. Each phase and unit prints its wall seconds on stderr
+  (`plewc: phase ...`, `plewc: check ...`). Controls:
+  `tests/tooling/test-normal-checks.py`.
+- Controls of the program form in `tests/tooling/test-internal-harness-gate.py`:
+  a member that panics fails alone while the other members of its program
+  keep their results; wrong stdout and exit fail under their own names; a
+  program that does not build fails each member with `program:<stage>`; a
+  main that does not dispatch exactly the declared members fails the manifest.
+
 ## Excluded
 
 What the tests assert; the ASan profile and its stall

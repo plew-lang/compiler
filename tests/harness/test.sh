@@ -36,6 +36,9 @@ JOBS="${PLEW_TEST_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || 
 PLEW_RT="$RUNTIME_DIR/runtime.o"
 PLEW_LD="$("$LC" --ldflags)"
 export PLEWC PLEW_RT PLEW_LD JOBS
+# Each phase reports its wall seconds on stderr.
+phase_start=$(date +%s)
+phase_time() { echo "plewc: phase $1 $(( $(date +%s) - phase_start ))s" >&2; phase_start=$(date +%s); }
 
 # --- suite hygiene: every companion file must pair with a .pw and vice versa.
 #     A rename/delete that leaves an orphan .out (or a .pw without its golden)
@@ -79,8 +82,7 @@ export LC RUNTIME_DIR
 sh ./tests/harness/normal-checks.sh --list > "$RUNTIME_DIR/checks/units"
 xargs -P "$JOBS" -n 1 sh ./tests/harness/normal-checks.sh < "$RUNTIME_DIR/checks/units" &
 checks_pid=$!
-phase_start=$(date +%s)
-phase_time() { echo "plewc: phase $1 $(( $(date +%s) - phase_start ))s" >&2; phase_start=$(date +%s); }
+phase_time setup
 
 # --- run/ : compile, link, run, compare stdout to the golden .out ---
 run_results=$(sh ./tests/harness/case-phase.sh run)

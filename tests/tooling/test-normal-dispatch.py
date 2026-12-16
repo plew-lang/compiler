@@ -15,7 +15,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 PHASES = ('run', 'panic', 'reject', 'part', 'partreject')
-ENDS = ('# Architecture,', '# --- reject/', '# --- part/', '# --- partreject/', '\necho "----"')
+ENDS = ('# Internal contracts of the compiler', '# --- reject/', '# --- part/', '# --- partreject/',
+        '# Every unit of the independent checks')
 PASS_VARS = ('pass', 'ppass', 'rpass', 'qpass', 'prpass')
 MODES = ('zero-error', 'zero-success', 'partial', 'duplicate', 'foreign-equal',
          'extra', 'malformed', 'unterminated', 'after-results-error',
