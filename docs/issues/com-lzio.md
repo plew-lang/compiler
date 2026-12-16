@@ -32,13 +32,36 @@ Where the added time goes:
 Only the first row is measured directly. The profile records no time per
 phase, so the 54 minutes that were there before are not broken down either.
 
-The harnesses are expensive because every one imports the compiler: each
-build compiles most of the compiler source again (about 21 CPU seconds per
-harness; running the built program takes almost nothing). Eighty are appended
-to `Frontend`, five to another owning module, 120 are standalone programs.
+Where the whole 85 minutes go, from the worker events of that run and single
+measurements on 2026-12-17:
+
+- **Tests that import the compiler rebuild it, one by one.** 205 internal
+  harnesses and 453 fixtures `use` compiler modules (`/Frontend`, `/Ir`, ...):
+  run 366, reject 68, panic 7, part 7, partreject 5. One run fixture of that
+  kind (`trait_associated_body_environment`) takes 3.9 s to `--check`, 6.2 s to
+  emit LLVM IR (66 MB) and 7.4 s to link that IR with clang at -O0; almost all
+  of it is the compiler, the test is a few dozen lines. In the run, plewc
+  spent about 64 CPU minutes and clang about 76 on invocations of 5 s or more,
+  and the internal gate about 70 more (about 21 CPU s per harness).
+- **The other fixtures are cheap.** About 2,950 take 0.13 s to compile and
+  0.18 s to link; the Python wrappers around each case add about 0.3 s, about
+  15 CPU minutes in all.
+- **The last 35 minutes are nearly serial.** The first 50 run near the four
+  workers; after that the load is about one: registered scripts run one after
+  another, and the compiler build of the global module controls (opt about
+  36 s, clang about 100 s) is repeated for each of its four modes.
+- **Not faster:** lazy JIT of a compiler-importing fixture (`--run`) took
+  226 s, direct object emission (`--emit-object`, optimized) 61 s, against
+  about 14 s for IR and an unoptimized link.
+
+Eighty internal harnesses are appended to `Frontend`, five to another owning
+module, 120 are standalone programs.
 
 Decided (user, 2026-12-17): the present time is accepted for now, and this
-task follows com-lcu9 directly, before com-kq6m.
+task follows com-lcu9 directly, before com-kq6m. Even the 54 minutes before
+the gate are too long for the development flow. The planned `test` syntax
+([com-8ec0](com-8ec0.md)) is the real form of these tests; until it exists the
+suite gets no special mechanism, only the simple shape below.
 
 ## Guarantee and Scope
 
@@ -50,25 +73,49 @@ and the 60-second progress rule holds.
 Decision owner: the test rule of `tests/README.md` and the internal harness
 runner. Path: `./validate test` -> `tests/harness/test.sh` -> phase runners.
 
+## Adopted shape (user, 2026-12-17)
+
+Tests that import the compiler become **test functions**, gathered into a few
+programs. Each program is built once; its one `main` calls the test function
+its argument names, and the runner starts the program once per test, so every
+test keeps its own process, stdout, exit status and result line, and a test
+that panics (by fault or by expectation) ends only its own run.
+
+- A test that does not compile stays an individual test until its defect is
+  repaired, so that it does not stop the build of the others. Today two
+  compiler-importing run fixtures fail at compile
+  (`call_template_result_arguments`, `closure_instance_environment`). A test
+  that fails at run time joins its program.
+- Programs: the 120 standalone internal harnesses; the 85 harnesses appended
+  to an owning module, appended together to one copy of that module (their
+  top-level names are made unique once, since they share the module); the
+  compiler-importing run, panic and part fixtures, which are internal tests in
+  substance and move out of the fixture phases as test functions.
+- The compiler-importing reject and partreject fixtures stay individual: they
+  assert that compiling fails.
+- No generated harness, test discovery or build cache: the programs, their
+  `main` and the list of test names are written in the tree. With the `test`
+  syntax the functions become `test` blocks and the `main` goes away.
+
 ## Order of work
 
-1. Record the wall time of each phase of the profile (the fixture phases, the
-   internal gate, each registered script), so that the measures are chosen
-   from the whole 85 minutes and not only from the part com-lcu9 added.
-2. Candidates, to be measured before one is adopted:
-   - More workers for the internal gate. `./validate test` fixes four workers
-     on eight CPUs; the reason for four (the progress rule under load, 16 GB of
-     memory) is to be confirmed, then the gate measured with more.
-   - One program per owning module for the harnesses appended to the same
-     module (80 on `Frontend`): one build instead of eighty. Needs a result per
-     harness when the combined program does not compile (fall back to the
-     single builds) and a rule for the names the harnesses share.
-   - The same for the 120 standalone harnesses; a larger change, each has a
-     `main` of its own.
-3. Not candidates: running the internal tests only in CI (they would be seen
-   broken only at integration, the state com-lcu9 removed); rebuilding only
-   changed harnesses (every harness depends on the compiler source, so a
-   compiler change invalidates all).
+1. Record the wall time of each phase of the profile, to compare before and
+   after on the same source.
+2. Run the independent scripts of the serial tail concurrently and build the
+   compiler once for the controls that each build the same one (the four
+   global module modes).
+3. Move the compiler-importing tests to the adopted shape, program by program,
+   each with its failing set compared against the individual runs.
+4. The per-case Python wrappers of the fixture phases, if the remaining time
+   still warrants it.
+
+Not adopted: more workers alone (the build per test stays), running the
+internal tests only in CI (they would be seen broken only at integration, the
+state com-lcu9 removed), rebuilding only changed tests (every one depends on
+the compiler source), lazy JIT or direct object emission (measured slower),
+separate compilation of the compiler into a library (the compiler and the
+language are whole-program, `spec/spec/04-execution/14-concurrency.md`; a
+decision of its own, not taken for an interim test form).
 
 ## Question at the start
 
@@ -84,6 +131,7 @@ What the tests assert; the ASan profile and its stall
 
 The per-phase times are recorded; each adopted measure has its time before
 and after on the same source and its failing set unchanged; a control shows
-that one harness that fails to build still gets its own result line; the test
+that a test that panics in a combined program fails alone and the others of
+that program keep their results; the test
 rule and the runner's documentation describe the adopted form;
 `./validate test`; independent review.
