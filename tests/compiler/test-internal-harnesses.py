@@ -276,7 +276,7 @@ class Runner:
     def build(self, harness, work):
         return self.build_from(harness.get('owner'), [BASE / harness['file']], harness['edits'], work)
 
-    def build_from(self, owner, sources, edits, work):
+    def build_from(self, owner, sources, edits, work, combined=False):
         """Build the program whose last source is its entry (or, with an owner, is appended last)."""
         if owner is None:
             entry = sources[-1].relative_to(ROOT)
@@ -312,7 +312,10 @@ class Runner:
                                                    ir, '-o', module]):
                 return 'instrument'
             ir.unlink()
-        if not self.stage(work, 'link', [self.clang, '-O0', '-w', *self.sanitize, module, self.runtime, *self.backend,
+        # The machine code of a combined program takes most of a minute and reports no IR pass:
+        # its machine passes are the progress the supervisor needs.
+        detail = ['-mllvm', '-debug-pass=Executions'] if combined else []
+        if not self.stage(work, 'link', [self.clang, '-O0', '-w', *detail, *self.sanitize, module, self.runtime, *self.backend,
                                          '-L' + self.libdir, '-lLLVM', '-o', work / 'harness'], clang=True):
             return 'link'
         module.unlink()
@@ -384,7 +387,7 @@ class Runner:
                 shutil.rmtree(work)
             work.mkdir(parents=True)
             sources = [BASE / m['file'] for m in program['members']] if program.get('owner') else []
-            failure = self.build_from(program.get('owner'), sources + [BASE / path], [], work)
+            failure = self.build_from(program.get('owner'), sources + [BASE / path], [], work, combined=True)
         except Exception as error:
             failure = 'runner:' + type(error).__name__
             with self.lock:
