@@ -5,7 +5,8 @@
    complete results are counted as they are; a runner that stops before its
    final line, prints nothing, states another total, or exits against its own
    results adds `internal-harnesses(incomplete)`.
-2. The block that counts program preparation, the same way: each failing case
+2. The block that counts program preparation (a unit of
+   tests/harness/normal-checks.sh), the same way: each failing case
    once, and `program-preparation(incomplete)` for a run that stops in a later
    section, runs no case, or exits against its own lines.
 3. The runner itself on a scratch copy of the committed manifest: of five
@@ -29,8 +30,8 @@ RUNNER = ROOT / 'tests/compiler/test-internal-harnesses.py'
 BEGIN, END = '# internal-harness gate: begin\n', '# internal-harness gate: end\n'
 
 
-def block_of(begin, end):
-    text = (ROOT / 'tests/harness/test.sh').read_text()
+def block_of(begin, end, profile='test.sh'):
+    text = (ROOT / 'tests/harness' / profile).read_text()
     assert text.count(begin) == 1 and text.count(end) == 1
     return text[text.index(begin):text.index(end)]
 
@@ -71,7 +72,7 @@ def aggregation():
 
 def preparation():
     """The block that counts program preparation: each FAIL line once, and one more entry for a run that does not end as it says."""
-    block = block_of('# program-preparation gate: begin\n', '# program-preparation gate: end\n')
+    block = block_of('# program-preparation gate: begin\n', '# program-preparation gate: end\n', 'normal-checks.sh')
     stub = ('import os, sys\n'
             'sys.stdout.write(os.environ["STUB_LINES"])\n'
             'sys.stdout.flush()\n'
