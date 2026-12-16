@@ -38,7 +38,7 @@ measurements on 2026-12-17:
 - **Tests that import the compiler rebuild it, one by one.** 205 internal
   harnesses and 453 fixtures `use` compiler modules (`/Frontend`, `/Ir`, ...):
   run 366, reject 68, panic 7, part 7, partreject 5. One run fixture of that
-  kind (`trait_associated_body_environment`) takes 3.9 s to `--check`, 6.2 s to
+  kind (`TraitAssociatedBodyEnvironment`) takes 3.9 s to `--check`, 6.2 s to
   emit LLVM IR (66 MB) and 7.4 s to link that IR with clang at -O0; almost all
   of it is the compiler, the test is a few dozen lines. In the run, plewc
   spent about 64 CPU minutes and clang about 76 on invocations of 5 s or more,

@@ -1069,7 +1069,7 @@ Source. All 27 comparisons and source-publication-disabled controls pass.
 Three source/interface positives pass check and exact ORC output, and
 independent source review found no scoped blocker.
 
-The internal fixture interface_boxing_conditions imports the compiler;
+The internal fixture InterfaceBoxingConditions imports the compiler;
 its check hit a 30-second diagnostic O0 limit. It is not counted as
 validated here and still needs native/full validation. Four general
 pattern-query consumers and formal final gates remain outstanding.
@@ -1115,7 +1115,7 @@ exact stderr/status/channel; check/AOT eight and reached ORC seven refusals
 are Source, with the same one undemanded ORC helper succeeding. Three mutable
 index fixtures pass check and exact ORC output (six executions).
 
-The new native index_write_failure_domain fixture prints ok: ordinary source
+The new native IndexWriteFailureDomain fixture prints ok: ordinary source
 refusal is Source while replacing the generated call using the public raw
 builder yields the identical refusal with Unclassified. Its File resource
 input loads ambient standard declarations and uses a U64 index. Earlier
@@ -1222,7 +1222,7 @@ or retaining authority on Comp. No extra signature sweep or receipt table.
 Six existing duplicate fixtures retain exact diagnostic/status/channel in
 check/AOT/ORC (18 executions), now Source. Three distinct requirement/structural
 overload positives pass check and exact ORC output (six executions). Native
-trait_requirement_failure_domain prints ok: owned entry failures, both raw
+TraitRequirementFailureDomain prints ok: owned entry failures, both raw
 analyzers, healthy owned state then public requirement mutation, public duplicate
 and admission rechecks remain distinct. The separate fresh preseeded orphan
 control tests raw entry authority, not the semantic validity of that orphan.
@@ -1307,7 +1307,7 @@ state, scan, lookup or declaration copy.
 Two existing fixtures retain exact stderr/status/channel in check/AOT/ORC
 (six executions), now Source. Default forwarding, fallible factories, generic
 inout witnesses and via forms pass check and exact ORC output (eight executions).
-New witness_contract_failure_domain native fixture prints ok. Each reason has
+New WitnessContractFailureDomain native fixture prints ok. Each reason has
 owned-two-entry Source and caller-owned-two-entry Unclassified controls, then
 healthy owned admission plus a real witness-ID link mutation to Other.value
 (non-factory) or Other.act (inout argument). Both public checkers preserve the
@@ -1343,7 +1343,7 @@ Only final !matched refusal now uses existing private owned declaration origin.
 Five fixtures retain exact stderr/status/channel in check/AOT/ORC (15 executions),
 now Source. Complete overloads, default forwarding, via forms and Chain
 conformance pass check and exact ORC output (eight executions). New native
-missing_witness_failure_domain prints ok: empty/wrong-nominal signature source
+MissingWitnessFailureDomain prints ok: empty/wrong-nominal signature source
 owned-two-entry Source versus caller-owned-two-entry Unclassified; healthy
 owned conformance followed by actual witness link changes to a different
 selector or same selector/different nominal parameter type; public checker
@@ -1389,7 +1389,7 @@ from existing private declaration origin. Four flat fixtures retain exact
 baseline stderr/status/channel in check/AOT/ORC (12 executions), now Source.
 Normal async instance dispatch, via/associated forms, inout receiver default
 forwarding and generic default forwarding pass check and exact ORC output
-(eight executions). Native calling_convention_failure_domain prints ok.
+(eight executions). Native CallingConventionFailureDomain prints ok.
 
 Its four File+std source cases each exercise owned2 Source/caller-owned2
 Unclassified. Separate healthy Text state has one user conformance; its real
@@ -1731,7 +1731,7 @@ a different count. The finite list and comparison limitations are retained in
 Do not infer producer causes from consumer classification labels or attribute
 different-source signature changes to the pooled reader edits.
 
-The newly observed source_completion_diagnostics refusal was a missed internal
+The newly observed SourceCompletionDiagnostics refusal was a missed internal
 Report accessor migration. Four reads now use the existing severity/message
 accessors; assertions and golden output are unchanged. Fixed-candidate original
 check refusal and repaired actual ORC exit0/exact output are retained in
@@ -1790,7 +1790,7 @@ ASan/LSan controls; heap-backed message/location/notes escape the report, copied
 reports survive owner destruction, Result dictionary removal preserves failure,
 notes retain CoW, and any-sendable erasure remains available. Constant-only
 String escape tests were strengthened before acceptance. The registered normal
-fixture diagnostic_value_lifetime has4native/ASan runs with exact stdout/empty
+fixture DiagnosticValueLifetime has4native/ASan runs with exact stdout/empty
 stderr and equal old/new LLVM. Three unchanged diagnostic rendering goldens and
 the actual ProducerFailureDomains native source-cache retry/drain/raw-domain
 probe pass. External weak/storage access is rejected in8contrasts.48ownership
@@ -1857,7 +1857,7 @@ comparison7.189309→7.319353seconds (all10LLVM equal). Investigate aggregate
 Result/diagnostic representation and ARC dispatch before final adoption. Do not
 weaken source authority or mislabel this as within the7-second objective.
 
-The internal source_closure_publication abort was a stale raw-navigation
+The internal SourceClosurePublication abort was a stale raw-navigation
 expectation: saved owner/expression plus foreign bodyKey was expected to succeed.
 The fixture now checks InvalidBlock for that inconsistent identity, then checks
 valid minimal navigation consumes prepared metadata and the canonical body's
@@ -1885,7 +1885,7 @@ LLVM/runtime for those executed lifetime controls; execution reuse is explicit.
 Independent source/design reviews have no must-fix. Formal/full gates remain.
 [Evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/phase3-diagnostic-cause-value-handle.json).
 
-The remaining new function_completion_type_identity refusal called the removed
+The remaining new FunctionCompletionTypeIdentity refusal called the removed
 viaSignatureMatches helper. All original type/grounding/overload assertions stay;
 the final detached comparisons now exercise four actual selected delegation
 programs, with exact distinct refusal reasons and both positive contracts.
@@ -2066,7 +2066,7 @@ Nested slice verified: standard build `20261119T224817-build-1fb294` passed with
 
 com-r88j and com-za4f accepted at product2172ca70, independent review and final whole `20261120T032029-test-6ec017`:329→324fail, skip0, no added/changed failures, immutable inputs. See meta `phase3-call-cache-outcomes.json` and linked lexical/global evidence. Source classification remains strict; neither this parent nor phase3 closes.
 
-Internal checked_program_boundary/declaration_codegen_limit_boundary expectations were independently checked against original purpose and frozen pre-change native failures. Only the capture message changes; CheckedProgram now additionally requires Limit/non-Source. Both corrected tests pass native with final2172candidate; independent review accepted no weakening. This test-only correction is later than the whole324 result, not a retroactive all-suite success. Evidence: meta `evidence/rejection-domains/diagnostic-domain-implementation/phase3-capture-boundary-expectations.json`. Generic recursion domain remains outside this correction.
+Internal CheckedProgramBoundary/DeclarationCodegenLimitBoundary expectations were independently checked against original purpose and frozen pre-change native failures. Only the capture message changes; CheckedProgram now additionally requires Limit/non-Source. Both corrected tests pass native with final2172candidate; independent review accepted no weakening. This test-only correction is later than the whole324 result, not a retroactive all-suite success. Evidence: meta `evidence/rejection-domains/diagnostic-domain-implementation/phase3-capture-boundary-expectations.json`. Generic recursion domain remains outside this correction.
 
 ## Next finite slice: ordinary free-call visibility refusal
 
@@ -2105,7 +2105,7 @@ owner-module rules for trait provided methods and bare inter-trait
 conformances. Sixteen reject and part-reject fixtures moved to Source with
 unchanged diagnostics; the normal suite went from 214 to 198 failures with no
 new or changed failure. The internal control
-`declaration_refusal_failure_domain` checks twelve refusals through both owned
+`DeclarationRefusalFailureDomain` checks twelve refusals through both owned
 entries, both caller-owned analyses and a public recheck of the failed
 caller-owned state.
 [Evidence](../../../evidence/rejection-domains/diagnostic-domain-implementation/declaration-refusal-domains.json).
@@ -2149,7 +2149,7 @@ arguments on namespace segments (the syntax type path and the construction
 expression), and a projected impl target. Ten reject and part-reject fixtures
 moved to Source with unchanged diagnostics; the normal suite went from 198 to
 188 failures with no new or changed failure. The internal control
-`lowering_refusal_failure_domain` checks eight refusals through the owned
+`LoweringRefusalFailureDomain` checks eight refusals through the owned
 entry and caller-owned analysis, a value-AST tree through `lowerTopItem`, and
 the public span entry on a fresh compiler and on one the owned frontend
 returned.
@@ -2190,7 +2190,7 @@ two points, both fixed in `b51b28f19`:
 
 | Finding | Disposition |
 |---|---|
-| `record_impl_value_ast_rejection` required Source for a caller-built tree and failed | The control was written under com-0w38 to tell the intended refusal from any other; it now requires the message as Unclassified |
+| `RecordImplValueAstRejection` required Source for a caller-built tree and failed | The control was written under com-0w38 to tell the intended refusal from any other; it now requires the message as Unclassified |
 | The view source binder was excluded as called after the seal, but every caller is in lowering | Moved to the construction state with a RED from caller-owned analysis |
 
 The second review (`e3a0fc910..b51b28f19`) accepted the source change and
@@ -2208,7 +2208,7 @@ keeps Source for its three import refusals: their producer in
 `Check/ModuleBindings.pw` assigns Source directly and is listed below, and the
 test flips with it. After the change every invocation of the eight equals the
 result before the slices. The owned-entry Source for their messages is
-asserted in `lowering_refusal_failure_domain`, except "name is not public in
+asserted in `LoweringRefusalFailureDomain`, except "name is not public in
 the specified namespace" from a value view source. No owned-entry control
 fixes that route yet; the control's second module would need a non-public
 extension for it.

@@ -104,7 +104,7 @@ for n in $(printf '%s\n' "$run_results" | sed -n 's/^FAIL //p'); do
 done
 skip=0
 
-# Internal contracts of the compiler: one build per harness declared in
+# Internal contracts of the compiler: one build per program declared in
 # tests/compiler/internal-harnesses.json, every declared invocation compared exactly.
 # The result lines pass through as they arrive; the runner reports completed/total on stderr.
 # internal-harness gate: begin
@@ -178,9 +178,10 @@ for unit in $(cat "$RUNTIME_DIR/checks/units"); do
         continue
     fi
     fail=$((fail + $(sed -n 1p "$result"))); failed="$failed$(sed -n 2p "$result")"
-    unit_count=$(sed -n 3p "$result"); [ -z "$unit_count" ] || mcpass=$unit_count
-    unit_count=$(sed -n 4p "$result"); [ -z "$unit_count" ] || mbrrpass=$unit_count
-    echo "plewc: check $unit $(sed -n 5p "$result")s" >&2
+    pass=$((pass + $(sed -n 3p "$result")))
+    unit_count=$(sed -n 4p "$result"); [ -z "$unit_count" ] || mcpass=$unit_count
+    unit_count=$(sed -n 5p "$result"); [ -z "$unit_count" ] || mbrrpass=$unit_count
+    echo "plewc: check $unit $(sed -n 6p "$result")s" >&2
 done
 # normal-checks merge: end
 

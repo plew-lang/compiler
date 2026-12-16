@@ -14,7 +14,7 @@ does not compile or link fails. Most harnesses are test functions of the
 combined programs `Tests.pw` (standalone), `FrontendTests.pw` and
 `CheckedProgramTests.pw` (appended to their module); a new harness joins the
 program of its kind and its `main` dispatch. Checker scripts (`test-*.py`) are called from
-`tests/harness/test.sh`. The [test rule](../../README.md#adding-or-changing-a-test)
+`tests/harness/normal-checks.sh`. The [test rule](../../README.md#adding-or-changing-a-test)
 owns registration.
 
 The paragraphs below state what each test controls. A scenario name is the
@@ -114,7 +114,7 @@ startup dependency graph (`com-fkxl`).
 
 `FreeCallCacheOutcomes.pw` checks that a nonstatic marker and an out-of-range
 selected cache row cannot publish a source refusal. The existing ordinary
-`callee_cache_declaration_growth` fixture separately preserves the observational
+`CalleeCacheDeclarationGrowth` fixture separately preserves the observational
 no-static answer across declaration growth.
 
 `test-lexical-call-access.py` checks argument access recording for a
@@ -553,7 +553,7 @@ semantic cause/cache/retry/drain retention, receiver-owner and exact-operation
 matching, foreign/unknown owners and forged operation rejection, owned lazy
 retries, whole check and eager admission. It does not classify construction or
 record-pattern failures. The run fixture
-`diagnostic_missing_field_lifetime` covers owned cause/location lifetime;
+`DiagnosticMissingFieldLifetime` covers owned cause/location lifetime;
 `field_unit_payload` preserves successful generic and record Unit-field reads.
 
 `test-closure-capture-limits.py` is registered in normal and ASan B. Its
@@ -665,7 +665,7 @@ The `obligation-evidence` profile exercises declaration scopes, retained
 proofs, conversion publication, and source ownership inside Frontend.
 `ObligationEvidenceMain.pw` calls the internal controls in `obligation/`;
 the combined golden preserves each migrated test's output. The
-`interface_final_evidence` run fixture continues to exercise the public
+`InterfaceFinalEvidence` run fixture continues to exercise the public
 finalization and separate Mid session, sharing its program with the private
 scope check. Normal validation runs the private profile, ASan B compiles it
 with the instrumented compiler, and ASan C instruments and runs it.

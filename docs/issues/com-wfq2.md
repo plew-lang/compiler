@@ -24,7 +24,7 @@ The positive additionally uses foreign I64 as Required; com-z4ns explicitly owns
 
 ## Explicit Declaration Trait-Assumption Conditional Edge
 
-Batch0043 adds exactly run/declaration_trait_assumptions.pw/.out. Source[Arg] declares no Arg:Required constraint, but impl[P] Source[P] as Middle[P] where P:Required limits an edge to selected instances. Spec08 full-source-range rule forbids this distinct conditional trait-edge feature. The Wrong[Other] Missing oracle exercises that current lane, so preserve legitimate explicit bound/associated output/unconditional path and shrinking repeated-edge purposes while reconciling adopted-valid setup/oracles from original intent. This is not a ban on nominal Box[T]:Source[T] where T:Required or unconditional Middle[Q]:Target[Q] and Cycle edges. No semantic relaxation or automatic deletion is authorized; no compiler/test change or real execution during audit.
+Batch0043 adds exactly compiler/run/DeclarationTraitAssumptions.pw/.out. Source[Arg] declares no Arg:Required constraint, but impl[P] Source[P] as Middle[P] where P:Required limits an edge to selected instances. Spec08 full-source-range rule forbids this distinct conditional trait-edge feature. The Wrong[Other] Missing oracle exercises that current lane, so preserve legitimate explicit bound/associated output/unconditional path and shrinking repeated-edge purposes while reconciling adopted-valid setup/oracles from original intent. This is not a ban on nominal Box[T]:Source[T] where T:Required or unconditional Middle[Q]:Target[Q] and Cycle edges. No semantic relaxation or automatic deletion is authorized; no compiler/test change or real execution during audit.
 
 ## Explicit Mixed Existential Method Condition Edge
 
@@ -32,7 +32,7 @@ Batch0045 adds exactly run/existential_method_condition_mixed_path.pw/.out. Base
 
 ## Explicit Synthetic Call-Evidence Conditional Edge Setups
 
-Batch0069 adds exactly run/{source_call_proof_boundary,source_call_proof_evidence}.pw/.out. Both embedded sources declare unconstrained trait B[V], then impl[V] B[V] as P where V:Q, narrowing the declared source range contrary to spec08. Original adding1a83e292/93d44d1e contains this setup. Preserve four-family receiver/declaration/condition/cycle evidence checks and StaticMethod selection closure through valid nominal/unconditional setup or an explicitly bounded current implementation lane; do not bless ordinary conditional trait-to-trait conformance. Synthetic empty Operator/Protocol operands isolate evidence, not general signature/source admission.
+Batch0069 adds exactly run/{SourceCallProofBoundary,SourceCallProofEvidence}.pw/.out. Both embedded sources declare unconstrained trait B[V], then impl[V] B[V] as P where V:Q, narrowing the declared source range contrary to spec08. Original adding1a83e292/93d44d1e contains this setup. Preserve four-family receiver/declaration/condition/cycle evidence checks and StaticMethod selection closure through valid nominal/unconditional setup or an explicitly bounded current implementation lane; do not bless ordinary conditional trait-to-trait conformance. Synthetic empty Operator/Protocol operands isolate evidence, not general signature/source admission.
 
 ## Explicit Static Member Condition Producer Setup
 

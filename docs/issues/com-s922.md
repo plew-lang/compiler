@@ -85,7 +85,7 @@ Batch0063 adds exactly run/operator_literal_nested.pw/.out: ordinary integer ari
 
 ## Explicit Synthetic Literal Warmup Dependency
 
-Batch0066 adds exactly run/recorded_literal_value_compatibility.pw/.out for its first unrecorded raw Expr.Int checked under F64. This current helper setup does not establish ordinary integer-to-float source permission; existing finite canonical literal-context reconciliation covers it. Preserve distinct successful I64 recorded fact and refusal to reinterpret that committed fact as F64. This batch assigns observed behavior only, not a new normal-source admission. No automatic suffix, removal or expanded float rule.
+Batch0066 adds exactly compiler/run/RecordedLiteralValueCompatibility.pw/.out for its first unrecorded raw Expr.Int checked under F64. This current helper setup does not establish ordinary integer-to-float source permission; existing finite canonical literal-context reconciliation covers it. Preserve distinct successful I64 recorded fact and refusal to reinterpret that committed fact as F64. This batch assigns observed behavior only, not a new normal-source admission. No automatic suffix, removal or expanded float rule.
 
 ## Scoped Test Audit Intake com-2kze
 

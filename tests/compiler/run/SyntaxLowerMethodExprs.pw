@@ -1,6 +1,6 @@
 // A SyntaxFile receiver call must keep the receiver and method spelling as
 // source spans while its argument is lowered through the typed ArgId pool.
-// This is intentionally distinct from syntax_lower_call_expr: it exercises
+// This is intentionally distinct from SyntaxLowerCallExpr: it exercises
 // method (rather than free-call) argument-context selection.
 use @Plew/Syntax only { Lexer, P, StmtId, lex, parseProgramSyntaxFile, syntaxFileTopLevel, syntaxStmt, syntaxTopItemPayload }
 use @Std/Io only { print }

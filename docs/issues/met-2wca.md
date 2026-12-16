@@ -96,7 +96,7 @@ Batch0036 adds exactly run/{array_forward_element_context,assign_same_named_type
 
 ## Explicit Synthetic Callable-Form Selection Producer
 
-Batch0039 adds exactly run/callable_form_source_identity.pw/.out. The replacement helper constructs Optional.Some(v=declaration), against adopted value label. Preserve exact selected-declaration/conformance/type-argument mutation controls through coherent label migration; fixing the label alone does not settle the separate loop and ordinary-panic setup qualifications.
+Batch0039 adds exactly compiler/run/CallableFormSourceIdentity.pw/.out. The replacement helper constructs Optional.Some(v=declaration), against adopted value label. Preserve exact selected-declaration/conformance/type-argument mutation controls through coherent label migration; fixing the label alone does not settle the separate loop and ordinary-panic setup qualifications.
 
 ## Explicit Chain Producers and Named-Pattern Clarification
 
@@ -106,7 +106,7 @@ The same clarification applies to already exact owned run/{ambient_core,any_iter
 
 ## Explicit Conditional Binding and Session Optional Patterns
 
-Batch0041 adds exactly run/{cond_chain_bool_first,cond_chain_multibind,compiler_session_initializers,compiler_session_mid_requests,compiler_session_registry}.pw/.out. Some(v=...) producers and v: patterns use current Optional labels instead of adopted value. Preserve left-to-right condition binding scope/short-circuit, missing initializer/body lookup, prepared Mid reuse and session weak-handle lookup through coherent migration. Typed weak/reference API changes are independently met-op15. No ordinary Result labels or authored custom enum fields are mechanically renamed.
+Batch0041 adds exactly run/{cond_chain_bool_first,cond_chain_multibind,CompilerSessionInitializers,CompilerSessionMidRequests,CompilerSessionRegistry}.pw/.out. Some(v=...) producers and v: patterns use current Optional labels instead of adopted value. Preserve left-to-right condition binding scope/short-circuit, missing initializer/body lookup, prepared Mid reuse and session weak-handle lookup through coherent migration. Typed weak/reference API changes are independently met-op15. No ordinary Result labels or authored custom enum fields are mechanically renamed.
 
 ## Explicit Core Optional Producer
 
@@ -114,15 +114,15 @@ Batch0042 adds exactly run/core_lib.pw/.out. Some(v=7) uses the current Std API 
 
 ## Explicit Declaration Index and Default Optional Patterns
 
-Batch0043 adds exactly run/{declaration_identity_index,default_argument_bindings,default_argument_call_templates,default_body_demand}.pw/.out. Optional.Some(v:) patterns require adopted value label; retain authored local names and custom Explicit(argumentIndex)/Default(generator) fields unchanged.
+Batch0043 adds exactly run/{DeclarationIdentityIndex,DefaultArgumentBindings,DefaultArgumentCallTemplates,DefaultBodyDemand}.pw/.out. Optional.Some(v:) patterns require adopted value label; retain authored local names and custom Explicit(argumentIndex)/Default(generator) fields unchanged.
 
 ## Explicit Default Projection and Dictionary Optional Punning
 
-Batch0044 adds exactly run/{default_generator_shared_owner,dict_get,dict_str_value}.pw/.out. Some(val v) is named v-field punning, not positional payload matching. Migrate to Some(value:val v), retaining lexical generator projection, safe dictionary lookup/fallback and String results. Do not change custom field v of unrelated types.
+Batch0044 adds exactly run/{DefaultGeneratorSharedOwner,dict_get,dict_str_value}.pw/.out. Some(val v) is named v-field punning, not positional payload matching. Migrate to Some(value:val v), retaining lexical generator projection, safe dictionary lookup/fallback and String results. Do not change custom field v of unrelated types.
 
 ## Explicit Dynamic and Existential Optional Labels
 
-Batch0045 adds exactly run/{dynamic_closure_descriptor_identity,enum_generic_inst_payload,existential_declaration_plan,existential_payload,existential_rebox_evidence}.pw/.out. Current Optional.Some(v=...)/v: patterns and Some(val v) punning migrate to adopted value while local binding names remain. Already exact enum_payload_destructure is reused. Custom Tree.Leaf(v), Holder.Wrap(v), Opt.Some(v) are unrelated authored fields and stay v.
+Batch0045 adds exactly run/{DynamicClosureDescriptorIdentity,enum_generic_inst_payload,existential_declaration_plan,existential_payload,ExistentialReboxEvidence}.pw/.out. Current Optional.Some(v=...)/v: patterns and Some(val v) punning migrate to adopted value while local binding names remain. Already exact enum_payload_destructure is reused. Custom Tree.Leaf(v), Holder.Wrap(v), Opt.Some(v) are unrelated authored fields and stay v.
 
 ## Explicit Fallible Factory Optional Labels
 
@@ -130,11 +130,11 @@ Batch0046 adds exactly run/{factory_fallible,factory_requirement_fallible}.pw/.o
 
 ## Explicit Final Call Argument Store Optional Producer
 
-Batch0047 adds exactly run/final_call_store_publication.pw/.out. Optional.Some(v=inputs) used by final argument publication needs adopted value label; preserve row-owned ranges, duplicate write rejection and snapshot isolation.
+Batch0047 adds exactly compiler/run/FinalCallStorePublication.pw/.out. Optional.Some(v=inputs) used by final argument publication needs adopted value label; preserve row-owned ranges, duplicate write rejection and snapshot isolation.
 
 ## Explicit Iteration Recipe Optional Pattern
 
-Batch0048 adds exactly run/for_type_recipe_index.pw/.out. Optional.Some(v:_) patterns migrate to adopted value label, preserving absent/no fabricated recipe and copy-isolated high-ID checks.
+Batch0048 adds exactly compiler/run/ForTypeRecipeIndex.pw/.out. Optional.Some(v:_) patterns migrate to adopted value label, preserving absent/no fabricated recipe and copy-isolated high-ID checks.
 
 ## Explicit Generic Provided Members and Enum Payload Labels
 
@@ -146,7 +146,7 @@ Batch0050 adds exactly run/{generic_enum_loop_constant_print,generic_enum_loop_i
 
 ## Explicit Global Owner Optional Patterns
 
-Batch0051 adds exactly run/{global_address_identity,global_call_constraint_evidence,global_initializer_requests}.pw/.out. Adopt coherent Optional.Some value label for sealed address, cursor and global request result patterns/construction; preserve negative absent/nonpublished owner facts.
+Batch0051 adds exactly run/{GlobalAddressIdentity,GlobalCallConstraintEvidence,GlobalInitializerRequests}.pw/.out. Adopt coherent Optional.Some value label for sealed address, cursor and global request result patterns/construction; preserve negative absent/nonpublished owner facts.
 
 ## Explicit Guard and Minimal-Std Optional Shapes
 
@@ -154,7 +154,7 @@ Batch0052 retains the ordinary `run/{guard_completion_expression,if_let}.pw/.out
 
 ## Explicit Iterator Adapter and Interface Optional Shapes
 
-Batch0053 adds exactly run/{interface_final_evidence,iter_adapter_terminal,iter_chain,iter_chain3,iter_chain_mapmap,iter_chain_multiline,iter_collect,iter_custom,iter_enumerate,iter_enumerate_heap,iter_enumerate_i32,iter_first_reduce,iter_fold_adapter,iter_fold_string_acc,iter_for_bare,iter_for_filter,iter_generic,iter_take_skip,iter_terminals}.pw/.out; iter_for_map/iter_map_retype reuse earlier exact supplemental intakes. Migrate StdSome v constructors, explicit v patterns and valv named punning coherently, retaining map/filter/take/skip/collect/fold/first/reduce/enumerate generic result and interface constraint evidence contexts. Local record value field remains unchanged.
+Batch0053 adds exactly run/{InterfaceFinalEvidence,iter_adapter_terminal,iter_chain,iter_chain3,iter_chain_mapmap,iter_chain_multiline,iter_collect,iter_custom,iter_enumerate,iter_enumerate_heap,iter_enumerate_i32,iter_first_reduce,iter_fold_adapter,iter_fold_string_acc,iter_for_bare,iter_for_filter,iter_generic,iter_take_skip,iter_terminals}.pw/.out; iter_for_map/iter_map_retype reuse earlier exact supplemental intakes. Migrate StdSome v constructors, explicit v patterns and valv named punning coherently, retaining map/filter/take/skip/collect/fold/first/reduce/enumerate generic result and interface constraint evidence contexts. Local record value field remains unchanged.
 
 ## Explicit Match-Scrutinee Optional Shapes
 
@@ -162,7 +162,7 @@ Batch0054 adds exactly run/{match_expr_scrutinee_temp_arc,match_subexpr_scrutine
 
 ## Explicit Method Result and Mid Repack Optional Labels
 
-Batch0055 adds exactly run/{method_result_bind,mid_ambient_effect_snapshot,mid_any_nested_optional_call_repack,mid_any_optional_array_call_repack,mid_any_optional_call_repack}.pw/.out. Some(val v) in method_result_bind is named v-field punning (spec11:136), not a positional exception. Coherently migrate standard constructors/patterns for Dictionary result, effect snapshot and nested Optional payloads; whole-container conversion source mismatch remains separately com-vp0o.
+Batch0055 adds exactly run/{method_result_bind,MidAmbientEffectSnapshot,mid_any_nested_optional_call_repack,mid_any_optional_array_call_repack,mid_any_optional_call_repack}.pw/.out. Some(val v) in method_result_bind is named v-field punning (spec11:136), not a positional exception. Coherently migrate standard constructors/patterns for Dictionary result, effect snapshot and nested Optional payloads; whole-container conversion source mismatch remains separately com-vp0o.
 
 ## Explicit Mid Generic Optional Construction
 
@@ -182,7 +182,7 @@ Batch0061 adds exactly run/mid_storage_optional_conversion.pw/.out. Coherently m
 
 ## Explicit Mid Value Context and Module Lookup Optional Labels
 
-Batch0062 adds exactly run/{mid_value_block_context,module_source_attributes}.pw/.out. Standard Some constructors/patterns migrate v to value. The raw registered Optional(v) carrier inside mid_type_recipe_instances is deliberately synthetic and is excluded: its explicit owner/payload recipe test is not a Std declaration migration.
+Batch0062 adds exactly run/{mid_value_block_context,ModuleSourceAttributes}.pw/.out. Standard Some constructors/patterns migrate v to value. The raw registered Optional(v) carrier inside MidTypeRecipeInstances is deliberately synthetic and is excluded: its explicit owner/payload recipe test is not a Std declaration migration.
 
 ## Explicit Nested Enum Optional Labels
 
@@ -194,7 +194,7 @@ Batch0064 adds exactly run/{optchain_generic_method,optchain_multiparam_chain,op
 
 ## Explicit Prepared Owner and Minimal Std Optional Labels
 
-Batch0065 adds exactly run/{prepared_aggregate_source_owner,prepared_binding_source_owner,prepared_body_expression_owner,prepared_call_expression_source,prepared_match_source_owner,protocol_selected_result_authority}.pw/.out. First five host roots use standard Some v producers/patterns; protocol_selected_result_authority supplies parsed plew:std/Lang Optional(v), like existing0052 Std replacement. Both require adopted value label reconciliation. This differs from manually registered raw0062 custom carrier; do not rewrite arbitrary custom payload names. Preserve owner/global target/closure and exact Iterator selected result identity.
+Batch0065 adds exactly run/{PreparedAggregateSourceOwner,PreparedBindingSourceOwner,PreparedBodyExpressionOwner,PreparedCallExpressionSource,PreparedMatchSourceOwner,ProtocolSelectedResultAuthority}.pw/.out. First five host roots use standard Some v producers/patterns; ProtocolSelectedResultAuthority supplies parsed plew:std/Lang Optional(v), like existing0052 Std replacement. Both require adopted value label reconciliation. This differs from manually registered raw0062 custom carrier; do not rewrite arbitrary custom payload names. Preserve owner/global target/closure and exact Iterator selected result identity.
 
 ## Explicit Range and Recursive Record Optional Labels
 
@@ -206,15 +206,15 @@ Batch0067 adds exactly run/{recursive_generic,recursive_generic_multi_instance,r
 
 ## Explicit Inherited Iterator and Global Completion Optional Labels
 
-Batch0068 adds exactly run/{self_inherited_iterator_runtime,semantic_checked_completion}.pw/.out. Std Some v in iterator result and globalInitializerTarget handle migrates to value, preserving selected iteration and refusal of unowned/completed global operation appends.
+Batch0068 adds exactly run/{self_inherited_iterator_runtime,SemanticCheckedCompletion}.pw/.out. Std Some v in iterator result and globalInitializerTarget handle migrates to value, preserving selected iteration and refusal of unowned/completed global operation appends.
 
 ## Explicit Source Range and Operation Optional Labels
 
-Batch0070 adds exactly run/{source_file_ranges,source_iteration_authority,source_operation_head_projection}.pw/.out. Some v patterns in reader/file handles and the supplied minimal canonical Lang Some(v:T) declaration migrate to adopted value label; the supplied standard resource is not an unrelated custom nominal enum. Preserve multi-file identity, selected next-result authority and scalar operation-head field correspondence.
+Batch0070 adds exactly run/{SourceFileRanges,SourceIterationAuthority,SourceOperationHeadProjection}.pw/.out. Some v patterns in reader/file handles and the supplied minimal canonical Lang Some(v:T) declaration migrate to adopted value label; the supplied standard resource is not an unrelated custom nominal enum. Preserve multi-file identity, selected next-result authority and scalar operation-head field correspondence.
 
 ## Explicit Typing Owner Completion Optional Label
 
-Batch0071 adds exactly run/source_typing_owner_requests.pw/.out: the current completion-result Some(v:...) reader uses adopted standard payload label value instead. Preserve request-local failure, cursor restoration, retry counts and deferred closure preparation distinctions.
+Batch0071 adds exactly compiler/run/SourceTypingOwnerRequests.pw/.out: the current completion-result Some(v:...) reader uses adopted standard payload label value instead. Preserve request-local failure, cursor restoration, retry counts and deferred closure preparation distinctions.
 
 ## Explicit Generic Field and Supertrait Optional Labels
 
@@ -222,7 +222,7 @@ Batch0072 adds exactly run/{struct_generic_inst_field,struct_generic_inst_field_
 
 ## Explicit Lowered For Type-Use Optional Reader
 
-Batch0074 adds exactly run/syntax_lower_for_type_uses.pw/.out. Host blockTypeUses reader pattern Some(v:uses) migrates to adopted standard value label, preserving record-pattern and typed-loop rebuilt-body type-use retention. User-defined Choice.Some in aggregate lowering is not this standard label. No exact type-use content/count or full semantic admission is claimed from two >0 outputs.
+Batch0074 adds exactly compiler/run/SyntaxLowerForTypeUses.pw/.out. Host blockTypeUses reader pattern Some(v:uses) migrates to adopted standard value label, preserving record-pattern and typed-loop rebuilt-body type-use retention. User-defined Choice.Some in aggregate lowering is not this standard label. No exact type-use content/count or full semantic admission is claimed from two >0 outputs.
 
 ## Explicit Temporary Scrutinee Optional Labels
 

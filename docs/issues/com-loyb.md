@@ -40,7 +40,7 @@ Follow the admitted structural/path/box conversion families from saved source en
 
 Use existing pending-source, wrong-owner/path/proof and actual closure/boxing controls. Record endpoint/owner/instance validation and final consumers for each current conversion family. Any missing evidence is rejected or repaired at its producer, never guessed from equal ABI. Runtime representation/ARC optimization and unsupported conversions remain outside this task.
 
-Existing starting controls: `pending_source_conversion_completion`, `source_conversion_owner_requests`, `declaration_conversion_closure`
+Existing starting controls: `pending_source_conversion_completion`, `SourceConversionOwnerRequests`, `DeclarationConversionClosure`
 
 Record actual functions/removed paths, implementation revision, tested input and
 carrier hashes, decisive result/receipt and remaining scope here. Do not infer
@@ -98,7 +98,7 @@ this finite task complete without blockers, and verifies all21 referenced file
 hashes plus249/194 target input fingerprints. Identity/Missing/Retag/Box/Array/
 Enum retain exact endpoint/owner/path evidence through source completion,
 explicit body environment, final conversion, frozen Mid proof and LLVM.
-recorded_conversion_consumption preserves source/target and equal-final-type
+RecordedConversionConsumption preserves source/target and equal-final-type
 negative controls; the actual heap/structural/generic/closure controls pass.
 
 Canonical variant/producer/consumer map, correction and validation records:

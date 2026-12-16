@@ -137,7 +137,7 @@ mapping through executable preparation. Resolve concrete type names and `Self`
 according to their lexical owners. Both worklists consume the same retained
 condition identities and evidence. Existential invocation consumes the admitted
 witness slot and the real Mid body. The ordinary controls include
-`interface_boxing_conditions` and `mid_typed_witness_call`.
+`InterfaceBoxingConditions` and `mid_typed_witness_call`.
 
 [Newtype removal](com-isam.md) retires the former logical/physical receiver
 boundary and its adapter controls. [com-v2xk](com-v2xk.md) records the original

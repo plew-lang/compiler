@@ -59,7 +59,7 @@ Inferred records reach no refusal at all: [com-kq6m](com-kq6m.md) owns that.
 
 Inspect how record types are lowered and which type-use receipt the written
 record carries. Establish RED with new reject fixtures and the internal
-control in `declaration_refusal_failure_domain`, whose synthesized-record case
+control in `DeclarationRefusalFailureDomain`, whose synthesized-record case
 currently pins the Unclassified fallback. Repair the producer, replace that
 pinned case with a control that still reaches a declaration without a written
 receipt or record why none exists, run the normal suite, and obtain an

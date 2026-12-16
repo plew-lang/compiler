@@ -200,11 +200,11 @@ literal in emitted LLVM, and `.out.exact` requests byte-exact stdout. Without
 files belong beside their consumer. Panic uses `.panic`; reject may use `.err`.
 Multi-module fixtures retain their local imports and support files together.
 
-ASan B compiles the same run/reject/panic inputs with an instrumented compiler.
-C/D instrument and execute the generated run/panic programs. The tests of
-`compiler/run/` are not fixtures: the internal ASan gate builds their program
-instrumented and runs each of them under ASan and LeakSanitizer; their source is
-not compiled by the instrumented compiler (A covers the compiler source). They do not replace
+ASan B compiles the same run/reject/panic inputs with an instrumented compiler,
+and `compiler/run/Tests.pw` once, which takes every test of `compiler/run/`.
+C/D instrument and execute the generated run/panic programs; the tests of
+`compiler/run/` are not fixtures, and the internal ASan gate builds their program
+instrumented and runs each of them under ASan and LeakSanitizer. They do not replace
 normal golden comparison or cover part/gen suites. A self-compiles the compiler.
 E instruments the compiler before optimization and compiles the inputs listed
 in `sanitizer/asan-ownership-cases.txt`, including self-compilation; the unused

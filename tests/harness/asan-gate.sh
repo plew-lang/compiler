@@ -15,7 +15,8 @@
 #   A. self-compile — an instrumented `plewc_asan` compiles src/_.pw. The
 #      richest single exercise of the compiler's own ARC/CoW memory management.
 #   B. compile corpus — `plewc_asan` compiles every test .pw (diverse inputs
-#      through the compiler; catches UAF/overflow in the compiler itself).
+#      through the compiler; catches UAF/overflow in the compiler itself), and
+#      tests/compiler/run/Tests.pw once for the tests that import the compiler.
 #   C. run corpus — every tests/fixtures/run program is compiled WITH --asan, linked, and
 #      run; catches UAF in GENERATED code (value ARC, the collections floor).
 #   D. panic corpus — every tests/fixtures/panic program runs instrumented and must die

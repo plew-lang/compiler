@@ -15,7 +15,7 @@ tags: [tests, frontend, verification]
 
 ## Problem
 
-`tests/fixtures/run/function_unit_result_mapping_integrity.pw` fails with
+`tests/compiler/run/FunctionUnitResultMappingIntegrity.pw` fails with
 "panic: invalid representation mapping admitted" since `b90fe4103` (com-30u1,
 sealed signature admission); it passed at `a675522ce`. The fixture imports the
 compiler through `use /Frontend` and corrupts a representation mapping to

@@ -162,51 +162,51 @@ Batch0036 adds exactly run/{array_literal_inferred_element,array_literal_unannot
 
 ## Explicit Associated-Body and Signature-Authority Loop Controls
 
-Batch0037 adds exactly run/{associated_copy_body_environment,associated_literal_signature_authority}.pw/.out. Their bare for previous/mode names have no existing mutable binding. Preserve A/B placement body identity, selected-proof receiver rejection and physical self-signature checks, plus unselected/complete/incomplete/wrong-callee/no-reconstruction signature cases, through adopted val/mut val loop declarations. Each root has separate source-admission and internal-output obligations; migration scope counts roots once and does not certify current execution.
+Batch0037 adds exactly run/{AssociatedCopyBodyEnvironment,associated_literal_signature_authority}.pw/.out. Their bare for previous/mode names have no existing mutable binding. Preserve A/B placement body identity, selected-proof receiver rejection and physical self-signature checks, plus unselected/complete/incomplete/wrong-callee/no-reconstruction signature cases, through adopted val/mut val loop declarations. Each root has separate source-admission and internal-output obligations; migration scope counts roots once and does not certify current execution.
 
 ## Explicit Receiver-Identity Loop Setup
 
-Batch0038 adds exactly run/body_receiver_declaration_identity.pw/.out. Bare for offset/byte have no earlier mutable targets. Preserve same-spelled cross-module declaration rejection, supplied/default receiver body identity, missing/foreign receiver and signature failures, and nested resolved-view provenance under valid val/mut val loop setup. The two source/result obligations share one root; no codegen execution or blanket internal test rewrite is claimed.
+Batch0038 adds exactly compiler/run/BodyReceiverDeclarationIdentity.pw/.out. Bare for offset/byte have no earlier mutable targets. Preserve same-spelled cross-module declaration rejection, supplied/default receiver body identity, missing/foreign receiver and signature failures, and nested resolved-view provenance under valid val/mut val loop setup. The two source/result obligations share one root; no codegen execution or blanket internal test rewrite is claimed.
 
 ## Explicit Callable-Form Source Identity Loop Setup
 
-Batch0039 adds exactly run/callable_form_source_identity.pw/.out. Bare for index/candidate do not declare new bindings and have no earlier mutable targets. Preserve authored implementation identity across normalized default callable forms, foreign declaration/conformance/type-argument/receiver rejection and duplicate source-conformance checks with valid explicit loop declarations. Outcome and admission are separate obligations, not two migration roots.
+Batch0039 adds exactly compiler/run/CallableFormSourceIdentity.pw/.out. Bare for index/candidate do not declare new bindings and have no earlier mutable targets. Preserve authored implementation identity across normalized default callable forms, foreign declaration/conformance/type-argument/receiver rejection and duplicate source-conformance checks with valid explicit loop declarations. Outcome and admission are separate obligations, not two migration roots.
 
 ## Explicit Chain and Closure Loop Setup
 
-Batch0040 adds exactly run/{chain_source_type_identity,closure_array_for_arc,closure_descriptor_identity}.pw/.out. The first has bare for name/site/conversion and the latter roots bare f/body, all without earlier mutable targets. Preserve chain owner/projection/foreign-body identity, closure-element call/ARC source purpose and descriptor/body-environment negative controls using explicit val/mut val new bindings. Source-only descriptor/ARC outcomes are not newly credited.
+Batch0040 adds exactly run/{ChainSourceTypeIdentity,closure_array_for_arc,ClosureDescriptorIdentity}.pw/.out. The first has bare for name/site/conversion and the latter roots bare f/body, all without earlier mutable targets. Preserve chain owner/projection/foreign-body identity, closure-element call/ARC source purpose and descriptor/body-environment negative controls using explicit val/mut val new bindings. Source-only descriptor/ARC outcomes are not newly credited.
 
 ## Explicit Session and Proof Loop Setup
 
-Batch0041 adds exactly run/{compiler_session_body_requests,compiler_session_mid_requests,conformance_proof_demands,conformance_proof_outputs}.pw/.out. Their bare loops (3,1,1,3 sites respectively) have no earlier mutable target. Preserve selected body/declaration request, prepared Mid reuse, explicit proof source paths and output/premise query controls using val/mut val declarations. No all-session rewrite or additional outcome credit follows from this source setup intake.
+Batch0041 adds exactly run/{CompilerSessionBodyRequests,CompilerSessionMidRequests,ConformanceProofDemands,ConformanceProofOutputs}.pw/.out. Their bare loops (3,1,1,3 sites respectively) have no earlier mutable target. Preserve selected body/declaration request, prepared Mid reuse, explicit proof source paths and output/premise query controls using val/mut val declarations. No all-session rewrite or additional outcome credit follows from this source setup intake.
 
 ## Explicit Conversion Codec Loop Setup
 
-Batch0042 adds exactly run/conversion_proof_freeze_roundtrip.pw/.out. Bare for payload has no previous mutable target. Use an explicit binding declaration while preserving nested argumentProofs/payloads, nonempty pool prefix and repeated freeze/thaw comparisons. Printed describe omits argumentProofs but existing recursive comparator assertions do check them; do not replace this with a presumed missing oracle.
+Batch0042 adds exactly compiler/run/ConversionProofFreezeRoundtrip.pw/.out. Bare for payload has no previous mutable target. Use an explicit binding declaration while preserving nested argumentProofs/payloads, nonempty pool prefix and repeated freeze/thaw comparisons. Printed describe omits argumentProofs but existing recursive comparator assertions do check them; do not replace this with a presumed missing oracle.
 
 ## Explicit Effect Graph and Default Template Loop Setup
 
-Batch0043 adds exactly run/{declaration_effect_demand,default_argument_call_templates}.pw/.out. Bare for node and two for capacity sites have no earlier mutable target. Preserve root graph dedup/reachability and owner-scoped default completion, protocol pending and colliding call keys using explicit new bindings.
+Batch0043 adds exactly run/{DeclarationEffectDemand,DefaultArgumentCallTemplates}.pw/.out. Bare for node and two for capacity sites have no earlier mutable target. Preserve root graph dedup/reachability and owner-scoped default completion, protocol pending and colliding call keys using explicit new bindings.
 
 ## Explicit Final Direct Constraint Loop Setup
 
-Batch0044 adds exactly run/direct_call_constraint_instantiation.pw/.out. Bare for template has no previous mutable binding. Preserve prepared snapshot immutability, final-body evidence retention, child condition proof forwarding and missing/bodyless checks using an explicit binding declaration.
+Batch0044 adds exactly compiler/run/DirectCallConstraintInstantiation.pw/.out. Bare for template has no previous mutable binding. Preserve prepared snapshot immutability, final-body evidence retention, child condition proof forwarding and missing/bodyless checks using an explicit binding declaration.
 
 ## Explicit Dynamic Descriptor Clone Loop Setup
 
-Batch0045 adds exactly run/dynamic_closure_descriptor_identity.pw/.out. Bare term/recipe/result/proof/index/row/other loops have no earlier mutable targets. Preserve valid full-instance clone and exact target-only mutations/cross-instance rejection using explicit loop declarations; no observed role is assigned here.
+Batch0045 adds exactly compiler/run/DynamicClosureDescriptorIdentity.pw/.out. Bare term/recipe/result/proof/index/row/other loops have no earlier mutable targets. Preserve valid full-instance clone and exact target-only mutations/cross-instance rejection using explicit loop declarations; no observed role is assigned here.
 
 ## Explicit Factory Source Identity Loop Setup
 
-Batch0046 adds exactly run/factory_source_declaration_identity.pw/.out. Bare for name over direct/block/branch has no prior mutable target. Preserve exact selected factory counts, declaration identity/backfill, explicit receiver retention and foreign same-name rejection using explicit loop binding.
+Batch0046 adds exactly compiler/run/FactorySourceDeclarationIdentity.pw/.out. Bare for name over direct/block/branch has no prior mutable target. Preserve exact selected factory counts, declaration identity/backfill, explicit receiver retention and foreign same-name rejection using explicit loop binding.
 
 ## Explicit Final Closure Demand Loop Setup
 
-Batch0047 adds exactly run/final_closure_demand.pw/.out. Bare for bodyId has no earlier mutable target, unlike its two valid for val callIndex loops. Preserve closure signature-before-body, generic captured type, later descriptor request and context/idempotence using explicit binding.
+Batch0047 adds exactly compiler/run/FinalClosureDemand.pw/.out. Bare for bodyId has no earlier mutable target, unlike its two valid for val callIndex loops. Preserve closure signature-before-body, generic captured type, later descriptor request and context/idempotence using explicit binding.
 
 ## Explicit Iteration Source Bindings
 
-Batch0048 adds exactly run/{for_call_ref_array,for_iter_return_arc,for_range_bound_temp_arc,forwarded_source_admission}.pw/.out. Bare c, three t loops, i and tail have no prior mutable target; use explicit val/mut val new binding preserving fresh iterable cleanup, early return/break/full walk, call-result range bound lifetime and forwarded source ambiguity cases. The valid for val/pattern cases elsewhere are not rewritten.
+Batch0048 adds exactly run/{for_call_ref_array,for_iter_return_arc,for_range_bound_temp_arc,ForwardedSourceAdmission}.pw/.out. Bare c, three t loops, i and tail have no prior mutable target; use explicit val/mut val new binding preserving fresh iterable cleanup, early return/break/full walk, call-result range bound lifetime and forwarded source ambiguity cases. The valid for val/pattern cases elsewhere are not rewritten.
 
 ## Explicit Five Missing-Entry Competing Failures
 
@@ -224,39 +224,39 @@ Batch0052 adds exactly run/{implicit_call_constraint_handoff,inferred_enum_argum
 
 ## Explicit Interface and Enumeration Loop Bindings
 
-Batch0053 adds exactly run/{interface_boxing_conditions,interface_final_evidence,interface_nominal_hidden_readiness,interface_source_scope,iter_enumerate,iter_enumerate_i32,late_nominal_missing_identity}.pw/.out. Bare resolution/member/index/source/template/first/second/p/configured loop variables have no prior mutable target as appropriate per input; preserve nonempty final evidence, condition binding/adapter/table checks, enumerate record and missing-identity controls with admitted explicit new bindings. Do not rewrite already valid val loops.
+Batch0053 adds exactly run/{InterfaceBoxingConditions,InterfaceFinalEvidence,interface_nominal_hidden_readiness,interface_source_scope,iter_enumerate,iter_enumerate_i32,LateNominalMissingIdentity}.pw/.out. Bare resolution/member/index/source/template/first/second/p/configured loop variables have no prior mutable target as appropriate per input; preserve nonempty final evidence, condition binding/adapter/table checks, enumerate record and missing-identity controls with admitted explicit new bindings. Do not rewrite already valid val loops.
 
 ## Explicit Nominal, Request and Relevance Loop Bindings
 
-Batch0054 adds exactly run/{late_nominal_type_identity,lexical_body_requests,loop_arc,member_obligation_relevance_worklist}.pw/.out: six bare sites name/completedOwner/attempt/r and two relevance name loops lack prior mutable targets. Preserve normal/break/continue ownership purpose and source-owner/graph queries using adopted new bindings. Existing val/destructuring loops remain.
+Batch0054 adds exactly run/{LateNominalTypeIdentity,LexicalBodyRequests,loop_arc,member_obligation_relevance_worklist}.pw/.out: six bare sites name/completedOwner/attempt/r and two relevance name loops lack prior mutable targets. Preserve normal/break/continue ownership purpose and source-owner/graph queries using adopted new bindings. Existing val/destructuring loops remain.
 
 ## Explicit Ambient Snapshot Loop Binding
 
-Batch0055 adds exactly run/mid_ambient_effect_snapshot.pw/.out: bare for term has no earlier mutable target. Preserve partial request snapshot versus later body/destruction-index separation, unknown effect conservatism and known pure/effected controls with adopted explicit new binding.
+Batch0055 adds exactly compiler/run/MidAmbientEffectSnapshot.pw/.out: bare for term has no earlier mutable target. Preserve partial request snapshot versus later body/destruction-index separation, unknown effect conservatism and known pure/effected controls with adopted explicit new binding.
 
 ## Explicit Mid Lattice and Declaration Loop Bindings
 
-Batch0057 adds exactly run/{mid_dataflow_states,mid_declaration_ownership}.pw/.out: five lattice-loop sites and two variant/marker sites have no prior mutable target. Retain finite lattice/product controls and declaration ownership cases through explicit adopted new binding.
+Batch0057 adds exactly run/{mid_dataflow_states,MidDeclarationOwnership}.pw/.out: five lattice-loop sites and two variant/marker sites have no prior mutable target. Retain finite lattice/product controls and declaration ownership cases through explicit adopted new binding.
 
 ## Explicit Mid Global Access Dependency Loop Binding
 
-Batch0058 adds exactly run/mid_global_access_demand.pw/.out: bare for body in partial.requiredBodies has no earlier mutable target. Preserve finite demand/readiness closure while adopting explicit new binding.
+Batch0058 adds exactly compiler/run/MidGlobalAccessDemand.pw/.out: bare for body in partial.requiredBodies has no earlier mutable target. Preserve finite demand/readiness closure while adopting explicit new binding.
 
 ## Explicit Mid Instance Request Enumeration Binding
 
-Batch0059 adds exactly run/mid_instance_demand.pw/.out: bare for body enumerates compiler.mid.bodies without earlier mutable target. Preserve selected-only body request, signature readiness and stable repeated failure under explicit adopted new binding.
+Batch0059 adds exactly compiler/run/MidInstanceDemand.pw/.out: bare for body enumerates compiler.mid.bodies without earlier mutable target. Preserve selected-only body request, signature readiness and stable repeated failure under explicit adopted new binding.
 
 ## Explicit Mid Structural Traversal Loop Bindings
 
-Batch0061 adds exactly run/mid_structural_traversal.pw/.out. Three for tag sites at17/27/34 lack earlier mutable targets; preserve duplicate successors, pool-relative captures/aggregate children, repeated operands and phase classifications with explicit new binding. Initial reviewer four-site locator count corrected to three before producer.
+Batch0061 adds exactly compiler/run/MidStructuralTraversal.pw/.out. Three for tag sites at17/27/34 lack earlier mutable targets; preserve duplicate successors, pool-relative captures/aggregate children, repeated operands and phase classifications with explicit new binding. Initial reviewer four-site locator count corrected to three before producer.
 
 ## Explicit Mid Recipe Wrong-Site Loop Binding
 
-Batch0062 adds exactly run/mid_type_recipe_instances.pw/.out: bare for wrongSite lacks earlier mutable target. Preserve wrong owner/slot call-site rejection, knownUnit versus forged/missing result and instance separation with explicit new binding.
+Batch0062 adds exactly compiler/run/MidTypeRecipeInstances.pw/.out: bare for wrongSite lacks earlier mutable target. Preserve wrong owner/slot call-site rejection, knownUnit versus forged/missing result and instance separation with explicit new binding.
 
 ## Explicit Prepared Body Block and Shape Loop Bindings
 
-Batch0065 adds exactly run/{prepared_call_expression_source,prepared_value_block_source_owner,projected_destruction_shape}.pw/.out. Six sites bare body/block/global/field/child/term have no earlier mutable target. Adopt explicit new val/mut val binding while preserving all-body preparation, block source isolation and shape query no-body/layout side effects. No unread loop corpus transfer.
+Batch0065 adds exactly run/{PreparedCallExpressionSource,prepared_value_block_source_owner,ProjectedDestructionShape}.pw/.out. Six sites bare body/block/global/field/child/term have no earlier mutable target. Adopt explicit new val/mut val binding while preserving all-body preparation, block source isolation and shape query no-body/layout side effects. No unread loop corpus transfer.
 
 ## Explicit Custom and Control Range Loop Bindings
 
@@ -264,11 +264,11 @@ Batch0066 adds exactly run/{range_custom_step_arc,range_for_control}.pw/.out, si
 
 ## Explicit Retained Requirement Clause Loop Binding
 
-Batch0067 adds exactly run/retained_requirement_body_constraints.pw/.out. for source in plan.requirements meets existing immutable parameter source:String, not a prior mutable destination; explicit for val source introduces intended shadow binding. Preserve four source cases/public counts2/1/0/1, missing derivation/public evidence refusals, immutable plans and clause storage. One exact site, no new inference rule.
+Batch0067 adds exactly compiler/run/RetainedRequirementBodyConstraints.pw/.out. for source in plan.requirements meets existing immutable parameter source:String, not a prior mutable destination; explicit for val source introduces intended shadow binding. Preserve four source cases/public counts2/1/0/1, missing derivation/public evidence refusals, immutable plans and clause storage. One exact site, no new inference rule.
 
 ## Explicit Retained and Selected-Receiver Loop Bindings
 
-Batch0068 adds exactly run/{retained_supertrait_evidence,retained_trait_self_evidence,selected_copy_receiver_identity}.pw/.out. Bare template/assumption/previous loops lack prior mutable targets; three sites use explicit new binding without losing missing/foreign proof and full receiver/body-instance comparisons.
+Batch0068 adds exactly run/{RetainedSupertraitEvidence,RetainedTraitSelfEvidence,SelectedCopyReceiverIdentity}.pw/.out. Bare template/assumption/previous loops lack prior mutable targets; three sites use explicit new binding without losing missing/foreign proof and full receiver/body-instance comparisons.
 
 ## Explicit Saved Call-Site Loop Binding
 
@@ -280,7 +280,7 @@ Batch0070 adds exactly run/source_conversion_endpoint_scope.pw/.out: one bare fo
 
 ## Explicit Static Signature and Trait Evidence Loop Bindings
 
-Batch0071 adds exactly run/{source_static_signature_evidence,source_trait_self_evidence,static_method_recorded_arguments}.pw/.out. Bare for provided/proof/template have no existing mutable target; three sites require explicit new bindings without weakening signature, justified interface-Self or recorded substitution checks. static_method observed role here does not add primary source-admission credit.
+Batch0071 adds exactly run/{SourceStaticSignatureEvidence,source_trait_self_evidence,static_method_recorded_arguments}.pw/.out. Bare for provided/proof/template have no existing mutable target; three sites require explicit new bindings without weakening signature, justified interface-Self or recorded substitution checks. static_method observed role here does not add primary source-admission credit.
 
 ## Explicit Temporary Iterable Loop Binding
 
@@ -288,11 +288,11 @@ Batch0076 adds exactly run/temp_for_iterable_deinit.pw/.out. Bare for b has no p
 
 ## Explicit Trait Member Owner Loop Binding
 
-Batch0077 adds exactly run/trait_member_owner_identity.pw/.out, bare for name without an earlier mutable name destination. Use explicit new binding while retaining separate secondHidden/foreignHidden requested-body refusal and no-successful-fact publication assertions. No general scope/iteration rewrite or audit-time fixture change.
+Batch0077 adds exactly compiler/run/TraitMemberOwnerIdentity.pw/.out, bare for name without an earlier mutable name destination. Use explicit new binding while retaining separate secondHidden/foreignHidden requested-body refusal and no-successful-fact publication assertions. No general scope/iteration rewrite or audit-time fixture change.
 
 ## Explicit Value Context Loop Bindings
 
-Batch0080 adds exactly run/{value_control_binding_context,value_control_context_authority}.pw/.out, four bare for sites: conversion/entry and entry/mode respectively, none having prior mutable destinations. Preserve 2entry×2binding / 2entry×4mode context contrasts and saved conversion evidence while making new loop bindings explicit. No audit-time fixture change or implicit namespace/inference permission.
+Batch0080 adds exactly run/{value_control_binding_context,ValueControlContextAuthority}.pw/.out, four bare for sites: conversion/entry and entry/mode respectively, none having prior mutable destinations. Preserve 2entry×2binding / 2entry×4mode context contrasts and saved conversion evidence while making new loop bindings explicit. No audit-time fixture change or implicit namespace/inference permission.
 
 ## Explicit Literal Helper Iteration Bindings
 

@@ -478,7 +478,7 @@ The `Required[Bool]` contrast rejects at the associated type binding.
 Two existing associated-declaration check controls and the conditional
 and method projected-target fixtures pass. Existing structural projection
 cycle controls retain one positive and three exact rejections.
-The internal `source_conditional_witness_owner_evidence` fixture panics
+The internal `SourceConditionalWitnessOwnerEvidence` fixture panics
 on unwrap on `58c239c4cd0e` and older `8a65d98d5d62` in native
 execution, so it supplies no successful control for this increment.
 
@@ -2028,7 +2028,7 @@ candidate `69831090` printed the expected output but performed four
 legacy trait queries in check. Fixed-input build
 `20261114T011918-build-11c572` produced `8828a587`, with the same
 expected output in JIT and linked native and zero legacy trait queries.
-`value_region_extension_evidence` and `source_value_region_production`
+`value_region_extension_evidence` and `SourceValueRegionProduction`
 pass check and JIT with unchanged output. The shared legacy path remains
 while the other reviewed producers are fixed.
 

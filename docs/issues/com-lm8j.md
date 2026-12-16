@@ -110,7 +110,7 @@ Batch0046 adds optional prose-only run/{factory_gate_valid,extension_overload_vi
 
 ## Optional Conversion and Callable Completion Comments
 
-Batch0048 adds optional prose-only run/{from_conversion,function_completion_type_identity}.pw/.out. Numeric as uses primitive From factories too; they are not exempt from that adopted contract. Diverge surface is connected, so the completion identity test should describe its finite metadata guarantee without future-only surface wording. Synthetic () name is not a new source Unit representation requirement; current typed source/results stay unchanged.
+Batch0048 adds optional prose-only run/{from_conversion,FunctionCompletionTypeIdentity}.pw/.out. Numeric as uses primitive From factories too; they are not exempt from that adopted contract. Diverge surface is connected, so the completion identity test should describe its finite metadata guarantee without future-only surface wording. Synthetic () name is not a new source Unit representation requirement; current typed source/results stay unchanged.
 
 ## Optional Generic-Free Function Mode Comment
 
@@ -190,7 +190,7 @@ Batch0069 optional prose-only run/shadowing.pw/.out: same-block rebindings must 
 
 ## Optional Path-Root and Witness Evidence Headers
 
-Batch0071 optional prose-only run/{source_path_root_owner_evidence,source_selected_witness_owner_evidence}.pw/.out: copied box-target header is broader than actual all-any-P subject/binder/root/witness compatibility contrasts. Actual current-path births778263f8/ba295008 differ from --follow box ancestor38d7121c. Preserve meaningful evidence predicates, without inventing a new target-mismatch matrix solely for wording.
+Batch0071 optional prose-only run/{SourcePathRootOwnerEvidence,SourceSelectedWitnessOwnerEvidence}.pw/.out: copied box-target header is broader than actual all-any-P subject/binder/root/witness compatibility contrasts. Actual current-path births778263f8/ba295008 differ from --follow box ancestor38d7121c. Preserve meaningful evidence predicates, without inventing a new target-mismatch matrix solely for wording.
 
 ## Optional String Byte API Descriptions
 
@@ -202,7 +202,7 @@ Batch0073 optional prose-only run/{syntax_direct_entry_cast,syntax_file_direct_t
 
 ## Lowered Call and Method Header Precision
 
-Batch0075 optionally reconciles run/syntax_lower_method_exprs.pw and supplemental syntax_lower_call_expr.pw headers: argument-context selection/lookup is not asserted by their Lower-only receiver/name/label/expression metadata outputs. Preserve all fixtures/goldens; neither current argument-context selection correctness nor a new mandatory matrix is certified. The supplemental free-call source/out was fully read in0074 and rechecked unchanged here; only method primary roles receive0075 credit.
+Batch0075 optionally reconciles compiler/run/SyntaxLowerMethodExprs.pw and supplemental SyntaxLowerCallExpr.pw headers: argument-context selection/lookup is not asserted by their Lower-only receiver/name/label/expression metadata outputs. Preserve all fixtures/goldens; neither current argument-context selection correctness nor a new mandatory matrix is certified. The supplemental free-call source/out was fully read in0074 and rechecked unchanged here; only method primary roles receive0075 credit.
 
 ## Temporary Lifetime and Trait Namespace Comment Precision
 
@@ -218,7 +218,7 @@ Batch0077 optionally qualifies exactly run/{trait_name_collision,trait_name_coll
 
 ## Type Arena and Unique Ownership Header Precision
 
-Batch0079 optionally qualifies exactly run/{type_arena_push,u64_literal,unique_ref,unique_reassign}.pw. pushType tested plain/helper/Box/binder shapes do not establish universal one-row allocation when projection receiver publication may precede the main row. U64 uses LLVM backend, not emitted-C ULL. unique_ref old blanket unique-generic prohibition is obsolete under adopted capability work. unique_reassign observes old release before next statement, not RHS-acquisition/commit/drop order by itself; do not infer a new assignment rule. Preserve fixtures/goldens and finite purpose; no mandatory new matrix.
+Batch0079 optionally qualifies exactly run/{TypeArenaPush,u64_literal,unique_ref,unique_reassign}.pw. pushType tested plain/helper/Box/binder shapes do not establish universal one-row allocation when projection receiver publication may precede the main row. U64 uses LLVM backend, not emitted-C ULL. unique_ref old blanket unique-generic prohibition is obsolete under adopted capability work. unique_reassign observes old release before next statement, not RHS-acquisition/commit/drop order by itself; do not infer a new assignment rule. Preserve fixtures/goldens and finite purpose; no mandatory new matrix.
 
 ## Weak Reference Cycle and Safety Claim Precision
 

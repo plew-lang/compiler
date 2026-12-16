@@ -29,7 +29,7 @@ Count-only LLVM22/O0 compiler on the frozen self-source: state query152530 calls
 
 Independent input-map/source review confirmed two outside state calls plus statement delegation and eight statement calls; all ten outside callers now pass the current Comp session and that same state's facts at the original point. checkedRange short circuit, constructor/admitSource owner proof and statement-read order remain unchanged. No Comp/state wrapper survives.
 
-Existing mid_source_owner_admission native before/after both0, immutable inputs and expected stdout exact. The public consumers still cover success, wrong owner, other owner's statement, no facts and foreign session. [controls](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/performance-recovery/admission-queries/controls.json). Independent reviewer found no source repair needed. Non-instrumented time and final related whole gate remain pending; this finite subset does not close com-ge01.
+Existing MidSourceOwnerAdmission native before/after both0, immutable inputs and expected stdout exact. The public consumers still cover success, wrong owner, other owner's statement, no facts and foreign session. [controls](../../../evidence/rejection-domains/diagnostic-domain-implementation/projection-members/performance-recovery/admission-queries/controls.json). Independent reviewer found no source repair needed. Non-instrumented time and final related whole gate remain pending; this finite subset does not close com-ge01.
 
 ## Non-instrumented bounded comparison
 

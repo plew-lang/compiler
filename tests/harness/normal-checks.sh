@@ -2,7 +2,8 @@
 # Independent checks of the normal profile. ./tests/harness/test.sh lists the
 # units (--list) and runs them JOBS-wide through xargs beside its case phases;
 # each unit runs alone in its own process (normal-checks.sh UNIT) and leaves
-# its failures, two counters of the summary line and its wall seconds in
+# its failures, its passes and two other counters of the summary line and its
+# wall seconds in
 # $RUNTIME_DIR/checks/UNIT.result. A unit without that file did not finish and
 # is a failure of the profile. A unit depends on no other unit and on no case
 # phase; checks that share a working directory stay in one unit.
@@ -827,9 +828,9 @@ if [ "$1" = --list ]; then
     exit 0
 fi
 case " $UNITS " in *" $1 "*) ;; *) echo "normal-checks: unknown unit $1" >&2; exit 2 ;; esac
-fail=0; failed=""; mcpass=""; mbrrpass=""
+fail=0; failed=""; pass=0; mcpass=""; mbrrpass=""
 started=$(date +%s)
 "unit_$1"
 result="$RUNTIME_DIR/checks/$1.result"
-printf '%s\n%s\n%s\n%s\n%s\n' "$fail" "$failed" "$mcpass" "$mbrrpass" "$(( $(date +%s) - started ))" > "$result.tmp"
+printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$fail" "$failed" "$pass" "$mcpass" "$mbrrpass" "$(( $(date +%s) - started ))" > "$result.tmp"
 mv "$result.tmp" "$result"

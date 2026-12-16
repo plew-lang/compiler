@@ -27,7 +27,10 @@ fi
 [ "$fail" = 0 ] && echo "  clean"
 
 echo "== B. compile corpus under ASan =="
-b_results=$(ls tests/fixtures/run/*.pw tests/fixtures/reject/*.pw tests/fixtures/panic/*.pw | xargs -P "$JOBS" -n 1 sh -c '
+# The run fixtures that import compiler modules are the test functions of
+# tests/compiler/run/Tests.pw: one compile of that program takes all of them.
+b_corpus() { printf '%s\n' tests/fixtures/run/*.pw tests/fixtures/reject/*.pw tests/fixtures/panic/*.pw tests/compiler/run/Tests.pw; }
+b_results=$(b_corpus | xargs -P "$JOBS" -n 1 sh -c '
     f="$1"; err="$TMP/b_$(printf "%s" "$f" | tr "/" "_").err"
     compile_exit=0
     expected_exit=0
@@ -51,7 +54,7 @@ b_results=$(ls tests/fixtures/run/*.pw tests/fixtures/reject/*.pw tests/fixtures
 ' sh | progress_results B)
 bfail=$(printf '%s' "$b_results" | grep -c '^FAIL' || true)
 bn=$(printf '%s\n' "$b_results" | grep -c '^RAN' || true)
-bexpected=$(printf '%s\n' tests/fixtures/run/*.pw tests/fixtures/reject/*.pw tests/fixtures/panic/*.pw | wc -l | tr -d ' ')
+bexpected=$(b_corpus | wc -l | tr -d ' ')
 if [ "$bfail" = 0 ] && [ "$bn" = "$bexpected" ]; then
     echo "  clean ($bn files)"
 else

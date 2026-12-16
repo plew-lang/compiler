@@ -91,7 +91,7 @@ nearest-loop authority and parallel loop arrays are removed. SemanticTry keeps
 its existing owner/returnTerm for implicit Err returns; it needs no duplicate
 direct-statement transfer row. Global return acceptance is unchanged.
 
-Fixture d4749a85 source_transfer_targets checks real successful publication,
+Fixture d4749a85 SourceTransferTargets checks real successful publication,
 exact nested/sibling/closure identity and actual Mid missing/sibling mapping
 rejection. Standard build20261024T142604-build-a5eb16, fresh sourcecheck and
 native50/panic4/reject36 pass. The already registered sanitizer ownership inputs

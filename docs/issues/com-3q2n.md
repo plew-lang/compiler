@@ -40,7 +40,7 @@ For closure and dynamic/interface descriptors, trace source result/parameter/rec
 
 Each of the two descriptor families has exact publication/reader functions and missing/foreign/instance/proof-replacement plus equal-ABI-distinct-semantics controls. Separate declaration dependency scope from demanded runtime reachability. Close actual descriptor gaps end to end; do not redesign runtime capture/drop or add a new ABI.
 
-Existing starting controls: `dynamic_call_template_generic_instances`, `interface_final_evidence`, `closure_enum_owned`
+Existing starting controls: `dynamic_call_template_generic_instances`, `InterfaceFinalEvidence`, `closure_enum_owned`
 
 Record actual functions/removed paths, implementation revision, tested input and
 carrier hashes, decisive result/receipt and remaining scope here. Do not infer

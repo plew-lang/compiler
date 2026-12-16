@@ -42,14 +42,14 @@ def merge():
         runtime = Path(directory)
         (runtime / 'checks').mkdir()
         (runtime / 'checks/units').write_text('passing\nfailing\nmissing\ncounting\n')
-        (runtime / 'checks/passing.result').write_text('0\n\n\n\n3\n')
-        (runtime / 'checks/failing.result').write_text('2\n one(x) two\n\n\n4\n')
-        (runtime / 'checks/counting.result').write_text('0\n\n7\n1\n5\n')
-        script = ('set -e\nfail=1; failed=" earlier"; RUNTIME_DIR="$1"\n' + block
-                  + 'echo "RESULT $fail$failed|$mcpass|$mbrrpass"\n')
+        (runtime / 'checks/passing.result').write_text('0\n\n3\n\n\n3\n')
+        (runtime / 'checks/failing.result').write_text('2\n one(x) two\n1\n\n\n4\n')
+        (runtime / 'checks/counting.result').write_text('0\n\n0\n7\n1\n5\n')
+        script = ('set -e\nfail=1; failed=" earlier"; pass=10; RUNTIME_DIR="$1"\n' + block
+                  + 'echo "RESULT $fail$failed|$pass|$mcpass|$mbrrpass"\n')
         done = subprocess.run(['/bin/sh', '-c', script, 'sh', str(runtime)], capture_output=True, text=True, timeout=60)
     assert done.returncode == 0 and done.stdout.splitlines()[-1:] == [
-        'RESULT 4 earlier one(x) two check-unit:missing(incomplete)|7|1'], (done.stdout, done.stderr)
+        'RESULT 4 earlier one(x) two check-unit:missing(incomplete)|14|7|1'], (done.stdout, done.stderr)
     print('PASS normal-checks/merge', flush=True)
 
 

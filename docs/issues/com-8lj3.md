@@ -27,11 +27,11 @@ Trace checked binding and conversion production through both AOT and lazy prepar
 
 **2026-11-15T11:54:09Z**
 
-Scenario inventory: prove the frozen local initialization retains its exact source initializer for conversion evidence and the checked destination binding. Exercise prior call → inferred/annotated binding → later call for distinct generic instances, shadowing, non-continuing initializers, foreign/missing facts and unchanged global/closure/generated/adapter paths. First structural control: inspect the canonical storage statements for two different initializer expressions in mid_binding_identity.
+Scenario inventory: prove the frozen local initialization retains its exact source initializer for conversion evidence and the checked destination binding. Exercise prior call → inferred/annotated binding → later call for distinct generic instances, shadowing, non-continuing initializers, foreign/missing facts and unchanged global/closure/generated/adapter paths. First structural control: inspect the canonical storage statements for two different initializer expressions in MidBindingIdentity.
 
 **2026-11-15T12:00:10Z**
 
-First increment: canonical StorageBoundary retains the exact initializer expression ID along with statement ID, destination type and operand. Existing mid_binding_identity extended with two distinct real initializers; native baseline fixed carrier exits 134 with canonical storage lost its initializer identity; rebuilt diagnostic carrier exits 0 with binding-identity. The finalizer still uses the existing dependency discovery path. Next wire the saved occurrence and binding origin through the ordinary local descriptor producer and verify actual consumer use.
+First increment: canonical StorageBoundary retains the exact initializer expression ID along with statement ID, destination type and operand. Existing MidBindingIdentity extended with two distinct real initializers; native baseline fixed carrier exits 134 with canonical storage lost its initializer identity; rebuilt diagnostic carrier exits 0 with binding-identity. The finalizer still uses the existing dependency discovery path. Next wire the saved occurrence and binding origin through the ordinary local descriptor producer and verify actual consumer use.
 
 **2026-11-15T12:04:08Z**
 
@@ -87,7 +87,7 @@ Independent read-only completion review at 1318bd5d: not ready to close. Both en
 
 **2026-11-15T12:59:45Z**
 
-Address the physical block order review finding by recording local storage order at Mid initialization emission and freezing it in the canonical body. Session checks the recorded order against its storage requests. Native mid_binding_identity fixture now exercises a branch call initializer whose physical block sorts after the join initializer, and verifies the retained order is the reverse of that layout. Full same-source LLVM matched 3785dd83eca4814a3cb544b94434116edbf5ed946cc6f023421a5dc89c2141a1. This orders the remainder sweep; it does not move initializer call producer scheduling or prove first diagnostic order.
+Address the physical block order review finding by recording local storage order at Mid initialization emission and freezing it in the canonical body. Session checks the recorded order against its storage requests. Native MidBindingIdentity fixture now exercises a branch call initializer whose physical block sorts after the join initializer, and verifies the retained order is the reverse of that layout. Full same-source LLVM matched 3785dd83eca4814a3cb544b94434116edbf5ed946cc6f023421a5dc89c2141a1. This orders the remainder sweep; it does not move initializer call producer scheduling or prove first diagnostic order.
 
 **2026-11-15T13:03:35Z**
 
@@ -95,7 +95,7 @@ Checked local storage now rejects a missing call-result descriptor explicitly (i
 
 **2026-11-15T13:15:32Z**
 
-Canonical storage order now indexes the emitted initialization instructions directly. Preparation visits the indexed operations in emission order and reads their binding and initializer identity at the same instruction, eliminating the full statement scan and the second lookup by source statement. Native mid_binding_identity and five lazy controls passed. Same-source diagnostic AOT LLVM matched c18ae4bab28cb8b83391642e0d193443280c391f160f63a99dc4475c883892f5. Next retain producer call operations in a compatible dependency order and route descriptor production through that typed data.
+Canonical storage order now indexes the emitted initialization instructions directly. Preparation visits the indexed operations in emission order and reads their binding and initializer identity at the same instruction, eliminating the full statement scan and the second lookup by source statement. Native MidBindingIdentity and five lazy controls passed. Same-source diagnostic AOT LLVM matched c18ae4bab28cb8b83391642e0d193443280c391f160f63a99dc4475c883892f5. Next retain producer call operations in a compatible dependency order and route descriptor production through that typed data.
 
 **2026-11-15T13:21:40Z**
 
@@ -131,7 +131,7 @@ View-decorated call receivers now use the same retained base call dependency as 
 
 **2026-11-15T14:04:14Z**
 
-Native final_call_requires_record now verifies missing selected call, mismatched source occurrence, missing final descriptor and an OptionalPayload recipe whose child ID is invalid. The old compiler passed the missing/foreign controls but the expanded fixture aborted with invalid checked recipe produced a result on the invalid child. Checked evaluation now rejects an invalid recipe or body instead of returning zero; all controls then passed in native execution. No performance run in this change.
+Native FinalCallRequiresRecord now verifies missing selected call, mismatched source occurrence, missing final descriptor and an OptionalPayload recipe whose child ID is invalid. The old compiler passed the missing/foreign controls but the expanded fixture aborted with invalid checked recipe produced a result on the invalid child. Checked evaluation now rejects an invalid recipe or body instead of returning zero; all controls then passed in native execution. No performance run in this change.
 
 **2026-11-15T14:07:28Z**
 
@@ -139,11 +139,11 @@ Extended mid_storage_optional_conversion with the same generic local initializer
 
 **2026-11-15T14:15:38Z**
 
-RED: a native mutation control in mid_binding_identity reported the later initializer's invalid recipe before the earlier initializer's foreign binding. GREEN: publish ordinary checked local storage at its initialization after preparing its dependencies; the same fixture reports the earlier error. Six lazy controls passed, and full same-source diagnostic AOT LLVM matched 7a96dd36a87269d5696cffc88e4df5507698ea52282852085eed02da582df172. Independent review found remaining residual AST traversal for block/aggregate/wrapped initializers, missing routed Let request fallbacks in argument and closure capture readers, and an unverified initializer expression identity in the storage hand-off. It also noted that target layout registration still precedes conversion grounding within an occurrence. Task remains open.
+RED: a native mutation control in MidBindingIdentity reported the later initializer's invalid recipe before the earlier initializer's foreign binding. GREEN: publish ordinary checked local storage at its initialization after preparing its dependencies; the same fixture reports the earlier error. Six lazy controls passed, and full same-source diagnostic AOT LLVM matched 7a96dd36a87269d5696cffc88e4df5507698ea52282852085eed02da582df172. Independent review found remaining residual AST traversal for block/aggregate/wrapped initializers, missing routed Let request fallbacks in argument and closure capture readers, and an unverified initializer expression identity in the storage hand-off. It also noted that target layout registration still precedes conversion grounding within an occurrence. Task remains open.
 
 **2026-11-15T14:24:32Z**
 
-The native binding-control reproducer supplied a valid origin with a same-typed later initializer; the old candidate passed the foreign initializer and then reported the later malformed recipe. Checked requests now reject that mismatch before scanning the expression. FinalStorageResolution retains the expression ID, and canonical Mid instantiation rejects a wrong-expression row even with matching body, statement and types (mid_if_cfg control). Both native fixtures passed and full same-source diagnostic AOT LLVM matched e9ebe898db669eda43e03faf94ab5fe89536e0e8e7cee9fd073ceb134fd5a467.
+The native binding-control reproducer supplied a valid origin with a same-typed later initializer; the old candidate passed the foreign initializer and then reported the later malformed recipe. Checked requests now reject that mismatch before scanning the expression. FinalStorageResolution retains the expression ID, and canonical Mid instantiation rejects a wrong-expression row even with matching body, statement and types (MidIfCfg control). Both native fixtures passed and full same-source diagnostic AOT LLVM matched e9ebe898db669eda43e03faf94ab5fe89536e0e8e7cee9fd073ceb134fd5a467.
 
 **2026-11-15T14:31:59Z**
 
@@ -207,7 +207,7 @@ Restrict the Mid request dispatch lookup to Let statements. The per-source-funct
 
 **2026-11-15T16:35:39Z**
 
-Use the retained Mid constant operand to prepare literal storage via its checked term, preserving destruction dependency registration. Native mid_binding_identity and seven lazy controls passed and full same-source AOT LLVM matched. The native diagnostic-order control exposed that moving the foreign-expression check to the session allowed invalid direct finalization input; restored the check at the preparation boundary.
+Use the retained Mid constant operand to prepare literal storage via its checked term, preserving destruction dependency registration. Native MidBindingIdentity and seven lazy controls passed and full same-source AOT LLVM matched. The native diagnostic-order control exposed that moving the foreign-expression check to the session allowed invalid direct finalization input; restored the check at the preparation boundary.
 
 **2026-11-15T16:39:08Z**
 
@@ -247,7 +247,7 @@ Retain the root operand of a local projection even when the root has no call-res
 
 **2026-11-15T17:20:49Z**
 
-Independent source review of f2c08e2e: AOT and lazy converge, body/statement descriptor consumption remains exact, and seed physical-block order no longer determines publication. Keep open: normal initializer Term and non-call recipes, nested receiver/index operands and non-continuing Lets still rely on source scanning. Conversion site is reconstructed per instance. The checked path also schedules a fallible type-layout registration before conversion; legacy schedules it after conversion, with no legal source diagnostic difference demonstrated. Preserve shared checked statement dispatch and move initializer dependency scheduling and conversion occurrence as a coherent boundary. On this revision, AOT and lazy stdout matched seven controls (two generic local instances and shadow reuse via mid_storage_optional_conversion, two newtype adapter cases, projected global, mutable capture, divergence and default evaluation order). The larger default_generator_environment lazy attempt stalled and was excluded. No completion or timing claim.
+Independent source review of f2c08e2e: AOT and lazy converge, body/statement descriptor consumption remains exact, and seed physical-block order no longer determines publication. Keep open: normal initializer Term and non-call recipes, nested receiver/index operands and non-continuing Lets still rely on source scanning. Conversion site is reconstructed per instance. The checked path also schedules a fallible type-layout registration before conversion; legacy schedules it after conversion, with no legal source diagnostic difference demonstrated. Preserve shared checked statement dispatch and move initializer dependency scheduling and conversion occurrence as a coherent boundary. On this revision, AOT and lazy stdout matched seven controls (two generic local instances and shadow reuse via mid_storage_optional_conversion, two newtype adapter cases, projected global, mutable capture, divergence and default evaluation order). The larger DefaultGeneratorEnvironment lazy attempt stalled and was excluded. No completion or timing claim.
 
 **2026-11-15T17:24:22Z**
 
@@ -263,7 +263,7 @@ Parametric Mid retains terminating local initializers as dependency requests wit
 
 **2026-11-15T17:35:21Z**
 
-Native mid_binding_identity now proves a terminating local initializer retains exactly one control-region dependency, no storage row, and the same statement/expression identity. Direct finalization rejects a missing dependency and prepares the valid request without publishing storage. The fixture compiled and ran to its expected output using the c6344b83 diagnostic carrier. No production source change.
+Native MidBindingIdentity now proves a terminating local initializer retains exactly one control-region dependency, no storage row, and the same statement/expression identity. Direct finalization rejects a missing dependency and prepares the valid request without publishing storage. The fixture compiled and ran to its expected output using the c6344b83 diagnostic carrier. No production source change.
 
 **2026-11-15T17:38:36Z**
 
@@ -279,7 +279,7 @@ Record identifier receiver provenance in the selected template. Concrete prepara
 
 **2026-11-15T18:04:31Z**
 
-Performance investigation reduced repeated callTemplateAt reads during source selection/constraint admission by passing the same retrieved template through both checks. The index-based selection API remains for internal clients. Five lazy controls and same-source AOT LLVM matched for the production path before restoring that wrapper. Native source_call_constraint_evidence compiled with the wrapper; both changed and unchanged source abort with the pre-existing selected conformance evidence does not satisfy its declaration conditions diagnostic, so it is excluded from successes. Timing has not been measured.
+Performance investigation reduced repeated callTemplateAt reads during source selection/constraint admission by passing the same retrieved template through both checks. The index-based selection API remains for internal clients. Five lazy controls and same-source AOT LLVM matched for the production path before restoring that wrapper. Native SourceCallConstraintEvidence compiled with the wrapper; both changed and unchanged source abort with the pre-existing selected conformance evidence does not satisfy its declaration conditions diagnostic, so it is excluded from successes. Timing has not been measured.
 
 **2026-11-15T18:15:06Z**
 
