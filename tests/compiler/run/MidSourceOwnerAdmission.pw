@@ -1,0 +1,712 @@
+use @Std/Io only { print }
+use /Frontend only { Comp, FrontendInput, CheckedAssignmentSite, AssignmentStepOperation, analyzeFrontendForRequests }
+use /SourceAccess only { SourceAccess, SourceResource }
+use /Mid only { prepareMidSourceState, MidBuildState, MidBuildError, buildMidReturn, buildMidLet, buildMidBlock }
+use /Mid/Build only { MidSourceBinding, buildMidAssign }
+use /Ir only { Expr, Stmt }
+
+fn checkAssignmentOperands(c: inout Comp, function: U64) {
+    c.prepareLexicalBody(fnIdx: function).unwrap()
+    val body = c.arena.functionAt(index: function).body
+    val declaration = c.blockStmtAt(blkId: body, index: 0U64)
+    val control = c.blockStmtAt(blkId: body, index: 1U64)
+    val statement = c.blockStmtAt(blkId: body, index: 2U64)
+    val replacement = match c.arena.stmts[control] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("assignment control lost its alternate expression") }
+    }
+    val facts = c.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    mut val state = (prepareMidSourceState(c: inout c, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidLet(c: inout c, state: inout state, stmtId: declaration) {
+        MidBuildError.None => {}
+        _ => { panic("assignment control lost its destination binding") }
+    }
+    val original = c.arena.stmts[statement]
+    match original {
+        Stmt.Assign(val target, value: _) => {
+            c.arena.stmts.set(i: statement, value: <Stmt.Assign target=target value=replacement />)
+        }
+        _ => { panic("assignment control lost its store") }
+    }
+    match buildMidAssign(c: inout c, state: inout state, stmtId: statement) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement assignment operand reached Mid") }
+        _ => { panic("replacement assignment failed for an unrelated reason") }
+    }
+    c.arena.stmts.set(i: statement, value: original)
+    match buildMidAssign(c: inout c, state: inout state, stmtId: statement) {
+        MidBuildError.None => {}
+        _ => { panic("original assignment failed to reach Mid") }
+    }
+}
+
+fn checkWritebackOrder() {
+    val source = "fn update() {{\n mut val rows = [[1I64]]\n val key = 0U64\n val alternate = 0U64\n rows[key][alternate + 0U64] = 3I64\n}}"
+    mut val compiler = <Comp />
+    val path = "plew:std/MidWritebackOrder.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text=source />] />
+    match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: sources) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val error) => { panic(error.message()) }
+    }
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    match compiler.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val error) => { panic(error.message()) }
+    }
+    val body = compiler.arena.functionAt(index: function).body
+    val block = compiler.arena.blocks[body]
+    if block.stmtLen != 8U64 { panic("writeback order control lost a prepared input or setter") }
+    val inside = block.stmtStart + 6U64
+    val outside = inside + 1U64
+    val inner = compiler.arena.blockStmtPool[inside]
+    val outer = compiler.arena.blockStmtPool[outside]
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    compiler.arena.blockStmtPool.set(i: inside, value: outer)
+    compiler.arena.blockStmtPool.set(i: outside, value: inner)
+    mut val changed = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout changed, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("reordered setters reached Mid") }
+        _ => { panic("reordered setters failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: inside, value: inner)
+    compiler.arena.blockStmtPool.set(i: outside, value: outer)
+    val innerArgs = setterArguments(c: compiler, statement: inner)
+    val outerArgs = setterArguments(c: compiler, statement: outer)
+    val outerKey = compiler.arena.argPool[outerArgs]
+    val replacementKey = compiler.arena.argPool[innerArgs]
+    if outerKey.expr == replacementKey.expr { panic("setter controls share a key occurrence") }
+    compiler.arena.argPool.set(i: outerArgs, value: replacementKey)
+    mut val wrongKey = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout wrongKey, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement setter key reached Mid") }
+        _ => { panic("replacement setter key failed for an unrelated reason") }
+    }
+    compiler.arena.argPool.set(i: outerArgs, value: outerKey)
+    val binding = compiler.arena.blockStmtPool[block.stmtStart + 5U64]
+    val getter = match compiler.arena.stmts[binding] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("writeback control lost the getter binding") }
+    }
+    val getterArgs = indexArguments(c: compiler, expression: getter)
+    val getterKey = compiler.arena.argPool[getterArgs]
+    if getterKey.expr != outerKey.expr { panic("getter does not share its original setter key") }
+    compiler.arena.argPool.set(i: getterArgs, value: replacementKey)
+    mut val wrongGetter = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout wrongGetter, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement getter key reached Mid") }
+        _ => { panic("replacement getter key failed for an unrelated reason") }
+    }
+    compiler.arena.argPool.set(i: getterArgs, value: getterKey)
+    val alternate = compiler.arena.blockStmtPool[block.stmtStart + 2U64]
+    val alternateValue = match compiler.arena.stmts[alternate] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("prepared input control lost its alternate value") }
+    }
+    val snapshot = compiler.arena.blockStmtPool[block.stmtStart + 3U64]
+    val originalSnapshot = compiler.arena.stmts[snapshot]
+    val snapshotInput = match originalSnapshot {
+        Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, val init, val annotationOccurrence) => {
+            if init == alternateValue { panic("prepared input control uses the same value occurrence") }
+            compiler.arena.stmts.set(i: snapshot, value: <Stmt.Let mutable=mutable nameStart=nameStart nameLen=nameLen tyStart=tyStart tyLen=tyLen tyIsArray=tyIsArray ty=ty init=alternateValue annotationOccurrence=annotationOccurrence />)
+            give (target: nameStart, expression: init)
+        }
+        _ => { panic("prepared input control lost its snapshot") }
+    }
+    mut val wrongSnapshot = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout wrongSnapshot, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement key snapshot reached Mid") }
+        _ => { panic("replacement key snapshot failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: snapshot, value: originalSnapshot)
+    val firstKeyPosition = block.stmtStart + 3U64
+    val secondKeyPosition = firstKeyPosition + 1U64
+    val secondKey = compiler.arena.blockStmtPool[secondKeyPosition]
+    compiler.arena.blockStmtPool.set(i: firstKeyPosition, value: secondKey)
+    compiler.arena.blockStmtPool.set(i: secondKeyPosition, value: snapshot)
+    mut val wrongOrder = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout wrongOrder, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("reordered assignment inputs reached Mid") }
+        _ => { panic("reordered assignment inputs failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: firstKeyPosition, value: snapshot)
+    compiler.arena.blockStmtPool.set(i: secondKeyPosition, value: secondKey)
+    mut val original = (prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts)).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original setter order failed to reach Mid") }
+    }
+    mut val foundSnapshot = false
+    for local in original.locals {
+        if local.sourceNameStart == snapshotInput.target {
+            if foundSnapshot || !local.matchesBindingInput(encodedExpression: snapshotInput.expression + 1U64) || local.accessPreparedExpr() != 0U64 {
+                panic("saved assignment input has the wrong local provenance")
+            }
+            foundSnapshot = true
+        }
+    }
+    if !foundSnapshot { panic("saved assignment input has no Mid local") }
+}
+
+fn setterArguments(c: Comp, statement: U64) -> U64 {
+    val expression = match c.arena.stmts[statement] {
+        Stmt.ExprStmt(expr: val expression) => expression
+        _ => { panic("setter control lost its call statement") }
+    }
+    return indexArguments(c: c, expression: expression)
+}
+
+fn indexArguments(c: Comp, expression: U64) -> U64 {
+    return match c.arena.exprs[expression] {
+        Expr.Method(recv: _, nameStart: _, nameLen: _, val args) => args.start
+        _ => { panic("accessor control lost its arguments") }
+    }
+}
+
+fn checkScopedAssignmentOccurrence() {
+    val source = "use @Std/Core only {{ MutableRef }}\nstruct Cell {{ pub mut val numbers: Array[I64] }}\npub impl Cell {{ factory }}\nfn update() {{\n val first = <MutableRef[Cell] value=<Cell numbers=[1I64] /> />\n val second = <MutableRef[Cell] value=<Cell numbers=[2I64] /> />\n val marker = 0I64\n first->numbers[0U64] += 3I64\n second->numbers[0U64] += 4I64\n return\n}}"
+    mut val compiler = <Comp />
+    val path = "plew:std/MidScopedAssignment.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val block = compiler.arena.blocks[body]
+    if block.stmtLen != 6U64 { panic("scope control lost an enclosing statement") }
+    val firstPosition = block.stmtStart + 3U64
+    val secondPosition = firstPosition + 1U64
+    val first = compiler.arena.blockStmtPool[firstPosition]
+    val second = compiler.arena.blockStmtPool[secondPosition]
+    val firstWrapper = compiler.arena.stmts[first]
+    val secondWrapper = compiler.arena.stmts[second]
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: second)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: first)
+    mut val reordered = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout reordered, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("reordered assignment scopes reached Mid") }
+        _ => { panic("reordered assignment scopes failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: first)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: second)
+    compiler.arena.stmts.set(i: first, value: secondWrapper)
+    mut val replaced = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout replaced, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement assignment scope reached Mid") }
+        _ => { panic("replacement assignment scope failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: first, value: firstWrapper)
+    val firstExpression = scopeExpression(statement: firstWrapper)
+    val secondExpression = scopeExpression(statement: secondWrapper)
+    val firstBlock = compiler.arena.exprs[firstExpression]
+    compiler.arena.exprs.set(i: firstExpression, value: compiler.arena.exprs[secondExpression])
+    mut val changedChild = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout changedChild, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("replacement assignment scope child reached Mid") }
+        _ => { panic("replacement assignment scope child failed for an unrelated reason") }
+    }
+    compiler.arena.exprs.set(i: firstExpression, value: firstBlock)
+    val markerPosition = firstPosition - 1U64
+    val marker = compiler.arena.blockStmtPool[markerPosition]
+    val returned = compiler.arena.blockStmtPool[secondPosition + 1U64]
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: returned)
+    mut val skipped = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout skipped, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("required assignment scope was silently skipped") }
+        _ => { panic("skipped assignment scope failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: first)
+    mut val repeated = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout repeated, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("extra assignment scope reached Mid") }
+        _ => { panic("extra assignment scope failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    checkScopedAssignmentRoot(c: inout compiler, function: function, body: body, firstScope: firstExpression, secondScope: secondExpression)
+    mut val original = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original assignment scopes failed to reach Mid") }
+    }
+}
+
+fn checkScopedAssignmentRoot(c: inout Comp, function: U64, body: U64, firstScope: U64, secondScope: U64) {
+    val first = scopeBlock(c: c, expression: firstScope)
+    val second = scopeBlock(c: c, expression: secondScope)
+    val secondPin = c.blockStmtAt(blkId: second, index: 0U64)
+    val replacementOwner = match c.arena.stmts[secondPin] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("assignment root control lost the second pin") }
+    }
+    val finalStore = c.blockStmtAt(blkId: first, index: c.blockStmtCount(blkId: first) - 1U64)
+    val setter = scopeExpression(statement: c.arena.stmts[finalStore])
+    val destination = match c.arena.exprs[setter] {
+        Expr.Method(val recv, nameStart: _, nameLen: _, args: _) => recv
+        _ => { panic("assignment root control lost the setter") }
+    }
+    val original = c.arena.exprs[destination]
+    match original {
+        Expr.Arrow(val base, val nameStart, val nameLen) => {
+            if base == replacementOwner { panic("assignment roots share a reference occurrence") }
+            c.arena.exprs.set(i: destination, value: <Expr.Arrow base=replacementOwner nameStart=nameStart nameLen=nameLen />)
+        }
+        _ => { panic("assignment root control lost the reference projection") }
+    }
+    val facts = c.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    mut val state = prepareMidSourceState(c: inout c, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout c, state: inout state, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("writeback through a replacement root reached Mid") }
+        _ => { panic("replacement writeback root failed for an unrelated reason") }
+    }
+    c.arena.exprs.set(i: destination, value: original)
+}
+
+fn scopeBlock(c: Comp, expression: U64) -> U64 {
+    return match c.arena.exprs[expression] {
+        Expr.Block(val body, offset: _) => body
+        _ => { panic("assignment root control lost a scope") }
+    }
+}
+
+fn scopeExpression(statement: Stmt) -> U64 {
+    return match statement {
+        Stmt.ExprStmt(val expr) => expr
+        _ => { panic("assignment scope control lost its wrapper") }
+    }
+}
+
+fn checkPhysicalWritebackRoot() {
+    val source = "use @Std/Core only {{ MutableRef }}\nstruct Cell {{ mut val n: I64 }}\nfn update() {{\n val cells = [<MutableRef[Cell] value=<Cell n=1I64 /> />]\n val alternate = <MutableRef[I64] value=2I64 />\n val observed = alternate\n cells[0U64]->n = 3I64\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidPhysicalWritebackRoot.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val observed = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val substitute = match compiler.arena.stmts[observed] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("physical writeback root control lost the alternate reference") }
+    }
+    val wrapper = compiler.blockStmtAt(blkId: body, index: 3U64)
+    val scope = scopeBlock(c: compiler, expression: scopeExpression(statement: compiler.arena.stmts[wrapper]))
+    val finalStep = compiler.blockStmtAt(blkId: scope, index: compiler.blockStmtCount(blkId: scope) - 1U64)
+    val destination = match compiler.arena.stmts[finalStep] {
+        Stmt.Assign(val target, value: _) => target
+        _ => { panic("physical writeback root control lost its store") }
+    }
+    val original = compiler.arena.exprs[destination]
+    val owner = match original {
+        Expr.Arrow(val base, nameStart: _, nameLen: _) => base
+        _ => { panic("physical writeback root control lost its reference field") }
+    }
+    val plan = facts.assignmentBlock(blockId: scope).unwrap()
+    val store = match plan.sites[0U64] {
+        CheckedAssignmentSite.Inline(val sequence) => match sequence.steps[sequence.steps.count() - 1U64].operation {
+            AssignmentStepOperation.Store(val operands) => operands
+            _ => { panic("physical writeback control lost the checked store") }
+        }
+        _ => { panic("physical writeback control lost the checked plan") }
+    }
+    if store.root.referenceOwner().unwrapOr(fallback: substitute) != owner {
+        panic("physical writeback plan lost its verified reference owner")
+    }
+    for replacement in [substitute, owner] {
+        compiler.arena.exprs.set(i: destination, value: <Expr.Deref base=replacement />)
+        mut val changed = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+        match buildMidBlock(c: inout compiler, state: inout changed, blockId: body) {
+            MidBuildError.InvalidStatement => {}
+            MidBuildError.None => { panic("physical writeback reached a substituted destination") }
+            _ => { panic("changed physical writeback failed for an unrelated reason") }
+        }
+    }
+    compiler.arena.exprs.set(i: destination, value: original)
+    mut val restored = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout restored, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("physical writeback failed with the original destination") }
+    }
+}
+
+fn checkSetterWritableRoot(indirect: Bool) {
+    val source = if indirect {
+        give "use @Std/Core only {{ MutableRef }}\nstruct Cell {{ mut val row: Array[I64] }}\nfn update() {{\n val first = <MutableRef[Cell] value=<Cell row=[1I64] /> />\n val second = <MutableRef[Cell] value=<Cell row=[2I64] /> />\n {{ first->row[0U64] = 3I64 }}\n}}"
+    } else {
+        give "fn update() {{\n mut val first = [1I64]\n mut val second = [2I64]\n {{ first[0U64] = 3I64 }}\n}}"
+    }
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidSetterWritableRoot.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val statement = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val assignment = scopeBlock(c: compiler, expression: scopeExpression(statement: compiler.arena.stmts[statement]))
+    mut val state = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    for index in 0U64..<2U64 {
+        val binding = compiler.blockStmtAt(blkId: body, index: index)
+        match buildMidLet(c: inout compiler, state: inout state, stmtId: binding) {
+            MidBuildError.None => {}
+            _ => { panic("setter root control lost its source binding") }
+        }
+    }
+    if state.bindings.count() != 2U64 { panic("setter root control lost a local") }
+    val first = state.bindings[0U64]
+    val second = state.bindings[1U64]
+    val original = state
+    state.bindings.set(i: 0U64, value: <MidSourceBinding declarationTarget=first.declarationTarget local=second.local scope=first.scope />)
+    match buildMidBlock(c: inout compiler, state: inout state, blockId: assignment) {
+        MidBuildError.UnboundLocalIdentifier => {}
+        MidBuildError.None => {
+            if indirect { panic("setter reached a different reference cell") }
+            panic("setter reached a different writable binding")
+        }
+        _ => { panic("changed setter root failed for an unrelated reason") }
+    }
+    state = original
+    match buildMidBlock(c: inout compiler, state: inout state, blockId: assignment) {
+        MidBuildError.None => {}
+        _ => { panic("setter failed with its checked writable binding") }
+    }
+}
+
+fn checkWritebackStoreAdmission() {
+    val source = "struct Cell {{ mut val n: I64 }}\nfn update() {{\n mut val cells = [<Cell n=1I64 />]\n val marker = <Cell n=0I64 />\n cells[0U64].n = 3I64\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidWritebackStore.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val length = compiler.blockStmtCount(blkId: body)
+    if length != 5U64 { panic("writeback store control lost its preparation") }
+    val position = length - 2U64
+    val store = compiler.blockStmtAt(blkId: body, index: position)
+    match compiler.arena.stmts[store] {
+        Stmt.Assign(target: _, value: _) => {}
+        _ => { panic("writeback store control lost its physical update") }
+    }
+    val markerPosition = compiler.arena.blocks[body].stmtStart + 1U64
+    val marker = compiler.arena.blockStmtPool[markerPosition]
+    val preparation = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val plan = facts.assignmentBlock(blockId: body).unwrap()
+    match plan.sites[0U64] {
+        CheckedAssignmentSite.Inline(val sequence) => {
+            if sequence.preparation.count() != 1U64 || sequence.preparation[0U64].statement != preparation {
+                panic("writeback control lost its getter preparation")
+            }
+        }
+        _ => { panic("writeback control lost its inline plan") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: preparation)
+    mut val duplicated = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout duplicated, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("extra prepared assignment getter reached Mid") }
+        _ => { panic("extra preparation failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    val getter = match compiler.arena.stmts[preparation] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, val init, annotationOccurrence: _) => init
+        _ => { panic("prepared getter control lost its source expression") }
+    }
+    val ordinary = compiler.arena.stmts[marker]
+    match ordinary {
+        Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, init: _, val annotationOccurrence) => {
+            compiler.arena.stmts.set(i: marker, value: <Stmt.Let mutable=mutable nameStart=nameStart nameLen=nameLen tyStart=tyStart tyLen=tyLen tyIsArray=tyIsArray ty=ty init=getter annotationOccurrence=annotationOccurrence />)
+        }
+        _ => { panic("prepared getter control lost its ordinary binding") }
+    }
+    mut val substituted = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout substituted, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("prepared getter expression was evaluated by an ordinary binding") }
+        _ => { panic("getter expression substitution failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: marker, value: ordinary)
+    mut val detached = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidLet(c: inout compiler, state: inout detached, stmtId: compiler.blockStmtAt(blkId: body, index: 0U64)) {
+        MidBuildError.None => {}
+        _ => { panic("writeback store control failed to materialize its source binding") }
+    }
+    match buildMidLet(c: inout compiler, state: inout detached, stmtId: preparation) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("prepared assignment getter reached Mid without its plan") }
+        _ => { panic("detached preparation failed for an unrelated reason") }
+    }
+    match buildMidAssign(c: inout compiler, state: inout detached, stmtId: store) {
+        MidBuildError.MissingSemanticType => {}
+        MidBuildError.None => { panic("writeback store reached Mid without its assignment plan") }
+        _ => { panic("detached writeback store failed for an unrelated reason") }
+    }
+    mut val attached = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout attached, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("writeback store failed inside its assignment plan") }
+    }
+}
+
+fn checkSetterOnlyAssignmentOccurrence() {
+    val source = "fn passive() {{}}\nfn update() {{\n mut val first = [1I64]\n mut val second = [2I64]\n val marker = passive()\n first[0U64] = 3I64\n second[0U64] = 4I64\n return\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidSetterOnlyAssignment.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val layout = compiler.arena.blocks[body]
+    if layout.stmtLen != 6U64 { panic("setter-only controls introduced preparation") }
+    val markerPosition = layout.stmtStart + 2U64
+    val firstPosition = markerPosition + 1U64
+    val secondPosition = firstPosition + 1U64
+    val first = compiler.arena.blockStmtPool[firstPosition]
+    val second = compiler.arena.blockStmtPool[secondPosition]
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: second)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: first)
+    mut val reordered = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout reordered, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("reordered setter-only assignments reached Mid") }
+        _ => { panic("reordered setter-only assignments failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: firstPosition, value: first)
+    compiler.arena.blockStmtPool.set(i: secondPosition, value: second)
+    val marker = compiler.arena.blockStmtPool[markerPosition]
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: first)
+    mut val repeated = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout repeated, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("extra setter-only assignment reached Mid") }
+        _ => { panic("extra setter-only assignment failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    val declaration = compiler.arena.stmts[marker]
+    val setter = scopeExpression(statement: compiler.arena.stmts[first])
+    match declaration {
+        Stmt.Let(val mutable, val nameStart, val nameLen, val tyStart, val tyLen, val tyIsArray, val ty, init: _, val annotationOccurrence) => {
+            compiler.arena.stmts.set(i: marker, value: <Stmt.Let mutable=mutable nameStart=nameStart nameLen=nameLen tyStart=tyStart tyLen=tyLen tyIsArray=tyIsArray ty=ty init=setter annotationOccurrence=annotationOccurrence />)
+        }
+        _ => { panic("setter-only control lost the Unit binding") }
+    }
+    mut val embedded = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout embedded, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("setter-only assignment in another expression reached Mid") }
+        _ => { panic("embedded setter-only assignment failed for an unrelated reason") }
+    }
+    compiler.arena.stmts.set(i: marker, value: declaration)
+    val returned = compiler.arena.blockStmtPool[secondPosition + 1U64]
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: returned)
+    mut val skipped = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout skipped, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("required setter-only assignment was silently skipped") }
+        _ => { panic("skipped setter-only assignment failed for an unrelated reason") }
+    }
+    compiler.arena.blockStmtPool.set(i: markerPosition, value: marker)
+    mut val restored = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout restored, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original setter-only assignments failed to reach Mid") }
+    }
+}
+
+fn checkCallAccessProjection() {
+    val source = "struct Counter {{ mut val n: I64 }}\nfn modify(first: inout I64, second: inout I64) {{\n first += 1I64\n second += 1I64\n}}\nfn update() {{\n mut val first = [<Counter n=1I64 />]\n mut val second = [<Counter n=2I64 />]\n modify(first: inout first[0U64].n, second: inout second[0U64].n)\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidCallAccessProjection.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val statement = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val call = scopeExpression(statement: compiler.arena.stmts[statement])
+    val args = match compiler.arena.exprs[call] {
+        Expr.Call(nameStart: _, nameLen: _, val args) => args
+        _ => { panic("call access control lost the direct call") }
+    }
+    val first = compiler.arena.argPool[args.start].expr
+    val second = compiler.arena.argPool[args.start + 1U64].expr
+    val replacement = match compiler.arena.exprs[second] {
+        Expr.Field(val base, nameStart: _, nameLen: _) => base
+        _ => { panic("call access control lost the second projection") }
+    }
+    val original = compiler.arena.exprs[first]
+    match original {
+        Expr.Field(val base, val nameStart, val nameLen) => {
+            if base == replacement { panic("call access controls share a getter occurrence") }
+            compiler.arena.exprs.set(i: first, value: <Expr.Field base=replacement nameStart=nameStart nameLen=nameLen />)
+        }
+        _ => { panic("call access control lost the first projection") }
+    }
+    mut val state = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout state, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => { panic("call access through a replacement projection reached Mid") }
+        _ => { panic("replacement call access failed for an unrelated reason") }
+    }
+    compiler.arena.exprs.set(i: first, value: original)
+    mut val restored = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout restored, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("original call access failed to reach Mid") }
+    }
+}
+
+fn checkCompoundGetterInOrdinaryRhs(callRhs: Bool) {
+    val rhs = if callRhs {
+        give "rhs(value: marker as U64)"
+    } else {
+        give "if (marker as U64) > 0U64 {{ give 1U32 }} else {{ give 2U32 }}"
+    }
+    val source = "use @Std/Core only {{ Index, IndexSet }}\nstruct Shelf {{ mut val value: U32 }}\npub impl Shelf as Index[U64] {{\n type Output = U32\n fn index(key: U64) -> U32 {{ return self.value }}\n}}\npub impl Shelf as IndexSet[U64] {{\n type Value = U32\n inout fn indexSet(key: U64, value~: U32) {{ self.value = value }}\n}}\nfn rhs(value: U64) -> U32 {{ return 1U32 }}\nfn update() {{\n mut val shelf = <Shelf value=0U32 />\n val marker = 4U32\n shelf[0U64] += {rhs}\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidCompoundGetterRegion.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: function).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: function).unwrap()
+    val body = compiler.arena.functionAt(index: function).body
+    val setter = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val binary = compiler.arena.argPool[setterArguments(c: compiler, statement: setter) + 1U64].expr
+    val update = match compiler.arena.exprs[binary] {
+        Expr.Binary(op: _, val lhs, val rhs) => (getter: lhs, rhs: rhs)
+        _ => { panic("compound getter control lost the binary update") }
+    }
+    val cast = match compiler.arena.exprs[update.rhs] {
+        Expr.Call(nameStart: _, nameLen: _, val args) => compiler.arena.argPool[args.start].expr
+        Expr.IfExpr(val cond, thenBlk: _, elseBlk: _) => match compiler.arena.exprs[cond] {
+            Expr.Binary(op: _, val lhs, rhs: _) => lhs
+            _ => { panic("compound getter control lost the RHS comparison") }
+        }
+        _ => { panic("compound getter control lost the ordinary RHS") }
+    }
+    val originalCast = compiler.arena.exprs[cast]
+    match originalCast {
+        Expr.Cast(operand: _, val tyStart, val tyLen, val ty) => {
+            compiler.arena.exprs.set(i: cast, value: <Expr.Cast operand=update.getter tyStart=tyStart tyLen=tyLen ty=ty />)
+        }
+        _ => { panic("compound getter control lost the cast operand") }
+    }
+    mut val substituted = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout substituted, blockId: body) {
+        MidBuildError.InvalidStatement => {}
+        MidBuildError.None => {
+            if callRhs { panic("compound assignment getter reached the RHS call") }
+            panic("compound assignment getter reached the RHS condition")
+        }
+        _ => { panic("getter in the RHS failed for an unrelated reason") }
+    }
+    compiler.arena.exprs.set(i: cast, value: originalCast)
+    mut val original = prepareMidSourceState(c: inout compiler, sourceFunction: function, facts: facts).unwrap()
+    match buildMidBlock(c: inout compiler, state: inout original, blockId: body) {
+        MidBuildError.None => {}
+        _ => { panic("compound assignment failed with its original RHS") }
+    }
+}
+
+// Before source verification, the update of a compound indexed assignment
+// loses its own getter as the left operand. The plan cannot be published.
+fn checkCompoundUpdateOperandAdmission() {
+    val source = "use @Std/Core only {{ Index, IndexSet }}\nstruct Shelf {{ mut val value: U32 }}\npub impl Shelf as Index[U64] {{\n type Output = U32\n fn index(key: U64) -> U32 {{ return self.value }}\n}}\npub impl Shelf as IndexSet[U64] {{\n type Value = U32\n inout fn indexSet(key: U64, value~: U32) {{ self.value = value }}\n}}\nfn update() {{\n mut val shelf = <Shelf value=0U32 />\n val marker = 4U32\n shelf[0U64] += marker\n}}"
+    mut val compiler = <Comp />
+    val sourceName = "plew:std/MidCompoundUpdateOperand.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=sourceName.bytes() text=source />] />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=sourceName />, sources: sources).unwrap()
+    val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    val body = compiler.arena.functionAt(index: function).body
+    val setter = compiler.blockStmtAt(blkId: body, index: 2U64)
+    val binary = compiler.arena.argPool[setterArguments(c: compiler, statement: setter) + 1U64].expr
+    match compiler.arena.exprs[binary] {
+        Expr.Binary(val op, lhs: _, val rhs) => {
+            compiler.arena.exprs.set(i: binary, value: <Expr.Binary op=op lhs=rhs rhs=rhs />)
+        }
+        _ => { panic("compound operand control lost the binary update") }
+    }
+    match compiler.prepareLexicalBody(fnIdx: function) {
+        Result.Ok(value: _) => { panic("compound update without its own getter passed source verification") }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != "assignment writeback lost its source sequence" {
+                panic("replaced compound update operand failed for an unrelated reason")
+            }
+        }
+    }
+}
+
+pub fn testMidSourceOwnerAdmission() {
+    val source = "fn first() {{ val value = 1I64 return }} fn second() {{ val value = 2I64 return }} fn empty() {{ return }}\nfn update() {{\n mut val value = 1I64\n val alternate = 2I64\n value = 3I64\n}}"
+    mut val compiler = <Comp />
+    analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="mid-source-owner.pw" text=source />, sources: <SourceAccess />).unwrap()
+    val first = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "first").nameId)
+    val second = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "second").nameId)
+    val empty = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "empty").nameId)
+    val update = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "update").nameId)
+    compiler.prepareLexicalBody(fnIdx: first).unwrap()
+    compiler.prepareLexicalBody(fnIdx: second).unwrap()
+    compiler.prepareLexicalBody(fnIdx: empty).unwrap()
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: first).body, index: 0U64)
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: first).unwrap()
+    mut val valid = (prepareMidSourceState(c: inout compiler, sourceFunction: first, facts: facts)).unwrap()
+    match buildMidLet(c: inout compiler, state: inout valid, stmtId: statement) {
+        MidBuildError.None => {}
+        _ => { panic("valid source owner rejected") }
+    }
+    // Same arena and present rows: rejection must check owner, not just presence.
+    if (prepareMidSourceState(c: inout compiler, sourceFunction: second, facts: facts)).isOk() { panic("another source owner's facts made a source state") }
+    val otherStatement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: second).body, index: 0U64)
+    match buildMidLet(c: inout compiler, state: inout valid, stmtId: otherStatement) {
+        MidBuildError.None => { panic("another source owner's statement reached Mid") }
+        _ => {}
+    }
+    val emptyStatement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: empty).body, index: 0U64)
+    mut val missing = <MidBuildState.initial sourceFunction=empty />
+    match buildMidReturn(c: inout compiler, state: inout missing, stmtId: emptyStatement) {
+        MidBuildError.None => { panic("return without source facts reached Mid") }
+        _ => {}
+    }
+    mut val other = <Comp />
+    analyzeFrontendForRequests(c: inout other, input: <FrontendInput.Text path="mid-source-owner.pw" text=source />, sources: <SourceAccess />).unwrap()
+    other.prepareLexicalBody(fnIdx: empty).unwrap()
+    mut val foreignSession = (prepareMidSourceState(c: inout compiler, sourceFunction: empty, facts: compiler.preparedFunctionSemanticFacts(fnIdx: empty).unwrap())).unwrap()
+    match buildMidReturn(c: inout other, state: inout foreignSession, stmtId: emptyStatement) {
+        MidBuildError.None => { panic("foreign session's return reached Mid") }
+        _ => {}
+    }
+    checkAssignmentOperands(c: inout compiler, function: update)
+    checkWritebackOrder()
+    checkScopedAssignmentOccurrence()
+    checkPhysicalWritebackRoot()
+    checkSetterWritableRoot(indirect: false)
+    checkSetterWritableRoot(indirect: true)
+    checkWritebackStoreAdmission()
+    checkCompoundGetterInOrdinaryRhs(callRhs: false)
+    checkCompoundGetterInOrdinaryRhs(callRhs: true)
+    checkCompoundUpdateOperandAdmission()
+    checkSetterOnlyAssignmentOccurrence()
+    checkCallAccessProjection()
+    print("mid-source-owner-admission")
+}

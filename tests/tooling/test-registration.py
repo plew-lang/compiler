@@ -3,7 +3,7 @@
 
 Checked over the tree at --root (default: this checkout):
 
-1. Each `.pw` directly under tests/compiler/{frontend,codegen,mid} is declared
+1. Each `.pw` directly under tests/compiler/{frontend,codegen,mid,run} is declared
    in tests/compiler/internal-harnesses.json: as a harness the internal runner
    builds and runs, as a combined test program under `programs`, or under
    `consumed` with the registered consumers that
@@ -44,7 +44,7 @@ import re
 import sys
 import tempfile
 
-AREAS = ('frontend', 'codegen', 'mid')
+AREAS = ('frontend', 'codegen', 'mid', 'run')
 
 
 COMMENT = {'.pw': '//', '.py': '#', '.sh': '#'}

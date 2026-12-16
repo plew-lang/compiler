@@ -1,0 +1,41 @@
+use @Std/Io only { print }
+use @Std/Core only { assert }
+use /Frontend only { Comp }
+use /Mid only { MidBody, MidLocalDecl, MidScope, MidBlock, MidPlace, MidStatement, MidTerminator, MidOperand, MidBorrowCapability, MidCallTarget, MidCallReceiver, verifyCanonicalMidBody }
+use /Mid/Ir only { MidOperandNode, MidPlaceNode }
+use /Mid/Verify only { MidVerifyError }
+
+fn accepted(alive: Bool, validPlace: Bool, tag: U64) -> Bool {
+    mut val compiler: Comp = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    val name = compiler.internBytes(s: "I64")
+    val integer = compiler.simpleTypeRef(nameStart: name.nameStart, nameLen: name.nameLen)
+    val storage = <MidPlace local=0U64 typeTerm=integer />
+    val temporary = <MidPlace local=1U64 typeTerm=integer />
+    val result = <MidPlace local=2U64 typeTerm=0U64 />
+    mut val before: Array[MidStatement] = []
+    mut val after: Array[MidStatement] = [<MidStatement.Drop place=temporary />, <MidStatement.Drop place=result />]
+    if alive { after.append(<MidStatement.Drop place=storage />) }
+    else { before.append(<MidStatement.Drop place=storage />) }
+    val body = <MidBody locals=[<MidLocalDecl typeTerm=integer sourceScope=0U64 isUnique=false isParameter=false ownsAtEntry=true />, <MidLocalDecl typeTerm=integer sourceScope=0U64 isUnique=false isParameter=false ownsAtEntry=true />, <MidLocalDecl typeTerm=0U64 sourceScope=0U64 isUnique=false isParameter=false />] scopes=[<MidScope firstLocal=0U64 localCount=3U64 />] blocks=[<MidBlock statements=before terminator=<MidTerminator.Call callee=<MidCallTarget.Resolved resolution=0U64 /> receiver=<MidCallReceiver.None /> args=[<MidOperand.Borrow place=temporary capability=<MidBorrowCapability.Inout /> />] destination=result target=1U64 /> />, <MidBlock statements=after terminator=<MidTerminator.Return /> />] entry=0U64 />
+    val canonical = compiler.mid.store(body: body)
+    val stored = compiler.mid.bodies[canonical.body - 1U64]
+    val call = compiler.mid.terminators[compiler.mid.blocks[stored.blocks.start].terminator - 1U64]
+    val operandId = compiler.mid.callArguments[call.args.start]
+    val operand = compiler.mid.operands[operandId - 1U64]
+    compiler.mid.places.append(<MidPlaceNode local=0U64 typeTerm=integer />)
+    mut val accessPlace = compiler.mid.places.count()
+    if !validPlace { accessPlace += 1U64 }
+    compiler.mid.operands.set(i: operandId - 1U64, value: <MidOperandNode tag=tag place=operand.place capability=2U64 accessPlace=accessPlace />)
+    return match verifyCanonicalMidBody(c: inout compiler, canonical: canonical).error {
+        MidVerifyError.None => { give true }
+        _ => { give false }
+    }
+}
+pub fn testMidInoutAccessPlaceVerify() {
+    assert(accepted(alive: true, validPlace: true, tag: 4U64))
+    assert(!accepted(alive: false, validPlace: true, tag: 4U64))
+    assert(!accepted(alive: true, validPlace: false, tag: 4U64))
+    assert(!accepted(alive: true, validPlace: true, tag: 3U64))
+    print("ok")
+}

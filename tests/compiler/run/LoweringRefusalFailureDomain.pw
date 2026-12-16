@@ -1,0 +1,111 @@
+// A rule refused while lowering is a source violation only inside the owned
+// source declaration construction. Caller-owned analysis, public lowering
+// entries and caller-built trees reach the same refusals without that authority.
+use /Frontend only { Comp, FrontendInput, openFrontend, openFrontendForRequests, analyzeFrontendDeclarations }
+use /SourceAccess only { SourceAccess, SourceResource }
+use /Diag only { CompileDiagnostic, FailureDomain }
+use @Plew/Syntax only { Lexer, lex, P, parseProgramAst, Span }
+use @Std/Io only { print }
+
+pub fn testLoweringRefusalFailureDomain() {
+    val duplicate = "duplicate type-parameter name (each `[T]` in a generic must be distinct — spec/06)"
+    verifyWritten(text: "fn pick[T, T](value: T) -> T {{ return value }} fn main() {{}}", message: duplicate)
+    verifyWritten(text: "struct Pair[T, T] {{}} fn main() {{}}", message: duplicate)
+    verifyWritten(text: "trait Invalid {{ fn action(count: I64 = 5) }} fn main() {{}}",
+                  message: "trait requirements cannot declare default arguments; put the default on the implementation and declare the omitted-argument form as a separate requirement")
+    verifyWritten(text: "extern(c) {{ fn myAdd(a: I32, b: I32) -> I32 }} fn main() {{}}",
+                  message: "extern(c) function parameters take no label — write `<name>~:` (C functions have no argument labels; put labels on a Plew wrapper)")
+    verifyWritten(text: "enum E {{ Foo(x: I32) }} fn main() {{ val e: E = <E.Foo x=1 /> match e {{ E.Foo {{ val x }} => {{}} }} }}",
+                  message: "invalid qualified pattern path")
+    verifyWritten(text: "use ./LoweringRefusalModels struct Local {{}} impl Local as LoweringRefusalModels[I64].Read {{ fn read() -> I64 {{ return 41I64 }} }} fn main() {{}}",
+                  message: "namespace segments do not accept type arguments")
+    verifyWritten(text: "use ./LoweringRefusalModels struct Box[T] {{ val item: T }} impl[LoweringRefusalModels] Box[LoweringRefusalModels] as LoweringRefusalModels.Read {{ fn read() -> I64 {{ return 41I64 }} }} fn main() {{}}",
+                  message: "an impl conformance requires a trait declaration, not an associated-type projection")
+    verifyWritten(text: "use ./LoweringRefusalModels fn main() {{ val item = <LoweringRefusalModels.Choice.Some[I64] value=41I64 /> }}",
+                  message: "only the constructed type accepts type arguments")
+    val recordSubject = "cannot declare an impl for an anonymous record (spec/02)"
+    verifyWritten(text: "fn marker() {{}} fn unused[T](value: T) where T: marker {{}} fn main() {{}}", message: "where clause must name a trait")
+    verifyWritten(text: "struct Box[T] {{ val item: T }} impl[T] Box[T] where T: Unknown {{}} fn main() {{}}", message: "unknown trait in where clause")
+    verifyWritten(text: "trait Base {{}} trait Marker {{}} extension Extra {{ impl Base as Marker {{}} }} fn f[T](value: T#Extra[I64]) where T: Base {{}} fn main() {{}}",
+                  message: "an extension view does not take type arguments")
+    verifyWritten(text: "trait Required {{}} trait Marker {{}} struct Token {{}} impl Token as Required {{}} impl Token as Marker where Self: Required {{}} fn main() {{}}",
+                  message: "where predicate must depend on a type parameter (spec/06)")
+    verifyWritten(text: "impl () {{}} fn main() {{}}", message: recordSubject)
+    verifyWritten(text: "fn f[T](value: T#Missing) {{}} fn main() {{}}", message: "unknown view source (spec/09)")
+    verifyWritten(text: "struct Plain {{}} fn f[T](value: T#Plain) {{}} fn main() {{}}", message: "view source must name a trait or extension (spec/09)")
+    // The internal frontend harnesses reach these through caller-owned analysis;
+    // this is where their owned-entry classification is checked.
+    verifyWritten(text: "trait P[K] {{}} struct S {{}} impl S as Missing[I64] {{}} fn main() {{}}", message: "unknown trait in impl conformance")
+    verifyWritten(text: "trait P[K] {{}} struct S {{}} impl S as P {{}} fn main() {{}}", message: "an impl conformance requires all positional trait type arguments")
+    val paths = "trait P[K] {{ type Item }} trait Q {{}} struct S {{}} impl S as P[I64] {{ type Item = I64 }} impl S as Q {{}} extension E {{ pub impl S {{ fn marker() {{}} }} }} "
+    verifyWritten(text: paths + "fn target(value: S#P.Item) {{}} fn main() {{}}", message: "a trait view requires all positional type arguments")
+    verifyWritten(text: paths + "fn target(value: S#P[K=I64].Item) {{}} fn main() {{}}", message: "trait view source accepts positional type arguments only")
+    verifyWritten(text: paths + "fn target(value: S#E.Item) {{}} fn main() {{}}", message: "associated-type projection source must name a trait")
+    verifyWritten(text: paths + "fn target(value: S#P[I64].Item#E) {{}} fn main() {{}}", message: "a projection must be the final type source path")
+    verifyWritten(text: paths + "fn target(value: S#P[I64].Item.More) {{}} fn main() {{}}", message: "invalid associated-type projection path")
+    val values = "trait P[K] {{}} struct S {{}} pub impl S {{ factory }} impl S as P[I64] {{}} "
+    verifyWritten(text: values + "fn target() {{ val value = <S /> val result = value#P[0U64] }} fn main() {{}}", message: "expected a type name")
+    verifyConstructed(source: "struct Pair[T, T] {{}}", message: duplicate)
+    verifyConstructed(source: "impl () {{}}", message: recordSubject)
+    verifyPublicEntry(message: duplicate)
+    print("ok")
+}
+
+fn verifyWritten(text: String, message: String) {
+    val path = "plew:std/LoweringRefusalProbe.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[
+        <SourceResource path=path.bytes() text=text />,
+        <SourceResource path="plew:std/LoweringRefusalModels.pw".bytes() text="pub trait Read {{ fn read() -> I64 }} pub enum Choice {{ Some(value: I64) }}" />
+    ] />
+    requireFailure(result: openFrontend(input: <FrontendInput.File path=path />, sources: sources), message: message, source: true)
+    requireFailure(result: openFrontendForRequests(input: <FrontendInput.File path=path />, sources: sources), message: message, source: true)
+    mut val callerOwned = <Comp />
+    requireFailure(result: analyzeFrontendDeclarations(c: inout callerOwned, input: <FrontendInput.File path=path />, sources: sources), message: message, source: false)
+}
+
+// The public span entry takes any spans. Neither a fresh compiler nor one
+// returned by the owned frontend lets its caller claim a source violation.
+fn verifyPublicEntry(message: String) {
+    val spans: Array[Span] = [<Span start=0U64 end=1U64 />, <Span start=2U64 end=3U64 />]
+    mut val fresh = <Comp />
+    fresh.appendSrc(from: "T T".bytes())
+    requireFailure(result: fresh.lowerTypeParamSpans(spans: spans, anchor: 0U64), message: message, source: false)
+    val path = "plew:std/LoweringRefusalProbe.pw"
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text="fn main() {{}}" />] />
+    mut val opened = match openFrontend(input: <FrontendInput.File path=path />, sources: sources) {
+        Result.Ok(value: val compiler) => compiler
+        Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
+    }
+    val start = opened.arena.bytes.count()
+    opened.appendSrc(from: "T T".bytes())
+    val written: Array[Span] = [<Span start=start end=start + 1U64 />, <Span start=start + 2U64 end=start + 3U64 />]
+    requireFailure(result: opened.lowerTypeParamSpans(spans: written, anchor: start), message: message, source: false)
+}
+
+fn verifyConstructed(source: String, message: String) {
+    mut val lexer = <Lexer bytes=source.bytes() pos=0U64 toks=[] depth=0I64 />
+    lex(lx: inout lexer)
+    mut val parser = <P bytes=source.bytes() toks=lexer.toks pos=0U64 base=0U64 />
+    val items = parseProgramAst(p: inout parser)
+    mut val compiler = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    compiler.appendSrc(from: source.bytes())
+    for item in items {
+        requireFailure(result: compiler.lowerTopItem(item: item), message: message, source: false)
+    }
+    if items.count() != 1U64 { panic("constructed declaration was not lowered once") }
+}
+
+fn requireFailure[T](result: Result[T, CompileDiagnostic], message: String, source: Bool) {
+    match result {
+        Result.Ok(value: _) => { panic("lowering refusal accepted: " + message) }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != message { panic(diagnostic.message()) }
+            if source {
+                match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic("written lowering refusal lost its origin: " + message) } }
+            } else {
+                match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("constructed lowering refusal became source: " + message) } }
+            }
+        }
+    }
+}

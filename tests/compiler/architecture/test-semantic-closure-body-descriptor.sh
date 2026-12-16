@@ -27,7 +27,7 @@ require 'bodyBlock=body' src/Codegen/Mono/Call.pw
 # environment which grounds the captured type terms and body templates.
 # Demand preparation reconstructs this environment from the registered
 # instance, rather than retaining an enclosing Cursor. The executable
-# final_closure_demand fixture checks generic capture/result types and calls.
+# tests/compiler/run/FinalClosureDemand.pw checks generic capture/result types and calls.
 require 'self.cur.bodyEnvironment = instance.environment' src/Codegen/Mono/Call.pw
 require 'pub val declarationIndex: U64 = 0U64' src/Ir.pw
 require 'return self.scanFinalClosureBody(bodyId: bodyId)' src/Codegen/Mono/Call.pw

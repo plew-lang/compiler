@@ -1,0 +1,28 @@
+use @Std/Io only { print }
+use @Std/Core only { assert }
+use /Frontend only { Comp }
+use /Ir only { CallArgumentPassing, Func, BodyInstance, InstanceEnvironment, FinalDestructorCall, CallReceiverPassing }
+
+pub fn testMidDestructorCallContract() {
+    mut val compiler: Comp = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    val name = compiler.internBytes(s: "Receiver")
+    val receiver = compiler.simpleTypeRef(nameStart: name.nameStart, nameLen: name.nameLen)
+    val otherName = compiler.internBytes(s: "Other")
+    val other = compiler.simpleTypeRef(nameStart: otherName.nameStart, nameLen: otherName.nameLen)
+    compiler.arena.registerFunction(<Func nameStart=0U64 nameLen=0U64 hasRet=false retStart=0U64 retLen=0U64 retIsArray=false retTy=0U64 body=1U64 hasRecv=true recvStart=name.nameStart recvLen=name.nameLen selfInout=false selfMove=false isAssoc=false isAsync=false isExtern=false />)
+    val body = compiler.arena.registerBodyInstance(<BodyInstance fnIdx=0U64 environment=<InstanceEnvironment receiverRef=receiver /> />)
+    val call = <FinalDestructorCall bodyId=body receiverType=receiver receiverPassing=<CallReceiverPassing.Borrow /> />
+    assert(!compiler.finalDestructorCallIsValid(call: call))
+    compiler.arena.setBodySignature(bodyId: body, parameters: [], passings: [], result: 0U64)
+    assert(compiler.finalDestructorCallIsValid(call: call))
+    assert(!compiler.finalDestructorCallIsValid(call: <FinalDestructorCall bodyId=body receiverType=other receiverPassing=<CallReceiverPassing.Borrow /> />))
+    assert(!compiler.finalDestructorCallIsValid(call: <FinalDestructorCall bodyId=body receiverType=receiver receiverPassing=<CallReceiverPassing.Move /> />))
+    assert(!compiler.finalDestructorCallIsValid(call: <FinalDestructorCall bodyId=body receiverType=receiver receiverPassing=<CallReceiverPassing.Inout /> />))
+    compiler.arena.setBodySignature(bodyId: body, parameters: [receiver], passings: [<CallArgumentPassing.Borrow />], result: 0U64)
+    assert(!compiler.finalDestructorCallIsValid(call: call))
+    compiler.arena.setBodySignature(bodyId: body, parameters: [], passings: [], result: receiver)
+    assert(!compiler.finalDestructorCallIsValid(call: call))
+    assert(!compiler.finalDestructorCallIsValid(call: <FinalDestructorCall />))
+    print("ok")
+}

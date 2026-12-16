@@ -1,0 +1,77 @@
+use @Std/Io only { print }
+use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use /SourceAccess only { SourceAccess }
+use /Ir only { InstanceEnvironment, Stmt, CallArgumentSource }
+
+pub fn testPreparedBodyExpressionOwner() {
+    mut val compiler = <Comp />
+    analyzeFrontendForRequests(c: inout compiler,
+        input: <FrontendInput.Text path="body-expression.pw" text="val first: I64 = 3I64\nval second: I64 = 4I64\nfn probe() -> I64 {{ return 1I64 }} fn unrelated() {{}} fn exits() {{ return }}" />,
+        sources: <SourceAccess />).unwrap()
+    val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "probe").nameId)
+    val other = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "unrelated").nameId)
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: owner).body, index: 0U64)
+    val expression = match compiler.arena.stmts[statement] {
+        Stmt.Return(value: val expression, hasValue: _, offset: _) => expression
+        _ => { panic("missing return") }
+    }
+    val body = compiler.internBodyInstance(fnIdx: owner, environment: <InstanceEnvironment />)
+    val foreign = compiler.internBodyInstance(fnIdx: other, environment: <InstanceEnvironment />)
+    match compiler.preparedBodyExpression(bodyId: body, exprId: expression) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("unprepared expression admitted") }
+    }
+    compiler.cur.bodyId = body
+    match compiler.groundCallArgumentSource(source: <CallArgumentSource.Expression exprId=expression />) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("unprepared final argument admitted") }
+    }
+    compiler.prepareLexicalBody(fnIdx: owner).unwrap()
+    compiler.prepareLexicalBody(fnIdx: other).unwrap()
+    val fact = compiler.preparedBodyExpression(bodyId: body, exprId: expression).unwrap()
+    if fact.term == 0U64 { panic("saved type missing") }
+    compiler.cur.bodyId = body
+    if compiler.groundCallArgumentSource(source: <CallArgumentSource.Expression exprId=expression />).unwrap() != fact.term { panic("final argument lost saved type") }
+    compiler.cur.bodyId = foreign
+    match compiler.groundCallArgumentSource(source: <CallArgumentSource.Expression exprId=expression />) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("foreign final argument admitted") }
+    }
+    match compiler.preparedBodyExpression(bodyId: foreign, exprId: expression) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("foreign expression admitted") }
+    }
+    match compiler.preparedBodyExpression(bodyId: 0U64, exprId: expression) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("missing body admitted") }
+    }
+    // A foreign statement must not choose its own completion authority, even
+    // when both source signatures return Unit and there is no value operand.
+    val exits = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "exits").nameId)
+    compiler.prepareLexicalBody(fnIdx: exits).unwrap()
+    compiler.cur.bodyId = foreign
+    compiler.cur.bodyFnIdx = other
+    match compiler.scanBlockInsts(blkId: compiler.arena.functionAt(index: exits).body) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("foreign completion admitted") }
+    }
+    val global = compiler.arena.globals[0U64]
+    val unrelatedGlobal = compiler.arena.globals[1U64]
+    val initializer = match compiler.arena.stmts[global.letStmt] {
+        Stmt.Let(mutable: _, nameStart: _, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: val initializer, annotationOccurrence: _) => initializer
+        _ => { panic("missing global initializer") }
+    }
+    val globalBody = compiler.internBodyInstance(fnIdx: 18446744073709551615U64, environment: <InstanceEnvironment />)
+    compiler.prepareGlobalInitializer(target: global.nameStart).unwrap()
+    compiler.prepareGlobalInitializer(target: unrelatedGlobal.nameStart).unwrap()
+    if compiler.preparedBodyExpression(bodyId: globalBody, exprId: initializer, globalInitializerTarget: <Optional.Some v=global.nameStart />).unwrap().term == 0U64 { panic("global saved type missing") }
+    match compiler.preparedBodyExpression(bodyId: globalBody, exprId: initializer) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("anonymous global body admitted without owner") }
+    }
+    match compiler.preparedBodyExpression(bodyId: globalBody, exprId: initializer, globalInitializerTarget: <Optional.Some v=unrelatedGlobal.nameStart />) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("foreign global expression admitted") }
+    }
+    print("ok")
+}

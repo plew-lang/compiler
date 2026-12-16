@@ -1,0 +1,709 @@
+// Test program of com-lzio: the runner builds it once and starts it once per
+// test, naming the test as the first argument. Each name is a member that
+// tests/compiler/internal-harnesses.json declares with this program.
+use @Std/Process only { argAt }
+use ./AccessCandidateIndex only { testAccessCandidateIndex }
+use ./ActiveTypeParameterIdentity only { testActiveTypeParameterIdentity }
+use ./AssociatedBindingEquationOrigin only { testAssociatedBindingEquationOrigin }
+use ./AssociatedBindingRhsOccurrences only { testAssociatedBindingRhsOccurrences }
+use ./AssociatedBindingWitnessSubstitution only { testAssociatedBindingWitnessSubstitution }
+use ./AssociatedBoundFailureDomain only { testAssociatedBoundFailureDomain }
+use ./AssociatedCopyBodyEnvironment only { testAssociatedCopyBodyEnvironment }
+use ./AssociatedProjectionConstraintIdentity only { testAssociatedProjectionConstraintIdentity }
+use ./AuthoredExternSignatureSlots only { testAuthoredExternSignatureSlots }
+use ./BareTypeNameIndex only { testBareTypeNameIndex }
+use ./BareTypeRegistration only { testBareTypeRegistration }
+use ./BinderTypeTerm only { testBinderTypeTerm }
+use ./BodyInstanceIndex only { testBodyInstanceIndex }
+use ./BodyReceiverDeclarationIdentity only { testBodyReceiverDeclarationIdentity }
+use ./CallClosureOwnerBoundary only { testCallClosureOwnerBoundary }
+use ./CallInferenceFailureDomain only { testCallInferenceFailureDomain }
+use ./CallTemplateSeal only { testCallTemplateSeal }
+use ./CallableFormSourceIdentity only { testCallableFormSourceIdentity }
+use ./CallableMethodSelection only { testCallableMethodSelection }
+use ./CallableNameIndex only { testCallableNameIndex }
+use ./CallableSignatureDemand only { testCallableSignatureDemand }
+use ./CalleeCacheDeclarationGrowth only { testCalleeCacheDeclarationGrowth }
+use ./CallingConventionFailureDomain only { testCallingConventionFailureDomain }
+use ./ChainSourceTypeIdentity only { testChainSourceTypeIdentity }
+use ./CheckedProgramBoundary only { testCheckedProgramBoundary }
+use ./ClosureCompletionContract only { testClosureCompletionContract }
+use ./ClosureDescriptorIdentity only { testClosureDescriptorIdentity }
+use ./CompilerSessionBodyRequests only { testCompilerSessionBodyRequests }
+use ./CompilerSessionDemand only { testCompilerSessionDemand }
+use ./CompilerSessionFinalization only { testCompilerSessionFinalization }
+use ./CompilerSessionInitializers only { testCompilerSessionInitializers }
+use ./CompilerSessionMidRequests only { testCompilerSessionMidRequests }
+use ./CompilerSessionRegistry only { testCompilerSessionRegistry }
+use ./ConformanceOverlapFailureDomain only { testConformanceOverlapFailureDomain }
+use ./ConformanceProofDemands only { testConformanceProofDemands }
+use ./ConformanceProofOutputs only { testConformanceProofOutputs }
+use ./ConformanceSubjectIdentity only { testConformanceSubjectIdentity }
+use ./ConversionProofFreezeRoundtrip only { testConversionProofFreezeRoundtrip }
+use ./DeclarationAssociatedEvidence only { testDeclarationAssociatedEvidence }
+use ./DeclarationAsyncResult only { testDeclarationAsyncResult }
+use ./DeclarationBodyDemand only { testDeclarationBodyDemand }
+use ./DeclarationBoundProof only { testDeclarationBoundProof }
+use ./DeclarationCallSelection only { testDeclarationCallSelection }
+use ./DeclarationCaptureFacts only { testDeclarationCaptureFacts }
+use ./DeclarationCodegenLimitBoundary only { testDeclarationCodegenLimitBoundary }
+use ./DeclarationConversionClosure only { testDeclarationConversionClosure }
+use ./DeclarationConversionEvidence only { testDeclarationConversionEvidence }
+use ./DeclarationEffectDemand only { testDeclarationEffectDemand }
+use ./DeclarationIdentityIndex only { testDeclarationIdentityIndex }
+use ./DeclarationIdentityPrecedence only { testDeclarationIdentityPrecedence }
+use ./DeclarationMethodReceiverProof only { testDeclarationMethodReceiverProof }
+use ./DeclarationProgramBoundary only { testDeclarationProgramBoundary }
+use ./DeclarationProjectionMember only { testDeclarationProjectionMember }
+use ./DeclarationRefusalFailureDomain only { testDeclarationRefusalFailureDomain }
+use ./DeclarationSupertraitProof only { testDeclarationSupertraitProof }
+use ./DeclarationTraitAssumptions only { testDeclarationTraitAssumptions }
+use ./DefaultArgumentBindings only { testDefaultArgumentBindings }
+use ./DefaultArgumentCallTemplates only { testDefaultArgumentCallTemplates }
+use ./DefaultBodyDemand only { testDefaultBodyDemand }
+use ./DefaultGeneratorDeclarations only { testDefaultGeneratorDeclarations }
+use ./DefaultGeneratorEnvironment only { testDefaultGeneratorEnvironment }
+use ./DefaultGeneratorSharedOwner only { testDefaultGeneratorSharedOwner }
+use ./DefaultGeneratorSourcePublication only { testDefaultGeneratorSourcePublication }
+use ./DeinitAuthoredBodyScope only { testDeinitAuthoredBodyScope }
+use ./DiagnosticAssignmentLifetime only { testDiagnosticAssignmentLifetime }
+use ./DiagnosticFreeCallAmbiguityLifetime only { testDiagnosticFreeCallAmbiguityLifetime }
+use ./DiagnosticFreeCallVisibilityLifetime only { testDiagnosticFreeCallVisibilityLifetime }
+use ./DiagnosticMissingFieldLifetime only { testDiagnosticMissingFieldLifetime }
+use ./DiagnosticNoncallableBindingLifetime only { testDiagnosticNoncallableBindingLifetime }
+use ./DiagnosticSemanticLifetime only { testDiagnosticSemanticLifetime }
+use ./DiagnosticStaticMemberAmbiguityLifetime only { testDiagnosticStaticMemberAmbiguityLifetime }
+use ./DiagnosticUniqueCaptureLifetime only { testDiagnosticUniqueCaptureLifetime }
+use ./DiagnosticUniqueCopyLifetime only { testDiagnosticUniqueCopyLifetime }
+use ./DiagnosticValueLifetime only { testDiagnosticValueLifetime }
+use ./DirectCallConstraintInstantiation only { testDirectCallConstraintInstantiation }
+use ./DirectReceiverSignatureDependency only { testDirectReceiverSignatureDependency }
+use ./DynamicClosureDescriptorIdentity only { testDynamicClosureDescriptorIdentity }
+use ./EmptyCallConstraintPlan only { testEmptyCallConstraintPlan }
+use ./EnumNameIndex only { testEnumNameIndex }
+use ./ExistentialCallableResult only { testExistentialCallableResult }
+use ./ExistentialConversionTraitArguments only { testExistentialConversionTraitArguments }
+use ./ExistentialImplementationEvidence only { testExistentialImplementationEvidence }
+use ./ExistentialReboxEvidence only { testExistentialReboxEvidence }
+use ./ExistentialRetagProof only { testExistentialRetagProof }
+use ./ExistentialSymbolicResult only { testExistentialSymbolicResult }
+use ./FactorySourceDeclarationIdentity only { testFactorySourceDeclarationIdentity }
+use ./FinalAwaitIndex only { testFinalAwaitIndex }
+use ./FinalBodyDemand only { testFinalBodyDemand }
+use ./FinalCallDescriptorConversionDemand only { testFinalCallDescriptorConversionDemand }
+use ./FinalCallRequiresRecord only { testFinalCallRequiresRecord }
+use ./FinalCallSignatureReadiness only { testFinalCallSignatureReadiness }
+use ./FinalCallStorePublication only { testFinalCallStorePublication }
+use ./FinalClosureDemand only { testFinalClosureDemand }
+use ./FinalDependencyDemand only { testFinalDependencyDemand }
+use ./FinalForIndex only { testFinalForIndex }
+use ./FinalSignatureDemand only { testFinalSignatureDemand }
+use ./FinalWitnessDemand only { testFinalWitnessDemand }
+use ./FinalizationPublication only { testFinalizationPublication }
+use ./ForTypeRecipeIndex only { testForTypeRecipeIndex }
+use ./ForwardedSourceAdmission only { testForwardedSourceAdmission }
+use ./FreeCallFailureDomain only { testFreeCallFailureDomain }
+use ./FrontendBodyDemand only { testFrontendBodyDemand }
+use ./FunctionBoundArena only { testFunctionBoundArena }
+use ./FunctionCompletionTypeIdentity only { testFunctionCompletionTypeIdentity }
+use ./FunctionNameIndex only { testFunctionNameIndex }
+use ./FunctionUnitResultMappingIntegrity only { testFunctionUnitResultMappingIntegrity }
+use ./FunctionUnitResultRecipe only { testFunctionUnitResultRecipe }
+use ./GenericCallSelectedAuthority only { testGenericCallSelectedAuthority }
+use ./GenericFieldDeclarationIdentity only { testGenericFieldDeclarationIdentity }
+use ./GenericInferenceLexicalTerm only { testGenericInferenceLexicalTerm }
+use ./GenericNominalQueries only { testGenericNominalQueries }
+use ./GlobalAddressIdentity only { testGlobalAddressIdentity }
+use ./GlobalCallConstraintEvidence only { testGlobalCallConstraintEvidence }
+use ./GlobalClosureCallConstraints only { testGlobalClosureCallConstraints }
+use ./GlobalInitializerRequests only { testGlobalInitializerRequests }
+use ./GroundEnvironmentViews only { testGroundEnvironmentViews }
+use ./GroundNominalIdentity only { testGroundNominalIdentity }
+use ./ImplementationBoundFailureDomain only { testImplementationBoundFailureDomain }
+use ./ImportOriginProvenance only { testImportOriginProvenance }
+use ./IndexWriteFailureDomain only { testIndexWriteFailureDomain }
+use ./InferenceLiteralRecordAuthority only { testInferenceLiteralRecordAuthority }
+use ./InheritedAssociatedValueAstSignature only { testInheritedAssociatedValueAstSignature }
+use ./InheritedProjectionIdentity only { testInheritedProjectionIdentity }
+use ./InterfaceBoxingConditions only { testInterfaceBoxingConditions }
+use ./InterfaceDeclaredGuarantees only { testInterfaceDeclaredGuarantees }
+use ./InterfaceFinalEvidence only { testInterfaceFinalEvidence }
+use ./KeywordSpans only { testKeywordSpans }
+use ./KwSpanContract only { testKwSpanContract }
+use ./LateNominalMissingIdentity only { testLateNominalMissingIdentity }
+use ./LateNominalTypeIdentity only { testLateNominalTypeIdentity }
+use ./LexicalBodyRequests only { testLexicalBodyRequests }
+use ./LowerGeneratedConstructor only { testLowerGeneratedConstructor }
+use ./LowerQualifiedValueBound only { testLowerQualifiedValueBound }
+use ./LoweringRefusalFailureDomain only { testLoweringRefusalFailureDomain }
+use ./MatchCoverageRawVerifier only { testMatchCoverageRawVerifier }
+use ./MidAmbientEffectSnapshot only { testMidAmbientEffectSnapshot }
+use ./MidArrowFieldFacts only { testMidArrowFieldFacts }
+use ./MidAsyncBodyContract only { testMidAsyncBodyContract }
+use ./MidAsyncFramePlan only { testMidAsyncFramePlan }
+use ./MidAwaitCfg only { testMidAwaitCfg }
+use ./MidBindingEnd only { testMidBindingEnd }
+use ./MidBindingIdentity only { testMidBindingIdentity }
+use ./MidBindingOriginClosedPaths only { testMidBindingOriginClosedPaths }
+use ./MidBindingOriginFamilies only { testMidBindingOriginFamilies }
+use ./MidBindingOriginRetention only { testMidBindingOriginRetention }
+use ./MidBindingOriginSharedArm only { testMidBindingOriginSharedArm }
+use ./MidBindingStorageOrigin only { testMidBindingStorageOrigin }
+use ./MidCallTemplateCfg only { testMidCallTemplateCfg }
+use ./MidCallTemplateInoutCfg only { testMidCallTemplateInoutCfg }
+use ./MidCanonicalExtendedSchema only { testMidCanonicalExtendedSchema }
+use ./MidClosureMutableBorrowVerify only { testMidClosureMutableBorrowVerify }
+use ./MidConditionalMoveCallCfg only { testMidConditionalMoveCallCfg }
+use ./MidConversionContractVerify only { testMidConversionContractVerify }
+use ./MidDeclarationOwnership only { testMidDeclarationOwnership }
+use ./MidDestructorCallContract only { testMidDestructorCallContract }
+use ./MidDirectExecutableDemand only { testMidDirectExecutableDemand }
+use ./MidDirectMissingDescriptor only { testMidDirectMissingDescriptor }
+use ./MidDropContractVerify only { testMidDropContractVerify }
+use ./MidDropFlagEmptyDomain only { testMidDropFlagEmptyDomain }
+use ./MidDropFlagInitialization only { testMidDropFlagInitialization }
+use ./MidDropLoopCliffRefinement only { testMidDropLoopCliffRefinement }
+use ./MidEnumDestructureVerify only { testMidEnumDestructureVerify }
+use ./MidFinalDestructionAliases only { testMidFinalDestructionAliases }
+use ./MidFinalEnumContract only { testMidFinalEnumContract }
+use ./MidFinalPointerLayout only { testMidFinalPointerLayout }
+use ./MidFinalReleaseEffects only { testMidFinalReleaseEffects }
+use ./MidFunctionTemplates only { testMidFunctionTemplates }
+use ./MidGlobalAccessDemand only { testMidGlobalAccessDemand }
+use ./MidGlobalInitializationOwnership only { testMidGlobalInitializationOwnership }
+use ./MidGlobalPlaceFreeze only { testMidGlobalPlaceFreeze }
+use ./MidIfCfg only { testMidIfCfg }
+use ./MidIndexPlaceCfg only { testMidIndexPlaceCfg }
+use ./MidInoutAccessPlaceVerify only { testMidInoutAccessPlaceVerify }
+use ./MidInstanceDemand only { testMidInstanceDemand }
+use ./MidInstantiateBoundary only { testMidInstantiateBoundary }
+use ./MidInstantiatedLocalResultIndex only { testMidInstantiatedLocalResultIndex }
+use ./MidLoopExitBuilder only { testMidLoopExitBuilder }
+use ./MidNominalAliasIdentity only { testMidNominalAliasIdentity }
+use ./MidOwnershipReachability only { testMidOwnershipReachability }
+use ./MidOwnershipRequestSession only { testMidOwnershipRequestSession }
+use ./MidOwnershipVerifierObligations only { testMidOwnershipVerifierObligations }
+use ./MidParameterSignatureCorrespondence only { testMidParameterSignatureCorrespondence }
+use ./MidPayloadContractVerify only { testMidPayloadContractVerify }
+use ./MidPreparationBoundary only { testMidPreparationBoundary }
+use ./MidRecordArrayStorage only { testMidRecordArrayStorage }
+use ./MidReferenceWriteVerify only { testMidReferenceWriteVerify }
+use ./MidRequiredBindingOrigin only { testMidRequiredBindingOrigin }
+use ./MidRuntimeIntrinsicTarget only { testMidRuntimeIntrinsicTarget }
+use ./MidScopeExit only { testMidScopeExit }
+use ./MidScopeTransfer only { testMidScopeTransfer }
+use ./MidSourceFactPresence only { testMidSourceFactPresence }
+use ./MidSourceOwnerAdmission only { testMidSourceOwnerAdmission }
+use ./MidSourceValueStates only { testMidSourceValueStates }
+use ./MidStableLocalEvaluation only { testMidStableLocalEvaluation }
+use ./MidStableResultHomes only { testMidStableResultHomes }
+use ./MidStableRootBoundaries only { testMidStableRootBoundaries }
+use ./MidStableSelfEvaluation only { testMidStableSelfEvaluation }
+use ./MidStableValueBoundaries only { testMidStableValueBoundaries }
+use ./MidStableValueFields only { testMidStableValueFields }
+use ./MidStageAdmission only { testMidStageAdmission }
+use ./MidStaticViewBoundary only { testMidStaticViewBoundary }
+use ./MidStructuralTraversal only { testMidStructuralTraversal }
+use ./MidSymbolicDrops only { testMidSymbolicDrops }
+use ./MidTomlOwnedFields only { testMidTomlOwnedFields }
+use ./MidTransferTypeIdentity only { testMidTransferTypeIdentity }
+use ./MidTypeConsistency only { testMidTypeConsistency }
+use ./MidTypeRecipeInstances only { testMidTypeRecipeInstances }
+use ./MidUniqueCopyVerify only { testMidUniqueCopyVerify }
+use ./MissingWitnessFailureDomain only { testMissingWitnessFailureDomain }
+use ./ModuleSourceAttributes only { testModuleSourceAttributes }
+use ./NamedConstructionProducerIdentity only { testNamedConstructionProducerIdentity }
+use ./OperatorInvalidOperandRange only { testOperatorInvalidOperandRange }
+use ./PatternInputStorage only { testPatternInputStorage }
+use ./PreparedAccessSourceOwner only { testPreparedAccessSourceOwner }
+use ./PreparedAggregateSourceOwner only { testPreparedAggregateSourceOwner }
+use ./PreparedBindingSourceOwner only { testPreparedBindingSourceOwner }
+use ./PreparedBindingStorageMutability only { testPreparedBindingStorageMutability }
+use ./PreparedBodyExpressionOwner only { testPreparedBodyExpressionOwner }
+use ./PreparedCallExpressionSource only { testPreparedCallExpressionSource }
+use ./PreparedMatchSourceOwner only { testPreparedMatchSourceOwner }
+use ./PreparedTrySourceOwner only { testPreparedTrySourceOwner }
+use ./ProjectedDestructionShape only { testProjectedDestructionShape }
+use ./ProjectionBodyProofIdentity only { testProjectionBodyProofIdentity }
+use ./ProjectionMemberIdentity only { testProjectionMemberIdentity }
+use ./ProjectionReceiverIdentity only { testProjectionReceiverIdentity }
+use ./ProtocolSelectedResultAuthority only { testProtocolSelectedResultAuthority }
+use ./ProvidedReceiverEnvironment only { testProvidedReceiverEnvironment }
+use ./RecordImplValueAstRejection only { testRecordImplValueAstRejection }
+use ./RecordLayoutCollection only { testRecordLayoutCollection }
+use ./RecordSelfSemanticChildren only { testRecordSelfSemanticChildren }
+use ./RecordedArrayValueCompatibility only { testRecordedArrayValueCompatibility }
+use ./RecordedBindingValueCompatibility only { testRecordedBindingValueCompatibility }
+use ./RecordedConversionConsumption only { testRecordedConversionConsumption }
+use ./RecordedLiteralValueCompatibility only { testRecordedLiteralValueCompatibility }
+use ./RecordedMethodResultAuthority only { testRecordedMethodResultAuthority }
+use ./RecordedNominalConstructionCompatibility only { testRecordedNominalConstructionCompatibility }
+use ./RecordedRecordReturnConversion only { testRecordedRecordReturnConversion }
+use ./RecordedRecordValueCompatibility only { testRecordedRecordValueCompatibility }
+use ./RecordedUnitResultCompatibility only { testRecordedUnitResultCompatibility }
+use ./RecursiveFieldDeclarationIdentity only { testRecursiveFieldDeclarationIdentity }
+use ./RetainedAssociatedConstraintEvidence only { testRetainedAssociatedConstraintEvidence }
+use ./RetainedProvidedBodyConstraints only { testRetainedProvidedBodyConstraints }
+use ./RetainedRequirementBodyConstraints only { testRetainedRequirementBodyConstraints }
+use ./RetainedSupertraitEvidence only { testRetainedSupertraitEvidence }
+use ./RetainedTraitSelfEvidence only { testRetainedTraitSelfEvidence }
+use ./RetainedTraitSubjectEvidence only { testRetainedTraitSubjectEvidence }
+use ./RuntimeIntrinsicBufferDescriptor only { testRuntimeIntrinsicBufferDescriptor }
+use ./RuntimeIntrinsicNumericDescriptor only { testRuntimeIntrinsicNumericDescriptor }
+use ./RuntimeIntrinsicProcessDescriptor only { testRuntimeIntrinsicProcessDescriptor }
+use ./SelectedCopyReceiverIdentity only { testSelectedCopyReceiverIdentity }
+use ./SemanticCallCompletionBoundary only { testSemanticCallCompletionBoundary }
+use ./SemanticCheckedCompletion only { testSemanticCheckedCompletion }
+use ./SemanticExpressionCompletionState only { testSemanticExpressionCompletionState }
+use ./SemanticLiteralContextTerm only { testSemanticLiteralContextTerm }
+use ./SemanticTypeFactPresence only { testSemanticTypeFactPresence }
+use ./SourceBoxOwnerEvidence only { testSourceBoxOwnerEvidence }
+use ./SourceCallConstraintEvidence only { testSourceCallConstraintEvidence }
+use ./SourceCallProofBoundary only { testSourceCallProofBoundary }
+use ./SourceCallProofEvidence only { testSourceCallProofEvidence }
+use ./SourceCallStoragePublication only { testSourceCallStoragePublication }
+use ./SourceClosurePublication only { testSourceClosurePublication }
+use ./SourceCompletionChannels only { testSourceCompletionChannels }
+use ./SourceCompletionDiagnostics only { testSourceCompletionDiagnostics }
+use ./SourceCompletionSyntax only { testSourceCompletionSyntax }
+use ./SourceConditionalWitnessOwnerEvidence only { testSourceConditionalWitnessOwnerEvidence }
+use ./SourceConversionOwnerRequests only { testSourceConversionOwnerRequests }
+use ./SourceDeclarationDependency only { testSourceDeclarationDependency }
+use ./SourceDerivedAssumptionEvidence only { testSourceDerivedAssumptionEvidence }
+use ./SourceDiagnosticOwnerRequests only { testSourceDiagnosticOwnerRequests }
+use ./SourceDirectSignatureEvidence only { testSourceDirectSignatureEvidence }
+use ./SourceDynamicArgumentAdmission only { testSourceDynamicArgumentAdmission }
+use ./SourceExpressionFactIndex only { testSourceExpressionFactIndex }
+use ./SourceFileRanges only { testSourceFileRanges }
+use ./SourceIterationAuthority only { testSourceIterationAuthority }
+use ./SourceOperationHeadProjection only { testSourceOperationHeadProjection }
+use ./SourceOperationOwnerStorage only { testSourceOperationOwnerStorage }
+use ./SourcePathOwnerEvidence only { testSourcePathOwnerEvidence }
+use ./SourcePathRootOwnerEvidence only { testSourcePathRootOwnerEvidence }
+use ./SourceProvidedProofPresence only { testSourceProvidedProofPresence }
+use ./SourceResourceLoader only { testSourceResourceLoader }
+use ./SourceRetagOwnerEvidence only { testSourceRetagOwnerEvidence }
+use ./SourceReturnOwnerAdmission only { testSourceReturnOwnerAdmission }
+use ./SourceSelectedWitnessOwnerEvidence only { testSourceSelectedWitnessOwnerEvidence }
+use ./SourceStaticSignatureEvidence only { testSourceStaticSignatureEvidence }
+use ./SourceStructuralOwnerEvidence only { testSourceStructuralOwnerEvidence }
+use ./SourceTransferTargets only { testSourceTransferTargets }
+use ./SourceTypingOwnerRequests only { testSourceTypingOwnerRequests }
+use ./SourceValueRegionProduction only { testSourceValueRegionProduction }
+use ./SpanEquality only { testSpanEquality }
+use ./StructNameIndex only { testStructNameIndex }
+use ./SubscriptOrigin only { testSubscriptOrigin }
+use ./SupertraitFailureDomain only { testSupertraitFailureDomain }
+use ./SyntaxFileDirectGenericImplBody only { testSyntaxFileDirectGenericImplBody }
+use ./SyntaxLowerArgSpans only { testSyntaxLowerArgSpans }
+use ./SyntaxLowerAssociatedTypeBounds only { testSyntaxLowerAssociatedTypeBounds }
+use ./SyntaxLowerBlockStatements only { testSyntaxLowerBlockStatements }
+use ./SyntaxLowerCallExpr only { testSyntaxLowerCallExpr }
+use ./SyntaxLowerConformanceBounds only { testSyntaxLowerConformanceBounds }
+use ./SyntaxLowerDeclAggregates only { testSyntaxLowerDeclAggregates }
+use ./SyntaxLowerDestructure only { testSyntaxLowerDestructure }
+use ./SyntaxLowerDictContext only { testSyntaxLowerDictContext }
+use ./SyntaxLowerExternDecl only { testSyntaxLowerExternDecl }
+use ./SyntaxLowerForTypeUses only { testSyntaxLowerForTypeUses }
+use ./SyntaxLowerFuncDecl only { testSyntaxLowerFuncDecl }
+use ./SyntaxLowerGlobalDecl only { testSyntaxLowerGlobalDecl }
+use ./SyntaxLowerImplDecl only { testSyntaxLowerImplDecl }
+use ./SyntaxLowerLeafExprs only { testSyntaxLowerLeafExprs }
+use ./SyntaxLowerMakeExprs only { testSyntaxLowerMakeExprs }
+use ./SyntaxLowerMatchArms only { testSyntaxLowerMatchArms }
+use ./SyntaxLowerMatchExpr only { testSyntaxLowerMatchExpr }
+use ./SyntaxLowerMethodExprs only { testSyntaxLowerMethodExprs }
+use ./SyntaxLowerPlaceExprs only { testSyntaxLowerPlaceExprs }
+use ./SyntaxLowerRecordFor only { testSyntaxLowerRecordFor }
+use ./SyntaxLowerReexportSurface only { testSyntaxLowerReexportSurface }
+use ./SyntaxLowerScalarMatch only { testSyntaxLowerScalarMatch }
+use ./SyntaxLowerTraitDecl only { testSyntaxLowerTraitDecl }
+use ./SyntaxLowerTraitImplDecl only { testSyntaxLowerTraitImplDecl }
+use ./SyntaxTypeParamSpanLowering only { testSyntaxTypeParamSpanLowering }
+use ./SyntheticBufferDeclarationIdentity only { testSyntheticBufferDeclarationIdentity }
+use ./TemplateDependencyIndex only { testTemplateDependencyIndex }
+use ./TraitAssociatedBodyEnvironment only { testTraitAssociatedBodyEnvironment }
+use ./TraitChainRootPlacementIdentity only { testTraitChainRootPlacementIdentity }
+use ./TraitCycleGraph only { testTraitCycleGraph }
+use ./TraitMemberOwnerIdentity only { testTraitMemberOwnerIdentity }
+use ./TraitNameIndex only { testTraitNameIndex }
+use ./TraitNameRegistration only { testTraitNameRegistration }
+use ./TraitOwnerIndex only { testTraitOwnerIndex }
+use ./TraitOwnerQueries only { testTraitOwnerQueries }
+use ./TraitRequirementFailureDomain only { testTraitRequirementFailureDomain }
+use ./TraitValueAstDefaultReject only { testTraitValueAstDefaultReject }
+use ./TypeArenaPush only { testTypeArenaPush }
+use ./TypeCollectionEnvironment only { testTypeCollectionEnvironment }
+use ./TypeCompatibilityExistential only { testTypeCompatibilityExistential }
+use ./TypeDeclarationPublication only { testTypeDeclarationPublication }
+use ./TypeDefinitionModuleIdentity only { testTypeDefinitionModuleIdentity }
+use ./TypeParameterNameIndex only { testTypeParameterNameIndex }
+use ./TypeProjectionPresence only { testTypeProjectionPresence }
+use ./UnifyTypeTerm only { testUnifyTypeTerm }
+use ./ValueControlContextAuthority only { testValueControlContextAuthority }
+use ./VerifyCallSelectedAuthority only { testVerifyCallSelectedAuthority }
+use ./WitnessContractFailureDomain only { testWitnessContractFailureDomain }
+use ./WitnessReturnFailureDomain only { testWitnessReturnFailureDomain }
+use ./WitnessSelfFreeze only { testWitnessSelfFreeze }
+use ./AccessCandidateInvalidExpression only { testAccessCandidateInvalidExpression }
+use ./BareTypeNameOutsideInterner only { testBareTypeNameOutsideInterner }
+use ./CallableNameInvalid only { testCallableNameInvalid }
+use ./SourceFileRangesOverflow only { testSourceFileRangesOverflow }
+use ./SourceFileRangesOverlap only { testSourceFileRangesOverlap }
+use ./SourceFileRangesUnordered only { testSourceFileRangesUnordered }
+use ./SpanEqualityIdenticalOutOfBounds only { testSpanEqualityIdenticalOutOfBounds }
+
+fn main() {
+    val name = argAt(1I64)
+    if name == "AccessCandidateIndex" { testAccessCandidateIndex() return }
+    if name == "ActiveTypeParameterIdentity" { testActiveTypeParameterIdentity() return }
+    if name == "AssociatedBindingEquationOrigin" { testAssociatedBindingEquationOrigin() return }
+    if name == "AssociatedBindingRhsOccurrences" { testAssociatedBindingRhsOccurrences() return }
+    if name == "AssociatedBindingWitnessSubstitution" { testAssociatedBindingWitnessSubstitution() return }
+    if name == "AssociatedBoundFailureDomain" { testAssociatedBoundFailureDomain() return }
+    if name == "AssociatedCopyBodyEnvironment" { testAssociatedCopyBodyEnvironment() return }
+    if name == "AssociatedProjectionConstraintIdentity" { testAssociatedProjectionConstraintIdentity() return }
+    if name == "AuthoredExternSignatureSlots" { testAuthoredExternSignatureSlots() return }
+    if name == "BareTypeNameIndex" { testBareTypeNameIndex() return }
+    if name == "BareTypeRegistration" { testBareTypeRegistration() return }
+    if name == "BinderTypeTerm" { testBinderTypeTerm() return }
+    if name == "BodyInstanceIndex" { testBodyInstanceIndex() return }
+    if name == "BodyReceiverDeclarationIdentity" { testBodyReceiverDeclarationIdentity() return }
+    if name == "CallClosureOwnerBoundary" { testCallClosureOwnerBoundary() return }
+    if name == "CallInferenceFailureDomain" { testCallInferenceFailureDomain() return }
+    if name == "CallTemplateSeal" { testCallTemplateSeal() return }
+    if name == "CallableFormSourceIdentity" { testCallableFormSourceIdentity() return }
+    if name == "CallableMethodSelection" { testCallableMethodSelection() return }
+    if name == "CallableNameIndex" { testCallableNameIndex() return }
+    if name == "CallableSignatureDemand" { testCallableSignatureDemand() return }
+    if name == "CalleeCacheDeclarationGrowth" { testCalleeCacheDeclarationGrowth() return }
+    if name == "CallingConventionFailureDomain" { testCallingConventionFailureDomain() return }
+    if name == "ChainSourceTypeIdentity" { testChainSourceTypeIdentity() return }
+    if name == "CheckedProgramBoundary" { testCheckedProgramBoundary() return }
+    if name == "ClosureCompletionContract" { testClosureCompletionContract() return }
+    if name == "ClosureDescriptorIdentity" { testClosureDescriptorIdentity() return }
+    if name == "CompilerSessionBodyRequests" { testCompilerSessionBodyRequests() return }
+    if name == "CompilerSessionDemand" { testCompilerSessionDemand() return }
+    if name == "CompilerSessionFinalization" { testCompilerSessionFinalization() return }
+    if name == "CompilerSessionInitializers" { testCompilerSessionInitializers() return }
+    if name == "CompilerSessionMidRequests" { testCompilerSessionMidRequests() return }
+    if name == "CompilerSessionRegistry" { testCompilerSessionRegistry() return }
+    if name == "ConformanceOverlapFailureDomain" { testConformanceOverlapFailureDomain() return }
+    if name == "ConformanceProofDemands" { testConformanceProofDemands() return }
+    if name == "ConformanceProofOutputs" { testConformanceProofOutputs() return }
+    if name == "ConformanceSubjectIdentity" { testConformanceSubjectIdentity() return }
+    if name == "ConversionProofFreezeRoundtrip" { testConversionProofFreezeRoundtrip() return }
+    if name == "DeclarationAssociatedEvidence" { testDeclarationAssociatedEvidence() return }
+    if name == "DeclarationAsyncResult" { testDeclarationAsyncResult() return }
+    if name == "DeclarationBodyDemand" { testDeclarationBodyDemand() return }
+    if name == "DeclarationBoundProof" { testDeclarationBoundProof() return }
+    if name == "DeclarationCallSelection" { testDeclarationCallSelection() return }
+    if name == "DeclarationCaptureFacts" { testDeclarationCaptureFacts() return }
+    if name == "DeclarationCodegenLimitBoundary" { testDeclarationCodegenLimitBoundary() return }
+    if name == "DeclarationConversionClosure" { testDeclarationConversionClosure() return }
+    if name == "DeclarationConversionEvidence" { testDeclarationConversionEvidence() return }
+    if name == "DeclarationEffectDemand" { testDeclarationEffectDemand() return }
+    if name == "DeclarationIdentityIndex" { testDeclarationIdentityIndex() return }
+    if name == "DeclarationIdentityPrecedence" { testDeclarationIdentityPrecedence() return }
+    if name == "DeclarationMethodReceiverProof" { testDeclarationMethodReceiverProof() return }
+    if name == "DeclarationProgramBoundary" { testDeclarationProgramBoundary() return }
+    if name == "DeclarationProjectionMember" { testDeclarationProjectionMember() return }
+    if name == "DeclarationRefusalFailureDomain" { testDeclarationRefusalFailureDomain() return }
+    if name == "DeclarationSupertraitProof" { testDeclarationSupertraitProof() return }
+    if name == "DeclarationTraitAssumptions" { testDeclarationTraitAssumptions() return }
+    if name == "DefaultArgumentBindings" { testDefaultArgumentBindings() return }
+    if name == "DefaultArgumentCallTemplates" { testDefaultArgumentCallTemplates() return }
+    if name == "DefaultBodyDemand" { testDefaultBodyDemand() return }
+    if name == "DefaultGeneratorDeclarations" { testDefaultGeneratorDeclarations() return }
+    if name == "DefaultGeneratorEnvironment" { testDefaultGeneratorEnvironment() return }
+    if name == "DefaultGeneratorSharedOwner" { testDefaultGeneratorSharedOwner() return }
+    if name == "DefaultGeneratorSourcePublication" { testDefaultGeneratorSourcePublication() return }
+    if name == "DeinitAuthoredBodyScope" { testDeinitAuthoredBodyScope() return }
+    if name == "DiagnosticAssignmentLifetime" { testDiagnosticAssignmentLifetime() return }
+    if name == "DiagnosticFreeCallAmbiguityLifetime" { testDiagnosticFreeCallAmbiguityLifetime() return }
+    if name == "DiagnosticFreeCallVisibilityLifetime" { testDiagnosticFreeCallVisibilityLifetime() return }
+    if name == "DiagnosticMissingFieldLifetime" { testDiagnosticMissingFieldLifetime() return }
+    if name == "DiagnosticNoncallableBindingLifetime" { testDiagnosticNoncallableBindingLifetime() return }
+    if name == "DiagnosticSemanticLifetime" { testDiagnosticSemanticLifetime() return }
+    if name == "DiagnosticStaticMemberAmbiguityLifetime" { testDiagnosticStaticMemberAmbiguityLifetime() return }
+    if name == "DiagnosticUniqueCaptureLifetime" { testDiagnosticUniqueCaptureLifetime() return }
+    if name == "DiagnosticUniqueCopyLifetime" { testDiagnosticUniqueCopyLifetime() return }
+    if name == "DiagnosticValueLifetime" { testDiagnosticValueLifetime() return }
+    if name == "DirectCallConstraintInstantiation" { testDirectCallConstraintInstantiation() return }
+    if name == "DirectReceiverSignatureDependency" { testDirectReceiverSignatureDependency() return }
+    if name == "DynamicClosureDescriptorIdentity" { testDynamicClosureDescriptorIdentity() return }
+    if name == "EmptyCallConstraintPlan" { testEmptyCallConstraintPlan() return }
+    if name == "EnumNameIndex" { testEnumNameIndex() return }
+    if name == "ExistentialCallableResult" { testExistentialCallableResult() return }
+    if name == "ExistentialConversionTraitArguments" { testExistentialConversionTraitArguments() return }
+    if name == "ExistentialImplementationEvidence" { testExistentialImplementationEvidence() return }
+    if name == "ExistentialReboxEvidence" { testExistentialReboxEvidence() return }
+    if name == "ExistentialRetagProof" { testExistentialRetagProof() return }
+    if name == "ExistentialSymbolicResult" { testExistentialSymbolicResult() return }
+    if name == "FactorySourceDeclarationIdentity" { testFactorySourceDeclarationIdentity() return }
+    if name == "FinalAwaitIndex" { testFinalAwaitIndex() return }
+    if name == "FinalBodyDemand" { testFinalBodyDemand() return }
+    if name == "FinalCallDescriptorConversionDemand" { testFinalCallDescriptorConversionDemand() return }
+    if name == "FinalCallRequiresRecord" { testFinalCallRequiresRecord() return }
+    if name == "FinalCallSignatureReadiness" { testFinalCallSignatureReadiness() return }
+    if name == "FinalCallStorePublication" { testFinalCallStorePublication() return }
+    if name == "FinalClosureDemand" { testFinalClosureDemand() return }
+    if name == "FinalDependencyDemand" { testFinalDependencyDemand() return }
+    if name == "FinalForIndex" { testFinalForIndex() return }
+    if name == "FinalSignatureDemand" { testFinalSignatureDemand() return }
+    if name == "FinalWitnessDemand" { testFinalWitnessDemand() return }
+    if name == "FinalizationPublication" { testFinalizationPublication() return }
+    if name == "ForTypeRecipeIndex" { testForTypeRecipeIndex() return }
+    if name == "ForwardedSourceAdmission" { testForwardedSourceAdmission() return }
+    if name == "FreeCallFailureDomain" { testFreeCallFailureDomain() return }
+    if name == "FrontendBodyDemand" { testFrontendBodyDemand() return }
+    if name == "FunctionBoundArena" { testFunctionBoundArena() return }
+    if name == "FunctionCompletionTypeIdentity" { testFunctionCompletionTypeIdentity() return }
+    if name == "FunctionNameIndex" { testFunctionNameIndex() return }
+    if name == "FunctionUnitResultMappingIntegrity" { testFunctionUnitResultMappingIntegrity() return }
+    if name == "FunctionUnitResultRecipe" { testFunctionUnitResultRecipe() return }
+    if name == "GenericCallSelectedAuthority" { testGenericCallSelectedAuthority() return }
+    if name == "GenericFieldDeclarationIdentity" { testGenericFieldDeclarationIdentity() return }
+    if name == "GenericInferenceLexicalTerm" { testGenericInferenceLexicalTerm() return }
+    if name == "GenericNominalQueries" { testGenericNominalQueries() return }
+    if name == "GlobalAddressIdentity" { testGlobalAddressIdentity() return }
+    if name == "GlobalCallConstraintEvidence" { testGlobalCallConstraintEvidence() return }
+    if name == "GlobalClosureCallConstraints" { testGlobalClosureCallConstraints() return }
+    if name == "GlobalInitializerRequests" { testGlobalInitializerRequests() return }
+    if name == "GroundEnvironmentViews" { testGroundEnvironmentViews() return }
+    if name == "GroundNominalIdentity" { testGroundNominalIdentity() return }
+    if name == "ImplementationBoundFailureDomain" { testImplementationBoundFailureDomain() return }
+    if name == "ImportOriginProvenance" { testImportOriginProvenance() return }
+    if name == "IndexWriteFailureDomain" { testIndexWriteFailureDomain() return }
+    if name == "InferenceLiteralRecordAuthority" { testInferenceLiteralRecordAuthority() return }
+    if name == "InheritedAssociatedValueAstSignature" { testInheritedAssociatedValueAstSignature() return }
+    if name == "InheritedProjectionIdentity" { testInheritedProjectionIdentity() return }
+    if name == "InterfaceBoxingConditions" { testInterfaceBoxingConditions() return }
+    if name == "InterfaceDeclaredGuarantees" { testInterfaceDeclaredGuarantees() return }
+    if name == "InterfaceFinalEvidence" { testInterfaceFinalEvidence() return }
+    if name == "KeywordSpans" { testKeywordSpans() return }
+    if name == "KwSpanContract" { testKwSpanContract() return }
+    if name == "LateNominalMissingIdentity" { testLateNominalMissingIdentity() return }
+    if name == "LateNominalTypeIdentity" { testLateNominalTypeIdentity() return }
+    if name == "LexicalBodyRequests" { testLexicalBodyRequests() return }
+    if name == "LowerGeneratedConstructor" { testLowerGeneratedConstructor() return }
+    if name == "LowerQualifiedValueBound" { testLowerQualifiedValueBound() return }
+    if name == "LoweringRefusalFailureDomain" { testLoweringRefusalFailureDomain() return }
+    if name == "MatchCoverageRawVerifier" { testMatchCoverageRawVerifier() return }
+    if name == "MidAmbientEffectSnapshot" { testMidAmbientEffectSnapshot() return }
+    if name == "MidArrowFieldFacts" { testMidArrowFieldFacts() return }
+    if name == "MidAsyncBodyContract" { testMidAsyncBodyContract() return }
+    if name == "MidAsyncFramePlan" { testMidAsyncFramePlan() return }
+    if name == "MidAwaitCfg" { testMidAwaitCfg() return }
+    if name == "MidBindingEnd" { testMidBindingEnd() return }
+    if name == "MidBindingIdentity" { testMidBindingIdentity() return }
+    if name == "MidBindingOriginClosedPaths" { testMidBindingOriginClosedPaths() return }
+    if name == "MidBindingOriginFamilies" { testMidBindingOriginFamilies() return }
+    if name == "MidBindingOriginRetention" { testMidBindingOriginRetention() return }
+    if name == "MidBindingOriginSharedArm" { testMidBindingOriginSharedArm() return }
+    if name == "MidBindingStorageOrigin" { testMidBindingStorageOrigin() return }
+    if name == "MidCallTemplateCfg" { testMidCallTemplateCfg() return }
+    if name == "MidCallTemplateInoutCfg" { testMidCallTemplateInoutCfg() return }
+    if name == "MidCanonicalExtendedSchema" { testMidCanonicalExtendedSchema() return }
+    if name == "MidClosureMutableBorrowVerify" { testMidClosureMutableBorrowVerify() return }
+    if name == "MidConditionalMoveCallCfg" { testMidConditionalMoveCallCfg() return }
+    if name == "MidConversionContractVerify" { testMidConversionContractVerify() return }
+    if name == "MidDeclarationOwnership" { testMidDeclarationOwnership() return }
+    if name == "MidDestructorCallContract" { testMidDestructorCallContract() return }
+    if name == "MidDirectExecutableDemand" { testMidDirectExecutableDemand() return }
+    if name == "MidDirectMissingDescriptor" { testMidDirectMissingDescriptor() return }
+    if name == "MidDropContractVerify" { testMidDropContractVerify() return }
+    if name == "MidDropFlagEmptyDomain" { testMidDropFlagEmptyDomain() return }
+    if name == "MidDropFlagInitialization" { testMidDropFlagInitialization() return }
+    if name == "MidDropLoopCliffRefinement" { testMidDropLoopCliffRefinement() return }
+    if name == "MidEnumDestructureVerify" { testMidEnumDestructureVerify() return }
+    if name == "MidFinalDestructionAliases" { testMidFinalDestructionAliases() return }
+    if name == "MidFinalEnumContract" { testMidFinalEnumContract() return }
+    if name == "MidFinalPointerLayout" { testMidFinalPointerLayout() return }
+    if name == "MidFinalReleaseEffects" { testMidFinalReleaseEffects() return }
+    if name == "MidFunctionTemplates" { testMidFunctionTemplates() return }
+    if name == "MidGlobalAccessDemand" { testMidGlobalAccessDemand() return }
+    if name == "MidGlobalInitializationOwnership" { testMidGlobalInitializationOwnership() return }
+    if name == "MidGlobalPlaceFreeze" { testMidGlobalPlaceFreeze() return }
+    if name == "MidIfCfg" { testMidIfCfg() return }
+    if name == "MidIndexPlaceCfg" { testMidIndexPlaceCfg() return }
+    if name == "MidInoutAccessPlaceVerify" { testMidInoutAccessPlaceVerify() return }
+    if name == "MidInstanceDemand" { testMidInstanceDemand() return }
+    if name == "MidInstantiateBoundary" { testMidInstantiateBoundary() return }
+    if name == "MidInstantiatedLocalResultIndex" { testMidInstantiatedLocalResultIndex() return }
+    if name == "MidLoopExitBuilder" { testMidLoopExitBuilder() return }
+    if name == "MidNominalAliasIdentity" { testMidNominalAliasIdentity() return }
+    if name == "MidOwnershipReachability" { testMidOwnershipReachability() return }
+    if name == "MidOwnershipRequestSession" { testMidOwnershipRequestSession() return }
+    if name == "MidOwnershipVerifierObligations" { testMidOwnershipVerifierObligations() return }
+    if name == "MidParameterSignatureCorrespondence" { testMidParameterSignatureCorrespondence() return }
+    if name == "MidPayloadContractVerify" { testMidPayloadContractVerify() return }
+    if name == "MidPreparationBoundary" { testMidPreparationBoundary() return }
+    if name == "MidRecordArrayStorage" { testMidRecordArrayStorage() return }
+    if name == "MidReferenceWriteVerify" { testMidReferenceWriteVerify() return }
+    if name == "MidRequiredBindingOrigin" { testMidRequiredBindingOrigin() return }
+    if name == "MidRuntimeIntrinsicTarget" { testMidRuntimeIntrinsicTarget() return }
+    if name == "MidScopeExit" { testMidScopeExit() return }
+    if name == "MidScopeTransfer" { testMidScopeTransfer() return }
+    if name == "MidSourceFactPresence" { testMidSourceFactPresence() return }
+    if name == "MidSourceOwnerAdmission" { testMidSourceOwnerAdmission() return }
+    if name == "MidSourceValueStates" { testMidSourceValueStates() return }
+    if name == "MidStableLocalEvaluation" { testMidStableLocalEvaluation() return }
+    if name == "MidStableResultHomes" { testMidStableResultHomes() return }
+    if name == "MidStableRootBoundaries" { testMidStableRootBoundaries() return }
+    if name == "MidStableSelfEvaluation" { testMidStableSelfEvaluation() return }
+    if name == "MidStableValueBoundaries" { testMidStableValueBoundaries() return }
+    if name == "MidStableValueFields" { testMidStableValueFields() return }
+    if name == "MidStageAdmission" { testMidStageAdmission() return }
+    if name == "MidStaticViewBoundary" { testMidStaticViewBoundary() return }
+    if name == "MidStructuralTraversal" { testMidStructuralTraversal() return }
+    if name == "MidSymbolicDrops" { testMidSymbolicDrops() return }
+    if name == "MidTomlOwnedFields" { testMidTomlOwnedFields() return }
+    if name == "MidTransferTypeIdentity" { testMidTransferTypeIdentity() return }
+    if name == "MidTypeConsistency" { testMidTypeConsistency() return }
+    if name == "MidTypeRecipeInstances" { testMidTypeRecipeInstances() return }
+    if name == "MidUniqueCopyVerify" { testMidUniqueCopyVerify() return }
+    if name == "MissingWitnessFailureDomain" { testMissingWitnessFailureDomain() return }
+    if name == "ModuleSourceAttributes" { testModuleSourceAttributes() return }
+    if name == "NamedConstructionProducerIdentity" { testNamedConstructionProducerIdentity() return }
+    if name == "OperatorInvalidOperandRange" { testOperatorInvalidOperandRange() return }
+    if name == "PatternInputStorage" { testPatternInputStorage() return }
+    if name == "PreparedAccessSourceOwner" { testPreparedAccessSourceOwner() return }
+    if name == "PreparedAggregateSourceOwner" { testPreparedAggregateSourceOwner() return }
+    if name == "PreparedBindingSourceOwner" { testPreparedBindingSourceOwner() return }
+    if name == "PreparedBindingStorageMutability" { testPreparedBindingStorageMutability() return }
+    if name == "PreparedBodyExpressionOwner" { testPreparedBodyExpressionOwner() return }
+    if name == "PreparedCallExpressionSource" { testPreparedCallExpressionSource() return }
+    if name == "PreparedMatchSourceOwner" { testPreparedMatchSourceOwner() return }
+    if name == "PreparedTrySourceOwner" { testPreparedTrySourceOwner() return }
+    if name == "ProjectedDestructionShape" { testProjectedDestructionShape() return }
+    if name == "ProjectionBodyProofIdentity" { testProjectionBodyProofIdentity() return }
+    if name == "ProjectionMemberIdentity" { testProjectionMemberIdentity() return }
+    if name == "ProjectionReceiverIdentity" { testProjectionReceiverIdentity() return }
+    if name == "ProtocolSelectedResultAuthority" { testProtocolSelectedResultAuthority() return }
+    if name == "ProvidedReceiverEnvironment" { testProvidedReceiverEnvironment() return }
+    if name == "RecordImplValueAstRejection" { testRecordImplValueAstRejection() return }
+    if name == "RecordLayoutCollection" { testRecordLayoutCollection() return }
+    if name == "RecordSelfSemanticChildren" { testRecordSelfSemanticChildren() return }
+    if name == "RecordedArrayValueCompatibility" { testRecordedArrayValueCompatibility() return }
+    if name == "RecordedBindingValueCompatibility" { testRecordedBindingValueCompatibility() return }
+    if name == "RecordedConversionConsumption" { testRecordedConversionConsumption() return }
+    if name == "RecordedLiteralValueCompatibility" { testRecordedLiteralValueCompatibility() return }
+    if name == "RecordedMethodResultAuthority" { testRecordedMethodResultAuthority() return }
+    if name == "RecordedNominalConstructionCompatibility" { testRecordedNominalConstructionCompatibility() return }
+    if name == "RecordedRecordReturnConversion" { testRecordedRecordReturnConversion() return }
+    if name == "RecordedRecordValueCompatibility" { testRecordedRecordValueCompatibility() return }
+    if name == "RecordedUnitResultCompatibility" { testRecordedUnitResultCompatibility() return }
+    if name == "RecursiveFieldDeclarationIdentity" { testRecursiveFieldDeclarationIdentity() return }
+    if name == "RetainedAssociatedConstraintEvidence" { testRetainedAssociatedConstraintEvidence() return }
+    if name == "RetainedProvidedBodyConstraints" { testRetainedProvidedBodyConstraints() return }
+    if name == "RetainedRequirementBodyConstraints" { testRetainedRequirementBodyConstraints() return }
+    if name == "RetainedSupertraitEvidence" { testRetainedSupertraitEvidence() return }
+    if name == "RetainedTraitSelfEvidence" { testRetainedTraitSelfEvidence() return }
+    if name == "RetainedTraitSubjectEvidence" { testRetainedTraitSubjectEvidence() return }
+    if name == "RuntimeIntrinsicBufferDescriptor" { testRuntimeIntrinsicBufferDescriptor() return }
+    if name == "RuntimeIntrinsicNumericDescriptor" { testRuntimeIntrinsicNumericDescriptor() return }
+    if name == "RuntimeIntrinsicProcessDescriptor" { testRuntimeIntrinsicProcessDescriptor() return }
+    if name == "SelectedCopyReceiverIdentity" { testSelectedCopyReceiverIdentity() return }
+    if name == "SemanticCallCompletionBoundary" { testSemanticCallCompletionBoundary() return }
+    if name == "SemanticCheckedCompletion" { testSemanticCheckedCompletion() return }
+    if name == "SemanticExpressionCompletionState" { testSemanticExpressionCompletionState() return }
+    if name == "SemanticLiteralContextTerm" { testSemanticLiteralContextTerm() return }
+    if name == "SemanticTypeFactPresence" { testSemanticTypeFactPresence() return }
+    if name == "SourceBoxOwnerEvidence" { testSourceBoxOwnerEvidence() return }
+    if name == "SourceCallConstraintEvidence" { testSourceCallConstraintEvidence() return }
+    if name == "SourceCallProofBoundary" { testSourceCallProofBoundary() return }
+    if name == "SourceCallProofEvidence" { testSourceCallProofEvidence() return }
+    if name == "SourceCallStoragePublication" { testSourceCallStoragePublication() return }
+    if name == "SourceClosurePublication" { testSourceClosurePublication() return }
+    if name == "SourceCompletionChannels" { testSourceCompletionChannels() return }
+    if name == "SourceCompletionDiagnostics" { testSourceCompletionDiagnostics() return }
+    if name == "SourceCompletionSyntax" { testSourceCompletionSyntax() return }
+    if name == "SourceConditionalWitnessOwnerEvidence" { testSourceConditionalWitnessOwnerEvidence() return }
+    if name == "SourceConversionOwnerRequests" { testSourceConversionOwnerRequests() return }
+    if name == "SourceDeclarationDependency" { testSourceDeclarationDependency() return }
+    if name == "SourceDerivedAssumptionEvidence" { testSourceDerivedAssumptionEvidence() return }
+    if name == "SourceDiagnosticOwnerRequests" { testSourceDiagnosticOwnerRequests() return }
+    if name == "SourceDirectSignatureEvidence" { testSourceDirectSignatureEvidence() return }
+    if name == "SourceDynamicArgumentAdmission" { testSourceDynamicArgumentAdmission() return }
+    if name == "SourceExpressionFactIndex" { testSourceExpressionFactIndex() return }
+    if name == "SourceFileRanges" { testSourceFileRanges() return }
+    if name == "SourceIterationAuthority" { testSourceIterationAuthority() return }
+    if name == "SourceOperationHeadProjection" { testSourceOperationHeadProjection() return }
+    if name == "SourceOperationOwnerStorage" { testSourceOperationOwnerStorage() return }
+    if name == "SourcePathOwnerEvidence" { testSourcePathOwnerEvidence() return }
+    if name == "SourcePathRootOwnerEvidence" { testSourcePathRootOwnerEvidence() return }
+    if name == "SourceProvidedProofPresence" { testSourceProvidedProofPresence() return }
+    if name == "SourceResourceLoader" { testSourceResourceLoader() return }
+    if name == "SourceRetagOwnerEvidence" { testSourceRetagOwnerEvidence() return }
+    if name == "SourceReturnOwnerAdmission" { testSourceReturnOwnerAdmission() return }
+    if name == "SourceSelectedWitnessOwnerEvidence" { testSourceSelectedWitnessOwnerEvidence() return }
+    if name == "SourceStaticSignatureEvidence" { testSourceStaticSignatureEvidence() return }
+    if name == "SourceStructuralOwnerEvidence" { testSourceStructuralOwnerEvidence() return }
+    if name == "SourceTransferTargets" { testSourceTransferTargets() return }
+    if name == "SourceTypingOwnerRequests" { testSourceTypingOwnerRequests() return }
+    if name == "SourceValueRegionProduction" { testSourceValueRegionProduction() return }
+    if name == "SpanEquality" { testSpanEquality() return }
+    if name == "StructNameIndex" { testStructNameIndex() return }
+    if name == "SubscriptOrigin" { testSubscriptOrigin() return }
+    if name == "SupertraitFailureDomain" { testSupertraitFailureDomain() return }
+    if name == "SyntaxFileDirectGenericImplBody" { testSyntaxFileDirectGenericImplBody() return }
+    if name == "SyntaxLowerArgSpans" { testSyntaxLowerArgSpans() return }
+    if name == "SyntaxLowerAssociatedTypeBounds" { testSyntaxLowerAssociatedTypeBounds() return }
+    if name == "SyntaxLowerBlockStatements" { testSyntaxLowerBlockStatements() return }
+    if name == "SyntaxLowerCallExpr" { testSyntaxLowerCallExpr() return }
+    if name == "SyntaxLowerConformanceBounds" { testSyntaxLowerConformanceBounds() return }
+    if name == "SyntaxLowerDeclAggregates" { testSyntaxLowerDeclAggregates() return }
+    if name == "SyntaxLowerDestructure" { testSyntaxLowerDestructure() return }
+    if name == "SyntaxLowerDictContext" { testSyntaxLowerDictContext() return }
+    if name == "SyntaxLowerExternDecl" { testSyntaxLowerExternDecl() return }
+    if name == "SyntaxLowerForTypeUses" { testSyntaxLowerForTypeUses() return }
+    if name == "SyntaxLowerFuncDecl" { testSyntaxLowerFuncDecl() return }
+    if name == "SyntaxLowerGlobalDecl" { testSyntaxLowerGlobalDecl() return }
+    if name == "SyntaxLowerImplDecl" { testSyntaxLowerImplDecl() return }
+    if name == "SyntaxLowerLeafExprs" { testSyntaxLowerLeafExprs() return }
+    if name == "SyntaxLowerMakeExprs" { testSyntaxLowerMakeExprs() return }
+    if name == "SyntaxLowerMatchArms" { testSyntaxLowerMatchArms() return }
+    if name == "SyntaxLowerMatchExpr" { testSyntaxLowerMatchExpr() return }
+    if name == "SyntaxLowerMethodExprs" { testSyntaxLowerMethodExprs() return }
+    if name == "SyntaxLowerPlaceExprs" { testSyntaxLowerPlaceExprs() return }
+    if name == "SyntaxLowerRecordFor" { testSyntaxLowerRecordFor() return }
+    if name == "SyntaxLowerReexportSurface" { testSyntaxLowerReexportSurface() return }
+    if name == "SyntaxLowerScalarMatch" { testSyntaxLowerScalarMatch() return }
+    if name == "SyntaxLowerTraitDecl" { testSyntaxLowerTraitDecl() return }
+    if name == "SyntaxLowerTraitImplDecl" { testSyntaxLowerTraitImplDecl() return }
+    if name == "SyntaxTypeParamSpanLowering" { testSyntaxTypeParamSpanLowering() return }
+    if name == "SyntheticBufferDeclarationIdentity" { testSyntheticBufferDeclarationIdentity() return }
+    if name == "TemplateDependencyIndex" { testTemplateDependencyIndex() return }
+    if name == "TraitAssociatedBodyEnvironment" { testTraitAssociatedBodyEnvironment() return }
+    if name == "TraitChainRootPlacementIdentity" { testTraitChainRootPlacementIdentity() return }
+    if name == "TraitCycleGraph" { testTraitCycleGraph() return }
+    if name == "TraitMemberOwnerIdentity" { testTraitMemberOwnerIdentity() return }
+    if name == "TraitNameIndex" { testTraitNameIndex() return }
+    if name == "TraitNameRegistration" { testTraitNameRegistration() return }
+    if name == "TraitOwnerIndex" { testTraitOwnerIndex() return }
+    if name == "TraitOwnerQueries" { testTraitOwnerQueries() return }
+    if name == "TraitRequirementFailureDomain" { testTraitRequirementFailureDomain() return }
+    if name == "TraitValueAstDefaultReject" { testTraitValueAstDefaultReject() return }
+    if name == "TypeArenaPush" { testTypeArenaPush() return }
+    if name == "TypeCollectionEnvironment" { testTypeCollectionEnvironment() return }
+    if name == "TypeCompatibilityExistential" { testTypeCompatibilityExistential() return }
+    if name == "TypeDeclarationPublication" { testTypeDeclarationPublication() return }
+    if name == "TypeDefinitionModuleIdentity" { testTypeDefinitionModuleIdentity() return }
+    if name == "TypeParameterNameIndex" { testTypeParameterNameIndex() return }
+    if name == "TypeProjectionPresence" { testTypeProjectionPresence() return }
+    if name == "UnifyTypeTerm" { testUnifyTypeTerm() return }
+    if name == "ValueControlContextAuthority" { testValueControlContextAuthority() return }
+    if name == "VerifyCallSelectedAuthority" { testVerifyCallSelectedAuthority() return }
+    if name == "WitnessContractFailureDomain" { testWitnessContractFailureDomain() return }
+    if name == "WitnessReturnFailureDomain" { testWitnessReturnFailureDomain() return }
+    if name == "WitnessSelfFreeze" { testWitnessSelfFreeze() return }
+    if name == "AccessCandidateInvalidExpression" { testAccessCandidateInvalidExpression() return }
+    if name == "BareTypeNameOutsideInterner" { testBareTypeNameOutsideInterner() return }
+    if name == "CallableNameInvalid" { testCallableNameInvalid() return }
+    if name == "SourceFileRangesOverflow" { testSourceFileRangesOverflow() return }
+    if name == "SourceFileRangesOverlap" { testSourceFileRangesOverlap() return }
+    if name == "SourceFileRangesUnordered" { testSourceFileRangesUnordered() return }
+    if name == "SpanEqualityIdenticalOutOfBounds" { testSpanEqualityIdenticalOutOfBounds() return }
+    panic("unknown test: " + name)
+}

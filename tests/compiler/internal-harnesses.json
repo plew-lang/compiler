@@ -64,6 +64,9 @@
   "frontend/Tests.pw": {},
   "frontend/CheckedProgramTests.pw": {
    "owner": "CheckedProgram"
+  },
+  "run/Tests.pw": {
+   "asan": true
   }
  },
  "harnesses": [
@@ -4961,6 +4964,3165 @@
    "cases": [
     {
      "args": []
+    }
+   ]
+  },
+  {
+   "file": "run/AccessCandidateIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AccessCandidateIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ActiveTypeParameterIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ActiveTypeParameterIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AssociatedBindingEquationOrigin.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AssociatedBindingEquationOrigin.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AssociatedBindingRhsOccurrences.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AssociatedBindingRhsOccurrences.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AssociatedBindingWitnessSubstitution.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AssociatedBindingWitnessSubstitution.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AssociatedBoundFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AssociatedBoundFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AssociatedCopyBodyEnvironment.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AssociatedCopyBodyEnvironment.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AssociatedProjectionConstraintIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AssociatedProjectionConstraintIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AuthoredExternSignatureSlots.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/AuthoredExternSignatureSlots.out"
+    }
+   ]
+  },
+  {
+   "file": "run/BareTypeNameIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/BareTypeNameIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/BareTypeRegistration.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/BareTypeRegistration.out"
+    }
+   ]
+  },
+  {
+   "file": "run/BinderTypeTerm.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/BinderTypeTerm.out"
+    }
+   ]
+  },
+  {
+   "file": "run/BodyInstanceIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/BodyInstanceIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/BodyReceiverDeclarationIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/BodyReceiverDeclarationIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallClosureOwnerBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallClosureOwnerBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallInferenceFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallInferenceFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallTemplateSeal.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallTemplateSeal.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallableFormSourceIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallableFormSourceIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallableMethodSelection.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallableMethodSelection.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallableNameIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallableNameIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallableSignatureDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallableSignatureDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CalleeCacheDeclarationGrowth.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CalleeCacheDeclarationGrowth.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CallingConventionFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CallingConventionFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ChainSourceTypeIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ChainSourceTypeIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CheckedProgramBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CheckedProgramBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ClosureCompletionContract.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ClosureCompletionContract.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ClosureDescriptorIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ClosureDescriptorIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CompilerSessionBodyRequests.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CompilerSessionBodyRequests.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CompilerSessionDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CompilerSessionDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CompilerSessionFinalization.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CompilerSessionFinalization.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CompilerSessionInitializers.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CompilerSessionInitializers.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CompilerSessionMidRequests.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CompilerSessionMidRequests.out"
+    }
+   ]
+  },
+  {
+   "file": "run/CompilerSessionRegistry.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/CompilerSessionRegistry.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ConformanceOverlapFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ConformanceOverlapFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ConformanceProofDemands.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ConformanceProofDemands.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ConformanceProofOutputs.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ConformanceProofOutputs.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ConformanceSubjectIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ConformanceSubjectIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ConversionProofFreezeRoundtrip.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ConversionProofFreezeRoundtrip.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationAssociatedEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationAssociatedEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationAsyncResult.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationAsyncResult.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationBodyDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationBodyDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationBoundProof.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationBoundProof.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationCallSelection.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationCallSelection.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationCaptureFacts.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationCaptureFacts.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationCodegenLimitBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationCodegenLimitBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationConversionClosure.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationConversionClosure.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationConversionEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationConversionEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationEffectDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationEffectDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationIdentityIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationIdentityIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationIdentityPrecedence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationIdentityPrecedence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationMethodReceiverProof.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationMethodReceiverProof.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationProgramBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationProgramBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationProjectionMember.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationProjectionMember.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationRefusalFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationRefusalFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationSupertraitProof.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationSupertraitProof.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeclarationTraitAssumptions.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeclarationTraitAssumptions.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DefaultArgumentBindings.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DefaultArgumentBindings.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DefaultArgumentCallTemplates.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DefaultArgumentCallTemplates.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DefaultBodyDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DefaultBodyDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DefaultGeneratorDeclarations.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DefaultGeneratorDeclarations.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DefaultGeneratorEnvironment.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DefaultGeneratorEnvironment.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DefaultGeneratorSharedOwner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DefaultGeneratorSharedOwner.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DefaultGeneratorSourcePublication.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DefaultGeneratorSourcePublication.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DeinitAuthoredBodyScope.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DeinitAuthoredBodyScope.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticAssignmentLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticAssignmentLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticFreeCallAmbiguityLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticFreeCallAmbiguityLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticFreeCallVisibilityLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticFreeCallVisibilityLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticMissingFieldLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticMissingFieldLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticNoncallableBindingLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticNoncallableBindingLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticSemanticLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticSemanticLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticStaticMemberAmbiguityLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticStaticMemberAmbiguityLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticUniqueCaptureLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticUniqueCaptureLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticUniqueCopyLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticUniqueCopyLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DiagnosticValueLifetime.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DiagnosticValueLifetime.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DirectCallConstraintInstantiation.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DirectCallConstraintInstantiation.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DirectReceiverSignatureDependency.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DirectReceiverSignatureDependency.out"
+    }
+   ]
+  },
+  {
+   "file": "run/DynamicClosureDescriptorIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/DynamicClosureDescriptorIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/EmptyCallConstraintPlan.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/EmptyCallConstraintPlan.out"
+    }
+   ]
+  },
+  {
+   "file": "run/EnumNameIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/EnumNameIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ExistentialCallableResult.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ExistentialCallableResult.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ExistentialConversionTraitArguments.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ExistentialConversionTraitArguments.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ExistentialImplementationEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ExistentialImplementationEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ExistentialReboxEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ExistentialReboxEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ExistentialRetagProof.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ExistentialRetagProof.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ExistentialSymbolicResult.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ExistentialSymbolicResult.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FactorySourceDeclarationIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FactorySourceDeclarationIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalAwaitIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalAwaitIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalBodyDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalBodyDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalCallDescriptorConversionDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalCallDescriptorConversionDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalCallRequiresRecord.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalCallRequiresRecord.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalCallSignatureReadiness.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalCallSignatureReadiness.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalCallStorePublication.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalCallStorePublication.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalClosureDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalClosureDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalDependencyDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalDependencyDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalForIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalForIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalSignatureDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalSignatureDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalWitnessDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalWitnessDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FinalizationPublication.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FinalizationPublication.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ForTypeRecipeIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ForTypeRecipeIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ForwardedSourceAdmission.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ForwardedSourceAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FreeCallFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FreeCallFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FrontendBodyDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FrontendBodyDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FunctionBoundArena.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FunctionBoundArena.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FunctionCompletionTypeIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FunctionCompletionTypeIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FunctionNameIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FunctionNameIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FunctionUnitResultMappingIntegrity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FunctionUnitResultMappingIntegrity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/FunctionUnitResultRecipe.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/FunctionUnitResultRecipe.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GenericCallSelectedAuthority.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GenericCallSelectedAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GenericFieldDeclarationIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GenericFieldDeclarationIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GenericInferenceLexicalTerm.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GenericInferenceLexicalTerm.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GenericNominalQueries.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GenericNominalQueries.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GlobalAddressIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GlobalAddressIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GlobalCallConstraintEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GlobalCallConstraintEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GlobalClosureCallConstraints.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GlobalClosureCallConstraints.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GlobalInitializerRequests.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GlobalInitializerRequests.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GroundEnvironmentViews.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GroundEnvironmentViews.out"
+    }
+   ]
+  },
+  {
+   "file": "run/GroundNominalIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/GroundNominalIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ImplementationBoundFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ImplementationBoundFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ImportOriginProvenance.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ImportOriginProvenance.out"
+    }
+   ]
+  },
+  {
+   "file": "run/IndexWriteFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/IndexWriteFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/InferenceLiteralRecordAuthority.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/InferenceLiteralRecordAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "run/InheritedAssociatedValueAstSignature.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/InheritedAssociatedValueAstSignature.out"
+    }
+   ]
+  },
+  {
+   "file": "run/InheritedProjectionIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/InheritedProjectionIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/InterfaceBoxingConditions.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/InterfaceBoxingConditions.out"
+    }
+   ]
+  },
+  {
+   "file": "run/InterfaceDeclaredGuarantees.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/InterfaceDeclaredGuarantees.out"
+    }
+   ]
+  },
+  {
+   "file": "run/InterfaceFinalEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/InterfaceFinalEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/KeywordSpans.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/KeywordSpans.out"
+    }
+   ]
+  },
+  {
+   "file": "run/KwSpanContract.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/KwSpanContract.out"
+    }
+   ]
+  },
+  {
+   "file": "run/LateNominalMissingIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/LateNominalMissingIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/LateNominalTypeIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/LateNominalTypeIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/LexicalBodyRequests.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/LexicalBodyRequests.out"
+    }
+   ]
+  },
+  {
+   "file": "run/LowerGeneratedConstructor.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/LowerGeneratedConstructor.out"
+    }
+   ]
+  },
+  {
+   "file": "run/LowerQualifiedValueBound.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/LowerQualifiedValueBound.out"
+    }
+   ]
+  },
+  {
+   "file": "run/LoweringRefusalFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/LoweringRefusalFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MatchCoverageRawVerifier.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MatchCoverageRawVerifier.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidAmbientEffectSnapshot.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidAmbientEffectSnapshot.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidArrowFieldFacts.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidArrowFieldFacts.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidAsyncBodyContract.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidAsyncBodyContract.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidAsyncFramePlan.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidAsyncFramePlan.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidAwaitCfg.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidAwaitCfg.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidBindingEnd.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidBindingEnd.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidBindingIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidBindingIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidBindingOriginClosedPaths.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidBindingOriginClosedPaths.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidBindingOriginFamilies.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidBindingOriginFamilies.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidBindingOriginRetention.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidBindingOriginRetention.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidBindingOriginSharedArm.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidBindingOriginSharedArm.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidBindingStorageOrigin.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidBindingStorageOrigin.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidCallTemplateCfg.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidCallTemplateCfg.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidCallTemplateInoutCfg.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidCallTemplateInoutCfg.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidCanonicalExtendedSchema.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidCanonicalExtendedSchema.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidClosureMutableBorrowVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidClosureMutableBorrowVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidConditionalMoveCallCfg.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidConditionalMoveCallCfg.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidConversionContractVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidConversionContractVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDeclarationOwnership.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDeclarationOwnership.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDestructorCallContract.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDestructorCallContract.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDirectExecutableDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDirectExecutableDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDirectMissingDescriptor.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDirectMissingDescriptor.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDropContractVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDropContractVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDropFlagEmptyDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDropFlagEmptyDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDropFlagInitialization.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDropFlagInitialization.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidDropLoopCliffRefinement.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidDropLoopCliffRefinement.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidEnumDestructureVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidEnumDestructureVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidFinalDestructionAliases.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidFinalDestructionAliases.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidFinalEnumContract.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidFinalEnumContract.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidFinalPointerLayout.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidFinalPointerLayout.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidFinalReleaseEffects.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidFinalReleaseEffects.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidFunctionTemplates.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidFunctionTemplates.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidGlobalAccessDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidGlobalAccessDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidGlobalInitializationOwnership.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidGlobalInitializationOwnership.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidGlobalPlaceFreeze.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidGlobalPlaceFreeze.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidIfCfg.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidIfCfg.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidIndexPlaceCfg.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidIndexPlaceCfg.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidInoutAccessPlaceVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidInoutAccessPlaceVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidInstanceDemand.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidInstanceDemand.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidInstantiateBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidInstantiateBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidInstantiatedLocalResultIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidInstantiatedLocalResultIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidLoopExitBuilder.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidLoopExitBuilder.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidNominalAliasIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidNominalAliasIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidOwnershipReachability.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidOwnershipReachability.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidOwnershipRequestSession.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidOwnershipRequestSession.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidOwnershipVerifierObligations.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidOwnershipVerifierObligations.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidParameterSignatureCorrespondence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidParameterSignatureCorrespondence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidPayloadContractVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidPayloadContractVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidPreparationBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidPreparationBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidRecordArrayStorage.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidRecordArrayStorage.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidReferenceWriteVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidReferenceWriteVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidRequiredBindingOrigin.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidRequiredBindingOrigin.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidRuntimeIntrinsicTarget.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidRuntimeIntrinsicTarget.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidScopeExit.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidScopeExit.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidScopeTransfer.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidScopeTransfer.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidSourceFactPresence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidSourceFactPresence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidSourceOwnerAdmission.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidSourceOwnerAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidSourceValueStates.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidSourceValueStates.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStableLocalEvaluation.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStableLocalEvaluation.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStableResultHomes.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStableResultHomes.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStableRootBoundaries.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStableRootBoundaries.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStableSelfEvaluation.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStableSelfEvaluation.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStableValueBoundaries.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStableValueBoundaries.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStableValueFields.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStableValueFields.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStageAdmission.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStageAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStaticViewBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStaticViewBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidStructuralTraversal.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidStructuralTraversal.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidSymbolicDrops.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidSymbolicDrops.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidTomlOwnedFields.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidTomlOwnedFields.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidTransferTypeIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidTransferTypeIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidTypeConsistency.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidTypeConsistency.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidTypeRecipeInstances.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidTypeRecipeInstances.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MidUniqueCopyVerify.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MidUniqueCopyVerify.out"
+    }
+   ]
+  },
+  {
+   "file": "run/MissingWitnessFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/MissingWitnessFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ModuleSourceAttributes.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ModuleSourceAttributes.out"
+    }
+   ]
+  },
+  {
+   "file": "run/NamedConstructionProducerIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/NamedConstructionProducerIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/OperatorInvalidOperandRange.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/OperatorInvalidOperandRange.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PatternInputStorage.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PatternInputStorage.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedAccessSourceOwner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedAccessSourceOwner.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedAggregateSourceOwner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedAggregateSourceOwner.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedBindingSourceOwner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedBindingSourceOwner.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedBindingStorageMutability.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedBindingStorageMutability.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedBodyExpressionOwner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedBodyExpressionOwner.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedCallExpressionSource.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedCallExpressionSource.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedMatchSourceOwner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedMatchSourceOwner.out"
+    }
+   ]
+  },
+  {
+   "file": "run/PreparedTrySourceOwner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/PreparedTrySourceOwner.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ProjectedDestructionShape.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ProjectedDestructionShape.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ProjectionBodyProofIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ProjectionBodyProofIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ProjectionMemberIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ProjectionMemberIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ProjectionReceiverIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ProjectionReceiverIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ProtocolSelectedResultAuthority.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ProtocolSelectedResultAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ProvidedReceiverEnvironment.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ProvidedReceiverEnvironment.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordImplValueAstRejection.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordImplValueAstRejection.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordLayoutCollection.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordLayoutCollection.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordSelfSemanticChildren.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordSelfSemanticChildren.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedArrayValueCompatibility.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedArrayValueCompatibility.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedBindingValueCompatibility.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedBindingValueCompatibility.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedConversionConsumption.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedConversionConsumption.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedLiteralValueCompatibility.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedLiteralValueCompatibility.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedMethodResultAuthority.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedMethodResultAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedNominalConstructionCompatibility.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedNominalConstructionCompatibility.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedRecordReturnConversion.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedRecordReturnConversion.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedRecordValueCompatibility.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedRecordValueCompatibility.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecordedUnitResultCompatibility.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecordedUnitResultCompatibility.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RecursiveFieldDeclarationIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RecursiveFieldDeclarationIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RetainedAssociatedConstraintEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RetainedAssociatedConstraintEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RetainedProvidedBodyConstraints.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RetainedProvidedBodyConstraints.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RetainedRequirementBodyConstraints.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RetainedRequirementBodyConstraints.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RetainedSupertraitEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RetainedSupertraitEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RetainedTraitSelfEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RetainedTraitSelfEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RetainedTraitSubjectEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RetainedTraitSubjectEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RuntimeIntrinsicBufferDescriptor.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RuntimeIntrinsicBufferDescriptor.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RuntimeIntrinsicNumericDescriptor.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RuntimeIntrinsicNumericDescriptor.out"
+    }
+   ]
+  },
+  {
+   "file": "run/RuntimeIntrinsicProcessDescriptor.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/RuntimeIntrinsicProcessDescriptor.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SelectedCopyReceiverIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SelectedCopyReceiverIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SemanticCallCompletionBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SemanticCallCompletionBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SemanticCheckedCompletion.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SemanticCheckedCompletion.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SemanticExpressionCompletionState.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SemanticExpressionCompletionState.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SemanticLiteralContextTerm.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SemanticLiteralContextTerm.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SemanticTypeFactPresence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SemanticTypeFactPresence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceBoxOwnerEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceBoxOwnerEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceCallConstraintEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceCallConstraintEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceCallProofBoundary.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceCallProofBoundary.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceCallProofEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceCallProofEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceCallStoragePublication.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceCallStoragePublication.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceClosurePublication.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceClosurePublication.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceCompletionChannels.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceCompletionChannels.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceCompletionDiagnostics.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceCompletionDiagnostics.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceCompletionSyntax.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceCompletionSyntax.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceConditionalWitnessOwnerEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceConditionalWitnessOwnerEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceConversionOwnerRequests.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceConversionOwnerRequests.out",
+     "stderr_file": "run/SourceConversionOwnerRequests.stderr"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceDeclarationDependency.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceDeclarationDependency.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceDerivedAssumptionEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceDerivedAssumptionEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceDiagnosticOwnerRequests.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceDiagnosticOwnerRequests.out",
+     "stderr_file": "run/SourceDiagnosticOwnerRequests.stderr"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceDirectSignatureEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceDirectSignatureEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceDynamicArgumentAdmission.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceDynamicArgumentAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceExpressionFactIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceExpressionFactIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceFileRanges.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceFileRanges.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceIterationAuthority.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceIterationAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceOperationHeadProjection.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceOperationHeadProjection.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceOperationOwnerStorage.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceOperationOwnerStorage.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourcePathOwnerEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourcePathOwnerEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourcePathRootOwnerEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourcePathRootOwnerEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceProvidedProofPresence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceProvidedProofPresence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceResourceLoader.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceResourceLoader.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceRetagOwnerEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceRetagOwnerEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceReturnOwnerAdmission.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceReturnOwnerAdmission.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceSelectedWitnessOwnerEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceSelectedWitnessOwnerEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceStaticSignatureEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceStaticSignatureEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceStructuralOwnerEvidence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceStructuralOwnerEvidence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceTransferTargets.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceTransferTargets.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceTypingOwnerRequests.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceTypingOwnerRequests.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SourceValueRegionProduction.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SourceValueRegionProduction.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SpanEquality.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SpanEquality.out"
+    }
+   ]
+  },
+  {
+   "file": "run/StructNameIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/StructNameIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SubscriptOrigin.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SubscriptOrigin.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SupertraitFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SupertraitFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxFileDirectGenericImplBody.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxFileDirectGenericImplBody.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerArgSpans.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerArgSpans.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerAssociatedTypeBounds.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerAssociatedTypeBounds.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerBlockStatements.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerBlockStatements.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerCallExpr.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerCallExpr.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerConformanceBounds.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerConformanceBounds.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerDeclAggregates.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerDeclAggregates.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerDestructure.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerDestructure.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerDictContext.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerDictContext.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerExternDecl.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerExternDecl.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerForTypeUses.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerForTypeUses.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerFuncDecl.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerFuncDecl.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerGlobalDecl.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerGlobalDecl.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerImplDecl.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerImplDecl.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerLeafExprs.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerLeafExprs.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerMakeExprs.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerMakeExprs.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerMatchArms.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerMatchArms.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerMatchExpr.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerMatchExpr.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerMethodExprs.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerMethodExprs.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerPlaceExprs.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerPlaceExprs.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerRecordFor.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerRecordFor.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerReexportSurface.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerReexportSurface.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerScalarMatch.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerScalarMatch.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerTraitDecl.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerTraitDecl.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxLowerTraitImplDecl.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxLowerTraitImplDecl.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntaxTypeParamSpanLowering.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntaxTypeParamSpanLowering.out"
+    }
+   ]
+  },
+  {
+   "file": "run/SyntheticBufferDeclarationIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/SyntheticBufferDeclarationIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TemplateDependencyIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TemplateDependencyIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitAssociatedBodyEnvironment.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitAssociatedBodyEnvironment.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitChainRootPlacementIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitChainRootPlacementIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitCycleGraph.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitCycleGraph.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitMemberOwnerIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitMemberOwnerIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitNameIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitNameIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitNameRegistration.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitNameRegistration.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitOwnerIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitOwnerIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitOwnerQueries.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitOwnerQueries.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitRequirementFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitRequirementFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TraitValueAstDefaultReject.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TraitValueAstDefaultReject.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TypeArenaPush.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TypeArenaPush.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TypeCollectionEnvironment.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TypeCollectionEnvironment.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TypeCompatibilityExistential.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TypeCompatibilityExistential.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TypeDeclarationPublication.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TypeDeclarationPublication.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TypeDefinitionModuleIdentity.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TypeDefinitionModuleIdentity.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TypeParameterNameIndex.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TypeParameterNameIndex.out"
+    }
+   ]
+  },
+  {
+   "file": "run/TypeProjectionPresence.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/TypeProjectionPresence.out"
+    }
+   ]
+  },
+  {
+   "file": "run/UnifyTypeTerm.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/UnifyTypeTerm.out"
+    }
+   ]
+  },
+  {
+   "file": "run/ValueControlContextAuthority.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/ValueControlContextAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "run/VerifyCallSelectedAuthority.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/VerifyCallSelectedAuthority.out"
+    }
+   ]
+  },
+  {
+   "file": "run/WitnessContractFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/WitnessContractFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/WitnessReturnFailureDomain.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/WitnessReturnFailureDomain.out"
+    }
+   ]
+  },
+  {
+   "file": "run/WitnessSelfFreeze.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stdout_file": "run/WitnessSelfFreeze.out"
+    }
+   ]
+  },
+  {
+   "file": "run/AccessCandidateInvalidExpression.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stderr_file": "run/AccessCandidateInvalidExpression.stderr",
+     "exit": -6
+    }
+   ]
+  },
+  {
+   "file": "run/BareTypeNameOutsideInterner.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stderr_file": "run/BareTypeNameOutsideInterner.stderr",
+     "exit": -6
+    }
+   ]
+  },
+  {
+   "file": "run/CallableNameInvalid.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stderr_file": "run/CallableNameInvalid.stderr",
+     "exit": -6
+    }
+   ]
+  },
+  {
+   "file": "run/SourceFileRangesOverflow.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stderr_file": "run/SourceFileRangesOverflow.stderr",
+     "exit": -6
+    }
+   ]
+  },
+  {
+   "file": "run/SourceFileRangesOverlap.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stderr_file": "run/SourceFileRangesOverlap.stderr",
+     "exit": -6
+    }
+   ]
+  },
+  {
+   "file": "run/SourceFileRangesUnordered.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stderr_file": "run/SourceFileRangesUnordered.stderr",
+     "exit": -6
+    }
+   ]
+  },
+  {
+   "file": "run/SpanEqualityIdenticalOutOfBounds.pw",
+   "program": "run/Tests.pw",
+   "cases": [
+    {
+     "stderr_file": "run/SpanEqualityIdenticalOutOfBounds.stderr",
+     "exit": -6
     }
    ]
   }

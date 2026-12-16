@@ -1,0 +1,121 @@
+use @Std/Core only { assert }
+use @Std/Io only { print }
+use /Frontend only { Comp }
+use /Ir only { TypeRef, StructDef, Bind, ResolvedViewSource, TraitInstanceKey, TraitOwner, TraitDef, Func, InstanceEnvironment, ImportOrigin }
+
+fn receiver(compiler: Comp, expression: U64) -> U64 {
+    return compiler.decls.syntheticCallSites[compiler.syntheticCallSiteIndex(exprId: expression)].receiverTerm
+}
+
+fn registerBuffer(compiler: inout Comp, offset: U64, module: U64) -> Bind {
+    val name = compiler.internBytes(s: "Buffer")
+    val parameters = compiler.lowerTypeParamNames(names: ["Element"], anchor: offset).unwrap()
+    compiler.arena.registerStruct(<StructDef nameStart=name.nameStart nameLen=name.nameLen nameId=name.nameId typeParams=parameters fields=[] isUnique=false isExtern=false defOffset=offset />)
+    return compiler.typeDeclIdentityInModule(mod: module, start: name.nameStart, len: name.nameLen)
+}
+
+fn checkMissingCore() {
+    mut val compiler = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    compiler.modules.coreModule = 3U64
+    compiler.modules.registerSourceFile(start: 200U64, length: 10U64, moduleId: 2U64, path: "ForeignBuffer.pw")
+    val foreign = registerBuffer(compiler: inout compiler, offset: 200U64, module: 2U64)
+    val name = compiler.internBytes(s: "I64")
+    val element = compiler.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen args=[] />)
+    val earlyExpression = compiler.synthBufferNew(elemRef: element).unwrap()
+    val early = receiver(compiler: compiler, expression: earlyExpression)
+    compiler.resolveTypeDeclIdentities().unwrap()
+    assert(!compiler.arena.typeAt(index: early).hasDecl)
+    val buffer = compiler.internBytes(s: "Buffer")
+    val foreignReceiver = compiler.declaredTypeRef(nameStart: buffer.nameStart, nameLen: buffer.nameLen, args: [element], declaration: foreign)
+    val method = compiler.internBytes(s: "new")
+    val function = <Func nameStart=method.nameStart nameLen=method.nameLen hasRet=false retStart=0U64 retLen=0U64 retIsArray=false retTy=0U64 body=0U64 hasRecv=true recvStart=buffer.nameStart recvLen=buffer.nameLen recvTy=foreignReceiver selfInout=false selfMove=false isAssoc=false isAsync=false isExtern=false />
+    assert(!compiler.bodyReceiverMatchesDeclaration(function: function, environment: <InstanceEnvironment receiverRef=early />))
+    val count = compiler.arena.typeCount()
+    val sites = compiler.decls.syntheticCallSites.count()
+    assert(compiler.synthBufferNew(elemRef: element).isErr())
+    assert(compiler.arena.typeCount() == count)
+    assert(compiler.decls.syntheticCallSites.count() == sites)
+    assert(foreign.nameStart == 200U64)
+}
+
+pub fn testSyntheticBufferDeclarationIdentity() {
+    checkQualifiedZeroName()
+    mut val compiler = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    compiler.modules.coreModule = 1U64
+    compiler.modules.registerSourceFile(start: 100U64, length: 10U64, moduleId: 1U64, path: "Core.pw")
+    compiler.modules.registerSourceFile(start: 200U64, length: 10U64, moduleId: 2U64, path: "ForeignBuffer.pw")
+    compiler.modules.registerSourceFile(start: 300U64, length: 10U64, moduleId: 3U64, path: "Item.pw")
+    compiler.modules.registerSourceFile(start: 600U64, length: 10U64, moduleId: 6U64, path: "OtherItem.pw")
+    val elementName = compiler.internBytes(s: "Item")
+    compiler.arena.registerStruct(<StructDef nameStart=elementName.nameStart nameLen=elementName.nameLen nameId=elementName.nameId typeParams=[] fields=[] isUnique=false isExtern=false defOffset=300U64 />)
+    val itemOwner = compiler.typeDeclIdentityInModule(mod: 3U64, start: elementName.nameStart, len: elementName.nameLen)
+    val element = compiler.declaredTypeRef(nameStart: elementName.nameStart, nameLen: elementName.nameLen, args: [], declaration: itemOwner)
+    val earlyExpression = compiler.synthBufferNew(elemRef: element).unwrap()
+    val early = receiver(compiler: compiler, expression: earlyExpression)
+    assert(!compiler.arena.typeAt(index: early).hasDecl)
+    assert(compiler.arena.typeAt(index: early).args[0U64] == element)
+    // Register the selected Core declaration after the early constructor.
+    val foreignOwner = registerBuffer(compiler: inout compiler, offset: 200U64, module: 2U64)
+    val coreOwner = registerBuffer(compiler: inout compiler, offset: 100U64, module: 1U64)
+    compiler.resolveTypeDeclIdentities().unwrap()
+    assert(compiler.arena.typeDeclarationResolutionComplete())
+    assert(compiler.arena.typeAt(index: early).hasDecl)
+    assert(compiler.arena.typeAt(index: early).declOffset == coreOwner.nameStart)
+    assert(compiler.arena.typeTermAt(index: early).declOffset == coreOwner.nameStart)
+    val publishedCount = compiler.arena.typeCount()
+    val lateExpression = compiler.synthBufferNew(elemRef: element).unwrap()
+    val late = receiver(compiler: compiler, expression: lateExpression)
+    assert(late >= publishedCount)
+    assert(compiler.arena.typeAt(index: late).hasDecl)
+    assert(compiler.typeRefEq(a: early, b: late))
+    val name = compiler.internBytes(s: "Buffer")
+    val foreign = compiler.declaredTypeRef(nameStart: name.nameStart, nameLen: name.nameLen, args: [element], declaration: foreignOwner)
+    assert(!compiler.typeRefEq(a: late, b: foreign))
+    val nestedExpression = compiler.synthBufferNew(elemRef: late).unwrap()
+    val nested = receiver(compiler: compiler, expression: nestedExpression)
+    assert(compiler.arena.typeAt(index: nested).args[0U64] == late)
+    val parameters = compiler.lowerTypeParamNames(names: ["Value"], anchor: 400U64).unwrap()
+    val parameter = parameters[0U64]
+    val rigid = compiler.pushType(t: <TypeRef nameStart=parameter.nameStart nameLen=parameter.nameLen nameId=parameter.nameId paramId=parameter.paramId args=[] />)
+    val genericExpression = compiler.synthBufferNew(elemRef: rigid).unwrap()
+    val generic = receiver(compiler: compiler, expression: genericExpression)
+    assert(compiler.arena.typeAt(index: generic).args[0U64] == rigid)
+    assert(compiler.arena.typeAt(index: rigid).paramId == parameter.paramId)
+    val facet = compiler.internBytes(s: "Facet")
+    compiler.decls.registerTraitOwner(<TraitOwner sourceModule=5U64 nameStart=facet.nameStart nameLen=facet.nameLen nameId=facet.nameId arity=0U64 />)
+    compiler.decls.registerTrait(<TraitDef nameStart=facet.nameStart nameLen=facet.nameLen nameId=facet.nameId reqs=compiler.pushTraitReqs(reqs: []) />)
+    val viewed = compiler.typeRefWithViewSources(ref: element, sources: [<ResolvedViewSource surfaceId=facet.nameId traitInstance=<TraitInstanceKey owner=facet.nameStart positionalArgs=[] /> />])
+    val viewedExpression = compiler.synthBufferNew(elemRef: viewed).unwrap()
+    val viewedReceiver = receiver(compiler: compiler, expression: viewedExpression)
+    assert(compiler.arena.typeAt(index: viewedReceiver).args[0U64] == viewed)
+    assert(!compiler.typeRefEq(a: viewedReceiver, b: late))
+    compiler.arena.registerStruct(<StructDef nameStart=elementName.nameStart nameLen=elementName.nameLen nameId=elementName.nameId typeParams=[] fields=[] isUnique=false isExtern=false defOffset=600U64 />)
+    val otherOwner = compiler.typeDeclIdentityInModule(mod: 6U64, start: elementName.nameStart, len: elementName.nameLen)
+    val other = compiler.declaredTypeRef(nameStart: elementName.nameStart, nameLen: elementName.nameLen, args: [], declaration: otherOwner)
+    val otherExpression = compiler.synthBufferNew(elemRef: other).unwrap()
+    assert(!compiler.typeRefEq(a: receiver(compiler: compiler, expression: otherExpression), b: late))
+    assert(compiler.arena.typeAt(index: early).declOffset == coreOwner.nameStart)
+    assert(!compiler.arena.finishTypeDeclarationResolution(resolutions: []))
+    checkMissingCore()
+    print("synthetic-buffer-declaration-identity")
+}
+
+fn checkQualifiedZeroName() {
+    mut val compiler = <Comp />
+    compiler.arena.reserveTypeSentinel()
+    val name = compiler.internBytes(s: "Buffer")
+    assert(name.nameStart == 0U64)
+    compiler.modules.coreModule = 1U64
+    compiler.modules.registerSourceFile(start: 100U64, length: 10U64, moduleId: 1U64, path: "Core.pw")
+    compiler.modules.registerQualifiedUse(<ImportOrigin localStart=name.nameStart localLength=name.nameLen localModule=0U64 sourceStart=name.nameStart sourceLength=name.nameLen targetModule=1U64 />)
+    val unit = compiler.pushType(t: <TypeRef nameStart=0U64 nameLen=0U64 args=[] isRecord=true />)
+    val construction = compiler.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen args=[unit] />)
+    val owner = registerBuffer(compiler: inout compiler, offset: 100U64, module: 1U64)
+    compiler.resolveTypeDeclIdentities().unwrap()
+    assert(compiler.arena.typeAt(index: construction).hasDecl)
+    assert(compiler.arena.typeAt(index: construction).declOffset == owner.nameStart)
+    assert(!compiler.arena.typeAt(index: 0U64).hasDecl)
+    assert(!compiler.arena.typeAt(index: unit).hasDecl)
+}

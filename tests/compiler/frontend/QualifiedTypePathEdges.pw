@@ -44,7 +44,7 @@ pub fn testQualifiedTypePathEdges() {
 // A caller-owned analysis or a caller-built tree has no source authority
 // (docs/design/diagnostics.md): a rule refused while lowering keeps its
 // message as Unclassified. The owned entries' Source is checked by
-// tests/fixtures/run/lowering_refusal_failure_domain.pw.
+// tests/compiler/run/LoweringRefusalFailureDomain.pw.
 fn refusedWithoutSourceAuthority(diagnostic: CompileDiagnostic) -> Bool {
     match diagnostic.severity() { DiagnosticSeverity.Warning => { return false } DiagnosticSeverity.Error => {} }
     return match diagnostic.failureDomain() { FailureDomain.Unclassified => true _ => false }

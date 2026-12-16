@@ -19,13 +19,19 @@ does not imply that the others passed.
 | `compiler/codegen/` | Generated LLVM, ABI, Mid emission and trace assertions | explicit checks in normal/gen/ASan harnesses; internal harness gate |
 | `compiler/frontend/` | Compiler API and focused frontend capability tests | internal harness gate and explicit normal/ASan checks; see its README |
 | `compiler/mid/` | Mid verifier, access plan and declaration-time effect probes | internal harness gate; see its README |
+| `compiler/run/` | Former run/panic fixtures that import compiler modules, as test functions of one program | internal harness gate (normal and ASan) |
 | `tooling/` | Runner, watchdog, build/measurement and sanitizer orchestration correctness | normal harness and focused Python/shell checks |
 | `sanitizer/` | Sanitizer detection control and raw ownership supplement | ASan E |
 | `harness/` | Normal, generation, dependency and ASan suite orchestration | four standard entries plus the internal A/B stage |
 
 `fixtures/` is shared input, not a claim that every fixture is a language
-specification test. Some inputs import compiler internals. Classify by the
-assertion's responsibility, not prefixes such as `mid_` or the tool used.
+specification test. Classify by the assertion's responsibility, not prefixes
+such as `mid_` or the tool used. A run or panic test that imports compiler
+modules belongs in `compiler/run/` as a member of its program (its stdout,
+exact stderr and exit declared in the internal manifest), because a fixture
+would compile the whole compiler once per test. It stays a fixture only while
+another check reads it as input (the ASan ownership list, return transfer, an
+origin check, a diagnostics script) or while it does not compile.
 
 The normal harness uses `harness/case-phase.sh` and the common
 `scripts/support/normal-case-dispatch.py` collector for all five fixture phases.
@@ -186,7 +192,10 @@ files belong beside their consumer. Panic uses `.panic`; reject may use `.err`.
 Multi-module fixtures retain their local imports and support files together.
 
 ASan B compiles the same run/reject/panic inputs with an instrumented compiler.
-C/D instrument and execute the generated run/panic programs. They do not replace
+C/D instrument and execute the generated run/panic programs. The tests of
+`compiler/run/` are not fixtures: the internal ASan gate builds their program
+instrumented and runs each of them under ASan and LeakSanitizer; their source is
+not compiled by the instrumented compiler (A covers the compiler source). They do not replace
 normal golden comparison or cover part/gen suites. A self-compiles the compiler.
 E instruments the compiler before optimization and compiles the inputs listed
 in `sanitizer/asan-ownership-cases.txt`, including self-compilation; the unused
@@ -207,7 +216,7 @@ standalone public API test. The normal harness registers
 
 ## Internal harness gate
 
-A harness under `compiler/{frontend,codegen,mid}` is a Plew program that imports
+A harness under `compiler/{frontend,codegen,mid,run}` is a Plew program that imports
 or extends the compiler source and checks an implementation contract.
 `compiler/internal-harnesses.json` is the one place that states how each is
 built, every invocation and its exact expected result:

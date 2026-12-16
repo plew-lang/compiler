@@ -1,0 +1,62 @@
+// Internal contract: closing selection must fail atomically for incomplete
+// descriptors, while a caller-owned symbolic type is a complete argument.
+use @Std/Io only { print }
+use /Frontend only { Comp }
+use /Ir only { Expr, OperatorSelection, Bind, CallSiteKey, CallTemplate, CallTemplateKind, CallTemplateReceiver, DynamicCallTemplateTarget, Func, StaticMemberResolution, TypeRef }
+
+fn rejected(c: inout Comp, message: String) {
+    val result = c.closeCallTemplatesForBody(fnIdx: 0U64)
+    match result {
+        Result.Err(error: _) => {
+            if !c.callTemplatesClosedForBody(fnIdx: 0U64).unwrap() {
+                match c.checkRecordedCallTemplateBound(templateIndex: 0U64) {
+                    Result.Err(error: _) => { print(message) }
+                    Result.Ok(value: _) => {}
+                }
+            }
+        }
+        Result.Ok(value: _) => {}
+    }
+}
+
+pub fn testCallTemplateSeal() {
+    mut val c: Comp = <Comp />
+    c.arena.reserveTypeSentinel()
+    val name = c.internTmpName(prefix: "T", n: 0U64)
+    val caller = c.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen paramId=91U64 args=[] />)
+    val callee = c.pushType(t: <TypeRef nameStart=name.nameStart nameLen=name.nameLen paramId=71U64 args=[] />)
+    val ownerParams = c.pushFuncBinds(binds: [<Bind nameStart=name.nameStart nameLen=name.nameLen paramId=91U64 fieldStart=0U64 fieldLen=0U64 />])
+    val targetParams = c.pushFuncBinds(binds: [<Bind nameStart=name.nameStart nameLen=name.nameLen paramId=71U64 fieldStart=0U64 fieldLen=0U64 />])
+    val values = c.pushFuncParams(params: [])
+    c.arena.registerFunction(<Func nameStart=name.nameStart nameLen=name.nameLen typeParams=ownerParams params=values
+        hasRet=true retStart=name.nameStart retLen=name.nameLen retIsArray=false retTy=caller body=0U64
+        hasRecv=false recvStart=0U64 recvLen=0U64 selfInout=false selfMove=false isAssoc=false isAsync=false isExtern=false />)
+    c.arena.registerFunction(<Func nameStart=name.nameStart nameLen=name.nameLen typeParams=targetParams params=values
+        hasRet=true retStart=name.nameStart retLen=name.nameLen retIsArray=false retTy=callee body=0U64
+        hasRecv=false recvStart=0U64 recvLen=0U64 selfInout=false selfMove=false isAssoc=false isAsync=false isExtern=false />)
+    val site = <CallSiteKey ownerFnIdx=0U64 originSerial=1U64 />
+    c.appendCallTemplate(template: <CallTemplate siteKey=site kind=<CallTemplateKind.Pending /> />)
+    rejected(c: inout c, message: "pending-not-closed")
+    val args = c.publishCallTemplateArguments(args: [])
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Direct callee=1U64 receiver=<CallTemplateReceiver.None /> args=args calleeTypeArgs=c.publishCallTemplateTypeArgs(args: []) proofId=0U64 /> />)
+    rejected(c: inout c, message: "missing-arguments-not-closed")
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Direct callee=1U64 receiver=<CallTemplateReceiver.None /> args=args calleeTypeArgs=c.publishCallTemplateTypeArgs(args: [0U64]) proofId=0U64 /> />)
+    rejected(c: inout c, message: "unresolved-argument-not-closed")
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.StaticMethod receiver=<CallTemplateReceiver.Term term=caller /> args=args resolution=<StaticMemberResolution.Missing /> methodTypeArgs=c.publishCallTemplateTypeArgs(args: []) resultTerm=caller /> />)
+    rejected(c: inout c, message: "missing-static-selection-not-closed")
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Dynamic receiver=<CallTemplateReceiver.None /> args=args target=<DynamicCallTemplateTarget.ClosureLocal bindingDeclStart=0U64 fnTypeTerm=caller /> /> />)
+    rejected(c: inout c, message: "non-function-dynamic-call-not-closed")
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Dynamic receiver=<CallTemplateReceiver.Term term=caller /> args=args target=<DynamicCallTemplateTarget.ExistentialRequirement traitIdx=0U64 slot=0U64 interfaceRoot=0U64 /> /> />)
+    rejected(c: inout c, message: "missing-dynamic-requirement-not-closed")
+    val operands = c.publishCallTemplateOperands(operands: [c.callArgumentSource(exprId: c.pushExpr(e: <Expr.Int value=1 offset=0U64 isBool=false tyStart=0U64 tyLen=0U64 isNeg=false />)).unwrap()])
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Operator op=0 operands=operands resolution=<OperatorSelection.Pending /> resultTerm=caller /> />)
+    rejected(c: inout c, message: "pending-operator-not-closed")
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Operator op=0 operands=operands resolution=<OperatorSelection.Direct callee=c.arena.functionCount() /> resultTerm=caller /> />)
+    rejected(c: inout c, message: "missing-operator-declaration-not-closed")
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Operator op=0 operands=operands resolution=<OperatorSelection.Direct callee=1U64 /> resultTerm=caller /> />)
+    rejected(c: inout c, message: "operator-arity-not-closed")
+    c.replaceBuildingCallTemplate(index: 0U64, template: <CallTemplate siteKey=site kind=<CallTemplateKind.Direct callee=1U64 receiver=<CallTemplateReceiver.None /> args=args calleeTypeArgs=c.publishCallTemplateTypeArgs(args: [caller]) proofId=0U64 /> />)
+    c.checkRecordedCallTemplateBound(templateIndex: 0U64).unwrap()
+    c.closeCallTemplatesForBody(fnIdx: 0U64).unwrap()
+    if c.callTemplatesClosedForBody(fnIdx: 0U64).unwrap() { print("caller-symbolic-closed") }
+}

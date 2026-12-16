@@ -1,0 +1,91 @@
+// Declaration refusals are Source only through the owned frontend admission.
+// Caller-owned analysis and public rechecks of the same written declarations
+// keep the same diagnostic without source authority.
+use /Frontend only { Comp, FrontendInput, openFrontend, openFrontendForRequests, analyzeFrontendDeclarations, analyzeFrontendForRequests }
+use /SourceAccess only { SourceAccess, SourceResource }
+use /Diag only { CompileDiagnostic, FailureDomain }
+use @Std/Io only { print }
+
+enum Recheck { FieldContagion Deinit ParameterModes MoveReceiver BuiltinMethod ProvidedMethodOwner SubjectConformanceOwner }
+
+pub fn testDeclarationRefusalFailureDomain() {
+    verify(text: "unique struct File {{ val fd: I64 }} struct Holder {{ val f: File }} fn main() {{}}",
+           message: "a struct with a unique field must be declared `unique`", recheck: <Recheck.FieldContagion />)
+    verify(text: "unique struct Cell {{ pub val v: I32 }} enum Holder {{ Full(c: Cell) Empty }} fn main() {{}}",
+           message: "an enum with a unique payload must be declared `unique enum`", recheck: <Recheck.FieldContagion />)
+    verify(text: "struct S {{ pub val n: I64 }} pub impl S {{ deinit {{ }} }} fn main() {{}}",
+           message: "`deinit` is only allowed on a `unique struct` (a copyable type would run it on every copy — spec/03)", recheck: <Recheck.Deinit />)
+    verify(text: "unique enum Resource[T] {{ Item(value: T) }} impl[T] Resource[T] {{ deinit {{}} }} fn main() {{}}",
+           message: "explicit `deinit` on an enum is not supported in v1; enum payloads are still destroyed normally", recheck: <Recheck.Deinit />)
+    verify(text: "unique struct File {{ val fd: I64 }} fn consume(f: File) {{}} fn main() {{}}",
+           message: "a unique-type parameter requires a mode (`move`, `borrow`, or `inout`)", recheck: <Recheck.ParameterModes />)
+    verify(text: "fn eat(n: move I64) {{}} fn main() {{}}",
+           message: "`move` is not allowed on a copyable type; pass by value or use `inout`", recheck: <Recheck.ParameterModes />)
+    verify(text: "fn peek(n: borrow I64) -> I64 {{ return n }} fn main() {{}}",
+           message: "`borrow` is redundant on a copyable type; pass by value", recheck: <Recheck.ParameterModes />)
+    verify(text: "unique struct Resource {{ val value: I64 }} async fn invalid(resource: borrow Resource) {{}} fn main() {{}}",
+           message: "an async function cannot have borrow or inout parameters; pass an owned value instead", recheck: <Recheck.ParameterModes />)
+    verify(text: "struct W {{ val n: I64 }} impl W {{ move fn consume() -> I64 {{ return self.n }} }} fn main() {{}}",
+           message: "`move fn` (consuming self) is only allowed on a unique type", recheck: <Recheck.MoveReceiver />)
+    verify(text: "impl I32 {{ fn foo() -> I32 {{ return 0I32 }} }} fn main() {{}}",
+           message: "cannot define methods on a built-in type you do not own (use a trait conformance via core, or an extension `#Ext`)", recheck: <Recheck.BuiltinMethod />)
+    verify(text: "use ./DeclarationRefusalOwner only {{ Stepper }} pub impl Stepper {{ fn helper() -> I64 {{ return self.step() }} }} fn main() {{}}",
+           message: "provided methods for a trait must be declared in the trait owner's module; use a named extension for third-party additions (spec/08,15)", recheck: <Recheck.ProvidedMethodOwner />)
+    verify(text: "use ./DeclarationRefusalOwner only {{ Stepper }} pub trait Marker {{}} pub impl Stepper as Marker {{}} fn main() {{}}",
+           message: "bare inter-trait conformance `impl B as A` must be declared in the subject trait's owner module; use a named extension for third-party additions (spec/08,09)", recheck: <Recheck.SubjectConformanceOwner />)
+    // A record type lowers to a synthesized struct with no written nominal
+    // receipt. Until com-gqgo gives the record rule its own producer, this
+    // refusal must stay without source authority even in the owned admission.
+    verifyUnwritten(text: "unique struct File {{ val fd: I64 }} fn consume(pair: move (a: File, b: I64)) {{}} fn main() {{}}",
+                    message: "a struct with a unique field must be declared `unique`")
+    print("ok")
+}
+
+fn verifyUnwritten(text: String, message: String) {
+    val path = "plew:std/DeclarationRefusalProbe.pw"
+    val input = <FrontendInput.File path=path />
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path=path.bytes() text=text />] />
+    requireFailure(result: openFrontend(input: input, sources: sources), message: message, source: false)
+    requireFailure(result: openFrontendForRequests(input: input, sources: sources), message: message, source: false)
+}
+
+fn verify(text: String, message: String, recheck: Recheck) {
+    val path = "plew:std/DeclarationRefusalProbe.pw"
+    val input = <FrontendInput.File path=path />
+    val sources = <SourceAccess stdRoot="std/".bytes() resources=[
+        <SourceResource path=path.bytes() text=text />,
+        <SourceResource path="plew:std/DeclarationRefusalOwner.pw".bytes() text="pub trait Stepper {{ fn step() -> I64 }}" />
+    ] />
+    requireFailure(result: openFrontend(input: input, sources: sources), message: message, source: true)
+    requireFailure(result: openFrontendForRequests(input: input, sources: sources), message: message, source: true)
+    mut val requests = <Comp />
+    requireFailure(result: analyzeFrontendForRequests(c: inout requests, input: input, sources: sources), message: message, source: false)
+    mut val declarations = <Comp />
+    requireFailure(result: analyzeFrontendDeclarations(c: inout declarations, input: input, sources: sources), message: message, source: false)
+    // The failed caller-owned state still holds the written declaration.
+    // A public recheck repeats the refusal and cannot claim its source.
+    val repeated = match recheck {
+        Recheck.FieldContagion => declarations.checkFieldContagion()
+        Recheck.Deinit => declarations.checkDeinitOnlyOnUnique()
+        Recheck.ParameterModes => declarations.checkAllParamModes()
+        Recheck.MoveReceiver => declarations.checkMoveFnReceivers()
+        Recheck.BuiltinMethod => declarations.checkImplOnBuiltin()
+        Recheck.ProvidedMethodOwner => declarations.checkTraitProvidedMethodOwners()
+        Recheck.SubjectConformanceOwner => declarations.checkTraitSubjectConformOwners()
+    }
+    requireFailure(result: repeated, message: message, source: false)
+}
+
+fn requireFailure[T](result: Result[T, CompileDiagnostic], message: String, source: Bool) {
+    match result {
+        Result.Ok(value: _) => { panic("declaration refusal accepted: " + message) }
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != message { panic(diagnostic.message()) }
+            if source {
+                match diagnostic.failureDomain() { FailureDomain.Source => {} _ => { panic("written declaration refusal lost its origin: " + message) } }
+            } else {
+                match diagnostic.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("caller-owned declaration refusal became source: " + message) } }
+            }
+        }
+    }
+}

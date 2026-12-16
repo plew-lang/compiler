@@ -1,0 +1,63 @@
+use @Std/Io only { print }
+use /Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use /SourceAccess only { SourceAccess }
+use /Ir only { Stmt }
+
+pub fn testPreparedBindingSourceOwner() {
+    mut val compiler = <Comp />
+    analyzeFrontendForRequests(c: inout compiler,
+        input: <FrontendInput.Text path="binding.pw" text="val global: I64 = 3I64\nfn probe() {{ val local: I64 = 1I64 }} fn other() {{}} unique struct File {{}} fn shadow() {{ val file = <File /> val file = <File /> }}" />,
+        sources: <SourceAccess />).unwrap()
+    val owner = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "probe").nameId)
+    val other = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "other").nameId)
+    val statement = compiler.blockStmtAt(blkId: compiler.arena.functionAt(index: owner).body, index: 0U64)
+    match compiler.preparedFunctionSemanticFacts(fnIdx: owner) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("unprepared binding owner admitted") }
+    }
+    compiler.prepareLexicalBody(fnIdx: owner).unwrap()
+    compiler.prepareLexicalBody(fnIdx: other).unwrap()
+    val facts = compiler.preparedFunctionSemanticFacts(fnIdx: owner).unwrap()
+    val binding = facts.binding(stmtId: statement).unwrap()
+    match compiler.recordStmt(stmtId: statement) {
+        Result.Err(error: _) => {}
+        Result.Ok(value: _) => { panic("completed binding owner recorded again") }
+    }
+    if binding.typeTerm == 0U64 { panic("binding type lost") }
+    if binding.endedBinding != 0U64 { panic("unexpected shadow end") }
+    val foreign = compiler.preparedFunctionSemanticFacts(fnIdx: other).unwrap()
+    match foreign.binding(stmtId: statement) {
+        Optional.None => {}
+        Optional.Some(v: _) => { panic("foreign binding admitted") }
+    }
+    match facts.binding(stmtId: 18446744073709551615U64) {
+        Optional.None => {}
+        Optional.Some(v: _) => { panic("missing binding admitted") }
+    }
+    val global = compiler.arena.globals[0U64]
+    compiler.prepareGlobalInitializer(target: global.nameStart).unwrap()
+    val globals = compiler.preparedGlobalSemanticFacts(target: global.nameStart).unwrap()
+    if globals.binding(stmtId: global.letStmt).unwrap().typeTerm == 0U64 { panic("global binding type lost") }
+    match facts.binding(stmtId: global.letStmt) {
+        Optional.None => {}
+        Optional.Some(v: _) => { panic("global binding admitted by function owner") }
+    }
+    match globals.binding(stmtId: statement) {
+        Optional.None => {}
+        Optional.Some(v: _) => { panic("function binding admitted by global owner") }
+    }
+    val shadow = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "shadow").nameId)
+    compiler.prepareLexicalBody(fnIdx: shadow).unwrap()
+    val shadowFacts = compiler.preparedFunctionSemanticFacts(fnIdx: shadow).unwrap()
+    val block = compiler.arena.functionAt(index: shadow).body
+    val first = compiler.blockStmtAt(blkId: block, index: 0U64)
+    val second = compiler.blockStmtAt(blkId: block, index: 1U64)
+    val ended = shadowFacts.binding(stmtId: second).unwrap().endedBinding
+    val declaration = match compiler.arena.stmts[first] {
+        Stmt.Let(mutable: _, nameStart: val declaration, nameLen: _, tyStart: _, tyLen: _, tyIsArray: _, ty: _, init: _, annotationOccurrence: _) => declaration
+        _ => { panic("missing shadow declaration") }
+    }
+    if ended != declaration { panic("shadow end lost declaration identity") }
+    if facts.binding(stmtId: statement).unwrap().typeTerm != binding.typeTerm { panic("published binding snapshot changed") }
+    print("ok")
+}

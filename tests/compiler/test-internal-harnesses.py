@@ -39,7 +39,8 @@ and every invocation with its exact expected result:
           `FAIL <case>` line.
 
 The top-level `programs` declares the combined test programs: path under
-tests/compiler -> {} or {"owner": <module>}. A program is built once and
+tests/compiler -> {}, optionally with "owner": <module> and "asan": true (the
+ASan profile builds the program instrumented and runs all its members). A program is built once and
 started once per invocation of a member, with the member's stem as the first
 argument and the case's args after it, so every member keeps its own process,
 streams, exit status and result line. Its file holds the program's `main`,
@@ -107,7 +108,7 @@ def load(manifest):
     if not isinstance(programs, dict):
         raise ValueError('programs is not a table')
     for path, program in programs.items():
-        if not isinstance(program, dict) or set(program) - {'owner'}:
+        if not isinstance(program, dict) or set(program) - {'owner', 'asan'} or program.get('asan', True) is not True:
             raise ValueError(f'invalid program {path}')
         if not (BASE / path).is_file() or BASE.resolve() not in (BASE / path).resolve().parents:
             raise ValueError(f'program is missing: {path}')
@@ -463,7 +464,8 @@ def main():
                         help='reuse the runtime and backend objects a previous run left in this directory '
                              '(focused reruns with the same compiler; the harness never passes it)')
     parser.add_argument('--asan', action='store_true',
-                        help='the ASan profile: only the harnesses that declare `asan`, instrumented, under ASan and LeakSanitizer')
+                        help='the ASan profile: only the harnesses that declare `asan` and the members of programs that do, '
+                             'instrumented, under ASan and LeakSanitizer')
     parser.add_argument('--jobs', type=int,
                         default=int(os.environ.get('PLEW_TEST_JOBS') or os.environ.get('JOBS') or '1'))
     args = parser.parse_args()
@@ -473,7 +475,7 @@ def main():
         print('FAIL internal-harnesses(manifest:' + re.sub(r'\s+', '_', str(error)) + ')', flush=True)
         return 1
     if args.asan:
-        harnesses = [h for h in harnesses if h.get('asan')]
+        harnesses = [h for h in harnesses if h.get('asan') or programs.get(h.get('program'), {}).get('asan')]
         if not harnesses or args.shared:
             reason = 'reused_objects_are_not_instrumented' if args.shared else 'no_harness_declares_it'
             print(f'FAIL internal-harnesses(asan:{reason})', flush=True)
