@@ -1,7 +1,7 @@
 ---
 id: met-si6j
 status: in_progress
-deps: [met-ucze, met-ia09, met-acfl, met-6e6k, com-gyup, met-rzt4, com-fuo8, com-4bib, com-s248, com-lzpe, com-bkqq, com-wka4, com-0w38, com-cuoy, com-bvc8, com-zdod, com-9hde, com-4k31, com-8lj3, met-fp1z, com-isam, com-lcu9, com-kq6m, com-zoij, com-0549, com-78e4, com-kxgu, com-psp4]
+deps: [met-ucze, met-ia09, met-acfl, met-6e6k, com-gyup, met-rzt4, com-fuo8, com-4bib, com-s248, com-lzpe, com-bkqq, com-wka4, com-0w38, com-cuoy, com-bvc8, com-zdod, com-9hde, com-4k31, com-8lj3, met-fp1z, com-isam, com-lcu9, com-kq6m, com-zoij, com-0549, com-78e4, com-kxgu, com-psp4, com-lzio]
 links: []
 created: 2026-10-13T01:29:29Z
 type: epic
@@ -165,7 +165,9 @@ are counted once, and these totals do not estimate remaining effort.
 
 Before com-yeua resumes, [com-lcu9](com-lcu9.md) inventories the tests that no
 gate runs, gates the ones kept and removes the rest: com-yeua's remaining
-slices change the contracts those tests control. [com-kq6m](com-kq6m.md)
+slices change the contracts those tests control. [com-lzio](com-lzio.md) then reduces
+the wall time of the normal suite, which the gate raised from about 54 to
+about 85 minutes. [com-kq6m](com-kq6m.md)
 (inferred containers that hold a unique value) follows directly: it starts
 with the design of where unique containment is decided, and com-yeua's unique
 slices and com-gqgo take their producer from that design. com-yeua's other

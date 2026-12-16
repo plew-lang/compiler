@@ -152,7 +152,8 @@ as the private frontend runner does; assertions are not dropped for cost.
 
 Measured: the 205 harnesses take 18 min 47 s with four workers (70 CPU
 minutes, about 21 s each); the normal profile went from about 54 to 85
-minutes. Whether that is acceptable is the user's decision.
+minutes. Accepted for now (user, 2026-12-17); [com-lzio](com-lzio.md) reduces the time
+of the suite as the next task.
 
 ## Result
 
@@ -232,7 +233,7 @@ stalls on this branch before it reaches the new entries
 Against the completion line "`./validate test` shows no new failure": every
 test that ran before the gate has its earlier result; the eight new entries
 are tests the gate runs for the first time, each with its defect issue. Whether
-the task closes with them open is the user's decision, with the cost above.
+the task closes with them open is the user's decision.
 
 ### Review
 
