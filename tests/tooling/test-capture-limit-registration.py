@@ -74,6 +74,8 @@ for label, domain, sanitizer, private_failure, expected in cases:
         shutil.copytree(ROOT/'tests/compiler/frontend/fixtures/ClosureCaptureLimits',target)
         for phase in ['run','reject','panic']:
             path=root/'tests/fixtures'/phase/'Control.pw';path.parent.mkdir(parents=True);path.write_text('fn main() {}\n')
+        # B also compiles the program of the tests that import the compiler.
+        path=root/'tests/compiler/run/Tests.pw';path.parent.mkdir(parents=True);path.write_text('fn main() {}\n')
         (root/'src').mkdir();(root/'src/_.pw').write_text('fn main() {}\n')
         (root/'Plew.toml').write_text('');(root/'Plew.lock').write_text('')
         compiler=root/'plewc_asan';compiler.write_text(FAKE);compiler.chmod(0o755)
@@ -83,7 +85,7 @@ for label, domain, sanitizer, private_failure, expected in cases:
                         'PRIVATE_PROFILE_FAILURE':private_failure}
         result=subprocess.run(['sh','tests/harness/asan-compile-corpus.sh'],cwd=root,env=env,capture_output=True,timeout=50)
         assert result.returncode==expected,(label,result.stdout,result.stderr)
-        assert b'clean (3 files)' in result.stdout,(label,result.stdout)
+        assert b'clean (4 files)' in result.stdout,(label,result.stdout)
         receipt=json.loads((logs/'capture-limits/result.json').read_text())
         assert receipt['compiler']==str(compiler.resolve()) and len(receipt['cases'])==24
         for profile in PRIVATE_PROFILES:

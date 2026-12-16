@@ -45,6 +45,10 @@ with tempfile.TemporaryDirectory(prefix='plew-rejection-domains-') as directory:
         p = root / 'tests/fixtures' / phase / name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text('controlled source\n')
+    # ASan B also compiles the program of the tests that import the compiler.
+    p = root / 'tests/compiler/run/Tests.pw'
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text('controlled source\n')
     for name in ['expose_labels', 'expose_duplicate', 'expose_generic',
                  'expose_method', 'expose_associated', 'expose_main']:
         for suffix in ['.pw', '.err']:
@@ -117,9 +121,9 @@ sys.exit({'wrong-status-after-reason':2,'timeout-status':124,'supervisor-status'
                 for path in (root/'tests/fixtures/reject').glob('expose_*.pw'):path.rename(path.with_suffix('.hold'))
                 p = subprocess.run(command, cwd=root, env=local_env, capture_output=True, text=True, timeout=15)
                 for path in (root/'tests/fixtures/reject').glob('expose_*.hold'):path.rename(path.with_suffix('.pw'))
-                recognized = p.returncode in (0, 1) and 'asan: B completed=3 ' in p.stderr
+                recognized = p.returncode in (0, 1) and 'asan: B completed=4 ' in p.stderr
                 accepted = p.returncode == 0
-                expected_calls = 4  # A plus run/reject/panic.
+                expected_calls = 5  # A plus run/reject/panic and the program of compiler/run.
             else:
                 block, expected_calls = {'expose-fixtures': (fixture_block, 6),
                                           'expose-collisions': (collision_block, 4),
