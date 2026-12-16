@@ -80,8 +80,15 @@ python3 -B ./tests/tooling/test-normal-checks.py
 mkdir "$RUNTIME_DIR/checks"
 export LC RUNTIME_DIR
 sh ./tests/harness/normal-checks.sh --list > "$RUNTIME_DIR/checks/units"
-xargs -P "$JOBS" -n 1 sh ./tests/harness/normal-checks.sh < "$RUNTIME_DIR/checks/units" &
+# normal-checks launch: begin
+# A command started with & ignores SIGINT and SIGQUIT; the units run with the
+# default dispositions they had in the foreground (checks send SIGINT to programs).
+python3 -c 'import os, signal, sys
+for s in (signal.SIGINT, signal.SIGQUIT): signal.signal(s, signal.SIG_DFL)
+os.execvp(sys.argv[1], sys.argv[1:])' \
+    xargs -P "$JOBS" -n 1 sh ./tests/harness/normal-checks.sh < "$RUNTIME_DIR/checks/units" &
 checks_pid=$!
+# normal-checks launch: end
 phase_time setup
 
 # --- run/ : compile, link, run, compare stdout to the golden .out ---

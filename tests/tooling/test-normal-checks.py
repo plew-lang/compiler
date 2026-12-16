@@ -7,6 +7,9 @@
 3. The merge block of tests/harness/test.sh, run over stand-in results: each
    unit's failures and counters are added; a unit that left no result is one
    failure `check-unit:<unit>(incomplete)`.
+4. The launch block of tests/harness/test.sh starts the units in the
+   background with the default SIGINT and SIGQUIT dispositions, not the ignored
+   ones a command started with & inherits.
 """
 import os
 from pathlib import Path
@@ -50,6 +53,31 @@ def merge():
     print('PASS normal-checks/merge', flush=True)
 
 
+def launch():
+    text = (ROOT / 'tests/harness/test.sh').read_text()
+    begin, end = '# normal-checks launch: begin\n', '# normal-checks launch: end\n'
+    assert text.count(begin) == 1 and text.count(end) == 1
+    block = text[text.index(begin):text.index(end)]
+    probe = ('import signal, sys\n'
+             'state = [signal.getsignal(s) != signal.SIG_IGN for s in (signal.SIGINT, signal.SIGQUIT)]\n'
+             'open(sys.argv[2], "w").write(str(state))\n')
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / 'tests/harness').mkdir(parents=True)
+        # The stand-in unit records whether it starts with either signal ignored (Python
+        # replaces a default SIGINT with its own handler, an inherited SIG_IGN it keeps).
+        (root / 'probe.py').write_text(probe)
+        (root / 'tests/harness/normal-checks.sh').write_text('exec python3 "$RUNTIME_DIR/probe.py" "$1" "$RUNTIME_DIR/$1.state"\n')
+        (root / 'checks').mkdir()
+        (root / 'checks/units').write_text('probe\n')
+        script = 'set -e\nRUNTIME_DIR="$1"; JOBS=1; export RUNTIME_DIR\n' + block + 'wait "$checks_pid"\n'
+        done = subprocess.run(['/bin/sh', '-c', script, 'sh', str(root)], cwd=root, capture_output=True, text=True, timeout=60)
+        assert done.returncode == 0, (done.stdout, done.stderr)
+        assert (root / 'probe.state').read_text() == '[True, True]', (root / 'probe.state').read_text()
+    print('PASS normal-checks/launch-signals', flush=True)
+
+
 if __name__ == '__main__':
     listing()
     merge()
+    launch()
