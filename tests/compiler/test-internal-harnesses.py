@@ -18,8 +18,12 @@ and every invocation with its exact expected result:
           is missing or occurs more than once fails the harness.
   cases   args, and the expected stdout/stderr either inline or as a file
           under tests/compiler. An omitted stream must be empty. exit is 0
-          unless stated. `timeout` is the run limit in seconds of a case
-          that analyses a large input; the default is 120. `stdout_module: true` replaces the stdout comparison
+          unless stated. A case runs under the worker watch of
+          scripts/support/watch-command.py, as every worker of the suite: 60
+          seconds without progress stop it (`:stalled`), and a death by
+          signal n reads as exit 128+n. `timeout` takes a case that analyses
+          a large input out of the watch and limits its run to that many
+          seconds instead. `stdout_module: true` replaces the stdout comparison
           for a harness that prints an LLVM module whose bytes depend on the
           host: the module is linked with the runtime and run, and must exit
           0 without output.
@@ -83,8 +87,17 @@ import native_build
 DISPATCH = re.compile(r'^    if name == "(\w+)" \{ test\1\(\) return \}$', re.M)
 DISPATCH_ANY = re.compile(r'if name ==')
 MAIN = re.compile(r'^\s*(pub\s+)?(async\s+)?fn main\(', re.M)
-RUN_SECONDS = 120
+WATCH = ROOT / 'scripts/support/watch-command.py'
 CHECKER_SECONDS = 900
+
+
+def watched(command, environment):
+    """Run one case as a watched worker; None when it made no progress for 60 seconds."""
+    completed = subprocess.run([sys.executable, '-B', str(WATCH), '--', *command], cwd=ROOT,
+                               capture_output=True, env=environment)
+    if completed.returncode == 124 and completed.stderr.rstrip(b'\n').rsplit(b'\n', 1)[-1].startswith(b'trace-command: state=stalled '):
+        return None
+    return completed
 
 
 def load(manifest):
@@ -180,7 +193,7 @@ def load(manifest):
                 raise ValueError(f'invalid stdout_module in {name}')
             if not isinstance(case.get('exit', 0), int) or isinstance(case.get('exit', 0), bool):
                 raise ValueError(f'invalid exit in {name}')
-            limit = case.get('timeout', RUN_SECONDS)
+            limit = case.get('timeout', 1)
             if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
                 raise ValueError(f'invalid timeout in {name}')
     if set(adapters) - used:
@@ -325,11 +338,17 @@ class Runner:
         # Result labels carry no whitespace: the harness splits failures on it.
         args = case.get('args', [])
         label = '+'.join(re.sub(r'\s', '_', a) for a in args) if args else 'no-arguments'
-        try:
-            completed = subprocess.run([str(binary or work / 'harness'), *prefix, *args], cwd=ROOT, capture_output=True,
-                                       env=self.environment, timeout=case.get('timeout', RUN_SECONDS))
-        except subprocess.TimeoutExpired:
-            return f'{label}:timeout'
+        command = [str(binary or work / 'harness'), *prefix, *args]
+        if 'timeout' in case:
+            try:
+                completed = subprocess.run(command, cwd=ROOT, capture_output=True, env=self.environment,
+                                           timeout=case['timeout'])
+            except subprocess.TimeoutExpired:
+                return f'{label}:timeout'
+        else:
+            completed = watched(command, self.environment)
+            if completed is None:
+                return f'{label}:stalled'
         (work / f'case-{index}.stdout').write_bytes(completed.stdout)
         (work / f'case-{index}.stderr').write_bytes(completed.stderr)
         if completed.returncode != case.get('exit', 0):
@@ -343,10 +362,9 @@ class Runner:
         program = work / f'case-{index}.module'
         if not self.stage(work, f'case-{index}.module-link', [self.clang, '-w', *self.sanitize, module, self.runtime, '-o', program], clang=True):
             return f'{label}:module-link'
-        try:
-            ran = subprocess.run([str(program)], cwd=ROOT, capture_output=True, timeout=RUN_SECONDS)
-        except subprocess.TimeoutExpired:
-            return f'{label}:module-timeout'
+        ran = watched([str(program)], None)
+        if ran is None:
+            return f'{label}:module-stalled'
         if ran.returncode != 0 or ran.stdout or ran.stderr:
             return f'{label}:module-run'
         return None

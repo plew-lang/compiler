@@ -8061,7 +8061,7 @@
    "cases": [
     {
      "stderr_file": "run/AccessCandidateInvalidExpression.stderr",
-     "exit": -6
+     "exit": 134
     }
    ]
   },
@@ -8071,7 +8071,7 @@
    "cases": [
     {
      "stderr_file": "run/BareTypeNameOutsideInterner.stderr",
-     "exit": -6
+     "exit": 134
     }
    ]
   },
@@ -8081,7 +8081,7 @@
    "cases": [
     {
      "stderr_file": "run/CallableNameInvalid.stderr",
-     "exit": -6
+     "exit": 134
     }
    ]
   },
@@ -8091,7 +8091,7 @@
    "cases": [
     {
      "stderr_file": "run/SourceFileRangesOverflow.stderr",
-     "exit": -6
+     "exit": 134
     }
    ]
   },
@@ -8101,7 +8101,7 @@
    "cases": [
     {
      "stderr_file": "run/SourceFileRangesOverlap.stderr",
-     "exit": -6
+     "exit": 134
     }
    ]
   },
@@ -8111,7 +8111,7 @@
    "cases": [
     {
      "stderr_file": "run/SourceFileRangesUnordered.stderr",
-     "exit": -6
+     "exit": 134
     }
    ]
   },
@@ -8121,7 +8121,7 @@
    "cases": [
     {
      "stderr_file": "run/SpanEqualityIdenticalOutOfBounds.stderr",
-     "exit": -6
+     "exit": 134
     }
    ]
   }

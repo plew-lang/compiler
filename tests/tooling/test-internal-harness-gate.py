@@ -142,7 +142,7 @@ def runner():
             f'PASS internal/{good["file"]}',
             f'FAIL internal/{stdout["file"]}(no-arguments:stdout)',
             f'FAIL internal/{code["file"]}(no-arguments:exit=0)',
-            f'FAIL internal/{panic["file"]}(no-arguments:exit=-6)',
+            f'FAIL internal/{panic["file"]}(no-arguments:exit=134)',
             f'FAIL internal/{fault["file"]}(runner:ValueError)',
             f'FAIL internal/{anchor["file"]}(adapter:{anchor["owner"]})',
         ])

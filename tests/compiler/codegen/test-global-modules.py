@@ -66,11 +66,14 @@ except Exception:
     sys.exit(1)
 print('PASS global module harness build', flush=True)
 harness, runtime = build / 'harness', build / 'runtime.c'
+# Every split module of every mode must select the target of the harness the CLI emitted.
+harness_header = set(target_headers)
 
 
 def check(options):
     global evidence
     target_headers.clear()
+    target_headers.update(harness_header)
     evidence = root / ('tmp/lazy-build/synthetic-modules' if options.synthetic else
                        'tmp/lazy-build/requested-modules' if options.requested else 'tmp/lazy-build/global-modules')
     if options.exposed:
