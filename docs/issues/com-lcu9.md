@@ -1,6 +1,6 @@
 ---
 id: com-lcu9
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-13T05:12:58Z
@@ -230,10 +230,12 @@ stalls on this branch before it reaches the new entries
   --asan`, `test-thinlto-object.py --sanitize-worker`. Their execution inside
   the gate is unverified until com-8g8d.
 
-Against the completion line "`./validate test` shows no new failure": every
-test that ran before the gate has its earlier result; the eight new entries
-are tests the gate runs for the first time, each with its defect issue. Whether
-the task closes with them open is the user's decision.
+Against the completion line: every test that ran before the gate has its
+earlier result (the failing set of 188 is unchanged, none disappeared); the
+eight new entries are tests the gate runs for the first time, each with its
+defect issue. The line first read "`./validate test` shows no new failure",
+which contradicted the clause that admits a kept test with its defect issue;
+it was rewritten to its intent before closure (user, 2026-12-17).
 
 ### Review
 
@@ -278,5 +280,15 @@ The inventory table (file, adding commit and task, contract, decision, reason,
 gate) is stored as evidence and reviewed. Every kept test is green in the gate
 at the current source or has its defect issue; every removal has its reason;
 the structural check and its control are registered; the manual notes are
-gone; `./validate test` shows no new failure; an independent review covers the
+gone; in `./validate test` every test that ran before the gate keeps its result
+(a failure of a test the gate runs for the first time is covered by its defect
+issue, as for every kept test); an independent review covers the
 keep/remove decisions, the expectations changed and the gate's detection.
+
+## Closure
+
+Resolved at compiler `f4b0e16e8` (tests), recorded through `bd0ba75a4`, meta
+`6665b81d`. Scope, evidence and the disposition of every review finding are in
+Result, Runs and Review above. Follow-ups: [com-lzio](com-lzio.md) (wall time
+of the normal suite, next), [com-yumg](com-yumg.md) (registration end state),
+[com-8g8d](com-8g8d.md) (ASan gate stall), and the defect issues in the table.
