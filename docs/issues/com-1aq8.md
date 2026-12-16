@@ -32,7 +32,10 @@ development flow; its build and relocation check run in CI.
 A change cannot reach `main` of the compiler repository without the CI checks
 passing, and the checks run without a person starting them. At least the
 distribution build and `tests/tooling/test-distribution.py` run there, through
-the profile entry com-0549 provides. The development flow (`./validate` on the
+the profile entry com-0549 provides. That build is also the warning check of
+the native sources the development build does not compile (`native/tool.cpp`,
+`native/llvm_object_main.cpp`); the three it does compile are held by the
+development build itself. The development flow (`./validate` on the
 development machine) is unchanged and gains no step.
 
 Decision owner: the verification design (`docs/design/verification.md`) and
