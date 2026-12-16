@@ -1,6 +1,6 @@
 ---
 id: com-lzio
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-16T16:03:27Z
@@ -117,10 +117,26 @@ separate compilation of the compiler into a library (the compiler and the
 language are whole-program, `spec/spec/04-execution/14-concurrency.md`; a
 decision of its own, not taken for an interim test form).
 
-## Question at the start
+## Measurement
 
-The target: back to the time before the gate (about 54 minutes), or a figure
-chosen from the measured phases.
+No target figure (user, 2026-12-17): the adopted shape is done first, then the
+suite is timed and the next step is chosen from that measurement. Before:
+`20261214T003303-test-fb0dfa`, 85.3 minutes, failing set of 196.
+
+## Scenarios
+
+This is a refactor of the test form; what the tests assert does not change.
+
+- Every moved test keeps its result: the failing set of the profile is the
+  set before the move, under the same names or the declared new names.
+- A test that panics inside a combined program fails alone; the other tests
+  of that program keep their results (control).
+- A test of a combined program that prints a wrong stdout or exits with a
+  wrong status fails under its own name (control).
+- A test that does not compile stays individual and keeps its result.
+- The registration check covers the new programs and their test lists: a
+  test function that no list names, or a listed name with no function, fails.
+- The profile keeps the 60-second progress rule.
 
 ## Excluded
 
