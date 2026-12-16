@@ -22,7 +22,6 @@ use ./DeclarationLabelFailureDomains only { testDeclarationLabelFailureDomains }
 use ./DeclarationLabels only { testDeclarationLabels }
 use ./DestructionShape only { testDestructionShape }
 use ./DiagnosticNotes only { testDiagnosticNotes }
-use ./DiagnosticValues only { testDiagnosticValues }
 use ./DiscoveryMembershipFailureDomains only { testDiscoveryMembershipFailureDomains }
 use ./EmptyArrayCandidateContexts only { testEmptyArrayCandidateContexts }
 use ./ExpressionZeroFailureDomains only { testExpressionZeroFailureDomains }
@@ -139,7 +138,6 @@ fn main() {
     if name == "DeclarationLabels" { testDeclarationLabels() return }
     if name == "DestructionShape" { testDestructionShape() return }
     if name == "DiagnosticNotes" { testDiagnosticNotes() return }
-    if name == "DiagnosticValues" { testDiagnosticValues() return }
     if name == "DiscoveryMembershipFailureDomains" { testDiscoveryMembershipFailureDomains() return }
     if name == "EmptyArrayCandidateContexts" { testEmptyArrayCandidateContexts() return }
     if name == "ExpressionZeroFailureDomains" { testExpressionZeroFailureDomains() return }

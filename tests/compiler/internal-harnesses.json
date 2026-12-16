@@ -886,8 +886,7 @@
      "stdout_file": "frontend/DiagnosticValues.out",
      "stderr_file": "frontend/DiagnosticValues.err"
     }
-   ],
-   "program": "frontend/Tests.pw"
+   ]
   },
   {
    "file": "frontend/DiscoveryMembershipFailureDomains.pw",

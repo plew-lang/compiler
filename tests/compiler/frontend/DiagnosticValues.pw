@@ -2,7 +2,7 @@
 use ../../../src/Diag only { CompileDiagnostic, DiagnosticLocation, emitDiagnostic }
 use @Std/Io only { print }
 
-pub fn testDiagnosticValues() {
+fn main() {
     val diagnostic = <CompileDiagnostic
         location=<DiagnosticLocation.File path="request.pw" line=12I64 />
         message="sample failure" />
