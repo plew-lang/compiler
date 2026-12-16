@@ -8,8 +8,8 @@ fn matches(compiler: inout Comp, pattern: U64, actual: U64, parameters: Array[Bi
     return compiler.typeRefListPatternMatches(pattern: <PatternTypeInput.Values values=[pattern] />, patternParams: <PatternBindInput.Values values=parameters />, actual: <PatternTypeInput.Values values=[actual] />)
 }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testSemanticTraitViewMatching() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     compiler.arena.reserveTypeSentinel()
     val name = compiler.internBytes(s: "T")

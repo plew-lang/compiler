@@ -1,5 +1,5 @@
 // Appended to frozen Frontend; exercise admission and retained owner authority.
-fn main() {
+fn testMemberDeclarationMain() {
     for name in ["Associated", "Instance", "Bound", "BoundInstance", "Extension", "StaticExtension", "TraitView", "Conditional", "Incomplete", "Provided", "MultiTrait", "Families", "Bridge", "Any"] {
         mut val compiler = <Comp />
         analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/MemberDeclaration/"+name+".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

@@ -15,7 +15,7 @@ fn sameLocation(actual: DiagnosticLocation, expected: DiagnosticLocation) {
         _ => { panic("session declaration label location lost") }
     }
 }
-fn main() {
+pub fn testDeclarationLabelFailureDomains() {
     for name in ["StructFieldLocal", "StructFieldImported", "VariantFieldLocal", "VariantFieldImported", "VariantNameLocal", "VariantNameImported"] {
         val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/DeclarationLabels/"+name+"/Main.pw" />
         val reference = match openFrontend(input: input, sources: <SourceAccess stdRoot="std/".bytes() />) {

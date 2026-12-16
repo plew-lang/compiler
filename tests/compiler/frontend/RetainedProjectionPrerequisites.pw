@@ -2,8 +2,8 @@
 // This is not a production-producer admission test for the entire parent plan.
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+fn testRetainedProjectionPrerequisites() {
+    val scenario = argAt(2I64)
     val source = "trait Parser {{ type Output }} trait Marker[K] {{}} trait Root {{}} struct Source {{}} struct Box[T] {{}} impl Source as Parser {{ type Output=I64 }} impl Source as Marker[I64] {{}} impl[T] Box[T] as Root where T:Parser, T:Marker[T#Parser.Output] {{}} fn inspect[T](value:T) where T:Parser {{}} fn concrete(value:Source) {{}} fn boxed(value:Box[Source]) {{}} fn main() {{}}"
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="RetainedProjectionPrerequisite.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()

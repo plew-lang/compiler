@@ -14,17 +14,17 @@ fn root(compiler~: inout Comp, proof: StaticConformanceProof, depth: U64 = 0U64)
     }
     return 0U64
 }
-fn main() {
+fn testRetainedInterfaceProjectionScope() {
     mut val compiler = <Comp />
-    val unavailable = argAt(3I64) == "unavailable"
-    match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(1I64) />, sources: <SourceAccess stdRoot=argAt(2I64).bytes() />) {
+    val unavailable = argAt(4I64) == "unavailable"
+    match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(2I64) />, sources: <SourceAccess stdRoot=argAt(3I64).bytes() />) {
         Result.Ok(value: _) => { if unavailable { panic("a missing interface promise authorized the member condition") } }
         Result.Err(error: val error) => {
             if !unavailable || error.message() != "type argument does not conform to the trait required by `where`" { panic(error.message()) }
         }
     }
-    if unavailable || argAt(3I64) == "frontendOnly" { print("ok") return }
-    val scenario = argAt(3I64)
+    if unavailable || argAt(4I64) == "frontendOnly" { print("ok") return }
+    val scenario = argAt(4I64)
     val wrapper = compiler.internBytes(s: "Wrapper").nameId
     mut val selected = compiler.arena.witnessConditionPlanCount()
     mut val abstractStep = 0U64

@@ -236,14 +236,14 @@ fn exerciseQualifiedValueDependency() {
     panic("qualified value impl was not lowered")
 }
 
-fn main() {
-    val valueAdapter = argAt(1I64) == "value"
-    if argAt(2I64) == "later" { exerciseBoundDependencies(valueAdapter: valueAdapter) return }
-    if argAt(2I64) == "recovery" { exerciseValueRecovery() return }
-    if argAt(2I64) == "receiverRecovery" { exerciseFailedMethodReceiver() return }
-    if argAt(2I64) == "signatureAdmission" { exerciseValueSignatureAdmission() return }
-    if argAt(2I64) == "qualified" { exerciseQualifiedValueDependency() return }
-    val shadowedBinder = argAt(2I64) == "shadow"
+pub fn testImplProjectionBoundOrigin() {
+    val valueAdapter = argAt(2I64) == "value"
+    if argAt(3I64) == "later" { exerciseBoundDependencies(valueAdapter: valueAdapter) return }
+    if argAt(3I64) == "recovery" { exerciseValueRecovery() return }
+    if argAt(3I64) == "receiverRecovery" { exerciseFailedMethodReceiver() return }
+    if argAt(3I64) == "signatureAdmission" { exerciseValueSignatureAdmission() return }
+    if argAt(3I64) == "qualified" { exerciseQualifiedValueDependency() return }
+    val shadowedBinder = argAt(3I64) == "shadow"
     val header = "trait Project[Kind] {{ type Item }} trait Alternate[Kind] {{ type Item }} struct Box[T] {{ val item: T }} "
     val first = if shadowedBinder {
         give "fn first[T](value:T.Item) -> T.Item where T:Alternate[Bool] {{ return value }}"

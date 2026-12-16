@@ -1,5 +1,5 @@
 // Match the actual declaration type-use frontier, not only scope-kind counts.
-fn main() {
+fn testTypeVisibilityInventoryMain() {
     mut val compiler = <Comp />
     match analyzeFrontendRequestsWithOrigin(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/TypeVisibility/Inventory.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />, options: <FrontendOptions />, origin: <FrontendDeclarationOrigin.SourceAdmission />) {
         Result.Ok(value: _) => {}

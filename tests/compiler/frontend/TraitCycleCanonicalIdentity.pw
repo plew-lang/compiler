@@ -136,8 +136,8 @@ fn viewArgument(compiler: inout Comp, integerName: Bind, scenario: String, secon
     return compiler.pushType(t: <TypeRef nameStart=integerName.nameStart nameLen=integerName.nameLen args=[] viewSources=sources />)
 }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testTraitCycleCanonicalIdentity() {
+    val scenario = argAt(2I64)
     if scenario == "projectionDistinctInstances" || scenario == "projectionSameInstance" {
         checkProjectedEdges(scenario: scenario)
         print("canonical graph identity retained")

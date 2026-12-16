@@ -46,7 +46,7 @@ fn checkAmbiguity(path: String, name: String = "choose") {
         }
     }
 }
-fn main() {
+pub fn testNumericCandidateContexts() {
     checkAmbiguity(path: "tests/fixtures/reject/numeric_block_overload_ambiguous.pw")
     checkAmbiguity(path: "tests/fixtures/reject/numeric_if_overload_ambiguous.pw")
     checkAmbiguity(path: "tests/fixtures/reject/numeric_match_overload_ambiguous.pw")

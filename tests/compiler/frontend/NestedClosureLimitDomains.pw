@@ -62,7 +62,7 @@ fn run(input: FrontendInput, message: String, functionName: String = "main", laz
     match openFrontend(input: input, sources: <SourceAccess />) { Result.Err(error: val diagnostic) => { requireLimit(diagnostic: diagnostic, message: message) } Result.Ok(value: _) => { panic("eager source accepted unsupported capture") } }
     print("nested closure limit retained")
 }
-fn main() {
+pub fn testNestedClosureLimitDomains() {
     val message = "v1 rejects nested closure literals; use a named helper or a single closure boundary"
     run(input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ClosureCaptureLimits/Nested.pw" />, message: message)
     run(input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ClosureCaptureLimits/UnusedNested.pw" />, message: message, functionName: "auditUnused", lazyRequested: false)

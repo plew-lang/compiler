@@ -11,7 +11,7 @@ fn retained(diagnostic: CompileDiagnostic) -> Result[(), CompileDiagnostic] {
     return <Result.Err error=diagnostic />
 }
 
-fn main() {
+pub fn testFailureDomains() {
     val unknown = <CompileDiagnostic location=<DiagnosticLocation.Unpositioned /> message="same message" />
     if unknown.isSourceRejection() { panic("unclassified failure was source rejection") }
     match unknown.failureDomain() {

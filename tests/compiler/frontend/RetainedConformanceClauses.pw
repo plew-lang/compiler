@@ -5,8 +5,8 @@ use ../../../src/Ir only { InstanceEnvironment, TraitConstraint, TraitInstanceKe
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testRetainedConformanceClauses() {
+    val scenario = argAt(2I64)
     val source = "trait Parser {{ type Output }} trait Marker[K] {{ type Item }} trait Root {{}} struct Source {{}} struct Other {{}} struct Box[T] {{}} impl Source as Parser {{ type Output=I64 }} impl Other as Parser {{ type Output=I64 }} impl Source as Marker[I64] {{ type Item=I64 }} impl Other as Marker[I64] {{ type Item=I64 }} impl[T] Box[T] as Root where T:Parser, T:Marker[T#Parser.Output,Item=T#Parser.Output] {{}} fn boxed(value:Box[Source]) {{}} fn concrete(value:Source) {{}} fn other(value:Other) {{}} fn main() {{}}"
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="RetainedConformance.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()

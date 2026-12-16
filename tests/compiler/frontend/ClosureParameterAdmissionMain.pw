@@ -13,7 +13,7 @@ fn closureProbeReplacement(expression: Expr, replacement: Optional[Array[Param]]
         _ => { panic("probe closure missing") }
     }
 }
-fn main() {
+fn testClosureParameterAdmissionMain() {
     for kind in ["Owned", "Raw", "PublicConstructor", "FullRecord", "Cached", "Params", "Body", "Span", "Serial", "Malformed", "Synthetic", "Foreign", "Transplanted"] {
         mut val compiler = <Comp />
         analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ClosureParameterGroups/Main.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

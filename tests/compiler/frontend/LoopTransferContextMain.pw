@@ -1,5 +1,5 @@
 // Body adapters must preserve a real refusal after their builders are discarded.
-fn main() {
+fn testLoopTransferContextMain() {
     for isGlobal in [false, true] {
         mut val compiler = <Comp />
         val text = if isGlobal { give "val sample: I64 = {{ break }} fn main() {{}} fn okay() {{}}" } else { give "fn host() {{ val action = fn() {{ continue }} action() }} fn main() {{}} fn okay() {{}}" }

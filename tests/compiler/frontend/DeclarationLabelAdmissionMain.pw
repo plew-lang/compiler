@@ -1,5 +1,5 @@
 // Appended to the Frontend root in an isolated native snapshot.
-fn main() {
+fn testDeclarationLabelAdmissionMain() {
     mut val raw = <Comp />
     raw.appendSrc(from: "xx".bytes())
     val field = <FieldDef nameStart=0U64 nameLen=1U64 tyStart=0U64 tyLen=0U64 tyIsArray=false ty=0U64 isMut=false hasDefault=false defaultVal=0U64 />

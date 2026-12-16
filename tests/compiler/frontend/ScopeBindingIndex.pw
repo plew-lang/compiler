@@ -1,7 +1,7 @@
 use ../../../src/ModuleScopeBindings only { ModuleScopeBindings, ScopeBindingKind, ScopeBindingFailure }
 use @Std/Io only { print }
 
-fn main() {
+pub fn testScopeBindingIndex() {
     mut val index = <ModuleScopeBindings />
     index.addDeclaration(moduleId: 1U64, nameId: 10U64, kind: <ScopeBindingKind.Type />, offset: 11U64, isPublic: true).unwrap()
     index.addDeclaration(moduleId: 2U64, nameId: 10U64, kind: <ScopeBindingKind.Trait />, offset: 21U64, isPublic: true).unwrap()

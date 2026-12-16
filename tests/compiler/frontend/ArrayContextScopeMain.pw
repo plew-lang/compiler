@@ -40,4 +40,4 @@ fn requireArrayContextScopeStates() {
     if !compiler.sourceFailureHasOwner(diagnostic: regular) || !compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("valid Array context lost ownership") }
     for failure in [denied, unowned, foreignFailure, invalid] { if compiler.sourceFailureHasOwner(diagnostic: failure) { panic("unproved Array context acquired ownership") } }
 }
-fn main() { requireArrayContextScopeStates() }
+fn testArrayContextScopeMain() { requireArrayContextScopeStates() }

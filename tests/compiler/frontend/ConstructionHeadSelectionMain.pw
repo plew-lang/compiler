@@ -1,4 +1,4 @@
-fn main() {
+fn testConstructionHeadSelectionMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ConstructionHead.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

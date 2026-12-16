@@ -1,6 +1,6 @@
 // Source-only: unbounded runtime specialization is not part of this inference probe.
 use ./Diag only { emitDiagnostic }
-fn main() {
+fn testRecursiveExpectedResultMain() {
     for path in ["tests/compiler/frontend/fixtures/ProjectionMembers/ExecutableRecursiveExpectedResultControl.pw", "tests/compiler/frontend/fixtures/ProjectionMembers/ExecutableRecursiveExpectedResult.pw"] {
     match CheckedProgram.check(input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         ProgramCheckResult.Success(program: _) => {}

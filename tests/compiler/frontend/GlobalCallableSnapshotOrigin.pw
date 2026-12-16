@@ -7,7 +7,7 @@ use ../../../src/Mid/Ir only { MidPlaceNode, MidCallReceiverNode, MidLocalDecl, 
 use ../../../src/Mid/Types only { canonicalMidStatementTypesMatch, canonicalMidTerminatorTypesMatch }
 use @Std/Io only { print }
 
-fn main() {
+pub fn testGlobalCallableSnapshotOrigin() {
     mut val compiler = <Comp />
     val source = "val first: fn() -> I64 = fn() -> I64 {{ return 1I64 }} val second: fn() -> I64 = fn() -> I64 {{ return 2I64 }} fn main() {{ val value = first() val other = second() }}"
     analyzeFrontend(c: inout compiler, input: <FrontendInput.Text path="snapshot-origin.pw" text=source />, sources: <SourceAccess />).unwrap()

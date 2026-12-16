@@ -134,7 +134,7 @@ fn additionalOwners() {
         print("additional source owner retained")
     }
 }
-fn main() {
+pub fn testMethodAmbiguityFailureDomains() {
     additionalOwners()
     run(input: <FrontendInput.File path="tests/fixtures/reject/existential_overload_literal_ambiguous.pw" />, kind: <MemberCallAmbiguityKind.ExistentialRequirements />)
     run(input: <FrontendInput.File path="tests/fixtures/reject/extension_trait_provenance_ambiguous.pw" />, kind: <MemberCallAmbiguityKind.ActiveViews />)

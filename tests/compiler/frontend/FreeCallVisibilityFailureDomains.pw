@@ -174,7 +174,7 @@ fn namespaceRewriteControls(compiler: Comp, refusal: FreeCallVisibilityRefusal) 
     shadowed.resolveLexicalModuleExpr(id: shadow, names: inout locals)
     match shadowed.arena.exprs[shadow] { Expr.Method(recv: _, nameStart: _, nameLen: _, args: _) => {} _ => { panic("local namespace shadow was rewritten") } }
 }
-fn main() {
+pub fn testFreeCallVisibilityFailureDomains() {
     run(input: <FrontendInput.File path="tests/fixtures/reject/eprint_not_imported.pw" />, message: <FreeCallVisibilityKind.NonAmbientStd />.message())
     run(input: <FrontendInput.File path="tests/fixtures/reject/assert_not_imported.pw" />, message: <FreeCallVisibilityKind.UnimportedFunction />.message())
     run(input: <FrontendInput.File path="tests/fixtures/partreject/import_overload_private_label/Main.pw" />, message: <FreeCallVisibilityKind.PrivateFunction />.message())

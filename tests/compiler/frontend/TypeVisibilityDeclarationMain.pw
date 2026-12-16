@@ -1,5 +1,5 @@
 // A later origin enum cannot turn a Raw caller's Comp into an owned declaration.
-fn main() {
+fn testTypeVisibilityDeclarationMain() {
     // Raw recipe creation may leave holes before private Lower registration.
     mut val sparse = <Comp />
     sparse.recordLowerTypeRecipe(id: 2U64, term: 7U64, occurrence: 0U64, children: [], origin: <SourceTypeRecipeOrigin.ProjectionReceiver />, sourceRecipe: 0U64)

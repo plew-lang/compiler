@@ -5,8 +5,8 @@ use @Plew/Syntax only { NameSegmentAst, ViewSourceAst, rangeEquals }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testLoweredTraitViewSources() {
+    val scenario = argAt(2I64)
     val file = scenario == "fileDirect" || scenario == "fileBarrel" || scenario == "fileAlias"
     val path = if scenario == "fileDirect" { give "ViewDirect" } else if scenario == "fileAlias" { give "ViewAlias" } else { give "ViewBarrel" }
     val legacy = scenario == "legacyViews" || scenario == "legacyExt"

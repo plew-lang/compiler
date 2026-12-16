@@ -26,4 +26,4 @@ fn requireCandidateReceiverRanking() {
     if rank != 1U64 { panic("conflicting arguments did not retain a diagnostic candidate") }
     if compiler.failedGenericCallConflicts.count() != count { panic("ranking manufactured an owned source failure") }
 }
-fn main() { requireCandidateReceiverRanking() }
+fn testCandidateReceiverRankMain() { requireCandidateReceiverRanking() }

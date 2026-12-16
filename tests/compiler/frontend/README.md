@@ -10,7 +10,10 @@ Every harness in this directory is declared in
 `tests/compiler/internal-harnesses.json`: how it is built, each invocation and
 its exact expected stdout, stderr and exit status. The normal profile builds and
 runs them through `tests/compiler/test-internal-harnesses.py`; a harness that
-does not compile or link fails. Checker scripts (`test-*.py`) are called from
+does not compile or link fails. Most harnesses are test functions of the
+combined programs `Tests.pw` (standalone), `FrontendTests.pw` and
+`CheckedProgramTests.pw` (appended to their module); a new harness joins the
+program of its kind and its `main` dispatch. Checker scripts (`test-*.py`) are called from
 `tests/harness/test.sh`. The [test rule](../../README.md#adding-or-changing-a-test)
 owns registration.
 

@@ -69,7 +69,7 @@ fn pendingLimit() {
     }
     print("pending call implementation limit retained")
 }
-fn main() {
+pub fn testLexicalCallBindingFacts() {
     globalTarget(path: "tests/compiler/frontend/fixtures/LexicalCallBinding/GlobalInferred.pw")
     globalTarget(path: "tests/compiler/frontend/fixtures/LexicalCallBinding/GlobalAnnotated.pw")
     globalTarget(path: "tests/compiler/frontend/fixtures/LexicalCallBinding/GlobalAlias.pw")

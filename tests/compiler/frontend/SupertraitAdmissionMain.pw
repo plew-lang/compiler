@@ -40,7 +40,7 @@ fn exerciseSupertraitPreparation(text: String, source: Bool) {
     if compiler.arena.hasConformanceSupertraits(conformance: conformIndex) || compiler.activeConformanceSupertraitAdmissions.contains(conformIndex) { panic("retry left evidence or an active marker") }
 }
 
-fn main() {
+fn testSupertraitAdmissionMain() {
     val ordinary = "trait GateParent {{}} trait GateChild: GateParent {{}} struct GateValue {{}} impl GateValue as GateChild {{}} fn main() {{}}"
     val callableForm = "trait GateParent {{ type Output }} trait GateChild: GateParent {{}} struct GateValue {{}} impl GateValue as GateChild {{}} trait Process {{ fn project(value: I64) -> I64 }} struct Processor {{}} impl Processor as Process {{ fn project(value: GateValue#GateChild.Output, unused: Bool = false) -> I64 {{ return value }} }} fn main() {{}}"
     exerciseSupertraitPreparation(text: ordinary, source: false)

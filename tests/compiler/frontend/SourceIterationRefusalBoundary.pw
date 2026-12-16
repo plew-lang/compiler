@@ -31,7 +31,7 @@ fn checkIteration(authored: Bool, existential: Bool) {
     }
 }
 
-fn main() {
+pub fn testSourceIterationRefusalBoundary() {
     for existential in [false, true] {
         checkIteration(authored: true, existential: existential)
         checkIteration(authored: false, existential: existential)

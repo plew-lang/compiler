@@ -14,7 +14,7 @@ fn checkPartAdmissionDiagnostic(diagnostic: CompileDiagnostic, name: String) {
     }
 }
 
-fn main() {
+pub fn testPartAdmissionFailureDomains() {
     for name in ["partfreefn", "generated_part_nonimpl"] {
         val input = <FrontendInput.File path="tests/fixtures/partreject/"+name+"/Main.pw" />
         for attempt in 0U64..<2U64 {

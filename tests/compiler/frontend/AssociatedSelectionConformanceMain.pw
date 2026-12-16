@@ -1,5 +1,5 @@
 // Conformance clauses must retain the same source equation authority.
-fn main() {
+fn testAssociatedSelectionConformanceMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ConformanceEquations.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

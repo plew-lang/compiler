@@ -6,8 +6,8 @@ use ../../../src/Ir only { InstanceEnvironment, CallableConstraintEvidence, Stat
 use @Std/Process only { argAt }
 use @Std/Io only { print }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testRetainedConstraintSnapshots() {
+    val scenario = argAt(2I64)
     val source = "trait Project {{ type Output }} trait Marker[K] {{ type Item }} struct Source {{}} struct Other {{}} impl Source as Project {{ type Output=I64 }} impl Other as Project {{ type Output=I64 }} impl Source as Marker[I64] {{ type Item=Bool }} impl Other as Marker[I64] {{ type Item=Bool }} fn inspect[T](value:T) where T:Project, T:Marker[T#Project.Output] {{}} fn concrete(value:Source) {{}} fn other(value:Other) {{}} fn main() {{}}"
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="RetainedSnapshots.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()

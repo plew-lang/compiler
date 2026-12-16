@@ -12,7 +12,7 @@ fn expectLayoutReceiptFailure(compiler: inout Comp, function: U64, message: Stri
     }
 }
 
-fn main() {
+fn testCallableLayoutReceiptMain() {
     mut val compiler = <Comp />
     val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/RawBinding.pw" />
     analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

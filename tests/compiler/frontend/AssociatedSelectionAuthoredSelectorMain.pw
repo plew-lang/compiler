@@ -1,5 +1,5 @@
 // The authored selector owns visibility/provenance independently of Parent.
-fn main() {
+fn testAssociatedSelectionAuthoredSelectorMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/AuthoredSelector.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val index = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "entry").nameId)

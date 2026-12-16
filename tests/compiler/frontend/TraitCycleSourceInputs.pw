@@ -4,8 +4,8 @@ use ../../../src/Diag only { emitDiagnostic }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testTraitCycleSourceInputs() {
+    val scenario = argAt(2I64)
     val source = if scenario == "primitiveArity" {
         give "trait A[Item] {{}} trait B[Item] {{}} impl A[I64[I64]] as B[I64[I64]] {{}} fn main() {{}}"
     } else if scenario == "missingProjectionMember" {

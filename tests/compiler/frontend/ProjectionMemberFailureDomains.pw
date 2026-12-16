@@ -29,7 +29,7 @@ fn projectionSession(input: FrontendInput) -> CompilerSession {
         CompilerSessionResult.Failure(diagnostic: val diagnostic) => { panic(diagnostic.message()) }
     }
 }
-fn main() {
+pub fn testProjectionMemberFailureDomains() {
     val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/Body.pw" />
     mut val owned = projectionSession(input: input)
     mut val raw = <Comp />

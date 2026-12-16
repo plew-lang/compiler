@@ -1,5 +1,5 @@
 // Private structural core must not manufacture Source authority.
-fn main() {
+fn testDiscoveryMembershipMain() {
     mut val graph = <SourceDiscovery />
     val first = graph.initialRoot(path: "Root.pw".bytes(), moduleId: 7U64)
     val repeated = graph.initialRoot(path: "Root.pw".bytes(), moduleId: 99U64)

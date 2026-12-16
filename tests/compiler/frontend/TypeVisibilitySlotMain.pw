@@ -1,5 +1,5 @@
 // A saved frontier must still point at the actual annotation slot.
-fn main() {
+fn testTypeVisibilitySlotMain() {
     for swapChild in [false, true] {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/TypeVisibility/Body.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

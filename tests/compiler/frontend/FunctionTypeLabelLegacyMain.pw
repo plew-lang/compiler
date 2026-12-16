@@ -1,5 +1,5 @@
 // Exercise the real Syntax -> value-AST adapter and Raw synthetic metadata.
-fn main() {
+fn testFunctionTypeLabelLegacyMain() {
     for mode in [0U64, 1U64, 2U64, 3U64] {
         mut val compiler = <Comp />
         compiler.arena.reserveTypeSentinel()

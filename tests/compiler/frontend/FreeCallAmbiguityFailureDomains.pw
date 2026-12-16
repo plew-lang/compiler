@@ -274,7 +274,7 @@ fn requireGenFallback() {
     print("gen-only fallback retained")
 }
 
-fn main() {
+pub fn testFreeCallAmbiguityFailureDomains() {
     run(numeric: false)
     run(numeric: true)
     requireAdditionalOwners()

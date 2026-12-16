@@ -30,7 +30,7 @@ fn closureSession(input: FrontendInput) -> CompilerSession {
         CompilerSessionResult.Failure(diagnostic: val diagnostic) => { panic(diagnostic.message()) }
     }
 }
-fn main() {
+pub fn testClosureParameterFailureDomains() {
     val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ClosureParameterGroups/Main.pw" />
     mut val owned = closureSession(input: input)
     mut val raw = <Comp />

@@ -2,7 +2,7 @@ use /Frontend only { Comp }
 use /Ir only { Expr }
 use /Diag only { emitDiagnostic }
 use @Std/Io only { print }
-fn main() {
+pub fn testTemplateDependencyUnfinalized() {
     mut val compiler: Comp = <Comp />
     compiler.pushExpr(e: <Expr.Int value=0U64 offset=0U64 isBool=false tyStart=0U64 tyLen=0U64 isNeg=false />)
     compiler.cur.bodyId = 1U64

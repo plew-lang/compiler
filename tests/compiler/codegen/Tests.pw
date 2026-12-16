@@ -1,0 +1,13 @@
+// Test program of com-lzio: the runner builds it once and starts it once per
+// test, naming the test as the first argument. Each name is a member that
+// tests/compiler/internal-harnesses.json declares with this program.
+use @Std/Process only { argAt }
+use ./ReturningModule only { testReturningModule }
+use ./SessionModule only { testSessionModule }
+
+fn main() {
+    val name = argAt(1I64)
+    if name == "ReturningModule" { testReturningModule() return }
+    if name == "SessionModule" { testSessionModule() return }
+    panic("unknown test: " + name)
+}

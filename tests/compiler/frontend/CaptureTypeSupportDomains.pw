@@ -33,7 +33,7 @@ fn verify(compiler: inout Comp, type: U64, mutable: Bool, array: Bool, supported
         }
     }
 }
-fn main() {
+pub fn testCaptureTypeSupportDomains() {
     mut val compiler = <Comp />
     val input = <FrontendInput.Text path="Shapes.pw" text="use @Std/Core only {{ Ref, MutableRef, WeakRef }}\nstruct Ordinary {{ val number: I64 }}\nstruct Box[T] {{ val value: T }}\nunique struct Ticket[T] {{ val value: T }}\nenum Choice {{ One }}\nunique enum Token {{ One }}\nfn shapes(plain: Ordinary, generic: Box[I64], ticket: borrow Ticket[I64], token: borrow Token, closure: fn() -> I64, array: Array[I64], text: String, reference: Ref[I64], weak: WeakRef[I64], mutable: MutableRef[I64], choice: Choice) {{}}\nfn symbolic[T](value: T) {{}}\nfn main() {{}}" />
     match analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess />) { Result.Ok(value: _) => {} Result.Err(error: val diagnostic) => { panic(diagnostic.message()) } }

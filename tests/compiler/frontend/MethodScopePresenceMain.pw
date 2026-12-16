@@ -1,5 +1,5 @@
 // Scope presence is an existence query, not a copy of its implementation data.
-fn main() {
+fn testMethodScopePresenceMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/StructuralSignatureMemo.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

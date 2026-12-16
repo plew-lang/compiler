@@ -82,7 +82,7 @@ fn requireRawIdDoesNotSelectLocalSource() {
     requireRaw(diagnostic: unrelatedFailure)
 }
 
-fn main() {
+pub fn testMidFailureDomains() {
     mut val compiler = <Comp />
     val owner = <DeclarationAccessNode.Function function=0U64 />
     val invalidBlock = declarationProgramDiagnostic(c: inout compiler,

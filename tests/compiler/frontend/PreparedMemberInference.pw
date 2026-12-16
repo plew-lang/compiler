@@ -40,7 +40,7 @@ fn checkGeneration() {
         Result.Err(error: val error) => { emitDiagnostic(diagnostic: error) panic(error.message()) }
     }
 }
-fn main() {
+pub fn testPreparedMemberInference() {
     checkGeneration()
     checkFile(path: "tests/fixtures/run/member_trait_namespace_context.pw", functionName: "main", concrete: true)
     checkFile(path: "tests/fixtures/run/associated_output_generic_view.pw", functionName: "main", concrete: true)

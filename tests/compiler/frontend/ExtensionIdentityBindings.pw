@@ -2,7 +2,7 @@
 // empty/root declarations, fragments and multiple aliased republication paths.
 use ../../../src/ModuleScopeBindings only { ModuleScopeBindings, ScopeBindingKind }
 use @Std/Io only { print }
-fn main() {
+pub fn testExtensionIdentityBindings() {
     mut val builder = <ModuleScopeBindings />
     builder.addDeclaration(moduleId: 0U64, nameId: 100U64, kind: <ScopeBindingKind.Extension />, offset: 0U64, isPublic: true).unwrap()
     builder.addDeclaration(moduleId: 0U64, nameId: 100U64, kind: <ScopeBindingKind.Extension />, offset: 20U64, isPublic: true).unwrap()

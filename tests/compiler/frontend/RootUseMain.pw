@@ -1,5 +1,5 @@
 // Source-input parsing owns part admission; raw syntax queries do not.
-fn main() {
+fn testRootUseMain() {
     for name in ["part_use_selective", "part_pub_use_nested", "generated_part_use", "part_use_namespace_alias"] {
         val input = <FrontendInput.File path="tests/fixtures/partreject/"+name+"/Main.pw" />
         mut val compiler = <Comp />

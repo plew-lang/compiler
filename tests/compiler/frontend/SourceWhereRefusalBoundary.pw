@@ -80,7 +80,7 @@ fn checkReplacedSourceCall(usePublicRecorder: Bool) {
     }
 }
 
-fn main() {
+pub fn testSourceWhereRefusalBoundary() {
     checkSyntheticMissingConstraint(includeExpression: false)
     checkSyntheticMissingConstraint(includeExpression: true)
     checkReplacedSourceCall(usePublicRecorder: false)

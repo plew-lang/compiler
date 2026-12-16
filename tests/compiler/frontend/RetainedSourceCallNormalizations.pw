@@ -9,13 +9,13 @@ use ../../../src/Ir only { SelectedCallConstraints, ProjectionNormalizationStep 
 use ../../../src/Diag only { DiagnosticLocation, FailureDomain }
 use @Std/Process only { argAt }
 use @Std/Io only { print }
-fn main() {
+pub fn testRetainedSourceCallNormalizations() {
     mut val compiler = <Comp />
-    match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(1I64) />, sources: <SourceAccess stdRoot=argAt(2I64).bytes() />) {
+    match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(2I64) />, sources: <SourceAccess stdRoot=argAt(3I64).bytes() />) {
         Result.Ok(value: _) => {}
         Result.Err(error: val error) => { panic(error.message()) }
     }
-    val scenario = argAt(3I64)
+    val scenario = argAt(4I64)
     val removal = scenario == "missing" || scenario == "predicateMissing"
     mut val checked = false
     for index in 0U64..<compiler.callTemplateCount() {
@@ -28,7 +28,7 @@ fn main() {
                     mut val authored = false
                     if template.siteKey.ownerFnIdx < compiler.arena.functionCount() {
                         match compiler.diagnosticLocationAt(offset: compiler.arena.functionAt(index: template.siteKey.ownerFnIdx).defOffset) {
-                            DiagnosticLocation.File(path: val path, line: _) => { authored = path == argAt(1I64) }
+                            DiagnosticLocation.File(path: val path, line: _) => { authored = path == argAt(2I64) }
                             _ => {}
                         }
                     }

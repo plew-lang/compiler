@@ -24,6 +24,9 @@ and every invocation with its exact expected result:
           host: the module is linked with the runtime and run, and must exit
           0 without output.
 
+  program path under tests/compiler of the test program the harness is a
+          member of (see `programs` below). Absent: the harness is a program of
+          its own, built and run alone.
   asan    true: the harness also belongs to the ASan profile. `--asan` builds
           only these, instrumented together with the runtime and the native
           backend, and runs their cases under ASan and LeakSanitizer; a report
@@ -34,6 +37,21 @@ and every invocation with its exact expected result:
           `<checker> --probe <built harness> --std std --out <directory>` and
           must exit 0 after printing at least one `PASS <case>` line and no
           `FAIL <case>` line.
+
+The top-level `programs` declares the combined test programs: path under
+tests/compiler -> {} or {"owner": <module>}. A program is built once and
+started once per invocation of a member, with the member's stem as the first
+argument and the case's args after it, so every member keeps its own process,
+streams, exit status and result line. Its file holds the program's `main`,
+which reads the stem and calls `test<stem>()`; the runner checks that its
+dispatch lines name exactly the declared members. A member is a harness whose
+`main` became `test<stem>()` (`pub` unless appended) and whose argument
+indices start at 2. Without an owner, the members are modules the program
+`use`s, under the program's directory. With an owner, every member and then
+the program file are appended to one private copy of src/<owner>.pw. A
+member has no checker, adapter or asan, and its owner is the program's. A
+member that does not compile stops its whole program; such a test stays a
+program of its own until it is repaired.
 
 One result line per harness: `PASS internal/<file>` or
 `FAIL internal/<file>(<stage>)`, without whitespace. A harness that does not
@@ -61,6 +79,9 @@ import clang_environment
 import llvm_link
 import native_build
 
+DISPATCH = re.compile(r'^    if name == "(\w+)" \{ test\1\(\) return \}$', re.M)
+DISPATCH_ANY = re.compile(r'if name ==')
+MAIN = re.compile(r'^\s*(pub\s+)?(async\s+)?fn main\(', re.M)
 RUN_SECONDS = 120
 CHECKER_SECONDS = 900
 
@@ -82,6 +103,17 @@ def load(manifest):
                 raise ValueError(f'invalid edit in adapter {adapter}')
             if not (ROOT / 'src' / (edit['module'] + '.pw')).is_file():
                 raise ValueError(f'module of adapter {adapter} is missing: {edit["module"]}')
+    programs = data.get('programs', {})
+    if not isinstance(programs, dict):
+        raise ValueError('programs is not a table')
+    for path, program in programs.items():
+        if not isinstance(program, dict) or set(program) - {'owner'}:
+            raise ValueError(f'invalid program {path}')
+        if not (BASE / path).is_file() or BASE.resolve() not in (BASE / path).resolve().parents:
+            raise ValueError(f'program is missing: {path}')
+        owner = program.get('owner')
+        if owner is not None and not (ROOT / 'src' / (str(owner) + '.pw')).is_file():
+            raise ValueError(f'owning module of program {path} is missing: {owner}')
     used = set()
     if not isinstance(harnesses, list) or not harnesses:
         raise ValueError('no harness is declared')
@@ -95,7 +127,7 @@ def load(manifest):
         if name in seen:
             raise ValueError(f'harness is declared twice: {name}')
         seen.add(name)
-        if set(harness) - {'file', 'owner', 'adapters', 'cases', 'checker', 'asan'}:
+        if set(harness) - {'file', 'owner', 'adapters', 'cases', 'checker', 'asan', 'program'}:
             raise ValueError(f'unknown key in {name}')
         owner = harness.get('owner')
         if owner is not None and not (ROOT / 'src' / (str(owner) + '.pw')).is_file():
@@ -109,6 +141,14 @@ def load(manifest):
         harness['edits'] = [edit for n in names for edit in adapters[n]]
         if harness.get('asan', True) is not True:
             raise ValueError(f'invalid asan in {name}')
+        if 'program' in harness:
+            program = harness['program']
+            if program not in programs:
+                raise ValueError(f'{name} names an undeclared program')
+            if names or 'checker' in harness or 'asan' in harness or programs[program].get('owner') != harness.get('owner'):
+                raise ValueError(f'{name} cannot be a member of {program}')
+            if owner is None and BASE.resolve() / Path(program).parent not in (BASE / name).resolve().parents:
+                raise ValueError(f'{name} is outside the directory of {program}')
         checker = harness.get('checker')
         if checker is not None:
             if 'asan' in harness or 'cases' in harness or not isinstance(checker, str) or not (BASE / checker).is_file():
@@ -144,10 +184,24 @@ def load(manifest):
                 raise ValueError(f'invalid timeout in {name}')
     if set(adapters) - used:
         raise ValueError(f'adapter is declared and unused: {sorted(set(adapters) - used)[0]}')
-    return harnesses
+    for path, program in programs.items():
+        members = [h for h in harnesses if h.get('program') == path]
+        stems = [Path(h['file']).stem for h in members]
+        if not members or len(set(stems)) != len(stems):
+            raise ValueError(f'program {path} has no member or two with one stem')
+        text = (BASE / path).read_text()
+        if sorted(DISPATCH.findall(text)) != sorted(stems) or len(DISPATCH_ANY.findall(text)) != len(stems):
+            raise ValueError(f'the main of {path} does not dispatch exactly its members')
+        for member in members:
+            source = (BASE / member['file']).read_text()
+            stem = Path(member['file']).stem
+            if MAIN.search(source) or not re.search(r'^(pub )?fn test' + stem + r'\(\) \{', source, re.M):
+                raise ValueError(f'member {member["file"]} has a main or no test{stem}()')
+        program['members'] = members
+    return harnesses, programs
 
 
-def composed(owner, source, edits):
+def composed(owner, sources, edits):
     """Return {module: bytes} of every module the harness changes, or the module whose insertion line is not unique."""
     texts = {}
 
@@ -169,7 +223,7 @@ def composed(owner, source, edits):
     for edit in edits:
         if 'append' in edit:
             texts[edit['module']] = text(edit['module']) + '\n' + edit['append'] + '\n'
-    texts[owner] = text(owner) + '\n' + source.read_text()
+    texts[owner] = text(owner) + ''.join('\n' + source.read_text() for source in sources)
     return {module: value.encode() for module, value in texts.items()}
 
 
@@ -187,6 +241,7 @@ class Runner:
         self.environment = dict(os.environ, ASAN_OPTIONS='detect_leaks=1:abort_on_error=0') if asan else None
         self.lock = threading.Lock()
         self.done, self.total, self.passed = 0, 0, 0
+        self.programs, self.outcome = {}, {}
 
     def stage(self, work, name, command, *, clang=False, output=None):
         completed = native_build.logged(command, stdout_path=output or work / (name + '.stdout'),
@@ -218,15 +273,17 @@ class Runner:
         return True
 
     def build(self, harness, work):
-        source = BASE / harness['file']
-        owner = harness.get('owner')
+        return self.build_from(harness.get('owner'), [BASE / harness['file']], harness['edits'], work)
+
+    def build_from(self, owner, sources, edits, work):
+        """Build the program whose last source is its entry (or, with an owner, is appended last)."""
         if owner is None:
-            entry = source.relative_to(ROOT)
+            entry = sources[-1].relative_to(ROOT)
         else:
             snapshot = work / 'source'
             shutil.copytree(ROOT / 'src', snapshot / 'src')
             entry = snapshot / 'src' / (owner + '.pw')
-            changed = composed(owner, source, harness['edits'])
+            changed = composed(owner, sources, edits)
             if isinstance(changed, str):
                 return 'adapter:' + changed
             for module, content in changed.items():
@@ -242,7 +299,7 @@ class Runner:
             return 'compile'
         if owner is not None:
             # The compiler read the copies; the tracked modules must still be what they extend.
-            again = composed(owner, source, harness['edits'])
+            again = composed(owner, sources, edits)
             if again != changed or any((snapshot / 'src' / (m + '.pw')).read_bytes() != c for m, c in changed.items()):
                 return 'owner-changed'
             shutil.rmtree(work / 'source')
@@ -260,12 +317,12 @@ class Runner:
         module.unlink()
         return None
 
-    def run_case(self, harness, work, index, case):
+    def run_case(self, harness, work, index, case, binary=None, prefix=()):
         # Result labels carry no whitespace: the harness splits failures on it.
         args = case.get('args', [])
         label = '+'.join(re.sub(r'\s', '_', a) for a in args) if args else 'no-arguments'
         try:
-            completed = subprocess.run([str(work / 'harness'), *args], cwd=ROOT, capture_output=True,
+            completed = subprocess.run([str(binary or work / 'harness'), *prefix, *args], cwd=ROOT, capture_output=True,
                                        env=self.environment, timeout=case.get('timeout', RUN_SECONDS))
         except subprocess.TimeoutExpired:
             return f'{label}:timeout'
@@ -318,10 +375,33 @@ class Runner:
         # A checker that reports no case, or a failed one with exit 0, has not checked the probe.
         return None if passed and not failed else f'checker:pass={passed},fail={failed}'
 
-    def one(self, harness):
+    def build_program(self, path, program):
+        """Build a combined program once; its members' result lines carry a failure of this build."""
+        work = self.out / ('program__' + path[:-3].replace('/', '__'))
+        try:
+            if work.exists():
+                shutil.rmtree(work)
+            work.mkdir(parents=True)
+            sources = [BASE / m['file'] for m in program['members']] if program.get('owner') else []
+            failure = self.build_from(program.get('owner'), sources + [BASE / path], [], work)
+        except Exception as error:
+            failure = 'runner:' + type(error).__name__
+            with self.lock:
+                print(f'internal/{path}: {error!r}'[:2000], file=sys.stderr, flush=True)
+        if failure is not None:
+            (work / 'failure.txt').write_text(failure + '\n')
+        with self.lock:
+            print(f'check internal/{path}: ' + ('built' if failure is None else f'failed({failure})'), file=sys.stderr, flush=True)
+        self.programs[path] = (work / 'harness', failure)
+
+    def member(self, harness):
+        """Run the cases of a member of a combined program, in a process of their own each."""
+        return self.one(harness, member=True)
+
+    def one(self, harness, member=False):
         name = harness['file']
         try:
-            failure = self.judge(harness)
+            failure = self.judge_member(harness) if member else self.judge(harness)
         except Exception as error:  # A runner fault is this harness's failure, never a missing line.
             failure = 'runner:' + type(error).__name__
             with self.lock:
@@ -330,9 +410,27 @@ class Runner:
         with self.lock:
             self.done += 1
             self.passed += failure is None
+            self.outcome[name] = failure is None
             print(line, flush=True)
             print(f'plewc: internal-harnesses {self.done}/{self.total} complete: {line.split(" ", 1)[1]}', file=sys.stderr, flush=True)
         return failure is None
+
+    def judge_member(self, harness):
+        binary, failure = self.programs[harness['program']]
+        if failure is not None:
+            return 'program:' + failure
+        work = self.out / harness['file'][:-3].replace('/', '__')
+        if work.exists():
+            shutil.rmtree(work)
+        work.mkdir(parents=True)
+        stem = Path(harness['file']).stem
+        failures = [f for f in (self.run_case(harness, work, i, c, binary, [stem]) for i, c in enumerate(harness['cases'])) if f]
+        failure = ','.join(failures) if failures else None
+        if failure is None:
+            shutil.rmtree(work)
+        else:
+            (work / 'failure.txt').write_text(failure + '\n')
+        return failure
 
     def judge(self, harness):
         name = harness['file']
@@ -370,7 +468,7 @@ def main():
                         default=int(os.environ.get('PLEW_TEST_JOBS') or os.environ.get('JOBS') or '1'))
     args = parser.parse_args()
     try:
-        harnesses = load(args.manifest)
+        harnesses, programs = load(args.manifest)
     except (ValueError, OSError, json.JSONDecodeError) as error:
         print('FAIL internal-harnesses(manifest:' + re.sub(r'\s+', '_', str(error)) + ')', flush=True)
         return 1
@@ -398,8 +496,19 @@ def main():
     if not runner.prepare(args.shared.resolve() if args.shared else None):
         print('FAIL internal-harnesses(shared-runtime)', flush=True)
         return 1
+    needed = sorted({h['program'] for h in harnesses if 'program' in h}, key=lambda p: -len(programs[p]['members']))
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        results = list(pool.map(runner.one, harnesses))
+        # The combined programs are the longest builds: they start first, and each member runs once its program is built.
+        builds = [(path, pool.submit(runner.build_program, path, programs[path])) for path in needed]
+        futures = [pool.submit(runner.one, h) for h in harnesses if 'program' not in h]
+        for path, build in builds:
+            build.result()
+            futures += [pool.submit(runner.member, h) for h in harnesses if h.get('program') == path]
+        results = [future.result() for future in futures]
+    for path in needed:
+        binary, failure = runner.programs[path]
+        if failure is None and all(runner.outcome[m['file']] for m in programs[path]['members'] if m in harnesses):
+            shutil.rmtree(binary.parent)
     # The caller checks this line: a run that ends without it, or whose result lines do not add up, is not a result.
     print(f'internal-harnesses: declared={len(harnesses)} pass={runner.passed} fail={len(harnesses) - runner.passed}', flush=True)
     return 0 if all(results) else 1

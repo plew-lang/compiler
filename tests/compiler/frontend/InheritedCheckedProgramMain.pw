@@ -34,7 +34,7 @@ fn checkProjectionProgram(path: String, accepted: Bool, expectedDiagnostic: Stri
     return ""
 }
 
-fn main() {
+fn testInheritedCheckedProgramMain() {
     mut val failures = ""
     for sample in [
         (path: "tests/compiler/frontend/fixtures/ProjectionMembers/RecursiveMixedProjection.pw", accepted: true, diagnostic: ""),

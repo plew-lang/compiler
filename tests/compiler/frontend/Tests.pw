@@ -1,0 +1,237 @@
+// Test program of com-lzio: the runner builds it once and starts it once per
+// test, naming the test as the first argument. Each name is a member that
+// tests/compiler/internal-harnesses.json declares with this program.
+use @Std/Process only { argAt }
+use ./ArrayViewAdmission only { testArrayViewAdmission }
+use ./AssignmentFailureDomains only { testAssignmentFailureDomains }
+use ./AssociatedReceiverApplicability only { testAssociatedReceiverApplicability }
+use ./AssociatedReceiverPendingArguments only { testAssociatedReceiverPendingArguments }
+use ./AuthoredNestedSignature only { testAuthoredNestedSignature }
+use ./AuthoredProjectionBoundOrigin only { testAuthoredProjectionBoundOrigin }
+use ./AuthoredSignatureAdmission only { testAuthoredSignatureAdmission }
+use ./AuthoredTypeUseProvenance only { testAuthoredTypeUseProvenance }
+use ./AuthoredTypeUseRoles only { testAuthoredTypeUseRoles }
+use ./BranchCandidateFrontiers only { testBranchCandidateFrontiers }
+use ./CallableLayoutSignatures only { testCallableLayoutSignatures }
+use ./CaptureLimitFailureDomains only { testCaptureLimitFailureDomains }
+use ./CaptureTypeSupportDomains only { testCaptureTypeSupportDomains }
+use ./ClosureParameterFailureDomains only { testClosureParameterFailureDomains }
+use ./ConformanceOnlyExtensionOwners only { testConformanceOnlyExtensionOwners }
+use ./ContextualCallResultCompletion only { testContextualCallResultCompletion }
+use ./DeclarationLabelFailureDomains only { testDeclarationLabelFailureDomains }
+use ./DeclarationLabels only { testDeclarationLabels }
+use ./DestructionShape only { testDestructionShape }
+use ./DiagnosticNotes only { testDiagnosticNotes }
+use ./DiagnosticValues only { testDiagnosticValues }
+use ./DiscoveryMembershipFailureDomains only { testDiscoveryMembershipFailureDomains }
+use ./EmptyArrayCandidateContexts only { testEmptyArrayCandidateContexts }
+use ./ExpressionZeroFailureDomains only { testExpressionZeroFailureDomains }
+use ./ExtensionFinalIdentity only { testExtensionFinalIdentity }
+use ./ExtensionIdentityBindings only { testExtensionIdentityBindings }
+use ./ExtensionPublicationAdmission only { testExtensionPublicationAdmission }
+use ./FailureDomains only { testFailureDomains }
+use ./FreeCallAmbiguityFailureDomains only { testFreeCallAmbiguityFailureDomains }
+use ./FreeCallCacheOutcomes only { testFreeCallCacheOutcomes }
+use ./FreeCallVisibilityFailureDomains only { testFreeCallVisibilityFailureDomains }
+use ./FrozenLegacyTypeProjection only { testFrozenLegacyTypeProjection }
+use ./FunctionTypeLabelFailureDomains only { testFunctionTypeLabelFailureDomains }
+use ./GenericCallConflictFailureDomains only { testGenericCallConflictFailureDomains }
+use ./GlobalCallableDependencyOrder only { testGlobalCallableDependencyOrder }
+use ./GlobalCallableSnapshotOrigin only { testGlobalCallableSnapshotOrigin }
+use ./ImplProjectionBoundOrigin only { testImplProjectionBoundOrigin }
+use ./ImplTraitInstanceAdmission only { testImplTraitInstanceAdmission }
+use ./LegacyExtensionIdentity only { testLegacyExtensionIdentity }
+use ./LexicalCallBindingFacts only { testLexicalCallBindingFacts }
+use ./LexicalTypeBinderBinding only { testLexicalTypeBinderBinding }
+use ./LoweredTraitViewSources only { testLoweredTraitViewSources }
+use ./MaterializedTypePathControls only { testMaterializedTypePathControls }
+use ./MemberCallCacheOutcomes only { testMemberCallCacheOutcomes }
+use ./MemberCandidateIdentities only { testMemberCandidateIdentities }
+use ./MemberPreparedArgumentContexts only { testMemberPreparedArgumentContexts }
+use ./MethodAmbiguityFailureDomains only { testMethodAmbiguityFailureDomains }
+use ./MidFailureDomains only { testMidFailureDomains }
+use ./MissingFieldFailureDomains only { testMissingFieldFailureDomains }
+use ./MissingOperatorFailureDomains only { testMissingOperatorFailureDomains }
+use ./ModuleBindingAdmission only { testModuleBindingAdmission }
+use ./ModuleBindingCollisionLocations only { testModuleBindingCollisionLocations }
+use ./ModuleBindingPublicationControls only { testModuleBindingPublicationControls }
+use ./NamedCallableValueFailureDomains only { testNamedCallableValueFailureDomains }
+use ./NamedOperationAuthority only { testNamedOperationAuthority }
+use ./NamespaceCallableValueFailureDomains only { testNamespaceCallableValueFailureDomains }
+use ./NamespaceTypeBinderBinding only { testNamespaceTypeBinderBinding }
+use ./NestedClosureLimitDomains only { testNestedClosureLimitDomains }
+use ./NominalTypeUseProvenance only { testNominalTypeUseProvenance }
+use ./NonCallableBindingFailureDomains only { testNonCallableBindingFailureDomains }
+use ./NumericCandidateContexts only { testNumericCandidateContexts }
+use ./OpaqueBlockFailureDomains only { testOpaqueBlockFailureDomains }
+use ./OpaqueNumericFailureDomains only { testOpaqueNumericFailureDomains }
+use ./OwnershipFailureDomains only { testOwnershipFailureDomains }
+use ./ParameterGroupFailureDomains only { testParameterGroupFailureDomains }
+use ./PartAdmissionFailureDomains only { testPartAdmissionFailureDomains }
+use ./PhaseTrace only { testPhaseTrace }
+use ./PreparedContextualOperands only { testPreparedContextualOperands }
+use ./PreparedMemberInference only { testPreparedMemberInference }
+use ./ProducerFailureDomains only { testProducerFailureDomains }
+use ./ProjectionBoundContextControls only { testProjectionBoundContextControls }
+use ./ProjectionMemberFailureDomains only { testProjectionMemberFailureDomains }
+use ./ProvidedCandidateProofAdmission only { testProvidedCandidateProofAdmission }
+use ./ProvisionalCallAuthority only { testProvisionalCallAuthority }
+use ./ProvisionalMemberAuthority only { testProvisionalMemberAuthority }
+use ./PublicSurfaceFailureDomains only { testPublicSurfaceFailureDomains }
+use ./QualifiedTypePathEdges only { testQualifiedTypePathEdges }
+use ./QualifiedTypeViewConsumers only { testQualifiedTypeViewConsumers }
+use ./QualifiedValueViewApplications only { testQualifiedValueViewApplications }
+use ./RawProjectionBinding only { testRawProjectionBinding }
+use ./RetainedConformanceClauses only { testRetainedConformanceClauses }
+use ./RetainedConstraintSnapshots only { testRetainedConstraintSnapshots }
+use ./RetainedFreeSignatureConsumers only { testRetainedFreeSignatureConsumers }
+use ./RetainedMethodSignatureConsumers only { testRetainedMethodSignatureConsumers }
+use ./RetainedPredicateAcquisition only { testRetainedPredicateAcquisition }
+use ./RetainedSourceCallNormalizations only { testRetainedSourceCallNormalizations }
+use ./RootUseFailureDomains only { testRootUseFailureDomains }
+use ./ScopeBindingBuilderFailure only { testScopeBindingBuilderFailure }
+use ./ScopeBindingIndex only { testScopeBindingIndex }
+use ./SemanticProjectionMatching only { testSemanticProjectionMatching }
+use ./SemanticTraitViewConsumers only { testSemanticTraitViewConsumers }
+use ./SemanticTraitViewMatching only { testSemanticTraitViewMatching }
+use ./SemanticTraitViewTerms only { testSemanticTraitViewTerms }
+use ./ShortProjectionBoundInstances only { testShortProjectionBoundInstances }
+use ./SourceIndexFailureDomains only { testSourceIndexFailureDomains }
+use ./SourceIterationRefusalBoundary only { testSourceIterationRefusalBoundary }
+use ./SourceTypingFailureDomains only { testSourceTypingFailureDomains }
+use ./SourceViewApplications only { testSourceViewApplications }
+use ./SourceWhereRefusalBoundary only { testSourceWhereRefusalBoundary }
+use ./StaticMemberAmbiguityFailureDomains only { testStaticMemberAmbiguityFailureDomains }
+use ./TemplateDependencyUnfinalized only { testTemplateDependencyUnfinalized }
+use ./TraitCycleCanonicalIdentity only { testTraitCycleCanonicalIdentity }
+use ./TraitCycleFailureDomains only { testTraitCycleFailureDomains }
+use ./TraitCycleInputAdmission only { testTraitCycleInputAdmission }
+use ./TraitCyclePatternInputs only { testTraitCyclePatternInputs }
+use ./TraitCycleSourceInputs only { testTraitCycleSourceInputs }
+use ./TypeGroundHead only { testTypeGroundHead }
+use ./TypeHeadResolution only { testTypeHeadResolution }
+use ./TypeTermPublication only { testTypeTermPublication }
+use ./UniqueCaptureFailureDomains only { testUniqueCaptureFailureDomains }
+use ./UniqueCopyFailureDomains only { testUniqueCopyFailureDomains }
+use ./ValueViewApplicationConsumers only { testValueViewApplicationConsumers }
+use ./ViewSourceOwnerAdmission only { testViewSourceOwnerAdmission }
+use ./VisibilityFailureDomains only { testVisibilityFailureDomains }
+
+fn main() {
+    val name = argAt(1I64)
+    if name == "ArrayViewAdmission" { testArrayViewAdmission() return }
+    if name == "AssignmentFailureDomains" { testAssignmentFailureDomains() return }
+    if name == "AssociatedReceiverApplicability" { testAssociatedReceiverApplicability() return }
+    if name == "AssociatedReceiverPendingArguments" { testAssociatedReceiverPendingArguments() return }
+    if name == "AuthoredNestedSignature" { testAuthoredNestedSignature() return }
+    if name == "AuthoredProjectionBoundOrigin" { testAuthoredProjectionBoundOrigin() return }
+    if name == "AuthoredSignatureAdmission" { testAuthoredSignatureAdmission() return }
+    if name == "AuthoredTypeUseProvenance" { testAuthoredTypeUseProvenance() return }
+    if name == "AuthoredTypeUseRoles" { testAuthoredTypeUseRoles() return }
+    if name == "BranchCandidateFrontiers" { testBranchCandidateFrontiers() return }
+    if name == "CallableLayoutSignatures" { testCallableLayoutSignatures() return }
+    if name == "CaptureLimitFailureDomains" { testCaptureLimitFailureDomains() return }
+    if name == "CaptureTypeSupportDomains" { testCaptureTypeSupportDomains() return }
+    if name == "ClosureParameterFailureDomains" { testClosureParameterFailureDomains() return }
+    if name == "ConformanceOnlyExtensionOwners" { testConformanceOnlyExtensionOwners() return }
+    if name == "ContextualCallResultCompletion" { testContextualCallResultCompletion() return }
+    if name == "DeclarationLabelFailureDomains" { testDeclarationLabelFailureDomains() return }
+    if name == "DeclarationLabels" { testDeclarationLabels() return }
+    if name == "DestructionShape" { testDestructionShape() return }
+    if name == "DiagnosticNotes" { testDiagnosticNotes() return }
+    if name == "DiagnosticValues" { testDiagnosticValues() return }
+    if name == "DiscoveryMembershipFailureDomains" { testDiscoveryMembershipFailureDomains() return }
+    if name == "EmptyArrayCandidateContexts" { testEmptyArrayCandidateContexts() return }
+    if name == "ExpressionZeroFailureDomains" { testExpressionZeroFailureDomains() return }
+    if name == "ExtensionFinalIdentity" { testExtensionFinalIdentity() return }
+    if name == "ExtensionIdentityBindings" { testExtensionIdentityBindings() return }
+    if name == "ExtensionPublicationAdmission" { testExtensionPublicationAdmission() return }
+    if name == "FailureDomains" { testFailureDomains() return }
+    if name == "FreeCallAmbiguityFailureDomains" { testFreeCallAmbiguityFailureDomains() return }
+    if name == "FreeCallCacheOutcomes" { testFreeCallCacheOutcomes() return }
+    if name == "FreeCallVisibilityFailureDomains" { testFreeCallVisibilityFailureDomains() return }
+    if name == "FrozenLegacyTypeProjection" { testFrozenLegacyTypeProjection() return }
+    if name == "FunctionTypeLabelFailureDomains" { testFunctionTypeLabelFailureDomains() return }
+    if name == "GenericCallConflictFailureDomains" { testGenericCallConflictFailureDomains() return }
+    if name == "GlobalCallableDependencyOrder" { testGlobalCallableDependencyOrder() return }
+    if name == "GlobalCallableSnapshotOrigin" { testGlobalCallableSnapshotOrigin() return }
+    if name == "ImplProjectionBoundOrigin" { testImplProjectionBoundOrigin() return }
+    if name == "ImplTraitInstanceAdmission" { testImplTraitInstanceAdmission() return }
+    if name == "LegacyExtensionIdentity" { testLegacyExtensionIdentity() return }
+    if name == "LexicalCallBindingFacts" { testLexicalCallBindingFacts() return }
+    if name == "LexicalTypeBinderBinding" { testLexicalTypeBinderBinding() return }
+    if name == "LoweredTraitViewSources" { testLoweredTraitViewSources() return }
+    if name == "MaterializedTypePathControls" { testMaterializedTypePathControls() return }
+    if name == "MemberCallCacheOutcomes" { testMemberCallCacheOutcomes() return }
+    if name == "MemberCandidateIdentities" { testMemberCandidateIdentities() return }
+    if name == "MemberPreparedArgumentContexts" { testMemberPreparedArgumentContexts() return }
+    if name == "MethodAmbiguityFailureDomains" { testMethodAmbiguityFailureDomains() return }
+    if name == "MidFailureDomains" { testMidFailureDomains() return }
+    if name == "MissingFieldFailureDomains" { testMissingFieldFailureDomains() return }
+    if name == "MissingOperatorFailureDomains" { testMissingOperatorFailureDomains() return }
+    if name == "ModuleBindingAdmission" { testModuleBindingAdmission() return }
+    if name == "ModuleBindingCollisionLocations" { testModuleBindingCollisionLocations() return }
+    if name == "ModuleBindingPublicationControls" { testModuleBindingPublicationControls() return }
+    if name == "NamedCallableValueFailureDomains" { testNamedCallableValueFailureDomains() return }
+    if name == "NamedOperationAuthority" { testNamedOperationAuthority() return }
+    if name == "NamespaceCallableValueFailureDomains" { testNamespaceCallableValueFailureDomains() return }
+    if name == "NamespaceTypeBinderBinding" { testNamespaceTypeBinderBinding() return }
+    if name == "NestedClosureLimitDomains" { testNestedClosureLimitDomains() return }
+    if name == "NominalTypeUseProvenance" { testNominalTypeUseProvenance() return }
+    if name == "NonCallableBindingFailureDomains" { testNonCallableBindingFailureDomains() return }
+    if name == "NumericCandidateContexts" { testNumericCandidateContexts() return }
+    if name == "OpaqueBlockFailureDomains" { testOpaqueBlockFailureDomains() return }
+    if name == "OpaqueNumericFailureDomains" { testOpaqueNumericFailureDomains() return }
+    if name == "OwnershipFailureDomains" { testOwnershipFailureDomains() return }
+    if name == "ParameterGroupFailureDomains" { testParameterGroupFailureDomains() return }
+    if name == "PartAdmissionFailureDomains" { testPartAdmissionFailureDomains() return }
+    if name == "PhaseTrace" { testPhaseTrace() return }
+    if name == "PreparedContextualOperands" { testPreparedContextualOperands() return }
+    if name == "PreparedMemberInference" { testPreparedMemberInference() return }
+    if name == "ProducerFailureDomains" { testProducerFailureDomains() return }
+    if name == "ProjectionBoundContextControls" { testProjectionBoundContextControls() return }
+    if name == "ProjectionMemberFailureDomains" { testProjectionMemberFailureDomains() return }
+    if name == "ProvidedCandidateProofAdmission" { testProvidedCandidateProofAdmission() return }
+    if name == "ProvisionalCallAuthority" { testProvisionalCallAuthority() return }
+    if name == "ProvisionalMemberAuthority" { testProvisionalMemberAuthority() return }
+    if name == "PublicSurfaceFailureDomains" { testPublicSurfaceFailureDomains() return }
+    if name == "QualifiedTypePathEdges" { testQualifiedTypePathEdges() return }
+    if name == "QualifiedTypeViewConsumers" { testQualifiedTypeViewConsumers() return }
+    if name == "QualifiedValueViewApplications" { testQualifiedValueViewApplications() return }
+    if name == "RawProjectionBinding" { testRawProjectionBinding() return }
+    if name == "RetainedConformanceClauses" { testRetainedConformanceClauses() return }
+    if name == "RetainedConstraintSnapshots" { testRetainedConstraintSnapshots() return }
+    if name == "RetainedFreeSignatureConsumers" { testRetainedFreeSignatureConsumers() return }
+    if name == "RetainedMethodSignatureConsumers" { testRetainedMethodSignatureConsumers() return }
+    if name == "RetainedPredicateAcquisition" { testRetainedPredicateAcquisition() return }
+    if name == "RetainedSourceCallNormalizations" { testRetainedSourceCallNormalizations() return }
+    if name == "RootUseFailureDomains" { testRootUseFailureDomains() return }
+    if name == "ScopeBindingBuilderFailure" { testScopeBindingBuilderFailure() return }
+    if name == "ScopeBindingIndex" { testScopeBindingIndex() return }
+    if name == "SemanticProjectionMatching" { testSemanticProjectionMatching() return }
+    if name == "SemanticTraitViewConsumers" { testSemanticTraitViewConsumers() return }
+    if name == "SemanticTraitViewMatching" { testSemanticTraitViewMatching() return }
+    if name == "SemanticTraitViewTerms" { testSemanticTraitViewTerms() return }
+    if name == "ShortProjectionBoundInstances" { testShortProjectionBoundInstances() return }
+    if name == "SourceIndexFailureDomains" { testSourceIndexFailureDomains() return }
+    if name == "SourceIterationRefusalBoundary" { testSourceIterationRefusalBoundary() return }
+    if name == "SourceTypingFailureDomains" { testSourceTypingFailureDomains() return }
+    if name == "SourceViewApplications" { testSourceViewApplications() return }
+    if name == "SourceWhereRefusalBoundary" { testSourceWhereRefusalBoundary() return }
+    if name == "StaticMemberAmbiguityFailureDomains" { testStaticMemberAmbiguityFailureDomains() return }
+    if name == "TemplateDependencyUnfinalized" { testTemplateDependencyUnfinalized() return }
+    if name == "TraitCycleCanonicalIdentity" { testTraitCycleCanonicalIdentity() return }
+    if name == "TraitCycleFailureDomains" { testTraitCycleFailureDomains() return }
+    if name == "TraitCycleInputAdmission" { testTraitCycleInputAdmission() return }
+    if name == "TraitCyclePatternInputs" { testTraitCyclePatternInputs() return }
+    if name == "TraitCycleSourceInputs" { testTraitCycleSourceInputs() return }
+    if name == "TypeGroundHead" { testTypeGroundHead() return }
+    if name == "TypeHeadResolution" { testTypeHeadResolution() return }
+    if name == "TypeTermPublication" { testTypeTermPublication() return }
+    if name == "UniqueCaptureFailureDomains" { testUniqueCaptureFailureDomains() return }
+    if name == "UniqueCopyFailureDomains" { testUniqueCopyFailureDomains() return }
+    if name == "ValueViewApplicationConsumers" { testValueViewApplicationConsumers() return }
+    if name == "ViewSourceOwnerAdmission" { testViewSourceOwnerAdmission() return }
+    if name == "VisibilityFailureDomains" { testVisibilityFailureDomains() return }
+    panic("unknown test: " + name)
+}

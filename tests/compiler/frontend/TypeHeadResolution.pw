@@ -5,7 +5,7 @@ use @Std/Io only { print }
 use /Frontend only { Comp }
 use /Ir only { TypeRef, Bind }
 
-fn main() {
+pub fn testTypeHeadResolution() {
     mut val compiler: Comp = <Comp />
     compiler.arena.reserveTypeSentinel()
     val integerName = compiler.internBytes(s: "I64")

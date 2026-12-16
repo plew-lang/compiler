@@ -7,7 +7,7 @@ use @Std/Process only { argAt }
 
 fn checkReceiverReplay() {
     mut val compiler = <Comp />
-    match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=argAt(2I64) />, sources: <SourceAccess stdRoot=argAt(3I64).bytes() />) {
+    match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=argAt(3I64) />, sources: <SourceAccess stdRoot=argAt(4I64).bytes() />) {
         Result.Ok(value: _) => {}
         Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
     }
@@ -92,15 +92,15 @@ fn checkProvided(compiler: inout Comp) {
     if hits != 1U64 { panic("the provided control did not select one real call") }
 }
 
-fn main() {
-    if argAt(1I64) == "receiverReplay" {
+pub fn testRetainedMethodSignatureConsumers() {
+    if argAt(2I64) == "receiverReplay" {
         checkReceiverReplay()
         print("ok")
         return
     }
     mut val compiler = <Comp />
-    analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(1I64) />, sources: <SourceAccess stdRoot=argAt(2I64).bytes() />).unwrap()
-    if argAt(3I64) == "provided" {
+    analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(2I64) />, sources: <SourceAccess stdRoot=argAt(3I64).bytes() />).unwrap()
+    if argAt(4I64) == "provided" {
         checkProvided(compiler: inout compiler)
         print("ok")
         return

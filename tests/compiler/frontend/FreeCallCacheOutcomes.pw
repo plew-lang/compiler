@@ -25,7 +25,7 @@ fn poisoned(selected: Bool, unimported: Bool = false) {
         }
     }
 }
-fn main() {
+pub fn testFreeCallCacheOutcomes() {
     poisoned(selected: false)
     poisoned(selected: true)
     poisoned(selected: false, unimported: true)

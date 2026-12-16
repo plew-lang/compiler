@@ -44,7 +44,7 @@ fn requireUnadmittedConsumers(compiler: inout Comp, function: U64, environment: 
 
 fn checkFinalCalls() {
     mut val compiler = <Comp />
-    analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(2I64) />, sources: <SourceAccess stdRoot=argAt(3I64).bytes() />).unwrap()
+    analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(3I64) />, sources: <SourceAccess stdRoot=argAt(4I64).bytes() />).unwrap()
     mut val functions: Array[U64] = []
     mut val hits: Array[U64] = []
     for name in ["relay", "defaulted", "deferred", "omittedUnit", "explicitUnit", "acceptUnit", "completion"] {
@@ -82,8 +82,8 @@ fn checkFinalCalls() {
     for count in hits { if count == 0U64 { panic("actual-call control did not exercise every signature form") } }
 }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testRetainedFreeSignatureConsumers() {
+    val scenario = argAt(2I64)
     if scenario == "finalCalls" { checkFinalCalls() print("ok") return }
     // A late legacy declaration uses only the projection's primitive result:
     // nominal declaration identities have already been sealed by this loader.

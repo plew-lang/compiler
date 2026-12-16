@@ -173,8 +173,8 @@ fn exerciseWhereAdmission(valueAdapter: Bool) {
     print("1")
 }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testProjectionBoundContextControls() {
+    val scenario = argAt(2I64)
     if scenario == "requirementSignatureValue" {
         exerciseRequirementSignatureValue()
         return

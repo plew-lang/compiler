@@ -6,8 +6,8 @@ use ../../../src/Ir only { InstanceEnvironment, CallableConstraintEvidence, Type
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testAuthoredNestedSignature() {
+    val scenario = argAt(2I64)
     if scenario == "proofBinders" {
         mut val compiler = <Comp />
         compiler.arena.reserveTypeSentinel()

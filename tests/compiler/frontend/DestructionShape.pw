@@ -24,10 +24,10 @@ fn completeArguments(compiler: inout Comp, term: U64) -> Bool {
     return true
 }
 
-fn main() {
+pub fn testDestructionShape() {
     mut val compiler = <Comp />
-    analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(1I64) />,
-        sources: <SourceAccess stdRoot=argAt(2I64).bytes() />).unwrap()
+    analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=argAt(2I64) />,
+        sources: <SourceAccess stdRoot=argAt(3I64).bytes() />).unwrap()
     val instances = compiler.arena.bodyInstanceCount()
     val bodies = compiler.monoWork.bodyCount()
     val destructions = compiler.arena.finalDestructions.count()

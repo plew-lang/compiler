@@ -37,7 +37,7 @@ fn projectionProofControl(compiler: inout Comp, name: String, equations: Bool, a
         ConformanceProofResult.Missing => { panic("proof context lost a declared path") }
     }
 }
-fn main() {
+fn testAssociatedSelectionProofContextMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ProofContext.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     projectionProofControl(compiler: inout compiler, name: "entry", equations: false, accepted: false)

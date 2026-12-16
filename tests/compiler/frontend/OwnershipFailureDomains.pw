@@ -77,7 +77,7 @@ fn forgedMoveState() {
 }
 
 
-fn main() {
+pub fn testOwnershipFailureDomains() {
     forgedMoveState()
     mut val raw = <Comp />
     match analyzeFrontendForRequests(c: inout raw, input: input(), sources: <SourceAccess />) {

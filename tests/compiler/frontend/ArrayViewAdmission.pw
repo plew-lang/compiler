@@ -26,7 +26,7 @@ fn accepts(scenario: String, expectedError: String = "") -> Bool {
     }
 }
 
-fn main() {
+pub fn testArrayViewAdmission() {
     if !accepts(scenario: "PlainIndex") { print("0") return }
     if !accepts(scenario: "ExtensionIndex") { print("0") return }
     if !accepts(scenario: "GroupedExtensionIndex") { print("0") return }

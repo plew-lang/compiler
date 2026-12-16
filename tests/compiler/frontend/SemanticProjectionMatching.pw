@@ -4,8 +4,8 @@ use ../../../src/Ir only { TypeRef, Bind }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testSemanticProjectionMatching() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     compiler.arena.reserveTypeSentinel()
     val firstName = compiler.internBytes(s: "First")

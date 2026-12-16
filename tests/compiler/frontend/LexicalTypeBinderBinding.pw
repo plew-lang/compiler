@@ -2,7 +2,7 @@ use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Ir only { identFnCode, identTypeQualCode, identNoTarget }
 use @Std/Io only { print }
-fn main() {
+pub fn testLexicalTypeBinderBinding() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/run/lexical_type_binder_callable_receiver.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val global = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "T").nameId)

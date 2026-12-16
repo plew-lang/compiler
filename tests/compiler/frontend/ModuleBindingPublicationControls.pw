@@ -5,8 +5,8 @@ use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Diag only { emitDiagnostic }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = if argAt(1I64) == "" { give "MixedAlias" } else { give argAt(1I64) }
+pub fn testModuleBindingPublicationControls() {
+    val scenario = if argAt(2I64) == "" { give "MixedAlias" } else { give argAt(2I64) }
     val privateCall = scenario == "MixedAliasPrivate" || scenario == "MixedReexportPrivate" || scenario == "MixedNamespacePrivate"
     val collision = scenario == "ExternFunctionValueCollision" || scenario == "ExternTypeTraitCollision"
     val expected = if collision { give "duplicate module binding name (spec/15): only valid free-function overloads may share a name" } else { give "type mismatch: this value's type does not match the type required here (Plew has no implicit conversion — spec/12)" }

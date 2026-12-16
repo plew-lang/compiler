@@ -1,8 +1,8 @@
 // The producer retains the original impl-owned obligation, proof and equations.
 // This representation test does not certify migration of the old consumer.
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = argAt(1I64)
+fn testRetainedAssociatedClauses() {
+    val scenario = argAt(2I64)
     val actual = scenario == "actual" || scenario == "actualMissing"
     val generic = scenario == "generic" || scenario == "nested" || actual
     val leafArgument = if scenario == "nested" { give "Leaf[T#Parser.Output]" } else { give "T#Parser.Output" }

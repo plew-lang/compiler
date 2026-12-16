@@ -6,8 +6,8 @@ use ../../../src/Ir only { TypeRef, ResolvedViewSource, TraitInstanceKey, Bind, 
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testSemanticTraitViewTerms() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     analyzeFrontend(c: inout compiler, input: <FrontendInput.Text text="trait P[K] {{ type Item }} trait Q[K] {{}} struct S {{}} impl S as P[I64] {{ type Item=Bool }} fn main() {{}}" path="SemanticViews.pw" />, sources: <SourceAccess />).unwrap()
     val traitName = compiler.internBytes(s: "P")

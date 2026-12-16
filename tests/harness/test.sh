@@ -311,12 +311,10 @@ for callback_mode in "" --execution; do
         fail=$((fail + 1)); failed="$failed compiler-callback$callback_mode"
     fi
 done
+# One harness build serves the four global module modes; each mode has its own result line.
+{ PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-global-modules.py || :; } | tee "$RUNTIME_DIR/global-modules.out"
 for global_mode in "" --requested --synthetic --exposed; do
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-global-modules.py $global_mode; then
-        echo "PASS global-modules$global_mode"
-    else
-        fail=$((fail + 1)); failed="$failed global-modules$global_mode"
-    fi
+    grep -qx "PASS global-modules$global_mode" "$RUNTIME_DIR/global-modules.out" || { fail=$((fail + 1)); failed="$failed global-modules$global_mode"; }
 done
 if LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-orc-lazy.py; then
     :

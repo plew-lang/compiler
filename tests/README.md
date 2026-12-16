@@ -63,12 +63,12 @@ then runs the shared Buffer fixtures through lazy execution. Its optional
 `--asan` instruments this native runtime harness with ASan/UBSan; public AOT
 fixtures also participate in the standard normal and ASan suites.
 
-`compiler/codegen/test-global-modules.py` is registered in the normal harness
-in its default, `--requested`, `--synthetic` and `--exposed` modes, using
-`GlobalModules.pw`.
+`compiler/codegen/test-global-modules.py` is registered in the normal harness,
+which runs its default, `--requested`, `--synthetic` and `--exposed` modes from
+one build of `GlobalModules.pw` (one result line per mode).
 It links separate global-definition and executable modules, checks shared
 storage and initialization behavior, and saves evidence under
-`tmp/lazy-build/global-modules/`. Its `--requested` mode checks one executable body per module, cross-module calls,
+`tmp/lazy-build/` (one directory per mode). Its `--requested` mode checks one executable body per module, cross-module calls,
 and a shared global definition. `--synthetic` exercises standalone closure-body,
 environment-drop and existential-witness requests; `--exposed` exercises a C
 entry and its callee in separate modules. No mode proves ORC
@@ -216,6 +216,17 @@ built, every invocation and its exact expected result:
   declarations (it is appended to a private copy of that module), and either
   its cases (arguments, expected stdout, stderr and exit status) or the checker
   script that owns the cases of a probe whose inputs it generates.
+- **Programs:** the combined test programs. A harness that is a member of
+  one is a test function `test<Stem>()` instead of a `main`; the program's
+  file holds the one `main`, which calls the function its first argument
+  names. The runner builds the program once and starts it once per declared
+  invocation, so each member keeps its own process, streams, exit status and
+  result line, and a panic ends only that run. Members of a program without
+  an owner are modules under its directory; members of a program with an
+  owner are appended, with the program file last, to one private copy of
+  that module. A harness with a checker, an adapter or `asan`, and one that
+  does not compile, is a program of its own. This form stands until the
+  language's `test` syntax replaces it.
 - **Adapters:** named test-only source edits, applied to the private copy
   before the build: an accessor appended to a module, or lines inserted next to
   one line of a body as an observation point. An adapter is declared once at
@@ -227,7 +238,7 @@ built, every invocation and its exact expected result:
 - **Enumerated:** an input directory that a registered consumer reads whole
   (it runs every file it finds there), with those consumers.
 
-`compiler/test-internal-harnesses.py` builds each harness once and runs every
+`compiler/test-internal-harnesses.py` builds each program once and runs every
 declared invocation; its docstring owns the manifest format. The normal harness
 calls it: result lines are `PASS internal/<file>` and
 `FAIL internal/<file>(<stage>)`, and the summary line counts `internal=N`. A

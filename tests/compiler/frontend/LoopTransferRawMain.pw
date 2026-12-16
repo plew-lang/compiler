@@ -3,7 +3,7 @@ fn requireUnownedLoop(compiler: Comp, result: Result[SourceExitTarget, CompileDi
     if compiler.sourceFailureHasOwner(diagnostic: diagnostic) || compiler.failedLoopTargets.count() != 0U64 { panic("unproved query acquired source authority") }
 }
 
-fn main() {
+fn testLoopTransferRawMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="loop-raw.pw" text="fn sample() {{ if false {{ break }} while false {{ break }} }} fn other() {{ break }} fn main() {{}}" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)

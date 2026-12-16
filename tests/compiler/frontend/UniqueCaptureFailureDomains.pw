@@ -76,7 +76,7 @@ fn independentFailures() {
     if raw.sourceUniqueCaptureHasOwner(refusal: <UniqueCaptureRefusal session=first.session() failureIndex=first.failureIndex() expression=second.expression() bindingTarget=second.bindingTarget() location=first.location() />) { panic("same-named binding reused foreign proof") }
     print("independent capture failures retained")
 }
-fn main() {
+pub fn testUniqueCaptureFailureDomains() {
     val message = "closure capture does not support unique, generic struct, or function-typed values"
     run(input: <FrontendInput.File path="tests/fixtures/reject/closure_capture_unique.pw" />, message: message)
     run(input: <FrontendInput.File path="tests/fixtures/reject/closure_capture_unique_enum.pw" />, message: message)

@@ -53,7 +53,7 @@ fn globalTypingFailure() {
     }
     print("global index rejection retained")
 }
-fn main() {
+pub fn testSourceIndexFailureDomains() {
     for kind in 0U64..<6U64 {
         mut val raw = <Comp />
         analyzeFrontendForRequests(c: inout raw, input: input(kind: kind), sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

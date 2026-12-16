@@ -180,7 +180,7 @@ fn requireNestedGenericFailure() {
     if !compiler.sourceFailureHasOwner(diagnostic: diagnostic) || compiler.hasSemanticExprTypeFact(exprId: outer) { panic("nested failure lost its owner or published its parent") }
 }
 
-fn main() {
+fn testGenericCallConflictMain() {
     requireGenericConflict(prepared: false)
     requireGenericConflict(prepared: true)
     requireGenericConflict(prepared: false, unavailableArrayContext: true)

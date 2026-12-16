@@ -4,7 +4,7 @@ use ../../../src/Frontend only { Comp }
 use ../../../src/Ir only { TypeRef }
 use @Std/Io only { print }
 
-fn main() {
+pub fn testTypeTermPublication() {
     mut val compiler: Comp = <Comp />
     compiler.appendSrc(from: [65U8, 66U8])
     compiler.pushType(t: <TypeRef nameStart=0U64 nameLen=0U64 args=[] />)

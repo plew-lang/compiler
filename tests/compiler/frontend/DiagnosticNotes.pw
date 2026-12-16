@@ -2,7 +2,7 @@
 // and never change the primary warning/domain's source-rejection classification.
 use ../../../src/Diag only { CompileDiagnostic, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic }
 use @Std/Io only { print }
-fn main() {
+pub fn testDiagnosticNotes() {
     val diagnostic = <CompileDiagnostic failureDomain=<FailureDomain.Source /> location=<DiagnosticLocation.Unpositioned /> message="primary" notes=[<DiagnosticNote location=<DiagnosticLocation.Line line=3I64 /> message="earlier" />, <DiagnosticNote location=<DiagnosticLocation.File path="Other.pw" line=4I64 /> message="related" />] />
     emitDiagnostic(diagnostic: diagnostic)
     val warning = <CompileDiagnostic severity=<DiagnosticSeverity.Warning /> failureDomain=<FailureDomain.Source /> location=<DiagnosticLocation.File path="Main.pw" line=5I64 /> message="warning" notes=[<DiagnosticNote location=<DiagnosticLocation.Unpositioned /> message="context" />] />

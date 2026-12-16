@@ -39,7 +39,7 @@ fn checkOperation(cached: Bool) {
     }
     if !seen { panic("missing named operation") }
 }
-fn main() {
+pub fn testNamedOperationAuthority() {
     checkOperation(cached: false)
     checkOperation(cached: true)
     print("named operation diagnostics do not authorize free fallback")

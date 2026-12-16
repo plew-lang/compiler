@@ -29,7 +29,7 @@ fn cycle[T](result: Result[T, ScopeBindingFailure]) -> Bool {
     return false
 }
 
-fn main() {
+pub fn testScopeBindingBuilderFailure() {
     mut val bindings = <ModuleScopeBindings />
     bindings.addDeclaration(moduleId: 0U64, nameId: 1U64, kind: <ScopeBindingKind.Type />, offset: 11U64, isPublic: false).unwrap()
     match bindings.addDeclaration(moduleId: 0U64, nameId: 1U64, kind: <ScopeBindingKind.Value />, offset: 12U64, isPublic: false) {

@@ -85,7 +85,7 @@ fn completeCall(text: String, called: String) -> Bool {
     }
     return found
 }
-fn main() {
+pub fn testPreparedContextualOperands() {
     val array = rawRank(text: "fn accept(value: Array[I32]) {{}}\nfn main() {{ accept(value: [1, 2]) }}", expected: 2U64)
     val nested = rawRank(text: "fn accept(value: Array[Array[I32]]) {{}}\nfn main() {{ accept(value: [[1, 2], [3]]) }}", expected: 2U64)
     val record = rawRank(text: "fn accept(value: (x: I64, y: I64)) {{}}\nfn main() {{ accept(value: (x: 3, y: 4)) }}", expected: 2U64)

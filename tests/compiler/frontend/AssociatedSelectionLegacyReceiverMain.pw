@@ -1,6 +1,6 @@
 use @Plew/Syntax only { parseItem }
 // Value-AST lowering must use the same prepared subjects and binder identity.
-fn main() {
+fn testAssociatedSelectionLegacyReceiverMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ReceiverEquationScope.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val text = "fn legacyEntry[T,U](item: T#Child[T#Key.Item].Output) where U: Key[Item=T#Child[T#Key.Item].Output], T: Key[Item=I64] + Child[T#Key.Item] {{}}"

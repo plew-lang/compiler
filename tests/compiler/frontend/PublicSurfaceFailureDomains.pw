@@ -22,7 +22,7 @@ fn check(diagnostic: CompileDiagnostic, source: Bool) {
         _ => { panic("surface lost owned location") }
     }
 }
-fn main() {
+pub fn testPublicSurfaceFailureDomains() {
     mut val raw = <Comp />
     match analyzeFrontendForRequests(c: inout raw, input: input(), sources: <SourceAccess stdRoot=[] />) {
         Result.Err(error: val diagnostic) => { check(diagnostic: diagnostic, source: false) }

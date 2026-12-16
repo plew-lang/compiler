@@ -8,7 +8,7 @@ use ../../../src/Diag only { FailureDomain }
 use @Std/Io only { write }
 use @Std/Process only { argAt, argCount }
 
-fn main() {
+pub fn testSessionModule() {
     val source = "fn main() {{}} fn unused() {{ missing() }}"
     match CompilerSession.open(input: <FrontendInput.Text text=source path="request.pw" />, sources: <SourceAccess />) {
         CompilerSessionResult.Failure(diagnostic: val diagnostic) => { panic diagnostic.message() }
@@ -19,7 +19,7 @@ fn main() {
                 LlvmLoweringResult.Failure(diagnostic: val diagnostic) => { panic diagnostic.message() }
             }
             val main = session.prepareFunction(function: 0U64).unwrap()
-            if argCount() > 1I64 && argAt(1I64) == "raw-body-failure" {
+            if argCount() > 2I64 && argAt(2I64) == "raw-body-failure" {
                 val first = match session.lowerBody(bodyId: 0U64) {
                     LlvmLoweringResult.Failure(diagnostic: val diagnostic) => { give diagnostic }
                     LlvmLoweringResult.Success(module: _) => { panic "unregistered body generated a module" }

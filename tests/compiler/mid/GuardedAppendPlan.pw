@@ -140,7 +140,7 @@ fn checkGuardedAppendPlan(program: move CheckedProgram) {
     if count != 1U64 { panic("expected one guarded append plan") }
 }
 
-fn main() {
+fn testGuardedAppendPlan() {
     val input = <FrontendInput.File path="tests/fixtures/run/mid_access_nested_field_receiver.pw" />
     match CheckedProgram.check(input: input, sources: <SourceAccess stdRoot="std/".bytes() />) {
         ProgramCheckResult.Success(program: val value) => { checkGuardedAppendPlan(program: move value) }

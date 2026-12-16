@@ -5,8 +5,8 @@ use @Plew/Syntax only { rangeEquals }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = if argAt(1I64) == "" { give "Value" } else { give argAt(1I64) }
+pub fn testSourceViewApplications() {
+    val scenario = if argAt(2I64) == "" { give "Value" } else { give argAt(2I64) }
     mut val compiler = <Comp />
     match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ViewApplications/" + scenario + ".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Err(error: val diagnostic) => { emitDiagnostic(diagnostic: diagnostic) print("0") return }

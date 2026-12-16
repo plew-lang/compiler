@@ -5,7 +5,8 @@ Checked over the tree at --root (default: this checkout):
 
 1. Each `.pw` directly under tests/compiler/{frontend,codegen,mid} is declared
    in tests/compiler/internal-harnesses.json: as a harness the internal runner
-   builds and runs, or under `consumed` with the registered consumers that
+   builds and runs, as a combined test program under `programs`, or under
+   `consumed` with the registered consumers that
    read it: a checker script, a declared harness, or another consumed file
    whose own consumers are registered (a module a harness imports). A consumer
    must name the file.
@@ -137,6 +138,10 @@ def check(root):
         if name in declared:
             problems.append(f'harness is declared twice: {name}')
         declared[name] = harness
+    for name in manifest.get('programs', {}):
+        if name in declared:
+            problems.append(f'harness is declared twice: {name}')
+        declared[name] = {}
     consumed = manifest.get('consumed', {})
     for name in sorted(set(declared) | set(consumed)):
         if not (base / name).is_file():
@@ -250,9 +255,13 @@ def self_test():
         'tests/compiler/frontend/Cases/Input.pw': '',
         'tests/compiler/frontend/Declared.out': '',
         'tests/compiler/frontend/Probe.c': '',
+        'tests/compiler/frontend/Tests.pw': 'use ./Member only { testMember }',
+        'tests/compiler/frontend/Member.pw': '',
         'tests/compiler/internal-harnesses.json': json.dumps({
+            'programs': {'frontend/Tests.pw': {}},
             'harnesses': [{'file': 'frontend/Declared.pw',
                            'cases': [{'args': ['tests/compiler/frontend/Cases/Input.pw'], 'stdout_file': 'frontend/Declared.out'}]},
+                          {'file': 'frontend/Member.pw', 'program': 'frontend/Tests.pw', 'cases': [{}]},
                           {'file': 'frontend/Probe.pw', 'checker': 'frontend/test-probe-cases.py'}],
             'consumed': {'frontend/Consumed.pw': ['frontend/test-probe.py'], 'frontend/Imported.pw': ['frontend/Declared.pw'],
                          'frontend/Nested.pw': ['frontend/Imported.pw']},
@@ -268,6 +277,7 @@ def self_test():
     controls = [
         ('an undeclared harness', lambda r: write(r, {'tests/compiler/frontend/Stray.pw': ''}), 'declared by no gate: tests/compiler/frontend/Stray.pw'),
         ('a declared file that is missing', lambda r: (r / 'tests/compiler/frontend/Declared.pw').unlink(), 'declared file is missing: frontend/Declared.pw'),
+        ('a declared program that is missing', lambda r: (r / 'tests/compiler/frontend/Tests.pw').unlink(), 'declared file is missing: frontend/Tests.pw'),
         ('a consumed file whose consumer is not registered',
          lambda r: write(r, {'tests/harness/test.sh': 'python3 tests/compiler/test-internal-harnesses.py\n'}), 'is not registered: frontend/test-probe.py'),
         ('a consumer that does not name the file', lambda r: write(r, {'tests/compiler/frontend/test-probe.py': ''}), 'does not name frontend/Consumed.pw'),

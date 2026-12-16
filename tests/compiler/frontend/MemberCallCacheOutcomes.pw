@@ -117,7 +117,7 @@ fn checkIndependentDispatch(abstract: Bool) {
     if compiler.callTemplateCount() == 0U64 { panic("independent dispatch lost its selected template") }
 }
 
-fn main() {
+pub fn testMemberCallCacheOutcomes() {
     checkIndependentDispatch(abstract: false)
     checkIndependentDispatch(abstract: true)
     checkChainCache()

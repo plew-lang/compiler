@@ -11,7 +11,7 @@ fn parameterTerm(compiler: inout Comp, name: String) -> U64 {
     return compiler.funcParamAt(params: declaration.params, index: 0U64).ty
 }
 
-fn main() {
+pub fn testRawProjectionBinding() {
     mut val compiler = <Comp />
     val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/RawBinding.pw" />
     analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

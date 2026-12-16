@@ -1,5 +1,5 @@
 // Appended to a frozen Frontend root. Private provenance is never a public API.
-fn main() {
+fn testNamedDeclarationMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/reject/named_fn_value_return.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "make").nameId)

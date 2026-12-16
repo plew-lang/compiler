@@ -81,7 +81,7 @@ fn session() -> CompilerSession {
 }
 
 
-fn main() {
+pub fn testAssignmentFailureDomains() {
     mut val raw = <Comp />
     match analyzeFrontendForRequests(c: inout raw, input: input(), sources: <SourceAccess />) {
         Result.Ok(value: _) => {}

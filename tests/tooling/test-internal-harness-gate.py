@@ -8,10 +8,14 @@
 2. The block that counts program preparation, the same way: each failing case
    once, and `program-preparation(incomplete)` for a run that stops in a later
    section, runs no case, or exits against its own lines.
-3. The runner itself on a scratch manifest of committed harnesses: a correct
-   declaration passes; a wrong stdout, a wrong exit, an adapter whose anchor
-   line is absent and a fault inside the runner each give their own FAIL line
-   without whitespace; the final line adds up and the exit is 1.
+3. The runner itself on a scratch copy of the committed manifest: of five
+   members of one combined program, built once, a correct declaration passes
+   while a wrong stdout, a wrong exit, a member that panics and a fault inside
+   the runner each give their own FAIL line without whitespace; an adapter
+   whose anchor line is absent fails its own harness; the final line adds up
+   and the exit is 1. A program that does not build fails each member with
+   the program's stage, and a main that does not dispatch exactly the
+   declared members fails the manifest.
 """
 import json
 import os
@@ -103,39 +107,64 @@ def preparation():
 def runner():
     manifest = json.loads((ROOT / 'tests/compiler/internal-harnesses.json').read_text())
     declared = {h['file']: h for h in manifest['harnesses']}
-    # Four standalone harnesses that pass as declared, and one that is appended to its owning module.
-    good, stdout, code, fault = (json.loads(json.dumps(declared[name])) for name in (
-        'frontend/ArrayViewAdmission.pw', 'frontend/AssignmentFailureDomains.pw',
-        'frontend/AuthoredTypeUseProvenance.pw', 'frontend/AssociatedReceiverApplicability.pw'))
+    # Five members of one combined program and one harness appended alone to its owning module.
+    good, stdout, code, panic, fault = (declared[name] for name in (
+        'frontend/ArrayViewAdmission.pw', 'frontend/AssignmentFailureDomains.pw', 'frontend/AuthoredTypeUseProvenance.pw',
+        'frontend/DestructionShape.pw', 'frontend/AssociatedReceiverApplicability.pw'))
+    program = good['program']
     for harness in (good, stdout, code, fault):
-        assert set(harness) == {'file', 'cases'} and len(harness['cases']) == 1 and not harness['cases'][0].get('args'), harness
-    owned = [h for h in manifest['harnesses'] if 'owner' in h and 'adapters' not in h and 'cases' in h]
+        assert harness.get('program') == program and len(harness['cases']) == 1 and not harness['cases'][0].get('args'), harness
+    assert panic.get('program') == program and all(case.get('args') for case in panic['cases']), panic
     stdout['cases'][0].pop('stdout_file', None)
     stdout['cases'][0]['stdout'] = 'not printed\n'
     code['cases'][0]['exit'] = 3
+    # Without its arguments the member panics reading the first one: its own process ends, not the program's other runs.
+    panic['cases'] = [{}]
     fault['cases'][0]['args'] = ['\x00']
-    anchor = dict(owned[0], adapters=['absent-anchor'])
-    control = {'adapters': {'absent-anchor': [{'module': anchor['owner'], 'after': 'no line of the module is this text',
-                                               'insert': '// never inserted'}]},
-               'harnesses': [good, stdout, code, fault, anchor]}
-    print('check internal-harness-gate: runner controls build four harnesses', flush=True)
+    anchor = next(h for h in manifest['harnesses'] if 'owner' in h and 'program' not in h and 'adapters' not in h and 'cases' in h)
+    anchor['adapters'] = ['absent-anchor']
+    manifest['adapters']['absent-anchor'] = [{'module': anchor['owner'], 'after': 'no line of the module is this text',
+                                              'insert': '// never inserted'}]
+    chosen = [good, stdout, code, panic, fault, anchor]
+    print('check internal-harness-gate: runner controls build one program and one harness', flush=True)
     with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / 'manifest.json'
-        path.write_text(json.dumps(control))
-        done = subprocess.run([sys.executable, '-B', str(RUNNER), '--manifest', str(path), '--out', str(Path(directory) / 'out')],
-                              cwd=ROOT, capture_output=True, text=True, timeout=900)
-    expected = sorted([
-        f'PASS internal/{good["file"]}',
-        f'FAIL internal/{stdout["file"]}(no-arguments:stdout)',
-        f'FAIL internal/{code["file"]}(no-arguments:exit=0)',
-        f'FAIL internal/{fault["file"]}(runner:ValueError)',
-        f'FAIL internal/{anchor["file"]}(adapter:{anchor["owner"]})',
-    ])
-    lines = done.stdout.splitlines()
-    assert done.returncode == 1, (done.returncode, done.stdout, done.stderr[-2000:])
-    assert sorted(lines[:-1]) == expected and lines[-1] == 'internal-harnesses: declared=5 pass=1 fail=4', (lines, done.stderr[-2000:])
-    assert not any(' ' in line[5:] for line in lines[:-1]), lines
-    print('PASS internal-harness-gate/runner', flush=True)
+        path, out = Path(directory) / 'manifest.json', Path(directory) / 'out'
+
+        def run(control, names, environment=None, extra=()):
+            path.write_text(json.dumps(control))
+            only = [a for n in names for a in ('--only', n)]
+            return subprocess.run([sys.executable, '-B', str(RUNNER), '--manifest', str(path), '--out', str(out), *only, *extra],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=1800, env={**os.environ, **(environment or {})})
+
+        done = run(manifest, [h['file'] for h in chosen])
+        expected = sorted([
+            f'PASS internal/{good["file"]}',
+            f'FAIL internal/{stdout["file"]}(no-arguments:stdout)',
+            f'FAIL internal/{code["file"]}(no-arguments:exit=0)',
+            f'FAIL internal/{panic["file"]}(no-arguments:exit=-6)',
+            f'FAIL internal/{fault["file"]}(runner:ValueError)',
+            f'FAIL internal/{anchor["file"]}(adapter:{anchor["owner"]})',
+        ])
+        lines = done.stdout.splitlines()
+        assert done.returncode == 1, (done.returncode, done.stdout, done.stderr[-2000:])
+        assert sorted(lines[:-1]) == expected and lines[-1] == 'internal-harnesses: declared=6 pass=1 fail=5', (lines, done.stderr[-2000:])
+        assert not any(' ' in line[5:] for line in lines[:-1]), lines
+        assert done.stderr.count(f'check internal/{program}: built') == 1, done.stderr[-2000:]
+        print('PASS internal-harness-gate/runner', flush=True)
+
+        # A program that does not build fails each selected member under its own name, with the program's stage.
+        failed = run(manifest, [good['file'], stdout['file']], {'PLEWC': '/usr/bin/false'}, ('--shared', str(out / 'shared')))
+        assert failed.returncode == 1 and sorted(failed.stdout.splitlines()) == sorted([
+            f'FAIL internal/{good["file"]}(program:compile)', f'FAIL internal/{stdout["file"]}(program:compile)',
+            'internal-harnesses: declared=2 pass=0 fail=2']), (failed.stdout, failed.stderr[-2000:])
+        print('PASS internal-harness-gate/program-build-failure', flush=True)
+
+        # The main of a program dispatches exactly its declared members.
+        manifest['harnesses'] = [h for h in manifest['harnesses'] if h is not good]
+        dropped = run(manifest, [stdout['file']])
+        assert dropped.returncode == 1 and dropped.stdout.splitlines() == [
+            f'FAIL internal-harnesses(manifest:the_main_of_{program}_does_not_dispatch_exactly_its_members)'], dropped.stdout
+        print('PASS internal-harness-gate/program-dispatch', flush=True)
 
 
 if __name__ == '__main__':

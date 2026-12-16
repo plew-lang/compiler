@@ -56,7 +56,7 @@ fn inspect(compiler~: Comp) {
     expect(compiler, "nestedBody: I64", delta: 12U64, role: <SourceTypeUseRole.Body />)
     expect(compiler, "T: Marker", delta: 0U64, role: <SourceTypeUseRole.Declaration />)
 }
-fn main() {
+pub fn testAuthoredTypeUseRoles() {
     mut val store = <SourceTypeUses />
     val parent = store.begin(kind: <SourceTypeScopeKind.FreeFunction />, anchor: 1U64)
     if !store.setRole(token: parent, role: <SourceTypeUseRole.DefaultArgument />) { panic("parent role not set") }

@@ -1,6 +1,6 @@
 // A declaration dependency reader consumes the complete retained equation graph.
 use @Std/Process only { argAt }
-fn main() {
+fn testRetainedDeclarationDependencyContext() {
     mut val compiler = <Comp />
     val source = "trait Marker {{}}\ntrait Family {{ type Child: Marker }}\ntrait Select {{ type Value: Marker }}\nstruct Selection[T] {{}}\nimpl[T] Selection[T] as Select where T: Family {{ type Value = T#Family.Child }}\nstruct Inner[T] {{}} impl[T] Inner[T] as Marker {{}} struct Wrapper[T] {{}}\nimpl[T] Wrapper[T] as Marker where Selection[T]: Select, Inner[Selection[T]#Select.Value]: Marker {{}}\ntrait Source {{\n    type Item: Family\n    fn inspect() -> I64 where Wrapper[Item]: Marker\n}}\nstruct Element {{}}\nimpl Element as Marker {{}}\nstruct Parent {{}}\nimpl Parent as Family {{ type Child = Element }}\nstruct Holder {{}}\nimpl Holder as Source {{\n    type Item = Parent\n    fn inspect() -> I64 {{ return 45I64 }}\n}}\nfn context(value:Wrapper[Parent]) {{}} fn foreign[T](value:T, wrapped:Wrapper[T]) where T:Family {{}} fn main() {{}}"
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="Dependency.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()
@@ -10,7 +10,7 @@ fn main() {
     val proof = compiler.viewedTraitConstraintProof(demand: <ConformanceProofDemand.SourceAdmission />, ref: receiver, constraint: <TraitConstraint key=<TraitInstanceKey owner=marker.nameStart positionalArgs=[] /> assocPredicates=[] />).unwrap()
     val scope = <DeclarationTypeScope origin=<DeclarationScopeOrigin.InterfaceContract /> owner=0U64 parameters=<FuncBindRange start=0U64 len=0U64 /> />
     if compiler.checkDeclarationCallProof(proof: proof, scope: scope, offset: 0U64).isErr() { panic("saved witness equations were lost during declaration dependency analysis") }
-    val scenario = argAt(1I64)
+    val scenario = argAt(2I64)
     if scenario != "" {
         val witness = compiler.selectedConstraintWitness(proof: proof).unwrap()
         val plan = compiler.arena.witnessConditionPlanAt(index: witness.conditions - 1U64)

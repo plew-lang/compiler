@@ -4,8 +4,8 @@ use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain, D
 use @Plew/Syntax only { NameSegmentAst, ViewSourceAst, rangeEquals, parseItem, TopItemAst, DeclAst, DeclId }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testFrozenLegacyTypeProjection() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     val source = if scenario == "foreign" { give <FrontendInput.File path="tests/compiler/frontend/fixtures/ImplTraitInstances/ProjectionLegacy/_.pw" /> } else { give <FrontendInput.Text text="trait P[K] {{ type Item }} struct S {{}} extension E {{ pub impl S {{ fn marker() {{}} }} }} fn main() {{}}" path="FrozenLegacyProjection.pw" /> }
     match analyzeFrontend(c: inout compiler, input: source, sources: <SourceAccess stdRoot="std/".bytes() />) {

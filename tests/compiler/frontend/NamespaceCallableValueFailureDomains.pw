@@ -38,7 +38,7 @@ fn globalFailure() {
     match openFrontend(input: input, sources: <SourceAccess stdRoot="std/".bytes() />) { Result.Err(error: val diagnostic) => { requireRefusal(diagnostic: diagnostic, owned: true) } Result.Ok(value: _) => { panic("eager global admitted declaration value") } }
     print("eager namespace declaration refusal retained")
 }
-fn main() {
+pub fn testNamespaceCallableValueFailureDomains() {
     globalFailure()
     for kind in 0U64..<3U64 {
         val input = <FrontendInput.File path=if kind == 0U64 { give "tests/compiler/frontend/fixtures/NamespaceDeclaration/Arg.pw" } else if kind == 1U64 { give "tests/compiler/frontend/fixtures/NamespaceDeclaration/Return.pw" } else { give "tests/compiler/frontend/fixtures/NamespaceDeclaration/Closure.pw" } />

@@ -7,8 +7,8 @@ use @Plew/Syntax only { rangeEquals, parseItem, TopItemAst }
 use @Std/Process only { argAt }
 use @Std/Io only { print }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testAuthoredProjectionBoundOrigin() {
+    val scenario = argAt(2I64)
     val valueMode = scenario == "value" || scenario == "valueDefault"
     val defaultMode = scenario == "default" || scenario == "valueDefault"
     val defaultParameter = if defaultMode { give ", count:I64 = {{ val defaultLocal:T.Item = 0I64 give 0I64 }}" } else { give "" }

@@ -1,8 +1,8 @@
 // Selected associated outputs need their own saved normalization equations.
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+fn testRetainedPredicateNormalizations() {
+    val scenario = argAt(2I64)
     val nested = scenario == "nested" || scenario == "nestedMissing"
     val viewed = scenario == "viewPlan" || scenario == "viewPlanMissing" || scenario == "viewChildContext"
     val itemType = if nested { give "Array[T#Parser.Output]" } else if viewed { give "T#View[T#Parser.Output]" } else { give "T#Parser.Output" }

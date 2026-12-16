@@ -4,12 +4,12 @@ use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain, D
 use @Plew/Syntax only { rangeEquals, parseItem, TopItemAst, SigAst }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testShortProjectionBoundInstances() {
+    val scenario = argAt(2I64)
     val bound = if scenario == "recursive" { give "Zero + P[T.Item]" } else if scenario == "dependent" { give "Zero + P[T.Item]" } else if scenario == "differentInstances" { give "P[I64] + P[Bool]" } else if scenario == "nested" { give "P[Array[I64]]" } else if scenario == "pair" { give "Pair[I64,Bool]" } else if scenario == "open" { give "P" } else if scenario == "zero" { give "Zero" } else { give "P[I64]" }
     val signature = "fn target[T](value: T.Item)" + (if scenario == "noBound" { give "" } else if scenario == "qualified" { give " where T: Types.P[I64]" } else { give " where T: " + bound }) + " {{}}"
     val prefix = if scenario == "dependent" { give "trait P[K] {{}} " } else { give "trait P[K] {{ type Item }} " }
-    val adapter = argAt(2I64) == "adapter"
+    val adapter = argAt(3I64) == "adapter"
     val text = prefix + "trait Pair[K,L] {{ type Item }} trait Zero {{ type Item }} " + (if adapter { give "\n// " + signature + "\n" } else { give signature }) + " fn main() {{}}"
     mut val compiler = <Comp />
     // The value adapter registers the declaration it lowers, so its fixture
@@ -44,7 +44,7 @@ fn main() {
     val function = compiler.internBytes(s: "target")
     val declaration = compiler.arena.functionAt(index: compiler.arena.firstFunctionNamed(nameId: function.nameId))
     mut val term = compiler.funcParamAt(params: declaration.params, index: 0U64).ty
-    if argAt(2I64) == "legacy" {
+    if argAt(3I64) == "legacy" {
         val start = declaration.defOffset - 3U64
         match parseItem(source: signature, start: start, end: start + signature.bytes().count()) {
             TopItemAst.Decl(d: val ast) => {

@@ -1,5 +1,5 @@
 // A simultaneous replacement can introduce projections in both sides of an equation.
-fn main() {
+fn testRetainedEquationSubstitution() {
     mut val compiler = <Comp />
     val source = "trait Parser {{ type Output }} struct Token {{}} struct Wrapper[T] {{}} impl Token as Parser {{ type Output=I64 }} impl[T] Wrapper[T] as Parser {{ type Output=T }} fn original[T](value:Wrapper[T], output:Wrapper[T]#Parser.Output, parameter:T) {{}} fn replacement(value:Token, output:Token#Parser.Output, expected:Wrapper[I64]#Parser.Output) {{}} fn main() {{}}"
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="EquationSubstitution.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()

@@ -38,7 +38,7 @@ fn globalFailure() {
     match openFrontend(input: input, sources: <SourceAccess stdRoot="std/".bytes() />) { Result.Err(error: val diagnostic) => { requireRefusal(diagnostic: diagnostic, owned: true) } Result.Ok(value: _) => { panic("eager global admitted declaration value") } }
     print("eager named declaration refusal retained")
 }
-fn main() {
+pub fn testNamedCallableValueFailureDomains() {
     globalFailure()
     for kind in 0U64..<3U64 {
         val input = <FrontendInput.File path=if kind == 0U64 { give "tests/fixtures/reject/named_fn_value_arg.pw" } else if kind == 1U64 { give "tests/fixtures/reject/named_fn_value_return.pw" } else { give "tests/fixtures/reject/named_fn_value_closure.pw" } />

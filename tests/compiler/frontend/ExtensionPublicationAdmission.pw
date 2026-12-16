@@ -5,8 +5,8 @@ use @Plew/Syntax only { rangeEquals }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testExtensionPublicationAdmission() {
+    val scenario = argAt(2I64)
     val rejected = scenario == "ImportPrivatePrivate" || scenario == "ImportPrivatePublic" || scenario == "ImportPrivateEmpty" || scenario == "QualifiedPrivate"
     mut val compiler = <Comp />
     match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ExtensionPublication/" + scenario + ".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {

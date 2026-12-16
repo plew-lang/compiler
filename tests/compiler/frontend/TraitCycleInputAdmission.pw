@@ -22,8 +22,8 @@ fn requireInputFailure(compiler: inout Comp, message: String, activeExtIds: Arra
     }
 }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testTraitCycleInputAdmission() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     if scenario == "unknownActiveExtension" {
         requireInputFailure(compiler: inout compiler, message: "unknown extension identity in source set", activeExtIds: [999999U64])

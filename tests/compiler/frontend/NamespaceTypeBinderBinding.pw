@@ -1,7 +1,7 @@
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests, Expr, intern }
 use ../../../src/SourceAccess only { SourceAccess }
 use @Std/Io only { print }
-fn main() {
+pub fn testNamespaceTypeBinderBinding() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/part/NamespaceTypeBinder/Main.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val binder = compiler.internBytes(s: "T")

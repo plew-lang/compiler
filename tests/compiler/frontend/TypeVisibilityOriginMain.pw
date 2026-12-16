@@ -1,5 +1,5 @@
 // Public provenance data is not permission to issue an owned refusal.
-fn main() {
+fn testTypeVisibilityOriginMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/reject/private_extern_generic_type_not_ambient.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Err(error: _) => {}

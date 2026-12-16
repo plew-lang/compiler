@@ -1,7 +1,7 @@
 // Child proof binding terms consume saved equations, never a fresh query.
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = argAt(1I64)
+fn testRetainedProofEquationContexts() {
+    val scenario = argAt(2I64)
     val actual = false
     val nested = scenario == "nested" || scenario == "nestedMissing"
     val generic = scenario != "" && scenario != "retainedOutput"

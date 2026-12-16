@@ -15,7 +15,7 @@ fn requireVisibilityFailure(input: FrontendInput, message: String) {
     }
 }
 
-fn main() {
+pub fn testVisibilityFailureDomains() {
     requireVisibilityFailure(input: <FrontendInput.File path="tests/fixtures/partreject/moduleprivatefield/Main.pw" />,
         message: "field is private (visible only in its defining module)")
     print("private read")

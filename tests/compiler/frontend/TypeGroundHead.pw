@@ -17,7 +17,7 @@ fn checkChildren(compiler: inout Comp, ref: U64) {
         index += 1U64
     }
 }
-fn main() {
+pub fn testTypeGroundHead() {
     mut val compiler: Comp = <Comp />
     compiler.arena.reserveTypeSentinel()
     val integerName = compiler.internBytes(s: "I64")

@@ -9,7 +9,7 @@ fn requireRawTypeSignature(result: Result[(), CompileDiagnostic], internal: Bool
         Result.Ok(value: _) => { panic("Raw invalid type signature admitted") }
     }
 }
-fn main() {
+fn testFunctionTypeLabelAdmissionMain() {
     mut val raw = <Comp />
     raw.arena.reserveTypeSentinel()
     val scalar = raw.internBytes(s: "I64")

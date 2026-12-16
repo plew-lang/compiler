@@ -54,7 +54,7 @@ fn globalTypingFailure() {
     }
     print("global typing rejection retained")
 }
-fn main() {
+pub fn testSourceTypingFailureDomains() {
     for kind in 0U64..<5U64 {
         mut val raw = <Comp />
         analyzeFrontendForRequests(c: inout raw, input: input(kind: kind), sources: <SourceAccess />).unwrap()

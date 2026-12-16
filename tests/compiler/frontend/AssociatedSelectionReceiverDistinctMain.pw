@@ -1,5 +1,5 @@
 // An equality to U cannot select a Key equation whose subject is Wrapper[V].
-fn main() {
+fn testAssociatedSelectionReceiverDistinctMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ReceiverDistinctScope.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => { panic("distinct receiver source was accepted") }

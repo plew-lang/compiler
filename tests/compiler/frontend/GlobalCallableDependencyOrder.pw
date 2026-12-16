@@ -28,7 +28,7 @@ fn checkFailure(session: inout CompilerSession, cycle: Bool) {
     }
 }
 
-fn main() {
+pub fn testGlobalCallableDependencyOrder() {
     rejected(source: "val callback: fn() -> I64 = captured(value: callback()) fn captured(value: I64) -> fn() -> I64 {{ return fn() -> I64 {{ return value }} }} fn main() {{}}", cycle: true)
     rejected(source: "val callback: fn(value: I64) -> I64 = captured(value: answer) val answer: I64 = callback(value: 0I64) fn captured(value: I64) -> fn(value: I64) -> I64 {{ return fn(value: I64) -> I64 {{ return value }} }} fn main() {{}}", cycle: true)
     rejected(source: "val broken: I64 = true fn main() {{}}", cycle: false)

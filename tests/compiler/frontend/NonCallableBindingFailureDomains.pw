@@ -97,7 +97,7 @@ fn globalFailure() {
     match openFrontend(input: input, sources: <SourceAccess />) { Result.Err(error: val diagnostic) => { requireSource(diagnostic: diagnostic, message: message) } Result.Ok(value: _) => { panic("eager noncallable global accepted") } }
     print("global noncallable binding origin retained")
 }
-fn main() {
+pub fn testNonCallableBindingFailureDomains() {
     val message = "the selected value binding is not callable"
     run(input: <FrontendInput.File path="tests/fixtures/reject/lexical_call_noncallable_parameter.pw" />, message: message, functionName: "consume")
     run(input: <FrontendInput.File path="tests/fixtures/reject/lexical_call_noncallable_shadow.pw" />, message: message)

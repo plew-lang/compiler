@@ -2,7 +2,7 @@
 fn noOperatorCause(compiler: Comp, diagnostic: CompileDiagnostic) {
     if diagnostic.operatorRequirement().isSome() || diagnostic.isSourceRejection() || compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("invalid request acquired operator source authority") }
 }
-fn main() {
+fn testMissingOperatorMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/reject/type_operator_unused_function_operator.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "broken").nameId)

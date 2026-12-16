@@ -5,7 +5,7 @@ use ../../../src/Diag only { CompileDiagnostic }
 
 fn retained(diagnostic: CompileDiagnostic) -> CompileDiagnostic { return diagnostic }
 
-fn main() {
+pub fn testRootUseFailureDomains() {
     for name in ["part_use_selective", "part_pub_use_nested", "generated_part_use", "part_use_namespace_alias"] {
         val input = <FrontendInput.File path="tests/fixtures/partreject/"+name+"/Main.pw" />
         for attempt in 0U64..<2U64 {

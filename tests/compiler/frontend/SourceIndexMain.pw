@@ -2,7 +2,7 @@
 fn indexRequire(result: Result[(), CompileDiagnostic]) {
     match result { Result.Ok(value: _) => {} Result.Err(error: val diagnostic) => { panic(diagnostic.message()) } }
 }
-fn main() {
+fn testSourceIndexMain() {
     for write in [false, true] {
         for scenario in 0U64..<14U64 {
             mut val compiler = <Comp />

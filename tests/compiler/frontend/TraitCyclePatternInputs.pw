@@ -5,8 +5,8 @@ use ../../../src/Diag only { FailureDomain, emitDiagnostic }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testTraitCyclePatternInputs() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     analyzeFrontend(c: inout compiler, input: <FrontendInput.Text text="trait A[Item] {{}} trait B[Item] {{}} trait Projection {{ type Item }} struct Box[T] {{}} extension E {{ impl A[I64] as B[I64] {{}} }} fn main() {{}}" path="PatternInput.pw" />, sources: <SourceAccess />).unwrap()
     val subject = compiler.decls.traitAt(index: 0U64)

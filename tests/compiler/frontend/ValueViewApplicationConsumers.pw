@@ -42,8 +42,8 @@ fn rejectedAt(diagnostic: CompileDiagnostic, message: String, line: I64) -> Bool
     }
 }
 
-fn main() {
-    val mode = argAt(1I64)
+pub fn testValueViewApplicationConsumers() {
+    val mode = argAt(2I64)
     val scenario = if mode == "adapterNested" { give "nested" } else if mode == "adapterMultiple" { give "multiple" } else if mode == "adapterMissing" { give "missing" } else if mode == "adapterExtra" { give "extra" } else if mode == "adapterNamed" { give "named" } else if mode == "adapterIndexOnly" { give "indexOnly" } else { give mode }
     val expression = if scenario == "nested" { give "value#P[Box[I64]]" } else if scenario == "multiple" { give "value#Pair[I64,Bool]" } else if scenario == "missing" { give "value#P" } else if scenario == "extra" { give "value#P[I64,Bool]" } else if scenario == "named" { give "value#P[K=I64]" } else if scenario == "indexOnly" { give "value#P[\n0U64]" } else { give "value#P[I64]" }
     val invalid = scenario == "missing" || scenario == "extra" || scenario == "named" || scenario == "indexOnly"

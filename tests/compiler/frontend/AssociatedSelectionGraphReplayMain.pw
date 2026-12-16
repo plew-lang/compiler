@@ -1,5 +1,5 @@
 // Retained namespace graphs consume root evidence; they do not select it.
-fn main() {
+fn testAssociatedSelectionGraphReplayMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/GraphReplay.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     for name in ["direct", "diamond"] {

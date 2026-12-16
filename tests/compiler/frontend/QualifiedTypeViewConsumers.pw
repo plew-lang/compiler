@@ -23,8 +23,8 @@ fn view(compiler: inout Comp, function: String, traitName: String, arity: U64) -
     return true
 }
 
-fn main() {
-    val scenario = if argAt(1I64) == "" { give "QualifiedTypeDirect" } else { give argAt(1I64) }
+pub fn testQualifiedTypeViewConsumers() {
+    val scenario = if argAt(2I64) == "" { give "QualifiedTypeDirect" } else { give argAt(2I64) }
     mut val compiler = <Comp />
     match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ImplTraitInstances/" + scenario + ".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Err(error: val diagnostic) => { emitDiagnostic(diagnostic: diagnostic) print("0") return }

@@ -1,5 +1,5 @@
 // Independent source equations must be prepared before saving the decision.
-fn main() {
+fn testAssociatedSelectionReceiverMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ReceiverEquationScope.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

@@ -4,7 +4,7 @@ fn requireInternalLoopRead(compiler: Comp, result: Result[Optional[SourceTransfe
     if compiler.sourceFailureHasOwner(diagnostic: diagnostic) { panic("handoff failure acquired source ownership") }
 }
 
-fn main() {
+fn testLoopTransferLifecycleMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="loop-lifecycle.pw" text="fn sample() {{ while false {{ break }} }} fn main() {{}}" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "sample").nameId)

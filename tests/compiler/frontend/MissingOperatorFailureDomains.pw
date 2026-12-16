@@ -51,7 +51,7 @@ fn globalFailure() {
     print("eager operator rejection retained")
 }
 
-fn main() {
+pub fn testMissingOperatorFailureDomains() {
     globalFailure()
     for kind in 0U64..<2U64 {
         mut val raw = <Comp />

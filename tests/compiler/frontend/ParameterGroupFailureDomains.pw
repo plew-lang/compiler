@@ -15,7 +15,7 @@ fn sameLocation(actual: DiagnosticLocation, expected: DiagnosticLocation) {
         _ => { panic("session parameter group location lost") }
     }
 }
-fn main() {
+pub fn testParameterGroupFailureDomains() {
     for name in ["FunctionLocal", "FunctionImported", "RequirementLocal", "RequirementImported"] {
         val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ParameterGroups/"+name+"/Main.pw" />
         val reference = match openFrontend(input: input, sources: <SourceAccess stdRoot="std/".bytes() />) {

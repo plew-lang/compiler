@@ -1,5 +1,5 @@
 // Appended to a frozen Frontend module; exercise actual Source admission.
-fn main() {
+fn testInheritedSelectionMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/Inherited.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

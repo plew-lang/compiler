@@ -1,5 +1,5 @@
 // Appended to the Frontend root in a frozen native diagnostic snapshot.
-fn main() {
+fn testFunctionTypeLabelRawMain() {
     for stale in [false, true] {
         mut val compiler = <Comp />
         compiler.arena.reserveTypeSentinel()

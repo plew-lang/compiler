@@ -1,5 +1,5 @@
 // The actual source declaration constructor must preserve the rejection cause.
-fn main() {
+fn testTypeVisibilityMain() {
     mut val normal = <Comp />
     analyzeFrontendForRequests(c: inout normal, input: <FrontendInput.Text path="typed-closure.pw" text="fn main() {{ val action = fn() -> I64 {{ return 1I64 }} action() }}" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
 

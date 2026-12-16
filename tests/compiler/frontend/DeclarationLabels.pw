@@ -1,7 +1,7 @@
 use ../../../src/DeclarationLabels only { DeclarationLabelConflict, declarationLabelConflict }
 use @Plew/Syntax only { Span }
 
-fn main() {
+pub fn testDeclarationLabels() {
     val bytes = "sameother_same".bytes()
     match declarationLabelConflict(bytes: bytes, labels: [<Span start=0U64 end=4U64 />, <Span start=10U64 end=15U64 />]) {
         Optional.Some(v: val conflict) => { match conflict { DeclarationLabelConflict.Malformed(index: val index) => { if index != 1U64 { panic("wrong malformed slot") } } _ => { panic("expected malformed span") } } }

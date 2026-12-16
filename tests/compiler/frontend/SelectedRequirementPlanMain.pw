@@ -1,5 +1,5 @@
 // Appended to a frozen copy of src/Frontend.pw, in the owning module.
-fn main() {
+fn testSelectedRequirementPlanMain() {
     mut val compiler = <Comp />
     val input = <FrontendInput.File path="tests/fixtures/run/requirement_nested_projection_bound.pw" />
     analyzeFrontend(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

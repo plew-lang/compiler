@@ -17,7 +17,7 @@ fn checkLayout(compiler: inout Comp, name: String, argument: U64) {
     panic("missing callable layout " + name)
 }
 
-fn main() {
+pub fn testCallableLayoutSignatures() {
     mut val compiler = <Comp />
     val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/CallableLayout.pw" />
     analyzeFrontendForRequests(c: inout compiler, input: input, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

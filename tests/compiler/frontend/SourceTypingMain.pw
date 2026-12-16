@@ -2,7 +2,7 @@
 fn typingRequire(result: Result[(), CompileDiagnostic]) {
     match result { Result.Ok(value: _) => {} Result.Err(error: val diagnostic) => { panic(diagnostic.message()) } }
 }
-fn main() {
+fn testSourceTypingMain() {
     for scenario in 0U64..<12U64 {
         mut val compiler = <Comp />
         typingRequire(result: analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text path="Typing.pw" text="use @Std/Core only {{ Array, I64 }}\nfn bad() {{ val values = [] }}\nfn main() {{}}" />, sources: <SourceAccess stdRoot="std".bytes() />))

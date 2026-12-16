@@ -39,7 +39,7 @@ fn requirementResultBoundary(compiler: inout Comp, scope: U64, subject: U64, exp
     }
 }
 
-fn main() {
+fn testRequirementResultBoundaryMain() {
     mut val compiler = <Comp />
     val path = "tests/fixtures/run/requirement_contextual_callable_result.pw"
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {

@@ -29,7 +29,7 @@ fn checkSelected() {
     }
     if selected != 4U64 { panic("successful numeric, array or closure arguments lost selected authority") }
 }
-fn main() {
+pub fn testProvisionalCallAuthority() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/reject/diagnostic_candidate_argument_type_mismatch.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val name = compiler.internBytes(s: "accept")

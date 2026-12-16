@@ -25,7 +25,7 @@ fn checkFile(path: String) {
     }
     if checked == 0U64 { panic("member fixture did not publish any selected operation") }
 }
-fn main() {
+pub fn testMemberPreparedArgumentContexts() {
     checkFile(path: "tests/fixtures/run/generic_method_result_argument_context.pw")
     checkFile(path: "tests/fixtures/run/generic_associated_result_argument_context.pw")
     checkFile(path: "tests/fixtures/run/method_if_construction_argument_context.pw")

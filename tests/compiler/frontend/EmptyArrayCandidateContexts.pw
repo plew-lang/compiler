@@ -43,7 +43,7 @@ fn checkRefusal() {
     }
 }
 
-fn main() {
+pub fn testEmptyArrayCandidateContexts() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/run/empty_array_overload_context.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val name = compiler.internBytes(s: "chooseForward")

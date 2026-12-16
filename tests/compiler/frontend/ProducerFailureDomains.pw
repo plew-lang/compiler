@@ -118,7 +118,7 @@ fn requireUnknownTypeRemainsUnresolved() {
     }
 }
 
-fn main() {
+pub fn testProducerFailureDomains() {
     requireUnknownTypeRemainsUnresolved()
     val source = sourceFailure()
     requireOwnedSourceTypeFailure(text: "fn main() {{ val value: I64 = true }}")

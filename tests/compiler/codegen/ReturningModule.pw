@@ -11,7 +11,7 @@ use @Std/Process only { argAt }
 fn lowerInput(path: String, shouldFail: Bool) {
     mut val compiler: Comp = <Comp />
     match analyzeFrontend(c: inout compiler,
-        input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot=argAt(3I64).bytes() />) {
+        input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot=argAt(4I64).bytes() />) {
         Result.Ok(value: _) => {}
         Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
     }
@@ -50,10 +50,10 @@ fn lowerInvalidContract() {
         LlvmLoweringResult.Failure(diagnostic: val diagnostic) => { print(diagnostic.message()) }
     }
 }
-fn main() {
-    lowerInput(path: argAt(1I64), shouldFail: false)
-    lowerInput(path: argAt(2I64), shouldFail: true)
+pub fn testReturningModule() {
+    lowerInput(path: argAt(2I64), shouldFail: false)
+    lowerInput(path: argAt(3I64), shouldFail: true)
     lowerMissingEntry()
     lowerInvalidContract()
-    lowerInput(path: argAt(1I64), shouldFail: false)
+    lowerInput(path: argAt(2I64), shouldFail: false)
 }

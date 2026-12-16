@@ -1,5 +1,5 @@
 // Real recording requests must not borrow another request's permission.
-fn main() {
+fn testTypeVisibilityRequestMain() {
     for name in ["BodyTwin", "Closure"] {
         mut val expectedMessage = ""
         for scenario in [4U64, 0U64, 1U64, 2U64, 3U64] {

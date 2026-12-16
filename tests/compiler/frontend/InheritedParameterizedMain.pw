@@ -1,5 +1,5 @@
 // Parent arity and argument recipes belong to the retained declaring instance.
-fn main() {
+fn testInheritedParameterizedMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/InheritedParameterized.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

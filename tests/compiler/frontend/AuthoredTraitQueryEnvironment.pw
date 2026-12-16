@@ -7,8 +7,8 @@ fn found(answer~: ConformanceProofResult) -> Bool {
         ConformanceProofResult.Missing | ConformanceProofResult.Ambiguous(owner: _, demand: _, selectedSource: _) => { return false }
     }
 }
-fn main() {
-    val scenario = argAt(1I64)
+fn testAuthoredTraitQueryEnvironment() {
+    val scenario = argAt(2I64)
     if scenario == "globalBoundary" {
         mut val global = <Comp />
         val source = "trait Has {{ type Item }} struct Leaf {{}} impl Leaf as Has {{ type Item=I64 }} val boxed: any Has[Item=I64] = <Leaf /> fn main() {{}}"

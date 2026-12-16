@@ -56,6 +56,16 @@
    }
   ]
  },
+ "programs": {
+  "codegen/Tests.pw": {},
+  "frontend/FrontendTests.pw": {
+   "owner": "Frontend"
+  },
+  "frontend/Tests.pw": {},
+  "frontend/CheckedProgramTests.pw": {
+   "owner": "CheckedProgram"
+  }
+ },
  "harnesses": [
   {
    "file": "codegen/ReturningModule.pw",
@@ -68,7 +78,8 @@
      ],
      "stdout_file": "codegen/ReturningModule.out"
     }
-   ]
+   ],
+   "program": "codegen/Tests.pw"
   },
   {
    "file": "codegen/SessionModule.pw",
@@ -81,7 +92,8 @@
       "raw-body-failure"
      ]
     }
-   ]
+   ],
+   "program": "codegen/Tests.pw"
   },
   {
    "file": "frontend/ArrayContextFailureDomains.pw",
@@ -100,7 +112,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ArrayViewAdmission.pw",
@@ -109,7 +122,8 @@
      "args": [],
      "stdout_file": "frontend/ArrayViewAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AssignmentFailureDomains.pw",
@@ -118,7 +132,8 @@
      "args": [],
      "stdout_file": "frontend/AssignmentFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AssociatedMemberQueryMain.pw",
@@ -137,7 +152,8 @@
      "args": [],
      "stdout_file": "frontend/AssociatedReceiverApplicability.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AssociatedReceiverPendingArguments.pw",
@@ -145,7 +161,8 @@
     {
      "stdout_file": "frontend/AssociatedReceiverPendingArguments.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionAuthoredSelectorMain.pw",
@@ -154,7 +171,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionConformanceMain.pw",
@@ -163,7 +181,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionDuplicateRootMain.pw",
@@ -172,7 +191,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionGraphReplayMain.pw",
@@ -181,7 +201,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionLegacyReceiverMain.pw",
@@ -190,7 +211,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionProofContextMain.pw",
@@ -199,7 +221,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionReadinessMain.pw",
@@ -218,7 +241,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionReceiverEqualityMain.pw",
@@ -227,7 +251,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionReceiverMain.pw",
@@ -236,7 +261,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AssociatedSelectionUnpreparedMain.pw",
@@ -245,7 +271,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AuthoredNestedSignature.pw",
@@ -338,7 +365,8 @@
      ],
      "stdout_file": "frontend/AuthoredNestedSignature.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AuthoredProjectionBoundOrigin.pw",
@@ -365,7 +393,8 @@
      ],
      "stdout_file": "frontend/AuthoredProjectionBoundOrigin.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AuthoredRecipeIntegrity.pw",
@@ -455,7 +484,8 @@
      ],
      "stdout_file": "frontend/AuthoredRecipeIntegrity.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AuthoredSignatureAdmission.pw",
@@ -578,7 +608,8 @@
      ],
      "stdout_file": "frontend/AuthoredSignatureAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AuthoredTraitQueryEnvironment.pw",
@@ -642,7 +673,8 @@
      ],
      "stdout_file": "frontend/AuthoredTraitQueryEnvironment.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/AuthoredTypeUseProvenance.pw",
@@ -651,7 +683,8 @@
      "args": [],
      "stdout_file": "frontend/AuthoredTypeUseProvenance.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/AuthoredTypeUseRoles.pw",
@@ -660,7 +693,8 @@
      "args": [],
      "stdout_file": "frontend/AuthoredTypeUseRoles.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/BareLexicalSelectionMain.pw",
@@ -680,7 +714,8 @@
      "args": [],
      "stdout_file": "frontend/BranchCandidateFrontiers.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/CallableLayoutReceiptMain.pw",
@@ -689,7 +724,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/CallableLayoutSignatures.pw",
@@ -698,7 +734,8 @@
      "args": [],
      "stdout_file": "frontend/CallableLayoutSignatures.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/CandidateReceiverRankMain.pw",
@@ -707,7 +744,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/CaptureLimitFailureDomains.pw",
@@ -716,7 +754,8 @@
      "args": [],
      "stdout_file": "frontend/CaptureLimitFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/CaptureTypeSupportDomains.pw",
@@ -725,7 +764,8 @@
      "args": [],
      "stdout_file": "frontend/CaptureTypeSupportDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ClosureParameterAdmissionMain.pw",
@@ -734,7 +774,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ClosureParameterFailureDomains.pw",
@@ -742,7 +783,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ConformanceOnlyExtensionOwners.pw",
@@ -751,7 +793,8 @@
      "args": [],
      "stdout_file": "frontend/ConformanceOnlyExtensionOwners.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ConstructionHeadSelectionMain.pw",
@@ -760,7 +803,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ContextualCallResultCompletion.pw",
@@ -769,7 +813,8 @@
      "args": [],
      "stdout_file": "frontend/ContextualCallResultCompletion.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/DeclarationLabelAdmissionMain.pw",
@@ -778,7 +823,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/DeclarationLabelFailureDomains.pw",
@@ -786,7 +832,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/DeclarationLabels.pw",
@@ -794,7 +841,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/DestructionShape.pw",
@@ -814,7 +862,8 @@
      "stdout": "destruction-shape:ok\n",
      "timeout": 600
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/DiagnosticNotes.pw",
@@ -824,7 +873,8 @@
      "stdout_file": "frontend/DiagnosticNotes.out",
      "stderr_file": "frontend/DiagnosticNotes.stderr"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/DiagnosticValues.pw",
@@ -833,7 +883,8 @@
      "stdout_file": "frontend/DiagnosticValues.out",
      "stderr_file": "frontend/DiagnosticValues.err"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/DiscoveryMembershipFailureDomains.pw",
@@ -841,7 +892,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/DiscoveryMembershipMain.pw",
@@ -850,7 +902,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/EmptyArrayCandidateContexts.pw",
@@ -859,7 +912,8 @@
      "args": [],
      "stdout_file": "frontend/EmptyArrayCandidateContexts.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ExpectedResultBoundaryMain.pw",
@@ -868,7 +922,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ExpressionZeroFailureDomains.pw",
@@ -877,7 +932,8 @@
      "args": [],
      "stdout_file": "frontend/ExpressionZeroFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ExtensionFinalIdentity.pw",
@@ -886,7 +942,8 @@
      "args": [],
      "stdout_file": "frontend/ExtensionFinalIdentity.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ExtensionIdentityBindings.pw",
@@ -895,7 +952,8 @@
      "args": [],
      "stdout_file": "frontend/ExtensionIdentityBindings.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ExtensionPublicationAdmission.pw",
@@ -996,7 +1054,8 @@
      ],
      "stdout_file": "frontend/ExtensionPublicationAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/FailureDomains.pw",
@@ -1005,7 +1064,8 @@
      "stdout_file": "frontend/FailureDomains.out",
      "stderr_file": "frontend/FailureDomains.err"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/FreeCallAmbiguityFailureDomains.pw",
@@ -1014,7 +1074,8 @@
      "args": [],
      "stdout_file": "frontend/FreeCallAmbiguityFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/FreeCallCacheOutcomes.pw",
@@ -1023,7 +1084,8 @@
      "args": [],
      "stdout_file": "frontend/FreeCallCacheOutcomes.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/FreeCallVisibilityFailureDomains.pw",
@@ -1032,7 +1094,8 @@
      "args": [],
      "stdout_file": "frontend/FreeCallVisibilityFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/FrozenLegacyTypeProjection.pw",
@@ -1077,7 +1140,8 @@
      ],
      "stdout_file": "frontend/FrozenLegacyTypeProjection.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/FunctionTypeLabelAdmissionMain.pw",
@@ -1086,7 +1150,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/FunctionTypeLabelFailureDomains.pw",
@@ -1094,7 +1159,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/FunctionTypeLabelLegacyMain.pw",
@@ -1103,7 +1169,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/FunctionTypeLabelRawMain.pw",
@@ -1112,7 +1179,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/GenericCallConflictFailureDomains.pw",
@@ -1121,7 +1189,8 @@
      "args": [],
      "stdout_file": "frontend/GenericCallConflictFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/GenericCallConflictMain.pw",
@@ -1130,7 +1199,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/GlobalCallableDependencyOrder.pw",
@@ -1139,7 +1209,8 @@
      "args": [],
      "stdout_file": "frontend/GlobalCallableDependencyOrder.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/GlobalCallableSnapshotOrigin.pw",
@@ -1148,7 +1219,8 @@
      "args": [],
      "stdout_file": "frontend/GlobalCallableSnapshotOrigin.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ImplProjectionBoundOrigin.pw",
@@ -1221,7 +1293,8 @@
      ],
      "stdout_file": "frontend/ImplProjectionBoundOrigin.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ImplTraitInstanceAdmission.pw",
@@ -1332,7 +1405,8 @@
      ],
      "stdout_file": "frontend/ImplTraitInstanceAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/InheritedCheckedProgramMain.pw",
@@ -1341,7 +1415,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/CheckedProgramTests.pw"
   },
   {
    "file": "frontend/InheritedDeclarationProgramMain.pw",
@@ -1359,7 +1434,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/InheritedPlacedSignatureMain.pw",
@@ -1368,7 +1444,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/InheritedReaderModesMain.pw",
@@ -1377,7 +1454,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/InheritedSelectionMain.pw",
@@ -1386,7 +1464,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/InheritedSelectionRetentionMain.pw",
@@ -1395,7 +1474,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/InheritedShortSelectionMain.pw",
@@ -1481,7 +1561,8 @@
      ],
      "stdout_file": "frontend/LegacyExtensionIdentity.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/LexicalCallBindingFacts.pw",
@@ -1490,7 +1571,8 @@
      "args": [],
      "stdout_file": "frontend/LexicalCallBindingFacts.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/LexicalHeaderSelectionMain.pw",
@@ -1509,7 +1591,8 @@
      "args": [],
      "stdout_file": "frontend/LexicalTypeBinderBinding.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/LoopTransferContextMain.pw",
@@ -1518,7 +1601,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/LoopTransferLifecycleMain.pw",
@@ -1527,7 +1611,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/LoopTransferMain.pw",
@@ -1536,7 +1621,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/LoopTransferOriginMain.pw",
@@ -1545,7 +1631,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/LoopTransferPathMain.pw",
@@ -1554,7 +1641,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/LoopTransferRawMain.pw",
@@ -1563,7 +1651,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/LoweredTraitViewSources.pw",
@@ -1664,7 +1753,8 @@
      ],
      "stdout_file": "frontend/LoweredTraitViewSources.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MaterializedTypePathControls.pw",
@@ -1715,7 +1805,8 @@
      ],
      "stdout_file": "frontend/MaterializedTypePathControls.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MemberCallCacheOutcomes.pw",
@@ -1724,7 +1815,8 @@
      "args": [],
      "stdout_file": "frontend/MemberCallCacheOutcomes.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MemberCandidateIdentities.pw",
@@ -1733,7 +1825,8 @@
      "args": [],
      "stdout_file": "frontend/MemberCandidateIdentities.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MemberDeclarationMain.pw",
@@ -1742,7 +1835,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/MemberPreparedArgumentContexts.pw",
@@ -1751,7 +1845,8 @@
      "args": [],
      "stdout_file": "frontend/MemberPreparedArgumentContexts.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MethodAmbiguityFailureDomains.pw",
@@ -1760,7 +1855,8 @@
      "args": [],
      "stdout_file": "frontend/MethodAmbiguityFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MethodScopePresenceMain.pw",
@@ -1769,7 +1865,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/MidFailureDomains.pw",
@@ -1778,7 +1875,8 @@
      "stdout_file": "frontend/MidFailureDomains.out",
      "stderr_file": "frontend/MidFailureDomains.err"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MissingFieldFailureDomains.pw",
@@ -1787,7 +1885,8 @@
      "args": [],
      "stdout_file": "frontend/MissingFieldFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MissingOperatorFailureDomains.pw",
@@ -1796,7 +1895,8 @@
      "args": [],
      "stdout_file": "frontend/MissingOperatorFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/MissingOperatorMain.pw",
@@ -1805,7 +1905,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/MissingRequirementRootMain.pw",
@@ -1814,7 +1915,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ModuleBindingAdmission.pw",
@@ -1903,7 +2005,8 @@
      ],
      "stdout_file": "frontend/ModuleBindingAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ModuleBindingCollisionLocations.pw",
@@ -1927,7 +2030,8 @@
      "stdout_file": "frontend/ModuleBindingCollisionLocations.out",
      "stderr": "plewc: error: tests/compiler/frontend/fixtures/ModuleBindings/ImportedTypeLocalTrait.pw:1: duplicate module binding name (spec/15): only valid free-function overloads may share a name\nplewc: note: tests/compiler/frontend/fixtures/ModuleBindings/ImportedTypeLocalTrait.pw:2: previous binding is here\n"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ModuleBindingPublicationControls.pw",
@@ -1996,7 +2100,8 @@
      ],
      "stdout_file": "frontend/ModuleBindingPublicationControls.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NamedCallableValueFailureDomains.pw",
@@ -2005,7 +2110,8 @@
      "args": [],
      "stdout_file": "frontend/NamedCallableValueFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NamedDeclarationMain.pw",
@@ -2014,7 +2120,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/NamedOperationAuthority.pw",
@@ -2023,7 +2130,8 @@
      "args": [],
      "stdout_file": "frontend/NamedOperationAuthority.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NamespaceCallableValueFailureDomains.pw",
@@ -2032,7 +2140,8 @@
      "args": [],
      "stdout_file": "frontend/NamespaceCallableValueFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NamespaceDeclarationMain.pw",
@@ -2041,7 +2150,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/NamespaceTypeBinderBinding.pw",
@@ -2050,7 +2160,8 @@
      "args": [],
      "stdout_file": "frontend/NamespaceTypeBinderBinding.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NestedClosureLimitDomains.pw",
@@ -2059,7 +2170,8 @@
      "args": [],
      "stdout_file": "frontend/NestedClosureLimitDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NominalMemberNamesMain.pw",
@@ -2068,7 +2180,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/NominalTypeUseProvenance.pw",
@@ -2077,7 +2190,8 @@
      "args": [],
      "stdout_file": "frontend/NominalTypeUseProvenance.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NonCallableBindingFailureDomains.pw",
@@ -2086,7 +2200,8 @@
      "args": [],
      "stdout_file": "frontend/NonCallableBindingFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/NumericCandidateContexts.pw",
@@ -2095,7 +2210,8 @@
      "args": [],
      "stdout_file": "frontend/NumericCandidateContexts.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/OpaqueBlockFailureDomains.pw",
@@ -2104,7 +2220,8 @@
      "args": [],
      "stdout_file": "frontend/OpaqueBlockFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/OpaqueNumericFailureDomains.pw",
@@ -2113,7 +2230,8 @@
      "args": [],
      "stdout_file": "frontend/OpaqueNumericFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/OpaqueNumericMain.pw",
@@ -2122,7 +2240,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/OwnershipFailureDomains.pw",
@@ -2131,7 +2250,8 @@
      "args": [],
      "stdout_file": "frontend/OwnershipFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ParameterGroupAdmissionMain.pw",
@@ -2140,7 +2260,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ParameterGroupFailureDomains.pw",
@@ -2148,7 +2269,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/PartAdmissionFailureDomains.pw",
@@ -2156,7 +2278,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/PartAdmissionMain.pw",
@@ -2165,7 +2288,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/PartSyntaxBoundsMain.pw",
@@ -2174,7 +2298,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/PhaseTrace.pw",
@@ -2184,7 +2309,8 @@
      "stdout_file": "frontend/PhaseTrace.out",
      "stderr_file": "frontend/PhaseTrace.err"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/PreparedContextualOperands.pw",
@@ -2193,7 +2319,8 @@
      "args": [],
      "stdout_file": "frontend/PreparedContextualOperands.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/PreparedMemberInference.pw",
@@ -2202,7 +2329,8 @@
      "args": [],
      "stdout_file": "frontend/PreparedMemberInference.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ProducerFailureDomains.pw",
@@ -2211,7 +2339,8 @@
      "stdout_file": "frontend/ProducerFailureDomains.out",
      "stderr_file": "frontend/ProducerFailureDomains.err"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ProjectionBoundContextControls.pw",
@@ -2270,7 +2399,8 @@
      ],
      "stdout_file": "frontend/ProjectionBoundContextControls.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ProjectionMemberAdmissionMain.pw",
@@ -2288,7 +2418,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ProvidedCandidateProofAdmission.pw",
@@ -2297,7 +2428,8 @@
      "args": [],
      "stdout_file": "frontend/ProvidedCandidateProofAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ProvidedMemberBoundaryMain.pw",
@@ -2306,7 +2438,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ProvidedResultBoundaryMain.pw",
@@ -2315,7 +2448,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ProvisionalCallAuthority.pw",
@@ -2324,7 +2458,8 @@
      "args": [],
      "stdout_file": "frontend/ProvisionalCallAuthority.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ProvisionalMemberAuthority.pw",
@@ -2333,7 +2468,8 @@
      "args": [],
      "stdout_file": "frontend/ProvisionalMemberAuthority.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/PublicSurfaceFailureDomains.pw",
@@ -2342,7 +2478,8 @@
      "args": [],
      "stdout_file": "frontend/PublicSurfaceFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/QualifiedMemberDiscoveryMain.pw",
@@ -2423,7 +2560,8 @@
      ],
      "stdout_file": "frontend/QualifiedTypePathEdges.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/QualifiedTypeViewConsumers.pw",
@@ -2438,7 +2576,8 @@
      ],
      "stdout_file": "frontend/QualifiedTypeViewConsumers.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/QualifiedValueViewApplications.pw",
@@ -2506,7 +2645,8 @@
      ],
      "stdout_file": "frontend/QualifiedValueViewApplications.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RawProjectionBinding.pw",
@@ -2515,7 +2655,8 @@
      "args": [],
      "stdout_file": "frontend/RawProjectionBinding.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RecursiveExpectedResultMain.pw",
@@ -2524,7 +2665,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/CheckedProgramTests.pw"
   },
   {
    "file": "frontend/RequirementClosureRankMain.pw",
@@ -2533,7 +2675,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RequirementResultBoundaryMain.pw",
@@ -2542,7 +2685,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ResultOnlyRequirementRootMain.pw",
@@ -2551,7 +2695,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedAssociatedClauses.pw",
@@ -2585,7 +2730,8 @@
      ],
      "stdout_file": "frontend/RetainedAssociatedClauses.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedAssociatedReader.pw",
@@ -2751,7 +2897,8 @@
      ],
      "stdout_file": "frontend/RetainedConformanceClauses.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RetainedConstraintSnapshots.pw",
@@ -2850,7 +2997,8 @@
      ],
      "stdout_file": "frontend/RetainedConstraintSnapshots.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RetainedDeclarationDependencyContext.pw",
@@ -2890,7 +3038,8 @@
      ],
      "stdout_file": "frontend/RetainedDeclarationDependencyContext.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedEquationSubstitution.pw",
@@ -2900,7 +3049,8 @@
      "args": [],
      "stdout_file": "frontend/RetainedEquationSubstitution.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedFreeSignatureConsumers.pw",
@@ -2983,7 +3133,8 @@
      ],
      "stdout_file": "frontend/RetainedFreeSignatureConsumers.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RetainedInterfaceProjectionScope.pw",
@@ -3044,7 +3195,8 @@
      ],
      "stdout_file": "frontend/RetainedInterfaceProjectionScope.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedMethodSignatureConsumers.pw",
@@ -3080,7 +3232,8 @@
      ],
      "stdout_file": "frontend/RetainedMethodSignatureConsumers.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RetainedPredicateAcquisition.pw",
@@ -3095,7 +3248,8 @@
      ],
      "stdout_file": "frontend/RetainedPredicateAcquisition.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RetainedPredicateNormalizations.pw",
@@ -3189,7 +3343,8 @@
      ],
      "stdout_file": "frontend/RetainedPredicateNormalizations.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedProjectionPrerequisites.pw",
@@ -3205,7 +3360,8 @@
      ],
      "stdout_file": "frontend/RetainedProjectionPrerequisites.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedProofEquationContexts.pw",
@@ -3269,7 +3425,8 @@
      ],
      "stdout_file": "frontend/RetainedProofEquationContexts.out"
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/RetainedSignatureAdmissionMain.pw",
@@ -3362,7 +3519,8 @@
      ],
      "stdout_file": "frontend/RetainedSourceCallNormalizations.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RootUseFailureDomains.pw",
@@ -3370,7 +3528,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/RootUseMain.pw",
@@ -3379,7 +3538,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/ScopeBindingBuilderFailure.pw",
@@ -3388,7 +3548,8 @@
      "args": [],
      "stdout_file": "frontend/ScopeBindingBuilderFailure.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ScopeBindingIndex.pw",
@@ -3397,7 +3558,8 @@
      "args": [],
      "stdout_file": "frontend/ScopeBindingIndex.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SelectedRequirementPlanMain.pw",
@@ -3406,7 +3568,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/SemanticProjectionMatching.pw",
@@ -3447,7 +3610,8 @@
      ],
      "stdout_file": "frontend/SemanticProjectionMatching.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SemanticTraitViewConsumers.pw",
@@ -3614,7 +3778,8 @@
      ],
      "stdout_file": "frontend/SemanticTraitViewConsumers.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SemanticTraitViewMatching.pw",
@@ -3685,7 +3850,8 @@
      ],
      "stdout_file": "frontend/SemanticTraitViewMatching.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SemanticTraitViewTerms.pw",
@@ -3864,7 +4030,8 @@
      ],
      "stdout_file": "frontend/SemanticTraitViewTerms.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ShortProjectionBoundInstances.pw",
@@ -3976,7 +4143,8 @@
      ],
      "stdout_file": "frontend/ShortProjectionBoundInstances.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SimpleSignatureReceiverMain.pw",
@@ -3995,7 +4163,8 @@
      "args": [],
      "stdout_file": "frontend/SourceIndexFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SourceIndexMain.pw",
@@ -4004,7 +4173,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/SourceIterationRefusalBoundary.pw",
@@ -4013,7 +4183,8 @@
      "args": [],
      "stdout_file": "frontend/SourceIterationRefusalBoundary.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SourceTypingFailureDomains.pw",
@@ -4022,7 +4193,8 @@
      "args": [],
      "stdout_file": "frontend/SourceTypingFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SourceTypingMain.pw",
@@ -4031,7 +4203,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/SourceViewApplications.pw",
@@ -4046,7 +4219,8 @@
      ],
      "stdout_file": "frontend/SourceViewApplications.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SourceWhereRefusalBoundary.pw",
@@ -4055,7 +4229,8 @@
      "args": [],
      "stdout_file": "frontend/SourceWhereRefusalBoundary.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/StaticMemberAmbiguityFailureDomains.pw",
@@ -4064,7 +4239,8 @@
      "args": [],
      "stdout_file": "frontend/StaticMemberAmbiguityFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/SupertraitAdmissionMain.pw",
@@ -4073,7 +4249,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/TemplateDependencyUnfinalized.pw",
@@ -4083,7 +4260,8 @@
      "stdout_file": "frontend/TemplateDependencyUnfinalized.out",
      "stderr_file": "frontend/TemplateDependencyUnfinalized.err"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TraitCycleCanonicalIdentity.pw",
@@ -4250,7 +4428,8 @@
      ],
      "stdout_file": "frontend/TraitCycleCanonicalIdentity.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TraitCycleFailureDomains.pw",
@@ -4259,7 +4438,8 @@
      "args": [],
      "stdout_file": "frontend/TraitCycleFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TraitCycleInputAdmission.pw",
@@ -4306,7 +4486,8 @@
      ],
      "stdout_file": "frontend/TraitCycleInputAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TraitCyclePatternInputs.pw",
@@ -4473,7 +4654,8 @@
      ],
      "stdout_file": "frontend/TraitCyclePatternInputs.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TraitCycleSourceInputs.pw",
@@ -4500,7 +4682,8 @@
      ],
      "stdout_file": "frontend/TraitCycleSourceInputs.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TypeGroundHead.pw",
@@ -4509,7 +4692,8 @@
      "args": [],
      "stdout_file": "frontend/TypeGroundHead.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TypeHeadResolution.pw",
@@ -4518,7 +4702,8 @@
      "args": [],
      "stdout_file": "frontend/TypeHeadResolution.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TypeTermPublication.pw",
@@ -4527,7 +4712,8 @@
      "args": [],
      "stdout_file": "frontend/TypeTermPublication.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/TypeVisibilityDeclarationMain.pw",
@@ -4536,7 +4722,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/TypeVisibilityImplementationMain.pw",
@@ -4545,7 +4732,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/TypeVisibilityInventoryMain.pw",
@@ -4554,7 +4742,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/TypeVisibilityMain.pw",
@@ -4563,7 +4752,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/TypeVisibilityOriginMain.pw",
@@ -4572,7 +4762,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/TypeVisibilityRequestMain.pw",
@@ -4581,7 +4772,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/TypeVisibilitySlotMain.pw",
@@ -4590,7 +4782,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/FrontendTests.pw"
   },
   {
    "file": "frontend/UniqueCaptureFailureDomains.pw",
@@ -4599,7 +4792,8 @@
      "args": [],
      "stdout_file": "frontend/UniqueCaptureFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/UniqueCopyFailureDomains.pw",
@@ -4608,7 +4802,8 @@
      "args": [],
      "stdout_file": "frontend/UniqueCopyFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ValueViewApplicationConsumers.pw",
@@ -4695,7 +4890,8 @@
      ],
      "stdout_file": "frontend/ValueViewApplicationConsumers.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/ViewSourceOwnerAdmission.pw",
@@ -4724,7 +4920,8 @@
      ],
      "stdout_file": "frontend/ViewSourceOwnerAdmission.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "frontend/VisibilityFailureDomains.pw",
@@ -4733,7 +4930,8 @@
      "args": [],
      "stdout_file": "frontend/VisibilityFailureDomains.out"
     }
-   ]
+   ],
+   "program": "frontend/Tests.pw"
   },
   {
    "file": "mid/DeclarationAccess.pw",
@@ -4754,7 +4952,8 @@
     {
      "args": []
     }
-   ]
+   ],
+   "program": "frontend/CheckedProgramTests.pw"
   },
   {
    "file": "mid/PhysicalWritePathMain.pw",

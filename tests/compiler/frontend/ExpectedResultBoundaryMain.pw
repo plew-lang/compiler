@@ -23,7 +23,7 @@ impl Comp {
         }
     }
 }
-fn main() {
+fn testExpectedResultBoundaryMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ExpectedResultBoundary.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

@@ -2,7 +2,7 @@ use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests
 use ../../../src/SourceAccess only { SourceAccess, SourceResource }
 use ../../../src/Ir only { ArgRange, CallTemplateKind }
 use @Std/Io only { print }
-fn main() {
+pub fn testAssociatedReceiverPendingArguments() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/run/user_collection.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val mainName = compiler.internBytes(s: "main")

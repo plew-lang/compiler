@@ -4,8 +4,8 @@ use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Diag only { emitDiagnostic, DiagnosticLocation }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = if argAt(1I64) == "" { give "TypeTrait" } else { give argAt(1I64) }
+pub fn testModuleBindingCollisionLocations() {
+    val scenario = if argAt(2I64) == "" { give "TypeTrait" } else { give argAt(2I64) }
     val path = "tests/compiler/frontend/fixtures/ModuleBindings/" + scenario + ".pw"
     mut val compiler = <Comp />
     match analyzeFrontend(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {

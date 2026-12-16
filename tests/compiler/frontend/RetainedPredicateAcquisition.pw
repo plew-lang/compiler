@@ -9,8 +9,8 @@ use ../../../src/Ir only { TraitConstraint, TraitInstanceKey, ConformanceProofDe
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testRetainedPredicateAcquisition() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     val source = "trait Parser {{ type Output }} trait Dual {{ type First type Second }} struct Two {{}} struct Pair[A,B] {{}} impl Two as Parser {{ type Output=I64 }} impl[A,B] Pair[A,B] as Dual where A:Parser,B:Parser {{ type First=A#Parser.Output type Second=B#Parser.Output }} fn generic[A](value:Pair[A,Two]) where A:Parser {{}} fn main() {{}}"
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.Text text=source path="PredicateAcquisition.pw" />, sources: <SourceAccess stdRoot=[] />).unwrap()

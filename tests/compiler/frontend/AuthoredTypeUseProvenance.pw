@@ -87,7 +87,7 @@ fn expectSite(compiler~: inout Comp, anchor: U64, site: U64) {
     panic("original source type span not retained")
 }
 
-fn main() {
+pub fn testAuthoredTypeUseProvenance() {
     mut val store = <SourceTypeUses />
     val outer = store.begin(kind: <SourceTypeScopeKind.Implementation />, anchor: 10U64)
     val inner = store.begin(kind: <SourceTypeScopeKind.Method />, anchor: 20U64)

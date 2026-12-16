@@ -21,7 +21,7 @@ fn requireAllowedGraph(path: String) {
         sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
 }
 
-fn main() {
+pub fn testTraitCycleFailureDomains() {
     requireCycleFailure(path: "tests/fixtures/reject/trait_subject_cycle_bare.pw", message: "trait-to-trait conformance cycle")
     print("cycle Source")
     requireCycleFailure(path: "tests/fixtures/reject/trait_subject_cycle_generic_growth.pw", message: "trait-to-trait conformance edge grows within a cycle")

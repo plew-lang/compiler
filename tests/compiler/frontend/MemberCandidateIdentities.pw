@@ -139,7 +139,7 @@ fn sourceFailure(path: String, instances: Bool) {
     match openFrontend(input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) { Result.Err(error: val diagnostic) => { requireSource(diagnostic: diagnostic, kind: kind) } Result.Ok(value: _) => { panic("eager check accepted ambiguous method") } }
 }
 
-fn main() {
+pub fn testMemberCandidateIdentities() {
     run(path: "tests/fixtures/reject/empty_array_provided_overload_ambiguous.pw", instances: false)
     run(path: "tests/fixtures/reject/empty_array_same_declaration_instances_ambiguous.pw", instances: true)
     sourceFailure(path: "tests/fixtures/reject/empty_array_method_overload_ambiguous.pw", instances: false)

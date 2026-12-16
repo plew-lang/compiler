@@ -1,5 +1,5 @@
 // Appended to Frontend: Lower provenance alone never publishes Source authority.
-fn main() {
+fn testLoopTransferOriginMain() {
     for name in ["while_condition_plain_break", "while_condition_plain_continue", "block_break_outside_loop", "block_continue_outside_loop"] {
         mut val compiler = <Comp />
         analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/reject/"+name+".pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()

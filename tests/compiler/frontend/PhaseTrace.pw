@@ -1,6 +1,6 @@
 use ../../../src/Frontend only { Comp, tracePhase, tracePhaseCount, tracePhaseProgress }
 
-fn main() {
+pub fn testPhaseTrace() {
     mut val compiler = <Comp />
     tracePhase(c: inout compiler, label: "disabled")
     tracePhaseCount(c: inout compiler, label: "disabled", count: 18446744073709551615U64)

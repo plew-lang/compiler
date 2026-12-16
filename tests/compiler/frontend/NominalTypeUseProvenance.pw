@@ -12,7 +12,7 @@ fn expectFailed(compiler~: Comp) {
     match scope.state { SourceTypeScopeState.Failed => {} _ => { panic("failed nominal scope marked complete") } }
 }
 
-fn main() {
+pub fn testNominalTypeUseProvenance() {
     val structure = "struct Holder[T] {{ val item: T }}"
     val enumeration = "enum Event[T] {{ Item(value: T) }}"
     val bad = "struct Broken[T] {{ val item: T#Absent.Item }}"

@@ -4,7 +4,7 @@ use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Ir only { Expr, TypeRef, MakeFieldRange, ArgRange, ResolvedViewSource }
 use @Std/Io only { print }
-fn main() {
+pub fn testExtensionFinalIdentity() {
     mut val compiler = <Comp />
     analyzeFrontend(c: inout compiler, input: <FrontendInput.Text text="struct S {{}} extension E {{ impl S {{ fn number() -> I64 {{ return 22I64 }} assoc fn answer() -> I64 {{ return 23I64 }} }} }} fn main() {{}}" path="FinalIdentity.pw" />, sources: <SourceAccess />).unwrap()
     mut val extensionId = 0U64

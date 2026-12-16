@@ -44,7 +44,7 @@ fn checkResultOnlyRequirementRoot(path: String) {
     panic("trial requirement not loaded")
 }
 
-fn main() {
+fn testResultOnlyRequirementRootMain() {
     checkResultOnlyRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/ResultOnlyRequirementRoot.pw")
     checkResultOnlyRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/ResultOnlyKnownEquality.pw")
 }

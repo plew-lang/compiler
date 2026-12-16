@@ -37,7 +37,7 @@ fn checkMissingRequirementRoot(path: String) {
     panic("trial requirement not loaded")
 }
 
-fn main() {
+fn testMissingRequirementRootMain() {
     checkMissingRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/MissingRequirementRoot.pw")
     checkMissingRequirementRoot(path: "tests/compiler/frontend/fixtures/ProjectionMembers/KnownEqualityMissingRoot.pw")
 }

@@ -58,7 +58,7 @@ fn session() -> CompilerSession {
 }
 
 
-fn main() {
+pub fn testExpressionZeroFailureDomains() {
     mut val raw = <Comp />
     if raw.sourceExpressionHasOwner(session: raw.sourceFactSession(), expression: 0U64, owner: <DiagnosticOwner.Function index=0U64 />) { panic("empty arena acquired expression zero provenance") }
     match analyzeFrontendForRequests(c: inout raw, input: input(), sources: <SourceAccess />) {

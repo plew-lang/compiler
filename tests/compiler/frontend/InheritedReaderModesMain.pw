@@ -1,6 +1,6 @@
 use @Plew/Syntax as ClauseProbeSyntax
 // Requirement and source-selection readers consume the same saved owner.
-fn main() {
+fn testInheritedReaderModesMain() {
     mut val compiler = <Comp />
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/ReaderModes.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />) {
         Result.Ok(value: _) => {}

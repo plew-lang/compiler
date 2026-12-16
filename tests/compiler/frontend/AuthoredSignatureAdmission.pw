@@ -19,8 +19,8 @@ fn offset(compiler~: Comp, text~: String) -> U64 {
     panic("source marker absent")
 }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testAuthoredSignatureAdmission() {
+    val scenario = argAt(2I64)
     if scenario == "store" {
         mut val store = <SourceTypeUses />
         val token = store.begin(kind: <SourceTypeScopeKind.FreeFunction />, anchor: 1U64)

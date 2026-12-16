@@ -2,7 +2,7 @@
 use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontend }
 use ../../../src/SourceAccess only { SourceAccess }
 use @Std/Io only { print }
-fn main() {
+pub fn testConformanceOnlyExtensionOwners() {
     mut val compiler = <Comp />
     analyzeFrontend(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ViewSourceOwners/ConformanceOnly/_.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val bindings = compiler.moduleScopeBindings.unwrap()

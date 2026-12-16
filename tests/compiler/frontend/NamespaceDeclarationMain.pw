@@ -1,5 +1,5 @@
 // Appended to a frozen Frontend root; exercise the real Lower/lexical boundary.
-fn main() {
+fn testNamespaceDeclarationMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/NamespaceDeclaration/Main.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val function = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "broken").nameId)

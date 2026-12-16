@@ -46,7 +46,7 @@ fn checkCall(text: String, member: String) {
     if !seen { panic("missing diagnostic member expression") }
 }
 
-fn main() {
+pub fn testProvisionalMemberAuthority() {
     checkCall(text: "struct Marker {{}}\nimpl Marker {{ fn accept(value: I64) -> Bool {{ return true }} }}\nfn main() {{ <Marker />.accept(value: false) }}", member: "accept")
     checkCall(text: "struct Marker {{}}\nimpl Marker {{ assoc fn accept(value: I64) -> Bool {{ return true }} }}\nfn main() {{ Marker.accept(value: false) }}", member: "accept")
     checkCall(text: "struct Marker {{}}\nextension Extra {{ impl Marker {{ fn accept(value: I64) -> Bool {{ return true }} }} }}\nfn main() {{ <Marker />#Extra.accept(value: false) }}", member: "accept")

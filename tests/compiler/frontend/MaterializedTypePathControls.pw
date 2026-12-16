@@ -4,8 +4,8 @@ use ../../../src/Diag only { emitDiagnostic, FailureDomain }
 use @Plew/Syntax only { parseItem, TopItemAst, NameSegmentAst, ViewSourceAst, rangeEquals }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testMaterializedTypePathControls() {
+    val scenario = argAt(2I64)
     val legacy = scenario == "legacy" || scenario == "foreign" || scenario == "empty"
     mut val compiler = <Comp />
     val source = if scenario == "foreign" { give <FrontendInput.File path="tests/compiler/frontend/fixtures/ImplTraitInstances/ProjectionLegacy/_.pw" /> } else if legacy { give <FrontendInput.Text text="trait P[K] {{ type Item }} struct S {{}} extension E {{ pub impl S {{ fn marker() {{}} }} }} fn main() {{}}" path="LegacyProjection.pw" /> } else { give <FrontendInput.File path="tests/compiler/frontend/fixtures/ImplTraitInstances/QualifiedTypeDirect.pw" /> }

@@ -44,7 +44,7 @@ fn checkRanks(text: String, expected: Array[U64]) {
     }
     if !found { panic("missing frontier call") }
 }
-fn main() {
+pub fn testBranchCandidateFrontiers() {
     checkRanks(text: "fn choose(value: fn(value: I64) -> I64) {{}}\nfn choose(value: fn(value: String) -> String) {{}}\nfn main() {{ choose(value: if true {{ give fn(value) {{ return value }} }} else {{ give fn(value: I64) {{ return value }} }}) }}", expected: [2U64, 2U64])
     checkRanks(text: "fn choose(value: fn(value: I64) -> I64) {{}}\nfn choose(value: fn(value: String) -> String) {{}}\nfn main() {{ choose(value: match true {{ true => {{ give fn(value) {{ return value }} }} false => {{ give fn(value: I64) {{ return value }} }} }}) }}", expected: [2U64, 2U64])
     checkRanks(text: "fn choose(value: fn(value: I64) -> I64) {{}}\nfn choose(value: fn(value: String) -> String) {{}}\nfn main() {{ choose(value: if true {{ give fn(value: I64) {{ return value }} }} else {{ give fn(value) {{ return value }} }}) }}", expected: [2U64, 1U64])

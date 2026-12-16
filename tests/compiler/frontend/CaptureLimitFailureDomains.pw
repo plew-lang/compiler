@@ -43,7 +43,7 @@ fn run(input: FrontendInput, message: String) {
     match openFrontend(input: input, sources: <SourceAccess />) { Result.Err(error: val diagnostic) => { requireLimit(diagnostic: diagnostic, message: message) } Result.Ok(value: _) => { panic("eager source accepted unsupported capture") } }
     print("capture limit origin retained")
 }
-fn main() {
+pub fn testCaptureLimitFailureDomains() {
     run(input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ClosureCaptureLimits/GenericStruct.pw" />, message: "closure capture of generic struct values is not implemented")
     run(input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ClosureCaptureLimits/FunctionValue.pw" />, message: "closure capture of function-typed values is not implemented")
 }

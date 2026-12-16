@@ -28,7 +28,7 @@ fn checkReceiver(compiler: inout Comp, typeName: String) {
     }
     if valid != 1U64 || rejected == 0U64 { panic("provided candidate controls missing") }
 }
-fn main() {
+pub fn testProvidedCandidateProofAdmission() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/fixtures/run/trait_subject_receiver_placements.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val mainName = compiler.internBytes(s: "main")

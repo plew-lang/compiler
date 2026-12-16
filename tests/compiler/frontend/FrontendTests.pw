@@ -1,0 +1,80 @@
+// Test program of com-lzio: the runner builds it once and starts it once per
+// test, naming the test as the first argument. Each name is a member that
+// tests/compiler/internal-harnesses.json declares with this program.
+// The members are appended to a private copy of src/Frontend.pw before this file.
+use @Std/Process only { argAt }
+
+fn main() {
+    val name = argAt(1I64)
+    if name == "ArrayContextScopeMain" { testArrayContextScopeMain() return }
+    if name == "AssociatedSelectionAuthoredSelectorMain" { testAssociatedSelectionAuthoredSelectorMain() return }
+    if name == "AssociatedSelectionConformanceMain" { testAssociatedSelectionConformanceMain() return }
+    if name == "AssociatedSelectionDuplicateRootMain" { testAssociatedSelectionDuplicateRootMain() return }
+    if name == "AssociatedSelectionGraphReplayMain" { testAssociatedSelectionGraphReplayMain() return }
+    if name == "AssociatedSelectionLegacyReceiverMain" { testAssociatedSelectionLegacyReceiverMain() return }
+    if name == "AssociatedSelectionProofContextMain" { testAssociatedSelectionProofContextMain() return }
+    if name == "AssociatedSelectionReceiverDistinctMain" { testAssociatedSelectionReceiverDistinctMain() return }
+    if name == "AssociatedSelectionReceiverEqualityMain" { testAssociatedSelectionReceiverEqualityMain() return }
+    if name == "AssociatedSelectionReceiverMain" { testAssociatedSelectionReceiverMain() return }
+    if name == "AssociatedSelectionUnpreparedMain" { testAssociatedSelectionUnpreparedMain() return }
+    if name == "AuthoredRecipeIntegrity" { testAuthoredRecipeIntegrity() return }
+    if name == "AuthoredTraitQueryEnvironment" { testAuthoredTraitQueryEnvironment() return }
+    if name == "CallableLayoutReceiptMain" { testCallableLayoutReceiptMain() return }
+    if name == "CandidateReceiverRankMain" { testCandidateReceiverRankMain() return }
+    if name == "ClosureParameterAdmissionMain" { testClosureParameterAdmissionMain() return }
+    if name == "ConstructionHeadSelectionMain" { testConstructionHeadSelectionMain() return }
+    if name == "DeclarationLabelAdmissionMain" { testDeclarationLabelAdmissionMain() return }
+    if name == "DiscoveryMembershipMain" { testDiscoveryMembershipMain() return }
+    if name == "ExpectedResultBoundaryMain" { testExpectedResultBoundaryMain() return }
+    if name == "FunctionTypeLabelAdmissionMain" { testFunctionTypeLabelAdmissionMain() return }
+    if name == "FunctionTypeLabelLegacyMain" { testFunctionTypeLabelLegacyMain() return }
+    if name == "FunctionTypeLabelRawMain" { testFunctionTypeLabelRawMain() return }
+    if name == "GenericCallConflictMain" { testGenericCallConflictMain() return }
+    if name == "InheritedParameterizedMain" { testInheritedParameterizedMain() return }
+    if name == "InheritedPlacedSignatureMain" { testInheritedPlacedSignatureMain() return }
+    if name == "InheritedReaderModesMain" { testInheritedReaderModesMain() return }
+    if name == "InheritedSelectionMain" { testInheritedSelectionMain() return }
+    if name == "InheritedSelectionRetentionMain" { testInheritedSelectionRetentionMain() return }
+    if name == "LoopTransferContextMain" { testLoopTransferContextMain() return }
+    if name == "LoopTransferLifecycleMain" { testLoopTransferLifecycleMain() return }
+    if name == "LoopTransferMain" { testLoopTransferMain() return }
+    if name == "LoopTransferOriginMain" { testLoopTransferOriginMain() return }
+    if name == "LoopTransferPathMain" { testLoopTransferPathMain() return }
+    if name == "LoopTransferRawMain" { testLoopTransferRawMain() return }
+    if name == "MemberDeclarationMain" { testMemberDeclarationMain() return }
+    if name == "MethodScopePresenceMain" { testMethodScopePresenceMain() return }
+    if name == "MissingOperatorMain" { testMissingOperatorMain() return }
+    if name == "MissingRequirementRootMain" { testMissingRequirementRootMain() return }
+    if name == "NamedDeclarationMain" { testNamedDeclarationMain() return }
+    if name == "NamespaceDeclarationMain" { testNamespaceDeclarationMain() return }
+    if name == "NominalMemberNamesMain" { testNominalMemberNamesMain() return }
+    if name == "OpaqueNumericMain" { testOpaqueNumericMain() return }
+    if name == "ParameterGroupAdmissionMain" { testParameterGroupAdmissionMain() return }
+    if name == "PartAdmissionMain" { testPartAdmissionMain() return }
+    if name == "PartSyntaxBoundsMain" { testPartSyntaxBoundsMain() return }
+    if name == "ProvidedMemberBoundaryMain" { testProvidedMemberBoundaryMain() return }
+    if name == "ProvidedResultBoundaryMain" { testProvidedResultBoundaryMain() return }
+    if name == "RequirementClosureRankMain" { testRequirementClosureRankMain() return }
+    if name == "RequirementResultBoundaryMain" { testRequirementResultBoundaryMain() return }
+    if name == "ResultOnlyRequirementRootMain" { testResultOnlyRequirementRootMain() return }
+    if name == "RetainedAssociatedClauses" { testRetainedAssociatedClauses() return }
+    if name == "RetainedDeclarationDependencyContext" { testRetainedDeclarationDependencyContext() return }
+    if name == "RetainedEquationSubstitution" { testRetainedEquationSubstitution() return }
+    if name == "RetainedInterfaceProjectionScope" { testRetainedInterfaceProjectionScope() return }
+    if name == "RetainedPredicateNormalizations" { testRetainedPredicateNormalizations() return }
+    if name == "RetainedProjectionPrerequisites" { testRetainedProjectionPrerequisites() return }
+    if name == "RetainedProofEquationContexts" { testRetainedProofEquationContexts() return }
+    if name == "RootUseMain" { testRootUseMain() return }
+    if name == "SelectedRequirementPlanMain" { testSelectedRequirementPlanMain() return }
+    if name == "SourceIndexMain" { testSourceIndexMain() return }
+    if name == "SourceTypingMain" { testSourceTypingMain() return }
+    if name == "SupertraitAdmissionMain" { testSupertraitAdmissionMain() return }
+    if name == "TypeVisibilityDeclarationMain" { testTypeVisibilityDeclarationMain() return }
+    if name == "TypeVisibilityImplementationMain" { testTypeVisibilityImplementationMain() return }
+    if name == "TypeVisibilityInventoryMain" { testTypeVisibilityInventoryMain() return }
+    if name == "TypeVisibilityMain" { testTypeVisibilityMain() return }
+    if name == "TypeVisibilityOriginMain" { testTypeVisibilityOriginMain() return }
+    if name == "TypeVisibilityRequestMain" { testTypeVisibilityRequestMain() return }
+    if name == "TypeVisibilitySlotMain" { testTypeVisibilitySlotMain() return }
+    panic("unknown test: " + name)
+}

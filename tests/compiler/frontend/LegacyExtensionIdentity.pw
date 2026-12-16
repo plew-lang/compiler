@@ -6,8 +6,8 @@ use @Plew/Syntax only { MemberAst, MemberKind, BlockAst }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 use ../../../src/Diag only { FailureDomain, emitDiagnostic, CompileDiagnostic, DiagnosticSeverity }
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testLegacyExtensionIdentity() {
+    val scenario = argAt(2I64)
     val withMethod = scenario == "method" || scenario == "spanlessMethod" || scenario == "foreignMethod" || scenario == "spanlessForeignMethod"
     val foreign = scenario == "foreign" || scenario == "spanlessForeign" || scenario == "foreignMethod" || scenario == "spanlessForeignMethod"
     val spanless = scenario == "spanlessMethod" || scenario == "spanlessForeignMethod" || scenario == "spanlessForeign" || scenario == "spanless" || scenario == "spanlessTrait" || scenario == "spanlessUnknown"

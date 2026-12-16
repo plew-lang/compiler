@@ -1,5 +1,5 @@
 // Source query retention is distinct from canonical publication and proof.
-fn main() {
+fn testInheritedSelectionRetentionMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="tests/compiler/frontend/fixtures/ProjectionMembers/Inherited.pw" />, sources: <SourceAccess stdRoot="std/".bytes() />).unwrap()
     val index = compiler.arena.firstFunctionNamed(nameId: compiler.internBytes(s: "entry").nameId)

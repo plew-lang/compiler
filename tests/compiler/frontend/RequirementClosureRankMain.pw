@@ -1,4 +1,4 @@
-fn main() {
+fn testRequirementClosureRankMain() {
     mut val compiler = <Comp />
     val path = "tests/compiler/frontend/fixtures/ProjectionMembers/RequirementClosureRanking.pw"
     match analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path=path />, sources: <SourceAccess stdRoot="std/".bytes() />) {

@@ -4,8 +4,8 @@ use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain, D
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = if argAt(1I64) == "" { give "valid" } else { give argAt(1I64) }
+pub fn testImplTraitInstanceAdmission() {
+    val scenario = if argAt(2I64) == "" { give "valid" } else { give argAt(2I64) }
     val ast = scenario == "astMissing" || scenario == "astExtra" || scenario == "astUnknown" || scenario == "astValid" || scenario == "astZero" || scenario == "astSpanlessMissing" || scenario == "astSpanlessValid"
     val file = scenario == "barrel" || scenario == "alias" || scenario == "direct" || scenario == "barrelMissing" || scenario == "hidden"
     val valid = scenario == "valid" || scenario == "zero" || scenario == "astValid" || scenario == "astZero" || scenario == "astSpanlessValid" || scenario == "barrel" || scenario == "alias" || scenario == "direct"

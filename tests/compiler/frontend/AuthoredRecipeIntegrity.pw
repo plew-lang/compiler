@@ -8,8 +8,8 @@
 // sweep's validator only when this harness reopens the private phase.
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+fn testAuthoredRecipeIntegrity() {
+    val scenario = argAt(2I64)
     val valid = scenario == "valid" || scenario == "validRepresentation"
     val representation = scenario == "representation" || scenario == "validRepresentation" || scenario == "representationSource" || scenario == "representationPosition" || scenario == "memoPosition"
     val nested = if scenario == "nestedReceiver" { give " trait P {{ type Item }} trait Q {{ type Output }} struct Source {{}} struct Leaf {{}} impl Source as P {{ type Item=Leaf }} impl Leaf as Q {{ type Output=I64 }} fn inner(value:Source#P.Item) {{}} fn outer(value:Leaf#Q.Output) {{}}" } else { give "" }

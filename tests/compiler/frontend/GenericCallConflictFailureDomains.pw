@@ -24,7 +24,7 @@ fn session(kind: U64) -> CompilerSession {
     }
 }
 
-fn main() {
+pub fn testGenericCallConflictFailureDomains() {
     for kind in 0U64..<3U64 {
         mut val raw = <Comp />
         analyzeFrontendForRequests(c: inout raw, input: input(kind: kind), sources: <SourceAccess />).unwrap()

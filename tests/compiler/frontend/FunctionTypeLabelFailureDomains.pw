@@ -30,7 +30,7 @@ fn signatureSession(input: FrontendInput) -> CompilerSession {
         CompilerSessionResult.Failure(diagnostic: val diagnostic) => { panic(diagnostic.message()) }
     }
 }
-fn main() {
+pub fn testFunctionTypeLabelFailureDomains() {
     val input = <FrontendInput.File path="tests/compiler/frontend/fixtures/FunctionTypeLabels/Body.pw" />
     mut val owned = signatureSession(input: input)
     mut val raw = <Comp />

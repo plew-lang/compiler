@@ -210,7 +210,7 @@ fn run(view: Bool, associated: Bool = false, numeric: Bool = false) {
     print("fresh eager source classified")
 }
 
-fn main() {
+pub fn testStaticMemberAmbiguityFailureDomains() {
     run(view: false)
     run(view: true)
     run(view: false, associated: true)

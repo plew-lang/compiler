@@ -3,8 +3,8 @@ use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Diag only { emitDiagnostic, CompileDiagnostic, FailureDomain, DiagnosticSeverity }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testQualifiedTypePathEdges() {
+    val scenario = argAt(2I64)
     val valid = scenario == "" || scenario == "precedingExtension" || scenario == "precedingTrait"
     val selected = if scenario == "precedingExtension" { give "S#E#P[I64].Item" } else if scenario == "precedingTrait" { give "S#Q#P[I64].Item" } else if scenario == "missing" { give "S#P.Item" } else if scenario == "extra" { give "S#P[I64,Bool].Item" } else if scenario == "named" { give "S#P[K=I64].Item" } else if scenario == "suffixArguments" { give "S#P[I64].Item[Bool]" } else if scenario == "multipleSuffix" { give "S#P[I64].Item.More" } else if scenario == "extensionProjection" { give "S#E.Item" } else if scenario == "afterProjection" { give "S#P[I64].Item#E" } else { give "S#P[I64].Item" }
     val expected = if scenario == "missing" || scenario == "extra" { give "a trait view requires all positional type arguments" } else if scenario == "named" { give "trait view source accepts positional type arguments only" } else if scenario == "extensionProjection" { give "associated-type projection source must name a trait" } else if scenario == "afterProjection" { give "a projection must be the final type source path" } else if scenario == "namespaceArguments" { give "namespace segments do not accept type arguments" } else { give "invalid associated-type projection path" }

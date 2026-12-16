@@ -7,8 +7,8 @@ use ../../../src/Ir only { TypeRef, ResolvedViewSource, TraitInstanceKey, Expr, 
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val scenario = argAt(1I64)
+pub fn testSemanticTraitViewConsumers() {
+    val scenario = argAt(2I64)
     mut val compiler = <Comp />
     if scenario == "invalidGenericViewRef" {
         match compiler.checkGenericTypeViewCycles(ref: 999999U64, offset: 0U64) {

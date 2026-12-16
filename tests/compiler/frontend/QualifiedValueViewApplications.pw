@@ -5,10 +5,10 @@ use @Plew/Syntax only { parseExprFrom, rangeEquals }
 use @Std/Io only { print }
 use @Std/Process only { argAt }
 
-fn main() {
-    val mode = argAt(1I64)
+pub fn testQualifiedValueViewApplications() {
+    val mode = argAt(2I64)
     val scenario = if mode == "" { give "ValueDirect" } else { give mode }
-    val adapter = argAt(2I64) == "adapter"
+    val adapter = argAt(3I64) == "adapter"
     val alias = scenario == "ValueAlias"
     val qualified = scenario == "ValueQualified" || scenario == "ValueQualifiedAlias"
     val spelling = if alias { give "Selected" } else if qualified { give "Types.P" } else { give "P" }
