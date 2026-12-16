@@ -1,7 +1,7 @@
 ---
 id: com-1aq8
 status: open
-deps: []
+deps: [com-0549]
 links: []
 created: 2026-12-16T15:58:40Z
 type: task
