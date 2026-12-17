@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='plew-rejection-domains-') as directory:
               'scripts/support/normal-case-dispatch.py', 'scripts/support/watch-command.py',
               'scripts/support/trace-command.py', 'scripts/support/process_watch.py',
               'scripts/support/compiler_failure_result.py',
-              'scripts/support/normal_case_artifacts.py')
+              'scripts/support/normal_case_artifacts.py', 'scripts/support/normal_case_worker.py', 'scripts/support/native_build.py')
     for name in copied:
         p = root / name
         p.parent.mkdir(parents=True, exist_ok=True)

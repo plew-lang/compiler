@@ -12,7 +12,7 @@ PROFILE = Path('tests/compiler/frontend/test-closure-capture-limits.py')
 PRIVATE_PROFILE = Path('tests/compiler/frontend/test-private-frontend.py')
 PRIVATE_PROFILES = ('call-inference', 'obligation-evidence')
 assert str(PROFILE) in (ROOT / 'tests/harness/normal-checks.sh').read_text()
-assert 'require-source-rejection' in (ROOT / 'tests/harness/case-phase.sh').read_text()
+assert 'if result.source_rejection:' in (ROOT / 'scripts/support/normal_case_worker.py').read_text()
 
 FAKE = r'''#!/usr/bin/env python3
 import os,sys

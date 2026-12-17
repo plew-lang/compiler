@@ -18,8 +18,10 @@ Checked over the tree at --root (default: this checkout):
    `enumerated` with the registered consumers that read the whole directory
    (each must name the directory).
 3. Each `test-*.py` / `test-*.sh` under tests/ outside tests/harness is named
-   by a profile entry (a file of tests/harness), by a script that is, or as
-   the `checker` of a declared harness once the internal runner is reached.
+   by a profile entry (a file of tests/harness), by a script that is (a
+   support script under scripts/support included, such as the case worker a
+   profile runs), or as the `checker` of a declared harness once the internal
+   runner is reached.
    A name is a path that ends at the script; a bare file name counts only
    from the script's own directory.
 4. Each other file directly under the three directories (an expected output,
@@ -107,15 +109,17 @@ def check(root):
     reached = {p: code(p) for p in entries}
     this = Path(__file__).name
     pending = list(scripts)
+    # Support scripts relay a profile to the scripts they run; an unreached one is not a failure.
+    relays = sorted((root / 'scripts/support').glob('*.py')) if (root / 'scripts/support').is_dir() else []
     runner = base / 'test-internal-harnesses.py'
     manifest_path = base / 'internal-harnesses.json'
     progressed = True
     while progressed:
         progressed = False
-        for script in list(pending):
+        for script in list(pending) + list(relays):
             if any(owner != script and reaches(owner, text, script, tests) for owner, text in reached.items()):
                 reached[script] = '' if script.name == this else code(script)
-                pending.remove(script)
+                (pending if script in pending else relays).remove(script)
                 progressed = True
         if runner in reached and manifest_path not in reached and manifest_path.is_file():
             try:
@@ -240,7 +244,10 @@ def write(root, files):
 
 def self_test():
     valid = {
-        'tests/harness/test.sh': 'python3 tests/compiler/test-internal-harnesses.py\npython3 tests/compiler/frontend/test-probe.py\n',
+        'tests/harness/test.sh': 'python3 tests/compiler/test-internal-harnesses.py\npython3 tests/compiler/frontend/test-probe.py\n'
+                                 'python3 scripts/support/worker.py\n',
+        'scripts/support/worker.py': 'runs tests/tooling/test-relayed.py',
+        'tests/tooling/test-relayed.py': '',
         'tests/compiler/test-internal-harnesses.py': '',
         'tests/compiler/frontend/test-probe.py': 'reads Consumed.pw, links Probe.c and reads every file of Whole',
         'tests/compiler/frontend/Declared.pw': 'reads fixtures/Group/Input and Imported',
@@ -282,6 +289,9 @@ def self_test():
          lambda r: write(r, {'tests/harness/test.sh': 'python3 tests/compiler/test-internal-harnesses.py\n'}), 'is not registered: frontend/test-probe.py'),
         ('a consumer that does not name the file', lambda r: write(r, {'tests/compiler/frontend/test-probe.py': ''}), 'does not name frontend/Consumed.pw'),
         ('a checker script no profile reaches', lambda r: write(r, {'tests/tooling/test-stray.py': ''}), 'reached from no profile: tests/tooling/test-stray.py'),
+        ('a script named only by a support script no profile runs',
+         lambda r: write(r, {'tests/harness/test.sh': 'python3 tests/compiler/test-internal-harnesses.py\npython3 tests/compiler/frontend/test-probe.py\n'}),
+         'reached from no profile: tests/tooling/test-relayed.py'),
         ('an input directory nobody names', lambda r: write(r, {'tests/compiler/frontend/fixtures/Orphan/Input.pw': ''}), 'fixtures/Orphan'),
         ('a runner no profile reaches',
          lambda r: write(r, {'tests/harness/test.sh': 'python3 tests/compiler/frontend/test-probe.py\n'}), 'runner is reached from no profile'),

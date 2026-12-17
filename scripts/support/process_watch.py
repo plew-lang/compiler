@@ -241,6 +241,10 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1, 
         print(f'trace-command: state={state} exit={code} events={count} log={log_path}' + (f' error={error}' if error else ''), file=sys.stderr, flush=True)
     if state == 'stalled':
         return 124
+    if requested[0] and callable(handlers.get(requested[0])):
+        # A caller that handles the signal itself, such as a worker running several steps in one
+        # process, receives it once its step is stopped, as a shell running the step would.
+        handlers[requested[0]](requested[0], None)
     if state == 'interrupted':
         return 128 + (requested[0] or signal.SIGTERM)
     if state == 'error' or code is None:
