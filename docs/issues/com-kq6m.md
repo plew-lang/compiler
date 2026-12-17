@@ -238,6 +238,19 @@ ordinary `any P` is com-vp0o's.
    guard's behavior) or a Limit refusal. Array and record refusals are Source
    by spec either way.
 
+### Design Review
+
+Independent review of `73388c844`: not ready for RED. Fixed in `9fa3a6e33`:
+record literals had no authored receipt (added to the design); the boxed
+unique fixture was wrongly listed as preserved (spec/08, com-vp0o); two ranges
+instead of spec/06's three; the array rule must read the recorded element slot;
+the Source path and the order against call constraints were unspecified;
+missing scenarios (empty literal typed by a call, defaults, closures,
+statement position, record inside a construction, Unclassified control); the
+guarantee claimed call-formed arrays (com-rszh's); com-yeua's guard removal
+needs com-rszh first. Uncovered formation sites filed as com-q71d. Questions 1
+and 2 above go to the user before RED.
+
 ### Scenarios
 
 Reject, each Source at the forming expression, in check and run modes; written
