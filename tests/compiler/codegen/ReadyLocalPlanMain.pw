@@ -1,4 +1,5 @@
-// Appended to an exact Backend.pw source snapshot for private API controls.
+// A member of codegen/BackendTests.pw, appended with the other members to an
+// exact Backend.pw source snapshot for private API controls.
 // No production declaration is rewritten or exposed for tests.
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }
 use ./SourceAccess only { SourceAccess }

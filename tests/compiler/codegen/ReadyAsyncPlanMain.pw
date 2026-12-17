@@ -1,4 +1,5 @@
-// Appended to an exact Backend.pw snapshot. This exercises the private physical
+// A member of codegen/BackendTests.pw, appended with the other members to an
+// exact Backend.pw snapshot. This exercises the private physical
 // boundary; source acquisition/await/cleanup execute in existing async fixtures.
 use ./Ir only { FinalDestruction }
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }

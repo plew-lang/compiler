@@ -1,4 +1,5 @@
-// Exact Backend.pw snapshot append; private representation admission controls.
+// A member of codegen/BackendTests.pw, appended with the other members to an
+// exact Backend.pw snapshot; private representation admission controls.
 // This fixture constructs finalized boundary records, not a source conformance
 // proof. Source selection and cleanup execute in existing existential fixtures.
 use ./Frontend only { analyzeFrontendDeclarations, finalizeFrontendExecutables, FrontendInput }

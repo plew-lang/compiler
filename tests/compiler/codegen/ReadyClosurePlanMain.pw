@@ -1,4 +1,5 @@
-// Appended to an exact Backend.pw snapshot; exercises private production APIs.
+// A member of codegen/BackendTests.pw, appended with the other members to an
+// exact Backend.pw snapshot; exercises private production APIs.
 // Capture semantics: docs/design/mid-entry-audit.md, Closures and Synthetic Ownership Bodies.
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }
 use ./SourceAccess only { SourceAccess }
