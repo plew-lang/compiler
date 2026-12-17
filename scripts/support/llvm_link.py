@@ -199,19 +199,28 @@ def validate_thinlto_object(config, source):
         raise ValueError('LLVM bitcode lacks a ThinLTO summary')
 
 
-# A suite builds the unsanitized archive once and names its record here; callers with the same
-# llvm-config link that archive instead of compiling the same sources again (com-pvhd).
+# A suite builds the unsanitized archive once and names its record here (com-pvhd). Only a
+# caller that asks for it (shared=True) takes it, and only when the record was built from this
+# source root with the same resolved llvm-config and clang environment; it then gets a copy at its
+# own output, so its artifacts are those of a build of its own.
 SHARED_BACKEND = 'PLEW_COMPILER_BACKEND'
 
 
-def compiler_backend(config, output, sanitize=False):
-    """Return the native module consumer's link inputs: the suite's shared archive when it was built
-    with this llvm-config and no sanitizer, otherwise a build of its own at output."""
-    shared = os.environ.get(SHARED_BACKEND)
-    if shared and not sanitize:
-        record = json.loads(Path(shared).read_text())
-        if record['config'] == os.path.realpath(shutil.which(config) or config):
-            return record['libraries']
+def backend_identity(config):
+    return {'root': str(ROOT), 'config': os.path.realpath(shutil.which(config) or config),
+            'environment': {key: os.environ.get(key) for key in sorted(clang_environment.settings())}}
+
+
+def compiler_backend(config, output, sanitize=False, shared=False):
+    """Return the native module consumer's link inputs, built at output or, with shared, copied
+    there from the suite's archive when its record matches this caller."""
+    record = os.environ.get(SHARED_BACKEND)
+    if shared and not sanitize and record:
+        record = json.loads(Path(record).read_text())
+        if record['identity'] == backend_identity(config):
+            archive = Path(str(output) + '.a')
+            shutil.copyfile(record['libraries'][0], archive)
+            return [str(archive), *record['libraries'][1:]]
     return build_compiler_backend(config, output, sanitize)
 
 
@@ -239,9 +248,10 @@ def build_compiler_backend(config, output, sanitize=False):
 
 def shared_compiler_backend(config, output):
     """Build the archive a suite shares and write the record SHARED_BACKEND names."""
-    config = os.path.realpath(shutil.which(config) or config)
+    clang_environment.apply()
     record = Path(str(output) + '.json')
-    record.write_text(json.dumps({'config': config, 'libraries': build_compiler_backend(config, output)}, indent=2) + '\n')
+    record.write_text(json.dumps({'identity': backend_identity(config),
+                                  'libraries': build_compiler_backend(config, output)}, indent=2) + '\n')
     return record
 
 
@@ -286,11 +296,11 @@ def link(config, log_prefix, source, runtime, destination, libraries=(), clang=N
 
 def main():
     if sys.argv[1:2] == ['--shared-compiler-backend']:
-        # tests/harness/test.sh: `--shared-compiler-backend CONFIG OUTPUT` prints the record to export.
+        # tests/harness/test.sh: `--shared-compiler-backend CONFIG OUTPUT` writes OUTPUT.json.
         if len(sys.argv) != 4:
             print('usage: llvm_link.py --shared-compiler-backend CONFIG OUTPUT', file=sys.stderr)
             return 2
-        print(shared_compiler_backend(sys.argv[2], sys.argv[3]))
+        shared_compiler_backend(sys.argv[2], sys.argv[3])
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', required=True)

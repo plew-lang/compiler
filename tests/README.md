@@ -118,6 +118,10 @@ those lines can dominate compilation of large IR even when logs are compact.
 Check observer cost and output equality on a representative large input.
 Machine-codegen/link intervals without events remain bounded by60seconds; an
 actual longer gap needs a real progress provider, not a deadline increase.
+The normal suite builds the unsanitized compiler backend archive once and names its
+record in `PLEW_COMPILER_BACKEND`; a script that asks for it
+(`llvm_link.compiler_backend(..., shared=True)`) gets a copy when the record matches its
+source root, llvm-config and clang environment, and otherwise, or run alone, builds its own.
 Each stage retains the 60-second inactivity bound, selected optimization and
 sanitizer settings. Use named per-stage logs or a unique trace prefix for repeated
 builds. Tool queries, deliberate watchdog faults, private compiler-failure

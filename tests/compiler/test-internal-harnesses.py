@@ -282,7 +282,7 @@ class Runner:
         self.runtime = shared / 'runtime.o'
         if not self.stage(shared, 'runtime-object', [self.clang, '-w', *self.sanitize, '-c', runtime, '-o', self.runtime], clang=True):
             return False
-        self.backend = llvm_link.compiler_backend(self.config, shared / 'backend.o', sanitize=self.asan)
+        self.backend = llvm_link.compiler_backend(self.config, shared / 'backend.o', sanitize=self.asan, shared=True)
         (shared / 'backend.json').write_text(json.dumps(self.backend))
         return True
 

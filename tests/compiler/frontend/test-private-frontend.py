@@ -129,7 +129,7 @@ if asan:
                          ir, '-o', instrumented])
     ir = instrumented
 stage('runtime', [compiler, '--runtime'], output=out / 'runtime.c')
-backend = llvm_link.compiler_backend(config, out / 'backend.o', sanitize=asan)
+backend = llvm_link.compiler_backend(config, out / 'backend.o', sanitize=asan, shared=True)
 clang = llvm_link.selected_clang(config)
 libdir = subprocess.check_output([config, '--libdir'], text=True).strip()
 link_flags = ['-O0', '-w']
