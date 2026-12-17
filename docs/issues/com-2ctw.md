@@ -1,6 +1,6 @@
 ---
 id: com-2ctw
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-17T12:40:43Z
@@ -118,3 +118,6 @@ instead of a pipe (the runtime does not inspect it); `cat` reports a missing
 golden by its absolute path; a cancelled worker exits 128+n instead of dying
 by the signal, which the dispatch, stopping the whole group, does not
 distinguish.
+
+With these fixes, `20261217T155616-test-25baaa` (compiler `450b3b560`): 13.0 min,
+the same 196 failures, the six cancellation controls pass.
