@@ -1,6 +1,6 @@
 ---
 id: com-ydsa
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-17T13:36:09Z
@@ -41,3 +41,21 @@ runner controls (`tooling/test-internal-harness-gate.py`) pass.
 
 The internal phase time recorded; the suite keeps its failing set; independent
 review.
+
+## Result
+
+Tried in `f39474272` (a free worker took a ready member before a standalone
+harness; members were queued when their own build ended) and reverted.
+
+| Internal phase | Members of the programs | End |
+|---|---|---|
+| Before, `20261217T131115-test-71be8c` | 289 to 434 s | 434 s |
+| With the change, `20261217T133846-test-76bc17` | 170 to 313 s | 433 s |
+
+The members started two minutes earlier, and the standalone harness builds
+they displaced (about 16 compiles and links) ran after them until 433 s
+instead: the workers were busy throughout and the work did not change, so the
+order moved which work ends the phase, not when it ends. The suite kept its
+196 failures (16.4 min). A scheduler with no measured gain is not kept; the
+FIFO order stays. Shortening the phase needs less work (com-jslk, com-z8aw), not
+another order.
