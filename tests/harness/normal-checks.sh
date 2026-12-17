@@ -223,7 +223,7 @@ unit_program_preparation() {
     # Its output passes through as progress; each failing case is a failure of its own, and a run
     # that does not reach its final line, or whose exit disagrees with its lines, is one more.
     # program-preparation gate: begin
-    { python3 -B ./tests/compiler/frontend/test-program-preparation.py --compiler "$PLEWC" --out "$RUNTIME_DIR/program-preparation" || echo "program-preparation: failed"; } | tee "$RUNTIME_DIR/program-preparation.out"
+    { LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-program-preparation.py --compiler "$PLEWC" --out "$RUNTIME_DIR/program-preparation" || echo "program-preparation: failed"; } | tee "$RUNTIME_DIR/program-preparation.out"
     pfail=0
     for n in $(sed -n 's/^FAIL //p' "$RUNTIME_DIR/program-preparation.out"); do
         pfail=$((pfail + 1)); fail=$((fail + 1)); failed="$failed $n"

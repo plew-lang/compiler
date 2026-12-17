@@ -12,15 +12,15 @@ sys.path.insert(0,str(c/'scripts/support'));from clang_environment import apply
 apply();watch=[sys.executable,'-B',str(c/'scripts/support/watch-command.py'),'--']
 # One program holds the four probes (PreparationTests.pw); its first argument names one.
 # It is built once at -O0 (com-k76d: 110 s in all against 176 s at -O2, whose build is
-# single-threaded) and linked as the internal harness gate links a combined program: its
-# machine passes, logged under --out, are the progress the supervisor needs.
+# single-threaded). Its machine code takes about 11 s without reporting progress, well within
+# the watch, so the link keeps no machine-pass detail (tests/README.md; with it, 22 s).
 program=Path(__file__).with_name('PreparationTests.pw')
 import llvm_link,native_build
 clang=llvm_link.selected_clang(os.environ.get('LLVM_CONFIG','/opt/homebrew/opt/llvm/bin/llvm-config'))
 def stage(name,command,**options):native_build.logged(command,stdout_path=options.pop('output',out/(name+'.stdout')),stderr_path=out/(name+'.stderr'),trace_log=out/(name+'.trace.log'),cwd=c,**options)
 stage('runtime',[carrier,'--runtime'],output=out/'runtime.c')
 stage('compile',[carrier,'--trace-phases',program],output=out/'check.ll')
-stage('link',[clang,'-O0','-w','-mllvm','-debug-pass=Executions',out/'check.ll',out/'runtime.c','-o',out/'check'],clang=True)
+stage('link',[clang,'-O0','-w',out/'check.ll',out/'runtime.c','-o',out/'check'],clang=True)
 (out/'std').symlink_to(c/'std',target_is_directory=True)
 results=[]
 # The probe analyses a caller-owned Comp. An owned projection refusal is located at its

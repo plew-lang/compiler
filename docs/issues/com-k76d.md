@@ -58,10 +58,10 @@ Behavior-preserving refactor of the test form.
 
 The four probes are test functions of `frontend/PreparationTests.pw`, built
 once at `-O0` (user, 2026-12-17): its IR from the selected compiler, linked by
-the selected LLVM clang with `-debug-pass=Executions` so the watch sees
-progress, as the internal harness gate links its combined programs. Measured on
-an idle machine with the same script and both builds (124 cases, the one known
-failure, 126 PASS lines, no LLVM dependency in either binary):
+the selected LLVM clang through `native_build.logged` with per-stage logs under
+`--out`. Measured on an idle machine with the same script and both builds (124
+cases, the one known failure, 126 PASS lines, no LLVM dependency in either
+binary):
 
 | Build | Total | Build | Cases and sections |
 |---|---|---|---|
@@ -71,6 +71,36 @@ failure, 126 PASS lines, no LLVM dependency in either binary):
 
 Of the `-O2` build, 141 s is LLVM (shared IR work 33 s, `-O2` 22 s,
 single-threaded code generation 87 s), more than the 55 s the `-O0` cases add.
+The `-O0` link takes 11 s without machine-pass detail and 22 s with
+`-debug-pass=Executions` (twice each); its machine code reports no progress
+for about 11 s, within the 60 s watch, so the link keeps no detail
+(`tests/README.md`). The final script runs in 101 s idle with the same result.
+
+- `./validate test` `20261217T040544-test-c05c1b` (on `e3aa54564`): 19.6 min
+  (before `20261217T015453-test-a99d6e`, 20.1 min), the same 196 failures
+  (the `failing:` lists are equal); the known case fails with the same
+  `AssertionError((name, b''))`. `program_preparation` 534 s → 202 s; it is no
+  longer the longest unit (self-host measurement 311 s). The phases alone
+  (setup 123, run 560, internal 345, panic 13, reject 94, part 31,
+  partreject 6) now bound the suite.
+- After that run, the link dropped the machine-pass detail and
+  `normal-checks.sh` passes `LLVM_CONFIG="$LC"` to the unit as to the other
+  LLVM units (`./validate` already sets it, so the run above used the same
+  toolchain). Evidence: the script alone (101 s, the same 124 cases, one known
+  failure, 126 PASS lines, `otool -L` libSystem only) and
+  `tooling/test-internal-harness-gate.py` (rc 0).
+
+Independent review (`be5069f3e..e3aa54564`): no blocker; the cases, `raw`
+locations, expected exits and outputs, section lines and final line are
+unchanged, the argument shift is right in the terminal, returning and `--gen`
+modes, the other three tests read no argument, the normal-checks gate and its
+control test match, every build stage is watched, ASan coverage is unchanged
+(the removed harness declared no `asan`), and registration names every member.
+Its two open points are closed by the run above (the same failure reason; the
+reported 130 lines included the `time` line, the script prints 129). Applied:
+`LLVM_CONFIG="$LC"` and the measured detail decision. Not applied: deleting
+`check.ll` after the link (one file; the runtime directory is removed at the
+end of the run).
 
 ## Completion
 
