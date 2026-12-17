@@ -1,6 +1,6 @@
 ---
 id: com-siw1
-status: closed
+status: open
 deps: []
 links: []
 created: 2026-12-17T12:40:43Z
