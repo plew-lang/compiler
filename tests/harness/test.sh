@@ -31,6 +31,12 @@ trap 'exit 143' TERM
 RT="$RUNTIME_DIR/runtime.c"
 python3 ./scripts/support/watch-command.py -- "$PLEWC" --runtime > "$RT"
 python3 -B ./scripts/support/native_build.py --clang --log "$RUNTIME_DIR/compile.trace.log" -- clang -w -c "$RT" -o "$RUNTIME_DIR/runtime.o"
+# The unsanitized compiler backend archive is built once, beside the setup checks, for every
+# check script and the internal gate that link it (com-pvhd). If it fails, each caller builds
+# and reports its own.
+python3 -B ./scripts/support/llvm_link.py --shared-compiler-backend "$LC" "$RUNTIME_DIR/backend" \
+    > "$RUNTIME_DIR/backend.record" 2> "$RUNTIME_DIR/backend.stderr" &
+backend_pid=$!
 
 JOBS="${PLEW_TEST_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)}"
 PLEW_RT="$RUNTIME_DIR/runtime.o"
@@ -77,6 +83,10 @@ python3 -B ./tests/tooling/test-normal-checks.py
 # Independent checks (tests/harness/normal-checks.sh) run JOBS-wide beside the case
 # phases and the internal gate; their failures are added after those end. Each phase
 # and unit reports its wall seconds on stderr.
+if wait "$backend_pid"; then
+    PLEW_COMPILER_BACKEND=$(cat "$RUNTIME_DIR/backend.record")
+    export PLEW_COMPILER_BACKEND
+fi
 mkdir "$RUNTIME_DIR/checks"
 export LC RUNTIME_DIR
 sh ./tests/harness/normal-checks.sh --list > "$RUNTIME_DIR/checks/units"

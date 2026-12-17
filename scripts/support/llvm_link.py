@@ -199,7 +199,23 @@ def validate_thinlto_object(config, source):
         raise ValueError('LLVM bitcode lacks a ThinLTO summary')
 
 
+# A suite builds the unsanitized archive once and names its record here; callers with the same
+# llvm-config link that archive instead of compiling the same sources again (com-pvhd).
+SHARED_BACKEND = 'PLEW_COMPILER_BACKEND'
+
+
 def compiler_backend(config, output, sanitize=False):
+    """Return the native module consumer's link inputs: the suite's shared archive when it was built
+    with this llvm-config and no sanitizer, otherwise a build of its own at output."""
+    shared = os.environ.get(SHARED_BACKEND)
+    if shared and not sanitize:
+        record = json.loads(Path(shared).read_text())
+        if record['config'] == os.path.realpath(shutil.which(config) or config):
+            return record['libraries']
+    return build_compiler_backend(config, output, sanitize)
+
+
+def build_compiler_backend(config, output, sanitize=False):
     """Build the native module consumer against the compiler's selected LLVM."""
     clangxx = Path(subprocess.check_output([config, '--bindir'], text=True).strip()) / 'clang++'
     include = subprocess.check_output([config, '--includedir'], text=True).strip()
@@ -220,6 +236,13 @@ def compiler_backend(config, output, sanitize=False):
     exports = runtime_export_flags()
     return [str(archive), '-lc++' if sys.platform == 'darwin' else '-lstdc++', *exports]
 
+
+def shared_compiler_backend(config, output):
+    """Build the archive a suite shares and write the record SHARED_BACKEND names."""
+    config = os.path.realpath(shutil.which(config) or config)
+    record = Path(str(output) + '.json')
+    record.write_text(json.dumps({'config': config, 'libraries': build_compiler_backend(config, output)}, indent=2) + '\n')
+    return record
 
 
 def link(config, log_prefix, source, runtime, destination, libraries=(), clang=None, *, with_backend=False, object_input=False, compiler_thinlto=False, lto_object_input=False):
@@ -262,6 +285,13 @@ def link(config, log_prefix, source, runtime, destination, libraries=(), clang=N
 
 
 def main():
+    if sys.argv[1:2] == ['--shared-compiler-backend']:
+        # tests/harness/test.sh: `--shared-compiler-backend CONFIG OUTPUT` prints the record to export.
+        if len(sys.argv) != 4:
+            print('usage: llvm_link.py --shared-compiler-backend CONFIG OUTPUT', file=sys.stderr)
+            return 2
+        print(shared_compiler_backend(sys.argv[2], sys.argv[3]))
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', required=True)
     parser.add_argument('--log-prefix', required=True)
