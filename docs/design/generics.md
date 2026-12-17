@@ -193,6 +193,21 @@ Conditional conformance matching binds only impl-owned parameters and checks its
 
 Instantiate the [saved capability/selection contract](types-and-evidence.md#capability-and-conditional-selection-contracts) with the instance's explicit binder and evidence environment. Do not rewalk nominal fields to invent a different unique condition. An allowunique body's justified borrow/move modes adapt to by-value copy semantics for a copyable instance; this is one substitution of its checked contract, not a second source diagnostic or permission to insert a copy for a unique instance.
 
+Each type argument position is discharged once, where a type is formed,
+against the range its producer saved: a binder's range on its `Bind`, and the
+fixed `Copyable` range of every anonymous-record field (a record is never made
+unique, its formation with a unique field is refused). The forming facts are
+the final aggregate facts of array and record literals and nominal
+constructions, read at owner completion, the selected instance arguments of a
+call, and an admitted written type use. Recorded expression and binding terms
+are not walked again: a type built from discharged formations by substitution
+is already well formed, and a temporary inference term is not a formation.
+Until capability markers are parsed ([met-b2la](../issues/met-b2la.md)), the
+producer reads the range from the spec's declarations of the standard
+reference types, `[allowunique T]` for `Ref`/`MutableRef` and their cell,
+`Copyable` for every other binder. [com-kq6m](../issues/com-kq6m.md#adopted-design)
+records the discharge sites and which task retires each older guard.
+
 Recursive capability instances consume the completed
 [structural summary](types-and-evidence.md#structural-recursion-and-shared-capability-decisions)
 under that same environment. Visiting an active instance is not a copyability

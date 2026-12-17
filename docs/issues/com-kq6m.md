@@ -116,6 +116,107 @@ Questions the design step answers:
    containment slice of [com-yeua](com-yeua.md)) take their receipt from the
    same producer. Both wait for this decision.
 
+### Adopted Design
+
+Inspected at compiler `924083f34`. One well-formedness relation decides a
+unique value in a container: every argument position of a type has a
+capability range, published once by its producer, and every place that forms
+a type discharges it once, at the formation, against that saved range.
+
+1. **Producer.** Declaration lowering publishes a range on each binder's `Bind`
+   (`lowerTypeParamBinds`, the one sink for function, method, impl, nominal,
+   trait and extern binders), beside `isSendable`: `Copyable` or `AllowUnique`.
+   The anonymous record publishes no binders: spec/03 and spec/02 fix every
+   record field position to `Copyable`. Associated types are `Copyable` until
+   capability markers exist. Until [met-b2la](met-b2la.md) parses markers, the
+   producer is the only reader of an interim source for the range: the binders
+   of the `@Std/Core` declarations spec/03 declares `[allowunique T]` (`Ref`,
+   `MutableRef`, and `StrongRefCell`, their storage) are `AllowUnique`,
+   identified by declaration identity, not by spelling; every other binder is
+   `Copyable`. met-b2la replaces that source with the written marker; no
+   consumer changes. This is the endpoint for consumers and a recorded
+   compromise for the producer's input.
+2. **Discharge of an inferred formation.** The fact that forms the type, read
+   once its type is final at owner completion
+   (`checkSourceTypingObligationsWithOrigin`, after `activate`): the owner's
+   `SemanticAggregate` facts. An `Array` aggregate discharges `Array`'s binder
+   with its final element term; a record aggregate (`resultTerm` is a record)
+   discharges the record rule on each field term. Reading the final fact, not
+   every recorded term, leaves the temporary `Array[Sq]` of a boxed literal
+   unseen: `[<Sq/>]` against `Array[any Shape]` forms `Array[any Shape]`.
+   Calls and nominal constructions discharge their callee or declaration
+   binders with the selected instance arguments: call templates in
+   `prepareCallTemplateConstraints` (before its no-bound return), constructions
+   on their aggregate; [com-rszh](com-rszh.md) owns those. A symbolic argument
+   discharges through its own binder's published range (abstract checking).
+3. **The record rule** is a formation rule of the record type, not a derived
+   capability of a structural aggregate: spec/03 forbids forming it because no
+   place can declare the outer type unique, so a record never becomes unique.
+   A field position admits a term the capability relation proves copyable:
+   not a declared unique nominal, not a binder or projection whose range is not
+   `Copyable`, and not a record with such a field. Transitivity follows: a
+   copyable nominal cannot own a unique field (field contagion), and an inner
+   record is itself refused.
+4. **Removal.** Each old mechanism is removed by the task that takes over its
+   role, and keeps failing closed until then:
+   - `checkSourceGenericUniqueArguments` (globals-only body walk): its inferred
+     `Box[File]`-shaped refusals move to com-rszh's call and construction
+     discharge; com-rszh removes it and the `checkGenericOwnership` flag.
+   - `checkArrayElemsNotUnique` (written `Array[E]` in `monoWork.arrayElems`)
+     and the whole-arena `checkGenericUniqueArgs` with its name exemptions:
+     written type uses move to the written-type discharge below; the
+     [com-yeua](com-yeua.md) unique containment slice removes them. The
+     exemptions differ from the published ranges for `WeakRef`, `WeakMutableRef`
+     and `WeakRefCell` (spec/03: `WeakRef[R]` is an ordinary binder); that slice
+     reconciles them.
+   - Field contagion on the struct synthesized for a record stays as the
+     fail-closed backstop ([com-gqgo](com-gqgo.md)).
+
+   This task removes none of them: after it, the inferred array and record
+   formations are refused at formation, as Source, before any of them runs.
+5. **Written types** discharge the same relation at their type-use admission,
+   with the admitted written term and the type-use receipt; com-gqgo (records)
+   and com-yeua's slice (arrays and applied nominal types) consume the same
+   binder ranges and record rule.
+
+**Diagnostic and domain.** The refusal names the rule ("a unique value cannot be
+stored in an Array; wrap it in Ref[T]" / "an anonymous record cannot hold a
+unique value; declare a named `unique struct`"), points at the forming
+expression, and is Source only when the owned checking request
+(`SourceRecordOrigin.CheckingRequest`) completes an owner whose aggregate is
+authored by that owner's source; otherwise the same diagnostic stays
+Unclassified. Array literals have no authored receipt except when empty
+(`authoredArrayLiterals`); record literals have `authoredConstructions`. The
+array receipt is extended to every authored literal.
+
+**Cost.** One pass over the owner's aggregates at completion, each field or
+element term checked once; no arena walk.
+
+### Scenarios
+
+Reject, each Source at the forming expression, in check and run modes; written
+without the `deinit` of the reproduction:
+
+| Body | Rule |
+|---|---|
+| `val xs = [<File fd=1 />]` | array |
+| `val xs = [<File fd=1 />]  val ys = xs` | array, at the literal |
+| `mut val xs = [<File fd=1 />]  xs.append(<File fd=2 />)` | array |
+| `take(xs: [<File fd=1 />])` | array, at the literal |
+| `val xs = [[<File fd=1 />]]` | array, the inner literal |
+| `val pair = (a: <File fd=1 />, b: 1I64)` | record |
+| `val nested = (p: (a: <File fd=1 />, b: 1I64), c: 2I64)` | record, the inner literal |
+| `val xs = [(a: <File fd=1 />, b: 1I64)]` | record, the element |
+| `val xs = [<File fd=1 />]  val f = xs[0]` | array; no internal error |
+| a global initializer `val g = [<File fd=1 />]` | array |
+
+Preserved: `Array[any P]` of unique concretes
+([any_array_unique_concrete](../../tests/fixtures/run/any_array_unique_concrete.pw)),
+`[Ref]`-wrapped unique values, records and arrays of copyable values and of a
+copyable binder inside a generic body, an empty literal with an expected type,
+and the existing written-type refusals (`array_unique`, `generic_unique_arg`,
+`optional_unique`) with their current reasons.
+
 ## Completion
 
 1. Answer the design questions above from spec and design, record the adopted
