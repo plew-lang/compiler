@@ -151,22 +151,33 @@ Implemented on compiler `feature/source-aggregate-facts` (`15f52a57d` ..
   own: the checker probes (3), the ASan harness, the harnesses with adapters
   (10), the single owners `DeclarationProgram` and `Mid/Verify`, and
   `DiagnosticValues` (program preparation compiles it as an entry). The link
-  of a combined program passes `-debug-pass=Executions`: its code generation
-  takes most of a minute without an IR pass to report and crossed the
-  60-second progress rule under load.
+  of a combined program passes `-debug-pass=Executions`: the code generation
+  of `run/Tests.pw` (120 MB of IR) reports nothing for more than 60 seconds
+  even on an idle machine (plain clang: 63.2 s unwatched, stalled at 63 s under
+  the watch), and with the pass detail it completes in 77.0 s, a cost of 14 s
+  the progress rule requires.
 - **Compiler-importing fixtures.** 350 run/panic fixtures are members of
   `run/Tests.pw`, which the ASan profile also builds instrumented as one
   program. A panic expectation became the exact `panic: ...` stderr; the two
   passing tests that print diagnostics to stderr got stderr goldens (run
-  fixtures ignored stderr). Twenty-one stay fixtures: two do not compile,
-  nineteen are inputs of other checks (the ASan ownership list, return
-  transfer, an origin check, diagnostics scripts).
-- **Global module control.** One harness build serves the four modes.
+  fixtures ignored stderr). Twenty-three stay fixtures: two do not compile,
+  twenty-one are inputs of other checks (the ASan ownership list 14, return
+  transfer 3, an origin check 1, diagnostics scripts 3). The ASan B corpus
+  names `tests/compiler/run/Tests.pw`, so one instrumented compile still
+  covers the moved sources (checked on LLVM 22: three members of
+  `run/Tests.pw` and one internal harness pass under ASan).
+- **Global module control.** One harness build serves the four modes; each
+  split module is still compared with the target of the harness the CLI
+  emitted.
 - **Independent checks.** The 63 groups of checks that ran one after another
   after the internal gate are units of `tests/harness/normal-checks.sh`, run
   JOBS-wide through xargs beside the case phases and the internal gate, with
   the default SIGINT/SIGQUIT the foreground had; a unit without its result is
   a failure. Each phase and unit prints its wall seconds on stderr.
+- **Watch.** Every member and every individual internal case runs under
+  `scripts/support/watch-command.py` (the 60-second progress rule); a case
+  with a manifest `timeout` keeps that wall limit instead. A member that
+  panics exits 134 (128 + SIGABRT) under the watch.
 - Controls: `tests/tooling/test-internal-harness-gate.py` (a member that
   panics fails alone while the other members keep their results; wrong stdout
   and exit under their own names; a program that does not build fails each
@@ -181,17 +192,32 @@ Implemented on compiler `feature/source-aggregate-facts` (`15f52a57d` ..
 | Run | Compiler | Wall | Failing |
 |---|---|---|---|
 | `20261214T003303-test-fb0dfa` (before) | `c0cb9fd76` | 85.3 min | 196 |
-| `20261216T180525-test-bab1ac` (after) | `HEAD` of this task | 26.8 min | 196, the same set (moved tests under their new names) |
-| `20261216T173854-test-94853d` | one commit earlier | 24.4 min | 197: `lazy-cli`, whose SIGINT the background launch ignored |
+| `20261216T222634-test-a8d348` (after) | `HEAD` of this task | 24.2 min | 196, the same set (moved tests under their new names) |
+| `20261216T180525-test-bab1ac` | before the review fixes | 26.8 min | 196, the same set; an orphan process of the author loaded the machine |
+| `20261216T173854-test-94853d` | before the launch fix | 24.4 min | 197: `lazy-cli`, whose SIGINT the background launch ignored |
 
 Phases of the after run (wall seconds, the checks overlap them): setup and
-tooling controls 117, run 606, internal gate 518, panic 14, reject 127, part
-34, partreject 9, checks still running after the phases 181. Longest units:
-`ready_local_plan_owner` 1124 (eight scripts in one group), program
-preparation 656, self-host measurement 366, compiler callback 310.
+tooling controls 121, run 576, internal gate 459, panic 14, reject 113, part
+33, partreject 8, checks still running after the phases 122. Longest units:
+`ready_local_plan_owner` 1007 (eight scripts in one group), program
+preparation 564, self-host measurement 332, compiler callback 263, source
+entry ABI 227.
+
+### Each measure alone (same compiler source, JOBS=8, idle machine)
+
+Before is the test code of `9d3955ef5`, after is `HEAD`; each step ran alone,
+one after another, and kept its failing set (internal 5, moved 12, checks the
+same units).
+
+| Measure | Before | After |
+|---|---|---|
+| Internal harnesses (205) | 966 s, one build per harness | 267 s, five programs and the single builds |
+| Moved run/panic fixtures (350) | 1,095 s, one compile per fixture | 99 s, one program |
+| Global module control | 125 s, four builds | 53 s, one build |
+| Independent checks (63 units) | 1,717 s one after another | 857 s eight-wide, overlapping the phases in the suite |
 
 Where the rest goes: the run phase (about 10 minutes for 1,494 cheap
-fixtures and 21 compiler-importing ones) and the internal gate (about 9
+fixtures and 23 compiler-importing ones) and the internal gate (about 9
 minutes, mostly the five combined programs and sixteen single builds, now
 under the load of the concurrent checks); the unit `ready_local_plan_owner`
 is the longest single path.
