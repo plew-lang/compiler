@@ -1,6 +1,6 @@
 ---
 id: com-r122
-status: in_progress
+status: closed
 deps: [com-siw1]
 links: []
 created: 2026-12-17T12:40:44Z
@@ -44,7 +44,30 @@ three programs as they are (their links from com-siw1's measurement).
 | Link | 122.3 s | 68.3 + 58.6 + 26.6 = 153.5 s |
 | Longest single step | 122.3 s link | 68.3 s link |
 
-Merging saves about 43 s of CPU per suite but makes the longest link of the
-gate 54 s longer idle, about two minutes in the suite (links run 2.2 to 2.8
-times their idle time there, com-siw1), and the gate's phase ends with its
-slowest program. Decision: keep the three programs.
+Merging saves about 43 s of CPU per suite. The gate's wall time is estimated,
+not measured, from the internal phase of `20261217T131115-test-71be8c` (434 s):
+the six builds ran on four workers until 199 s (`run/Tests` link 23 to 194 s,
+2.5 times its idle time), the standalone harnesses until about 288 s, then the
+members until 434 s; members start only after the standalone harnesses, because
+the runner submits each program's members after waiting for the builds in order
+(`tests/compiler/test-internal-harnesses.py` around line 523). The merged
+program would be built first and alone hold back every member: its build would
+end at about 350 to 410 s (compile 19.9 s and link 122.3 s idle, times 2.2 to
+3.0), and its 465 members take most of the current 145 s of members, so the
+phase would end at about 500 to 560 s, 60 to 125 s later. An idealized schedule
+gives the same order (about 426 s at least merged, about 365 s for the current
+work). A suite run with the merged program could not reverse that, so it was
+not run. The ASan profile also differs: only `run/Tests.pw` is an ASan program,
+and the gate has no per-member ASan switch.
+
+Decision: keep the three programs.
+
+The timeline shows another cost: `run/Tests` was built at 194 s but its members
+started at 289 s, behind the standalone harnesses. That scheduling is com-ulxa's
+question.
+
+Independent review: the comparison is fair (same link command except the IR,
+same compiler and sources, measured after the suite); required: base the
+critical path on the gate's actual schedule and state that the gate time is
+estimated (both applied above). The scratch generation of the merged program and
+the separate compiles were one-off commands, not kept.
