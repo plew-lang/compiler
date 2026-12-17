@@ -56,15 +56,20 @@ Found while preparing the unique containment slice of
 
 ## Guarantee and Scope
 
-A program that forms an `Array` whose element type is unique, or an anonymous
-record that holds a unique value directly or transitively, is refused whether
-the type is written or inferred. The refusal names the array or record rule,
-points at the expression or binding that forms the value, and is a source
-rejection under the retained proof of the body that forms it. The final
-recorded type decides: an array literal whose unique elements are boxed into
-`Array[any P]` stays accepted
-([any_array_unique_concrete](../../tests/fixtures/run/any_array_unique_concrete.pw)).
+An array literal whose element type is unique, or an anonymous record literal
+that holds a unique value directly or transitively, is refused, with the type
+inferred. The refusal names the array or record rule, points at the literal,
+and is a source rejection under the retained proof of the body that forms it.
+The literal's final type decides: the array rule reads the element slot of the
+recorded `Array[E]`, not the child's own type, so the unique concretes boxed
+into `Array[any P]` by
+[any_array_unique_concrete](../../tests/fixtures/run/any_array_unique_concrete.pw)
+are not an array refusal; that fixture injects a unique Self into an ordinary
+`any P`, which spec/08 forbids, and [com-vp0o](com-vp0o.md) owns its outcome.
 The element read above ends as that source rejection, not as an internal error.
+Arrays and records formed by substituting an inferred unique type argument into
+a callee's signature (`fn mk[T](x: T) -> Array[T]`) are refused at the call by
+[com-rszh](com-rszh.md); written types by com-gqgo and com-yeua.
 
 ## Excluded
 
@@ -125,25 +130,32 @@ a type discharges it once, at the formation, against that saved range.
 
 1. **Producer.** Declaration lowering publishes a range on each binder's `Bind`
    (`lowerTypeParamBinds`, the one sink for function, method, impl, nominal,
-   trait and extern binders), beside `isSendable`: `Copyable` or `AllowUnique`.
+   trait and extern binders), beside `isSendable`: `Copyable`, `UniqueOnly` or `AllowUnique`, the three
+ranges of spec/06.
    The anonymous record publishes no binders: spec/03 and spec/02 fix every
    record field position to `Copyable`. Associated types are `Copyable` until
    capability markers exist. Until [met-b2la](met-b2la.md) parses markers, the
    producer is the only reader of an interim source for the range: the binders
    of the `@Std/Core` declarations spec/03 declares `[allowunique T]` (`Ref`,
-   `MutableRef`, and `StrongRefCell`, their storage) are `AllowUnique`,
-   identified by declaration identity, not by spelling; every other binder is
-   `Copyable`. met-b2la replaces that source with the written marker; no
-   consumer changes. This is the endpoint for consumers and a recorded
-   compromise for the producer's input.
+   `MutableRef`, and `StrongRefCell`, their storage) are `AllowUnique`;
+   every other binder is `Copyable`. met-b2la replaces that source with the
+   written marker; no consumer changes. This is the endpoint for consumers and a
+   recorded compromise for the producer's input. **Open (question 1 below):**
+   which binders the interim source covers.
 2. **Discharge of an inferred formation.** The fact that forms the type, read
    once its type is final at owner completion
    (`checkSourceTypingObligationsWithOrigin`, after `activate`): the owner's
    `SemanticAggregate` facts. An `Array` aggregate discharges `Array`'s binder
-   with its final element term; a record aggregate (`resultTerm` is a record)
-   discharges the record rule on each field term. Reading the final fact, not
-   every recorded term, leaves the temporary `Array[Sq]` of a boxed literal
-   unseen: `[<Sq/>]` against `Array[any Shape]` forms `Array[any Shape]`.
+   with the argument of its `resultTerm` (the slots' `targetTerm`, after any
+   boxing), never a child's own term (`SemanticAggregateElement.term`); a
+   record aggregate (`resultTerm` is a record) discharges the record rule on
+   each field term of `resultTerm`. Reading the final fact, not every recorded
+   term, leaves the temporary `Array[Sq]` of a boxed literal unseen. The
+   discharge runs once the owner's recording is complete and before its call
+   constraints are admitted (`prepareLexicalBodyUncached` runs
+   `admitRecordedBodyCallConstraints` before the obligations check), so a
+   literal is refused before a call that receives it; RED verifies the
+   aggregates are final there.
    Calls and nominal constructions discharge their callee or declaration
    binders with the selected instance arguments: call templates in
    `prepareCallTemplateConstraints` (before its no-bound return), constructions
@@ -165,7 +177,9 @@ a type discharges it once, at the formation, against that saved range.
    - `checkArrayElemsNotUnique` (written `Array[E]` in `monoWork.arrayElems`)
      and the whole-arena `checkGenericUniqueArgs` with its name exemptions:
      written type uses move to the written-type discharge below; the
-     [com-yeua](com-yeua.md) unique containment slice removes them. The
+     [com-yeua](com-yeua.md) unique containment slice removes them, after
+     com-rszh: the arena walk also refuses inferred `Box[File]` in function
+     bodies, where the body walk does not run. The
      exemptions differ from the published ranges for `WeakRef`, `WeakMutableRef`
      and `WeakRefCell` (spec/03: `WeakRef[R]` is an ordinary binder); that slice
      reconciles them.
@@ -181,16 +195,48 @@ a type discharges it once, at the formation, against that saved range.
 
 **Diagnostic and domain.** The refusal names the rule ("a unique value cannot be
 stored in an Array; wrap it in Ref[T]" / "an anonymous record cannot hold a
-unique value; declare a named `unique struct`"), points at the forming
-expression, and is Source only when the owned checking request
-(`SourceRecordOrigin.CheckingRequest`) completes an owner whose aggregate is
-authored by that owner's source; otherwise the same diagnostic stays
-Unclassified. Array literals have no authored receipt except when empty
-(`authoredArrayLiterals`); record literals have `authoredConstructions`. The
-array receipt is extended to every authored literal.
+unique value; declare a named `unique struct`") and points at the literal. It
+is an ordinary report whose domain comes from its origin and receipt, as
+`sourceMethodVisibilityDomain` does: Source only when the owned checking
+request (`SourceRecordOrigin.CheckingRequest`) completes the owner that
+authored the literal; a raw or caller-owned completion keeps the same
+diagnostic Unclassified. Receipts: `authoredArrayLiterals` covers only empty
+literals and is extended to every authored array literal (the empty-literal
+readers check `elements.len` themselves); record literals have none
+(`authoredConstructions` covers named constructions only), so lowering adds an
+authored record-literal receipt, kept across `replaceConstructionExpression`.
 
 **Cost.** One pass over the owner's aggregates at completion, each field or
 element term checked once; no arena walk.
+
+### Formation Sites Outside This Task
+
+Other positions with a capability range are formed elsewhere and fail today
+with internal errors (review probes): an associated binding `type Item = File`
+for an unmarked (copyable-only) associated type, and a unique type conforming
+to an unmarked (copyable-only) trait, whose provided body then forms `[self]`.
+spec/08 fixes both ranges; [com-q71d](com-q71d.md) owns their discharge at
+associated-binding and conformance admission. Injecting a unique Self into an
+ordinary `any P` is com-vp0o's.
+
+### Open Design Questions
+
+1. **Interim range of the standard reference surface.** Spec/03 gives `Ref`
+   and `MutableRef` `[allowunique T]`, but std still has the pre-migration
+   surface ([met-op15](met-op15.md)): `impl[T] Ref[T]`, intrinsic functions
+   `refNew[T]` … `weakMutableLock[T]`, and `WeakRef[T]`/`WeakMutableRef[T]`
+   typed by the referent (spec: `WeakRef[R]` takes the strong handle; no
+   `WeakMutableRef`), used with unique referents by existing positive fixtures
+   (`weakref_match_temp`, `mid_readonly_weak_cell`). Either the whole old
+   reference surface (types, impls, intrinsics, weak types) is `AllowUnique`
+   until met-op15, or only the spec's declarations are, and the rest is
+   migrated first.
+2. **Domain of a refusal by a range narrower than the spec.** `Optional`,
+   `Result` and other spec `[allowunique T]` binders stay `Copyable` until
+   met-b2la; met-b2la records `optional_unique` as an implementation limit.
+   When com-rszh discharges them, the refusal is either Source (the current
+   guard's behavior) or a Limit refusal. Array and record refusals are Source
+   by spec either way.
 
 ### Scenarios
 
@@ -209,10 +255,13 @@ without the `deinit` of the reproduction:
 | `val xs = [(a: <File fd=1 />, b: 1I64)]` | record, the element |
 | `val xs = [<File fd=1 />]  val f = xs[0]` | array; no internal error |
 | a global initializer `val g = [<File fd=1 />]` | array |
+| `take(xs: [], x: <File fd=1 />)` (empty literal typed by the call) | array |
+| a literal in a parameter default, a field default, a closure body, a statement position | array / record |
+| `<Optional.Some v=(a: <File fd=1 />, b: 1I64) />` | record, the inner literal |
+| `(a: (), b: <File fd=1 />)` | record |
+| the same literal under a raw (caller-owned) completion | same diagnostic, Unclassified |
 
-Preserved: `Array[any P]` of unique concretes
-([any_array_unique_concrete](../../tests/fixtures/run/any_array_unique_concrete.pw)),
-`[Ref]`-wrapped unique values, records and arrays of copyable values and of a
+Preserved: `[Ref]`-wrapped unique values and records holding a `Ref`, records and arrays of copyable values and of a
 copyable binder inside a generic body, an empty literal with an expected type,
 and the existing written-type refusals (`array_unique`, `generic_unique_arg`,
 `optional_unique`) with their current reasons.

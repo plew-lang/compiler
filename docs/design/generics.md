@@ -202,11 +202,12 @@ constructions, read at owner completion, the selected instance arguments of a
 call, and an admitted written type use. Recorded expression and binding terms
 are not walked again: a type built from discharged formations by substitution
 is already well formed, and a temporary inference term is not a formation.
-Until capability markers are parsed ([met-b2la](../issues/met-b2la.md)), the
-producer reads the range from the spec's declarations of the standard
-reference types, `[allowunique T]` for `Ref`/`MutableRef` and their cell,
-`Copyable` for every other binder. [com-kq6m](../issues/com-kq6m.md#adopted-design)
-records the discharge sites and which task retires each older guard.
+A range is one of spec/06's three (copyable, unique only, allowunique). Until
+capability markers are parsed ([met-b2la](../issues/met-b2la.md)), the producer
+reads it from an interim source; which standard binders it covers is open
+([com-kq6m](../issues/com-kq6m.md#open-design-questions)), every other binder is
+copyable. com-kq6m records the discharge sites and which task retires each
+older guard.
 
 Recursive capability instances consume the completed
 [structural summary](types-and-evidence.md#structural-recursion-and-shared-capability-decisions)
