@@ -46,6 +46,9 @@ with tempfile.TemporaryDirectory(prefix='plew-normal-dispatch-') as directory:
         return p
     compiler = tool('compiler', '#!' + sys.executable + '\n' + '''import os,sys
 from pathlib import Path
+if os.environ.get('DISPATCH_MODE')=='slow-step':
+ Path(os.environ['CHILD_PID']).write_text(str(os.getpid()))
+ import time;time.sleep(50)
 source=Path(sys.argv[1])
 if sys.argv[1].startswith(('tests/fixtures/reject/','tests/fixtures/partreject/')):
  identity=os.environ['_PLEW_COMPILER_FAILURE_ID'].encode()
@@ -216,6 +219,54 @@ sys.exit(7 if mode=='after-results-error' else p.returncode)
         p = subprocess.run(['/bin/sh','-c',script],cwd=root,capture_output=True,text=True,timeout=25,
                            env={**env,'DISPATCH_MODE':'complete','PLEW_TEST_PROGRESS':'1'})
         record(phase,'empty-selection','1',p,p.returncode==1 and 'empty selection' in p.stderr)
+    # A worker cancelled inside a step ends there: a terminating signal that the step's supervisor stops the
+    # step for is passed on, and the worker exits 128+n without a result line, its receipt still pending
+    # and the step's process group reclaimed; a hangup ends it as it ended the shell worker.
+    for phase in ('run', 'reject'):
+        source = root / f'tests/fixtures/{phase}/slow.pw'
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text('slow\n')
+        source.with_suffix('.out').write_text('slow\n')
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            receipts = root / f'receipts-{phase}-{number}'
+            pidfile = root / 'child.pid'
+            pidfile.unlink(missing_ok=True)
+            p = subprocess.Popen(['/bin/sh', str(root / 'tests/harness/case-phase.sh'), '--worker', phase,
+                                  f'tests/fixtures/{phase}/slow.pw'], cwd=root, start_new_session=True,
+                                 env={**env, 'DISPATCH_MODE': 'slow-step', '_PLEW_NORMAL_CASE_ROOT': str(receipts)},
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            child = None
+            try:
+                deadline = time.monotonic() + 10
+                while not pidfile.exists():
+                    assert p.poll() is None and time.monotonic() < deadline, p.communicate()
+                    time.sleep(0.02)
+                child = int(pidfile.read_text())
+                os.killpg(p.pid, number)
+                stdout, stderr = p.communicate(timeout=10)
+                time.sleep(0.2)
+                try:
+                    os.kill(child, 0)
+                    live = True
+                except ProcessLookupError:
+                    live = False
+                states = [json.loads(r.read_text())['status'] for r in receipts.glob('*.json')]
+                expected = -number if number == signal.SIGHUP else 128 + number
+                ok = p.returncode == expected and stdout == '' and states == ['pending']
+                if number != signal.SIGHUP:
+                    ok &= not live  # the supervisor reclaims the step's own session
+                record(phase, f'cancel-in-step-{signal.Signals(number).name}', '0',
+                       subprocess.CompletedProcess(p.args, p.returncode, stdout, stderr), bool(ok))
+            finally:
+                if p.poll() is None:
+                    p.kill(); p.wait()
+                if child is not None:
+                    try:
+                        os.killpg(os.getpgid(child), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+        for q in source.parent.glob('slow.*'):
+            q.unlink()
 if args.report:
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(dict(harness_sha256=hashlib.sha256(source.encode()).hexdigest(),

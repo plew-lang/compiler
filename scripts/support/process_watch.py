@@ -239,12 +239,13 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1, 
         event(identifier, 'end', state=state, exit_code=code, error=error)
     if traced or state != 'exited':
         print(f'trace-command: state={state} exit={code} events={count} log={log_path}' + (f' error={error}' if error else ''), file=sys.stderr, flush=True)
-    if state == 'stalled':
-        return 124
     if forward_signal and requested[0] and callable(handlers.get(requested[0])):
         # A caller that runs several steps in one process (normal_case_worker.py) asks for the
-        # signal once its step is stopped, as the shell that ran each step received it.
+        # signal once its step is stopped, as the shell that ran each step received it; a signal
+        # during the grace of a stall too.
         handlers[requested[0]](requested[0], None)
+    if state == 'stalled':
+        return 124
     if state == 'interrupted':
         return 128 + (requested[0] or signal.SIGTERM)
     if state == 'error' or code is None:

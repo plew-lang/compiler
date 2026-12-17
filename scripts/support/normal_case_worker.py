@@ -253,7 +253,8 @@ def judged(phase, source):
 
 def main(phase, source):
     os.chdir(ROOT)
-    for number in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+    # The signals process_watch stops a step for; any other ends the process, as it ended the shell.
+    for number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(number, interrupt)
     try:
         return judged(phase, source)

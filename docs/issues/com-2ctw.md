@@ -93,3 +93,28 @@ Idle, on the same 40 run fixtures one after another: 0.401 s a case before,
 
 The internal phase grew because the check units that ran beside the shorter
 case phases now run beside it. The suite kept its 196 failures.
+
+Independent review: the worker matches the shell worker on every normal path
+(steps, supervision, scratch files and contents, receipts, result lines and
+exits, checked side by side on 66 scenarios plus byte-level cases with fake
+tools). Required, both fixed: a hangup during a step was absorbed by the step's
+supervisor and the case published `FAIL ...(exit:125)` (the worker now leaves
+SIGHUP to its default action, which ends it as it ended the shell), and a
+cancellation during the grace of a stall was lost (the forward now precedes
+the stall's return); `agents/execution.md` named `watch-command.py` for the
+normal case workers. Added, as the review asked: `test-normal-dispatch.py`
+cancels a worker inside a step with TERM, INT and HUP for run and reject and
+requires 128+n (death by HUP), no result line, a pending receipt and the step's
+process reclaimed; with the forward removed, TERM and INT fail it.
+
+Differences kept, recorded here: a fault of the harness or of a fixture that
+used to fail the step now ends the worker with a traceback and no result line,
+which the dispatch reports as the case's missing result (an unset `PLEWC`, an
+unreadable `.in`, an unwritable `PLEW_WATCH_EVENTS`); a compiler that cannot be
+started in a reject case ends its step as `state=error` instead of the
+classifier's message (same label, `classification=125`), as the run cases'
+compile already did; a part binary writes its stdout to a file of the scratch
+instead of a pipe (the runtime does not inspect it); `cat` reports a missing
+golden by its absolute path; a cancelled worker exits 128+n instead of dying
+by the signal, which the dispatch, stopping the whole group, does not
+distinguish.
