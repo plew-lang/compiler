@@ -325,8 +325,9 @@ class Runner:
                                                    ir, '-o', module]):
                 return 'instrument'
             ir.unlink()
-        # The machine code of a combined program takes most of a minute and reports no IR pass:
-        # its machine passes are the progress the supervisor needs.
+        # The machine code of a combined program reports no IR pass and takes up to a minute idle,
+        # two to three times that in the suite: its machine passes are the progress the supervisor
+        # needs (com-siw1).
         detail = ['-mllvm', '-debug-pass=Executions'] if combined else []
         if not self.stage(work, 'link', [self.clang, '-O0', '-w', *detail, *self.sanitize, module, self.runtime, *self.backend,
                                          '-L' + self.libdir, '-lLLVM', '-o', work / 'harness'], clang=True):

@@ -68,9 +68,24 @@ reports its own as before.
   (`--only codegen/ReturningModule.pw`) passes and its shared directory holds
   no backend objects; `tooling/test-native-build-watch.py` (another
   llvm-config) still builds its own and passes.
-- `./validate test` `20261217T124418-test-ed345d`: 15.4 min (before
-  `20261217T121223-test-9cc8e4`, 15.8 min), the same 196 failures (equal
-  `failing:` lists); `clang++` compiles 34 → 13 (the shared three and the ten of
-  the excluded scripts), their summed wall time 416 s → 65 s; setup stays 81 s.
-  The 416 s was wall time under load: the three compiles take about 6 s of CPU,
-  so the saving is about 40 CPU s per removed build.
+- First run, `./validate test` `20261217T124418-test-ed345d`: 15.4 min, the
+  same 196 failures. Independent review then found that the check inside
+  `compiler_backend()` also gave the archive to `link(with_backend=True)`
+  (bootstrap, dev rebuild, `measure-self-host.py` with its frozen inputs, the
+  `source_entry_abi` unit's ownership glue) and that the internal gate's saved
+  `backend.json` pointed into the suite's removed runtime directory, breaking
+  `--shared` reruns. Fixed: callers opt in with `shared=True` (the seven scripts
+  and the gate) and receive a copy at their own output; the record also names
+  the source root and the clang environment, and `--shared-compiler-backend`
+  applies that environment; test.sh reads the record from a fixed path, reports
+  a failed build and stops the build on exit; `tests/README.md` describes it.
+- After the fix, alone: `test-direct-array-classifier.py` 14.5 s with a copy
+  of the archive; the gate's `--only codegen/ReturningModule.pw` passes and its
+  `shared/backend.json` names `shared/backend.o.a`; `test-native-build-watch.py`
+  passes.
+- `./validate test` `20261217T131115-test-71be8c` on `427a7af45`: 16.4 min
+  (`20261217T121223-test-9cc8e4` 15.8 min), the same 196 failures (equal
+  `failing:` lists). `clang++` processes 100 → 70 (summed wall 453 s → 346 s):
+  eight backend builds fewer, about 6 s of CPU each idle, about 50 CPU s per
+  suite. The suite time moves by more than that between runs (15.4 to
+  16.4 min with this change), so the saving is not visible in it.
