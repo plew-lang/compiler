@@ -142,7 +142,7 @@ fn checkInheritedInvocation() {
     }
     eprint(text: "inherited Unit and diverging invocation metadata retained\n")
 }
-fn main() {
+fn testExistentialInterfaceMain() {
     for scenario in 0U64..<8U64 {
         val names: Array[String] = ["index_existential_requirement", "index_inherited_existential_requirement", "inherited_existential_diamond", "inherited_existential_generic", "inherited_existential_assoc_order", "inherited_existential_converging", "inherited_existential_late_binding", "inherited_existential_converging_bindings"]
         val traits: Array[String] = ["Index", "TaggedIndex", "DiamondIndex", "GenericChild", "JoinedPair", "Joined", "Joined", "Joined"]

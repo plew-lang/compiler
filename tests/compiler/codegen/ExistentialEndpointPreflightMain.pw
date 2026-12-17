@@ -10,7 +10,7 @@ fn expectEndpoint(reason: MidCallPreflight, expected: U64) {
     }
     if actual != expected { panic("retained endpoint metadata lost its preflight check") }
 }
-fn main() {
+fn testExistentialEndpointPreflightMain() {
     val borrowPassing = <CallReceiverPassing.Borrow />
     val inoutPassing = <CallReceiverPassing.Inout />
     val valid = (slotCount: 2U64, isAsync: false, receiverPassing: borrowPassing, parameterCount: 1U64)

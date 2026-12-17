@@ -682,22 +682,6 @@ unit_private_frontend() {
     done
 }
 
-unit_existential_interfaces_private() {
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-existential-interfaces.py; then
-        :
-    else
-        fail=$((fail + 1)); failed="$failed existential-interfaces-private"
-    fi
-}
-
-unit_existential_witnesses_private() {
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-existential-witnesses.py; then
-        :
-    else
-        fail=$((fail + 1)); failed="$failed existential-witnesses-private"
-    fi
-}
-
 unit_mid_statement_append_private() {
     if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-mid-statement-append.py; then
         :
@@ -719,14 +703,6 @@ unit_existential_mid_signature_private() {
         :
     else
         fail=$((fail + 1)); failed="$failed existential-mid-signature-private"
-    fi
-}
-
-unit_existential_endpoint_preflight_private() {
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-existential-endpoint-preflight.py; then
-        :
-    else
-        fail=$((fail + 1)); failed="$failed existential-endpoint-preflight-private"
     fi
 }
 
@@ -802,7 +778,7 @@ unit_mid_borrowed_read_receiver() {
     done
 }
 
-UNITS="architecture_gates buffer_capacity standalone_build direct_object native_build_watch orc_native check_command source_typing_origin origin_scripts registration internal_harness_gate array_context_failure_domain source_graph_programs compiler_failure_channel thinlto_object lexical_call_access program_preparation mid_return_transfer compiler_callback module_cycle_diagnostics match_diagnostics unreachable_diagnostics cli_options lazy_cli self_host_measurement final_call_evaluation_plan call_template_scalar_storage mid_entropy mid_strong_cell mid_reference_read mid_reference_write ready_local_plan_owner async_forwarding_activation source_entry_abi completed_closure_protocol typed_value_roundtrip frontend_input_boundary mid_assign_diagnostics mid_canonical_production mid_trivial_drop syntax_direct_builder syntax_value_materializer normal_compiler_no_macro_parser_root mid_canonical_conversion existential_mid_bodies final_await_facts final_enum_ownership bounds_lowering capture_limit_registration closure_capture_limits provided_source_endpoints_private private_frontend existential_interfaces_private existential_witnesses_private mid_statement_append_private direct_array_classifier_private existential_mid_signature_private existential_endpoint_preflight_private expose value_abi closure_environment_mid mid_coverage mid_borrowed_read_receiver"
+UNITS="architecture_gates buffer_capacity standalone_build direct_object native_build_watch orc_native check_command source_typing_origin origin_scripts registration internal_harness_gate array_context_failure_domain source_graph_programs compiler_failure_channel thinlto_object lexical_call_access program_preparation mid_return_transfer compiler_callback module_cycle_diagnostics match_diagnostics unreachable_diagnostics cli_options lazy_cli self_host_measurement final_call_evaluation_plan call_template_scalar_storage mid_entropy mid_strong_cell mid_reference_read mid_reference_write ready_local_plan_owner async_forwarding_activation source_entry_abi completed_closure_protocol typed_value_roundtrip frontend_input_boundary mid_assign_diagnostics mid_canonical_production mid_trivial_drop syntax_direct_builder syntax_value_materializer normal_compiler_no_macro_parser_root mid_canonical_conversion existential_mid_bodies final_await_facts final_enum_ownership bounds_lowering capture_limit_registration closure_capture_limits provided_source_endpoints_private private_frontend mid_statement_append_private direct_array_classifier_private existential_mid_signature_private expose value_abi closure_environment_mid mid_coverage mid_borrowed_read_receiver"
 if [ "$1" = --list ]; then
     for unit in $UNITS; do echo "$unit"; done
     exit 0

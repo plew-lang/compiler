@@ -25,6 +25,7 @@ extern(c) {
 
 fn main() {
     val name = argAt(1I64)
+    if name == "ExistentialEndpointPreflightMain" { testExistentialEndpointPreflightMain() return }
     if name == "ReadyAsyncPlanMain" { testReadyAsyncPlanMain() return }
     if name == "ReadyClosurePlanMain" { testReadyClosurePlanMain() return }
     if name == "ReadyLocalPlanMain" { testReadyLocalPlanMain() return }

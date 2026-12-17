@@ -1,6 +1,6 @@
 ---
 id: com-z8aw
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-17T12:40:44Z

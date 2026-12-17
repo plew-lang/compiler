@@ -61,7 +61,7 @@ fn checkFinalDispatchMetadata() {
     if descriptors == 0U64 || calls == 0U64 { panic("final dispatch control did not reach a descriptor and call") }
     eprint(text: "final inherited endpoint identity and metadata faults checked\n")
 }
-fn main() {
+fn testExistentialWitnessMain() {
     val names: Array[String] = ["index_existential_requirement", "index_inherited_existential_requirement", "inherited_existential_diamond", "inherited_existential_generic", "inherited_existential_assoc_order", "inherited_existential_converging", "inherited_existential_late_binding", "inherited_existential_converging_bindings", "inherited_existential_unavailable_slot", "inherited_existential_self_result", "inherited_existential_inout", "inherited_existential_generic_erasure"]
     for name in names {
         mut val compiler = <Comp />

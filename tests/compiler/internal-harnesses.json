@@ -4782,6 +4782,28 @@
    "program": "frontend/FrontendTests.pw"
   },
   {
+   "file": "frontend/ExistentialInterfaceMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stderr_file": "frontend/ExistentialInterfaceMain.err"
+    }
+   ],
+   "program": "frontend/FrontendTests.pw"
+  },
+  {
+   "file": "frontend/ExistentialWitnessMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stderr_file": "frontend/ExistentialWitnessMain.err"
+    }
+   ],
+   "program": "frontend/FrontendTests.pw"
+  },
+  {
    "file": "frontend/UniqueCaptureFailureDomains.pw",
    "cases": [
     {
@@ -8162,6 +8184,17 @@
     }
    ],
    "program": "codegen/BackendTests.pw"
+  },
+  {
+   "file": "codegen/ExistentialEndpointPreflightMain.pw",
+   "owner": "Backend",
+   "cases": [
+    {
+     "args": [],
+     "stderr_file": "codegen/ExistentialEndpointPreflightMain.err"
+    }
+   ],
+   "program": "codegen/BackendTests.pw"
   }
  ],
  "consumed": {
@@ -8179,9 +8212,6 @@
   ],
   "codegen/DirectArrayClassifierMain.pw": [
    "codegen/test-direct-array-classifier.py"
-  ],
-  "codegen/ExistentialEndpointPreflightMain.pw": [
-   "codegen/test-existential-endpoint-preflight.py"
   ],
   "codegen/ExistentialMidSignatureMain.pw": [
    "codegen/test-existential-mid-signature.py"
@@ -8234,12 +8264,6 @@
   ],
   "frontend/DiagnosticValues.pw": [
    "frontend/test-program-preparation.py"
-  ],
-  "frontend/ExistentialInterfaceMain.pw": [
-   "frontend/test-existential-interfaces.py"
-  ],
-  "frontend/ExistentialWitnessMain.pw": [
-   "frontend/test-existential-witnesses.py"
   ],
   "frontend/FailureChannel.pw": [
    "tests/tooling/test-failure-channel-values.py"

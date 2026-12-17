@@ -25,6 +25,8 @@ fn main() {
     if name == "ConstructionHeadSelectionMain" { testConstructionHeadSelectionMain() return }
     if name == "DeclarationLabelAdmissionMain" { testDeclarationLabelAdmissionMain() return }
     if name == "DiscoveryMembershipMain" { testDiscoveryMembershipMain() return }
+    if name == "ExistentialInterfaceMain" { testExistentialInterfaceMain() return }
+    if name == "ExistentialWitnessMain" { testExistentialWitnessMain() return }
     if name == "ExpectedResultBoundaryMain" { testExpectedResultBoundaryMain() return }
     if name == "FunctionTypeLabelAdmissionMain" { testFunctionTypeLabelAdmissionMain() return }
     if name == "FunctionTypeLabelLegacyMain" { testFunctionTypeLabelLegacyMain() return }
