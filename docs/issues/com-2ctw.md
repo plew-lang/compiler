@@ -51,3 +51,45 @@ Behavior-preserving change of the harness.
 
 The suite keeps the failing set of `20261217T121223-test-9cc8e4`; per-phase times recorded; independent
 review.
+
+## Result
+
+Reason: resolved, in `ece471cca` and `15619b87b`. `tests/harness/case-phase.sh
+--worker` execs `scripts/support/normal_case_worker.py PHASE SOURCE`, which
+runs the steps of the shell worker in one process: the artifact receipt
+(`normal_case_artifacts.begin`/`finish`), each compile and run under
+`process_watch.run` (the `watch-command.py` bound), each link with the clang
+progress of `native_build.py`, and a reject through
+`compiler_failure_result.run_compiler` under the same watch, with the shell's
+redirections done by descriptor for the step. Goldens and outputs are still read
+through `cat`, as `$(cat ...)` read them: the golden read controls inject
+their faults there. A signal that stops a step is handed to the worker
+(`process_watch.run(forward_signal=True)`), which then exits 128+n without a
+result line and leaves its receipt pending, as the shell that the signal ended
+did; the first version forwarded it for every caller, which turned an
+interrupted step of other callers into `KeyboardInterrupt`
+(`test-native-build-watch.py` caught it, `20261217T150932-test-cbd1f1`), and
+was narrowed.
+
+Controls updated with the worker they copy: `test-normal-dispatch.py`,
+`test-runner-exit-status.py`, `test-required-goldens.py`,
+`test-rejection-domains.py`; `test-capture-limit-registration.py` checks the
+worker's source-rejection postcondition instead of the shell's flag.
+`test-registration.py` follows a support script a profile runs (it reaches
+`codegen/test-array-release-count.py` through the worker), with a self-test of
+it.
+
+Idle, on the same 40 run fixtures one after another: 0.401 s a case before,
+0.277 s after, the same results.
+
+| Phase | `20261217T144332-test-70295a` (before) | `20261217T152418-test-ff76a6` (after) |
+|---|---|---|
+| setup | 81 s | 59 s |
+| run | 348 s | 253 s |
+| internal | 359 s | 407 s |
+| reject | 92 s | 51 s |
+| panic, part, partreject | 5, 12, 6 s | 3, 7, 4 s |
+| Suite | 15.1 min | 13.1 min |
+
+The internal phase grew because the check units that ran beside the shorter
+case phases now run beside it. The suite kept its 196 failures.
