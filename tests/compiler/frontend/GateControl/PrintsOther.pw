@@ -1,0 +1,6 @@
+// Member of GateControl/Tests.pw; see that file.
+use @Std/Io only { print }
+
+pub fn testPrintsOther() {
+    print("printed")
+}

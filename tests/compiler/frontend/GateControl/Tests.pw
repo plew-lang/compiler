@@ -1,0 +1,21 @@
+// Control program of tests/tooling/test-internal-harness-gate.py: a combined
+// program the internal runner builds without the compiler, so its controls do
+// not build a program of the compiler once more (com-jslk). The control
+// declares its members and their expected results; the runner starts it once
+// per member, naming the member as the first argument.
+use @Std/Process only { argAt }
+use ./Passes only { testPasses }
+use ./PrintsOther only { testPrintsOther }
+use ./ExitsOther only { testExitsOther }
+use ./Panics only { testPanics }
+use ./RunnerFault only { testRunnerFault }
+
+fn main() {
+    val name = argAt(1I64)
+    if name == "Passes" { testPasses() return }
+    if name == "PrintsOther" { testPrintsOther() return }
+    if name == "ExitsOther" { testExitsOther() return }
+    if name == "Panics" { testPanics() return }
+    if name == "RunnerFault" { testRunnerFault() return }
+    panic("unknown test: " + name)
+}

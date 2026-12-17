@@ -10,7 +10,8 @@
    once, and `program-preparation(incomplete)` for a run that stops in a later
    section, runs no case, or exits against its own lines.
 3. The runner itself on a scratch copy of the committed manifest: of five
-   members of one combined program, built once, a correct declaration passes
+   members of one combined program that does not import the compiler
+   (tests/compiler/frontend/GateControl/Tests.pw), built once, a correct declaration passes
    while a wrong stdout, a wrong exit, a member that panics and a fault inside
    the runner each give their own FAIL line without whitespace; an adapter
    whose anchor line is absent fails its own harness; the final line adds up
@@ -107,21 +108,22 @@ def preparation():
 
 def runner():
     manifest = json.loads((ROOT / 'tests/compiler/internal-harnesses.json').read_text())
-    declared = {h['file']: h for h in manifest['harnesses']}
-    # Five members of one combined program and one harness appended alone to its owning module.
-    good, stdout, code, panic, fault = (declared[name] for name in (
-        'frontend/ArrayViewAdmission.pw', 'frontend/AssignmentFailureDomains.pw', 'frontend/AuthoredTypeUseProvenance.pw',
-        'frontend/DestructionShape.pw', 'frontend/AssociatedReceiverApplicability.pw'))
-    program = good['program']
-    for harness in (good, stdout, code, fault):
-        assert harness.get('program') == program and len(harness['cases']) == 1 and not harness['cases'][0].get('args'), harness
-    assert panic.get('program') == program and all(case.get('args') for case in panic['cases']), panic
-    stdout['cases'][0].pop('stdout_file', None)
-    stdout['cases'][0]['stdout'] = 'not printed\n'
-    code['cases'][0]['exit'] = 3
-    # Without its arguments the member panics reading the first one: its own process ends, not the program's other runs.
-    panic['cases'] = [{}]
-    fault['cases'][0]['args'] = ['\x00']
+    # Five members of one combined program that does not import the compiler, tests/compiler/frontend/GateControl/Tests.pw,
+    # and one harness appended alone to its owning module.
+    program = 'frontend/GateControl/Tests.pw'
+    assert program not in manifest['programs'], program
+    manifest['programs'][program] = {}
+
+    def member(stem, case):
+        harness = {'file': f'frontend/GateControl/{stem}.pw', 'program': program, 'cases': [case]}
+        manifest['harnesses'].append(harness)
+        return harness
+    good = member('Passes', {'stdout': 'printed\n'})
+    stdout = member('PrintsOther', {'stdout': 'not printed\n'})
+    code = member('ExitsOther', {'stdout': 'printed\n', 'exit': 3})
+    # A member that panics ends its own process, not the program's other runs.
+    panic = member('Panics', {})
+    fault = member('RunnerFault', {'stdout': 'printed\n', 'args': ['\x00']})
     anchor = next(h for h in manifest['harnesses'] if 'owner' in h and 'program' not in h and 'adapters' not in h and 'cases' in h)
     anchor['adapters'] = ['absent-anchor']
     manifest['adapters']['absent-anchor'] = [{'module': anchor['owner'], 'after': 'no line of the module is this text',

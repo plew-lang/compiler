@@ -1,0 +1,5 @@
+// Member of GateControl/Tests.pw; see that file. It panics: its own process
+// ends, not the program's other runs.
+pub fn testPanics() {
+    panic("panicked")
+}

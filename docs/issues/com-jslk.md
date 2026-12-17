@@ -1,6 +1,6 @@
 ---
 id: com-jslk
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-17T13:15:44Z
