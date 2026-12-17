@@ -1,6 +1,6 @@
 ---
 id: com-jslk
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-17T13:15:44Z
@@ -65,3 +65,15 @@ empty string, it does not panic.
 Idle, the control takes 7.6 s, mostly the backend archive it builds without the
 suite's shared one. The suite kept its 196 failures; registration accepts the
 new directory (its one failure is the known `test-distribution.py`, com-0549).
+
+Independent review: the runner faults it injected (a program built twice,
+ignored exits, ignored stdout, a runner fault turned into a missing line,
+members run after a failed build, one stem for all, no stem) are detected.
+Required: four members printed the same line, so a runner that started one
+member under another's name passed, which the old control (members with
+different outputs) detected; each member now prints its own name, and a swap
+of `Passes` and `ExitsOther` injected into the runner fails the control. Noted
+as limits of both controls, unchanged here: a member submitted before its build
+ends is detected only with several workers (the suite runs four); no member
+checks stderr alone, so a runner that ignores stderr passes. Applied: the
+program's comment says it does not import the compiler source.

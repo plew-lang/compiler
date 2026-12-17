@@ -1,6 +1,7 @@
-// Member of GateControl/Tests.pw; see that file.
+// Member of GateControl/Tests.pw; see that file. It prints its own name, so
+// a member started under another name fails.
 use @Std/Io only { print }
 
 pub fn testRunnerFault() {
-    print("printed")
+    print("RunnerFault")
 }

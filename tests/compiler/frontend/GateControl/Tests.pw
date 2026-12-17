@@ -1,5 +1,5 @@
 // Control program of tests/tooling/test-internal-harness-gate.py: a combined
-// program the internal runner builds without the compiler, so its controls do
+// program that does not import the compiler source, so the runner controls do
 // not build a program of the compiler once more (com-jslk). The control
 // declares its members and their expected results; the runner starts it once
 // per member, naming the member as the first argument.

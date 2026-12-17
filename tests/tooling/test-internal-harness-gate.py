@@ -108,8 +108,9 @@ def preparation():
 
 def runner():
     manifest = json.loads((ROOT / 'tests/compiler/internal-harnesses.json').read_text())
-    # Five members of one combined program that does not import the compiler, tests/compiler/frontend/GateControl/Tests.pw,
-    # and one harness appended alone to its owning module.
+    # Five members of tests/compiler/frontend/GateControl/Tests.pw, a combined program that does not import the
+    # compiler, and one harness appended alone to its owning module. Each member prints its own name, so a member
+    # started under another name fails.
     program = 'frontend/GateControl/Tests.pw'
     assert program not in manifest['programs'], program
     manifest['programs'][program] = {}
@@ -118,12 +119,12 @@ def runner():
         harness = {'file': f'frontend/GateControl/{stem}.pw', 'program': program, 'cases': [case]}
         manifest['harnesses'].append(harness)
         return harness
-    good = member('Passes', {'stdout': 'printed\n'})
+    good = member('Passes', {'stdout': 'Passes\n'})
     stdout = member('PrintsOther', {'stdout': 'not printed\n'})
-    code = member('ExitsOther', {'stdout': 'printed\n', 'exit': 3})
+    code = member('ExitsOther', {'stdout': 'ExitsOther\n', 'exit': 3})
     # A member that panics ends its own process, not the program's other runs.
     panic = member('Panics', {})
-    fault = member('RunnerFault', {'stdout': 'printed\n', 'args': ['\x00']})
+    fault = member('RunnerFault', {'stdout': 'RunnerFault\n', 'args': ['\x00']})
     anchor = next(h for h in manifest['harnesses'] if 'owner' in h and 'program' not in h and 'adapters' not in h and 'cases' in h)
     anchor['adapters'] = ['absent-anchor']
     manifest['adapters']['absent-anchor'] = [{'module': anchor['owner'], 'after': 'no line of the module is this text',
