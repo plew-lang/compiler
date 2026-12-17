@@ -1,0 +1,51 @@
+---
+id: com-rszh
+status: open
+deps: [com-kq6m]
+links: []
+created: 2026-12-17T16:43:17Z
+type: bug
+priority: 1
+assignee: Koji Murata
+tags: [frontend, ownership, generics]
+---
+# Refuse a unique type inferred for an ordinary generic binder
+
+## Problem
+
+[spec/06](../../../spec/spec/02-type-system/06-generics.md#型引数の能力マーカーunique--allowunique--sendable)
+lets an ordinary `[T]` binder accept copyable types only. When the type
+argument is inferred and the binder's use forms no container, the compiler
+accepts a unique argument. At compiler `b51b28f19`, with
+
+```plew
+unique struct File { pub val fd: I64 }
+pub impl File { factory }
+fn id[T](x: T) -> T { return x }
+fn main() { val f = id(x: <File fd=1 />) }
+```
+
+the program compiles. The body check `checkSourceGenericUniqueArguments`
+refuses only applied type terms with a unique argument (`Box[File]`), and a
+bare binder instantiation records no such term. Found while probing the scope
+of [com-kq6m](com-kq6m.md); same root: an inferred type argument is not
+discharged against its binder's range.
+
+## Guarantee and Scope
+
+A call or construction whose inferred type argument for an ordinary binder is
+unique is refused at that call, through the discharge point com-kq6m's design
+selects for binder ranges, as a source rejection of the body that forms it.
+Cover generic functions, methods and associated functions, with the argument
+inferred from arguments and from the expected result.
+
+## Excluded
+
+Capability markers ([met-b2la](met-b2la.md)); containers and records, owned by
+com-kq6m; written type arguments (com-gqgo, com-yeua's type-use slice).
+
+## Completion
+
+Follow com-kq6m's adopted design; RED with reject fixtures for each shape;
+implement through the same discharge; normal suite and independent review.
+
