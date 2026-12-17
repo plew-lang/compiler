@@ -1,6 +1,6 @@
 ---
 id: com-z8aw
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-17T12:40:44Z
@@ -77,3 +77,6 @@ third, `provided-source-endpoints`, is now a member (its run passes; a suite
 covers it with com-2ctw's). Applied: the ownership glue link and the
 `compiler_callback` parts are described as they are. Noted: a moved probe's
 run is bounded by the gate's 60 s without progress instead of 60 s in all.
+
+The member passed in `20261217T152418-test-ff76a6` (compiler `15619b87b`, with
+com-2ctw), where the unit no longer runs and the failing set is unchanged.
