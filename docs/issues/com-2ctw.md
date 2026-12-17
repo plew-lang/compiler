@@ -24,9 +24,14 @@ is about 500 CPU s in `20261217T121223-test-9cc8e4`, where the suite is close to
 
 ## Guarantee and Scope
 
-- `scripts/support/normal-case-dispatch.py` keeps its workers; each worker is
-  one Python process that runs its cases by calling the same supervision,
-  artifact and classification code as functions.
+- `scripts/support/normal-case-dispatch.py` keeps its workers; each case is
+  one Python process (`scripts/support/normal_case_worker.py`) that runs its
+  steps by calling the same supervision, artifact and classification code as
+  functions. A case keeps a process of its own: a fault of the harness code
+  while it handles one case ends that case only, and the dispatch keeps
+  reporting it as that case's missing result. A worker that runs many cases
+  would also save the one interpreter start per case (about 40 ms) but would
+  let such a fault take the cases after it; that is not done.
 - Every case keeps its steps, watch (60 s without progress), artifacts, result
   line and classification; the dispatch keeps owning unexpected worker exits
   and missing or malformed results.
