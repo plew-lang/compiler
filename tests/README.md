@@ -242,7 +242,9 @@ built, every invocation and its exact expected result:
   result line, and a panic ends only that run. Members of a program without
   an owner are modules under its directory; members of a program with an
   owner are appended, with the program file last, to one private copy of
-  that module. A harness with a checker, an adapter or `asan`, one that
+  that module; they share its top-level names, so a declaration several of
+  them need (an `extern(c)` function) is stated once in the program file. A
+  harness with a checker, an adapter or `asan`, one that
   another check compiles as an entry of its own, and one that does not
   compile, is a program of its own. This form stands until the
   language's `test` syntax replaces it.

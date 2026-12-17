@@ -4,21 +4,6 @@
 use ./Frontend only { analyzeFrontendDeclarations, finalizeFrontendExecutables, FrontendInput }
 use ./SourceAccess only { SourceAccess }
 use ./Ir only { FinalExistentialResolution, FinalExistentialMember, StaticConformanceProof, CallSiteKey, ExistentialRequirementSignature }
-extern(c) {
-    fn LLVMGetAllocatedType(value~: LLVMValueRef) -> LLVMTypeRef
-    fn LLVMGetNextInstruction(value~: U64) -> U64
-    fn LLVMIsAStoreInst(value~: U64) -> U64
-    fn LLVMGetOperand(value~: U64, index~: U32) -> LLVMValueRef
-    fn LLVMIsAAllocaInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsALoadInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsAArgument(value~: LLVMValueRef) -> U64
-    fn LLVMIsAExtractValueInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsAInsertValueInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsAGetElementPtrInst(value~: LLVMValueRef) -> U64
-    fn LLVMGetCalledValue(value~: LLVMValueRef) -> LLVMValueRef
-    fn LLVMGetArgOperand(value~: LLVMValueRef, index~: U32) -> LLVMValueRef
-    fn LLVMConstIntGetZExtValue(value~: LLVMValueRef) -> U64
-}
 fn requireWitnessOk[T](result: Result[T, CompileDiagnostic], stage: String, mode: U64) -> T {
     match result {
         Result.Ok(value: val value) => { return value }
@@ -357,7 +342,7 @@ fn witnessCallControl() {
     requireWitnessInternal(result: backend.witnessBodyParameter(function: function, bodyId: adapterId, index: 3U64), mode: 30U64)
     LLVMDisposeBuilder(builder) LLVMDisposeModule(module) LLVMContextDispose(context)
 }
-fn main() {
+fn testReadyWitnessPlanMain() {
     mut val mode = 0U64
     while mode <= 20U64 { witnessPlanControl(mode: mode) mode += 1U64 }
     witnessCallControl()

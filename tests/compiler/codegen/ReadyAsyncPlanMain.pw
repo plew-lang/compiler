@@ -3,15 +3,6 @@
 use ./Ir only { FinalDestruction }
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }
 use ./SourceAccess only { SourceAccess }
-extern(c) {
-    fn LLVMGetAllocatedType(value~: LLVMValueRef) -> LLVMTypeRef
-    fn LLVMIsAAllocaInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsAGetElementPtrInst(value~: LLVMValueRef) -> U64
-    fn LLVMGetOperand(value~: U64, index~: U32) -> LLVMValueRef
-    fn LLVMConstIntGetZExtValue(value~: LLVMValueRef) -> U64
-    fn LLVMGetInstructionParent(value~: LLVMValueRef) -> LLVMBasicBlockRef
-    fn LLVMIsASwitchInst(value~: LLVMValueRef) -> U64
-}
 fn requireAsyncOk[T](result: Result[T, CompileDiagnostic], stage: String, mode: U64) -> T {
     match result {
         Result.Ok(value: val value) => { return value }
@@ -227,7 +218,7 @@ fn asyncPlanControl(mode: U64) {
     }
     LLVMDisposeBuilder(builder) LLVMDisposeModule(otherModule) LLVMDisposeModule(module) LLVMContextDispose(context)
 }
-fn main() {
+fn testReadyAsyncPlanMain() {
     mut val mode = 0U64
     while mode <= 18U64 { asyncPlanControl(mode: mode) mode += 1U64 }
     asyncPlanControl(mode: 20U64)

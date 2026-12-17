@@ -439,40 +439,20 @@ unit_ready_local_plan_owner() {
     else
         fail=$((fail + 1)); failed="$failed ready-local-plan-owner"
     fi
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-ready-local-plan.py; then
-        :
-    else
-        fail=$((fail + 1)); failed="$failed ready-local-plan-private"
-    fi
     if python3 -B ./tests/compiler/architecture/test-ready-closure-plan.py; then
         pass=$((pass + 1))
     else
         fail=$((fail + 1)); failed="$failed ready-closure-plan-owner"
-    fi
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-ready-closure-plan.py; then
-        pass=$((pass + 1))
-    else
-        fail=$((fail + 1)); failed="$failed ready-closure-plan-private"
     fi
     if python3 -B ./tests/compiler/architecture/test-ready-witness-plan.py; then
         pass=$((pass + 1))
     else
         fail=$((fail + 1)); failed="$failed ready-witness-plan-owner"
     fi
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-ready-witness-plan.py; then
-        pass=$((pass + 1))
-    else
-        fail=$((fail + 1)); failed="$failed ready-witness-plan-private"
-    fi
     if python3 -B ./tests/compiler/architecture/test-ready-async-plan.py; then
         pass=$((pass + 1))
     else
         fail=$((fail + 1)); failed="$failed ready-async-plan-owner"
-    fi
-    if PLEWC="$PLEWC" LLVM_CONFIG="$LC" python3 -B ./tests/compiler/codegen/test-ready-async-plan.py; then
-        pass=$((pass + 1))
-    else
-        fail=$((fail + 1)); failed="$failed ready-async-plan-private"
     fi
 }
 

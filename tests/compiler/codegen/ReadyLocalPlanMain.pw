@@ -3,14 +3,13 @@
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }
 use ./SourceAccess only { SourceAccess }
 use ./Ir only { FinalDestruction }
-extern(c) { fn LLVMGetAllocatedType(value~: LLVMValueRef) -> LLVMTypeRef }
 fn requireInternal[T](result: Result[T, CompileDiagnostic]) {
     match result {
         Result.Ok(value: _) => { panic "malformed private local admission accepted" }
         Result.Err(error: val error) => { match error.failureDomain() { FailureDomain.Internal => {} _ => { panic "wrong private local admission failure domain" } } }
     }
 }
-fn main() {
+fn testReadyLocalPlanMain() {
     val context = LLVMContextCreate()
     val name = <CString.copied text="ready-private-controls" />
     val module = LLVMModuleCreateWithNameInContext(name.ptr, context)
@@ -127,11 +126,6 @@ fn main() {
     write(s: "ok\n")
 }
 
-extern(c) {
-    fn LLVMIsAArgument(value~: LLVMValueRef) -> U64
-    fn LLVMIsAAllocaInst(value~: LLVMValueRef) -> U64
-    fn LLVMGetArgOperand(value~: LLVMValueRef, index~: U32) -> LLVMValueRef
-}
 fn guaranteedLocalControl() {
     val context = LLVMContextCreate()
     val name = <CString.copied text="guaranteed-local-controls" />

@@ -67,6 +67,9 @@
   },
   "run/Tests.pw": {
    "asan": true
+  },
+  "codegen/BackendTests.pw": {
+   "owner": "Backend"
   }
  },
  "harnesses": [
@@ -8124,6 +8127,50 @@
      "exit": 134
     }
    ]
+  },
+  {
+   "file": "codegen/ReadyAsyncPlanMain.pw",
+   "owner": "Backend",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "ok\n"
+    }
+   ],
+   "program": "codegen/BackendTests.pw"
+  },
+  {
+   "file": "codegen/ReadyClosurePlanMain.pw",
+   "owner": "Backend",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "ok\n"
+    }
+   ],
+   "program": "codegen/BackendTests.pw"
+  },
+  {
+   "file": "codegen/ReadyLocalPlanMain.pw",
+   "owner": "Backend",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "ok\n"
+    }
+   ],
+   "program": "codegen/BackendTests.pw"
+  },
+  {
+   "file": "codegen/ReadyWitnessPlanMain.pw",
+   "owner": "Backend",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "ok\n"
+    }
+   ],
+   "program": "codegen/BackendTests.pw"
   }
  ],
  "consumed": {
@@ -8172,18 +8219,6 @@
    "architecture/test-retired-value-abi.py",
    "codegen/test-physical-signature.py",
    "tests/tooling/test-native-build-watch.py"
-  ],
-  "codegen/ReadyAsyncPlanMain.pw": [
-   "codegen/test-ready-async-plan.py"
-  ],
-  "codegen/ReadyClosurePlanMain.pw": [
-   "codegen/test-ready-closure-plan.py"
-  ],
-  "codegen/ReadyLocalPlanMain.pw": [
-   "codegen/test-ready-local-plan.py"
-  ],
-  "codegen/ReadyWitnessPlanMain.pw": [
-   "codegen/test-ready-witness-plan.py"
   ],
   "codegen/RunTarget.pw": [
    "codegen/test-compiler-callback.py"

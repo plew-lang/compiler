@@ -3,17 +3,6 @@
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }
 use ./SourceAccess only { SourceAccess }
 use ./Ir only { ClosureSignature, SemanticClosureCapture }
-extern(c) {
-    fn LLVMGetAllocatedType(value~: LLVMValueRef) -> LLVMTypeRef
-    fn LLVMGetNextInstruction(value~: U64) -> U64
-    fn LLVMIsAStoreInst(value~: U64) -> U64
-    fn LLVMGetOperand(value~: U64, index~: U32) -> LLVMValueRef
-    fn LLVMIsAAllocaInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsAExtractValueInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsAInsertValueInst(value~: LLVMValueRef) -> U64
-    fn LLVMGetCalledValue(value~: LLVMValueRef) -> LLVMValueRef
-    fn LLVMGetArgOperand(value~: LLVMValueRef, index~: U32) -> LLVMValueRef
-}
 fn requireClosureOk[T](result: Result[T, CompileDiagnostic], stage: String, mode: U64) -> T {
     match result {
         Result.Ok(value: val value) => { return value }
@@ -295,7 +284,7 @@ fn closureCallControl() {
     LLVMDisposeModule(module)
     LLVMContextDispose(context)
 }
-fn main() {
+fn testReadyClosurePlanMain() {
     mut val mode = 0U64
     while mode <= 11U64 { closurePlanControl(mode: mode) mode += 1U64 }
     closureCallControl()

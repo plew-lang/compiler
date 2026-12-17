@@ -1,0 +1,33 @@
+// Test program of com-q64t: the runner builds it once and starts it once per
+// test, naming the test as the first argument. Each name is a member that
+// tests/compiler/internal-harnesses.json declares with this program.
+// The members are appended to a private copy of src/Backend.pw before this file.
+use @Std/Process only { argAt }
+
+// The members share one module, so they share its C declarations.
+extern(c) {
+    fn LLVMConstIntGetZExtValue(value~: LLVMValueRef) -> U64
+    fn LLVMGetAllocatedType(value~: LLVMValueRef) -> LLVMTypeRef
+    fn LLVMGetArgOperand(value~: LLVMValueRef, index~: U32) -> LLVMValueRef
+    fn LLVMGetCalledValue(value~: LLVMValueRef) -> LLVMValueRef
+    fn LLVMGetInstructionParent(value~: LLVMValueRef) -> LLVMBasicBlockRef
+    fn LLVMGetNextInstruction(value~: U64) -> U64
+    fn LLVMGetOperand(value~: U64, index~: U32) -> LLVMValueRef
+    fn LLVMIsAAllocaInst(value~: LLVMValueRef) -> U64
+    fn LLVMIsAArgument(value~: LLVMValueRef) -> U64
+    fn LLVMIsAExtractValueInst(value~: LLVMValueRef) -> U64
+    fn LLVMIsAGetElementPtrInst(value~: LLVMValueRef) -> U64
+    fn LLVMIsAInsertValueInst(value~: LLVMValueRef) -> U64
+    fn LLVMIsALoadInst(value~: LLVMValueRef) -> U64
+    fn LLVMIsAStoreInst(value~: U64) -> U64
+    fn LLVMIsASwitchInst(value~: LLVMValueRef) -> U64
+}
+
+fn main() {
+    val name = argAt(1I64)
+    if name == "ReadyAsyncPlanMain" { testReadyAsyncPlanMain() return }
+    if name == "ReadyClosurePlanMain" { testReadyClosurePlanMain() return }
+    if name == "ReadyLocalPlanMain" { testReadyLocalPlanMain() return }
+    if name == "ReadyWitnessPlanMain" { testReadyWitnessPlanMain() return }
+    panic("unknown test: " + name)
+}
