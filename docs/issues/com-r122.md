@@ -29,3 +29,22 @@ longest step of the gate, which may lengthen the gate's critical path.
 
 The measurement and the decision recorded (merged, or kept with the numbers);
 if merged, the suite keeps the failing set of `20261217T121223-test-9cc8e4`; independent review.
+
+## Result
+
+Measured idle after com-siw1, with the gate's link command for these programs
+(`-O0`, `-mllvm -debug-pass=Executions`, `-fdebug-pass-manager`): a scratch
+program `tests/compiler/MergedTestsScratch.pw` (removed after its compile)
+whose `main` dispatches the 465 members of the three programs, against the
+three programs as they are (their links from com-siw1's measurement).
+
+| | Merged | `run/Tests` + `frontend/Tests` + `codegen/Tests` |
+|---|---|---|
+| Compile | 19.9 s | 10.1 + 13.3 + 8.1 = 31.5 s |
+| Link | 122.3 s | 68.3 + 58.6 + 26.6 = 153.5 s |
+| Longest single step | 122.3 s link | 68.3 s link |
+
+Merging saves about 43 s of CPU per suite but makes the longest link of the
+gate 54 s longer idle, about two minutes in the suite (links run 2.2 to 2.8
+times their idle time there, com-siw1), and the gate's phase ends with its
+slowest program. Decision: keep the three programs.
