@@ -1,6 +1,6 @@
 ---
 id: com-pvhd
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-17T12:40:43Z
@@ -54,20 +54,21 @@ are recorded; independent review.
 
 ## Result
 
-`scripts/support/llvm_link.py` splits `compiler_backend()` (the shared archive
-when `PLEW_COMPILER_BACKEND` names a record built with the same resolved
-llvm-config and no sanitizer is requested, otherwise its own build) from
-`build_compiler_backend()`; `--shared-compiler-backend CONFIG OUTPUT` builds the
-archive and writes the record. `tests/harness/test.sh` starts that build after
-the runtime object, beside the setup checks, and exports the record before the
-check units start; a failed build exports nothing, so each caller builds and
-reports its own as before.
+`scripts/support/llvm_link.py`: `compiler_backend(config, output, sanitize,
+shared)` builds at `output` as before; with `shared=True` (the seven scripts and
+the internal gate) and no sanitizer it instead copies the suite's archive to
+`<output>.a` when the record `PLEW_COMPILER_BACKEND` names was built from the
+same source root, resolved llvm-config and clang environment.
+`--shared-compiler-backend CONFIG OUTPUT` applies the clang environment, builds
+the archive and writes `OUTPUT.json`. `tests/harness/test.sh` starts that build
+after the runtime object, beside the setup checks, stops it from its exit trap
+until it is reaped, and exports `$RUNTIME_DIR/backend.json` before the check
+units start; a failed build prints one line and exports nothing, so each caller
+builds its own. `tests/README.md` describes it.
 
-- Alone, idle: the shared build takes 6 s; `test-direct-array-classifier.py`
-  passes with it in 14.3 s (20.1 s building its own); one internal harness
-  (`--only codegen/ReturningModule.pw`) passes and its shared directory holds
-  no backend objects; `tooling/test-native-build-watch.py` (another
-  llvm-config) still builds its own and passes.
+- Alone, idle (first version): the shared build takes 6 s;
+  `test-direct-array-classifier.py` passes with it in 14.3 s (20.1 s building
+  its own).
 - First run, `./validate test` `20261217T124418-test-ed345d`: 15.4 min, the
   same 196 failures. Independent review then found that the check inside
   `compiler_backend()` also gave the archive to `link(with_backend=True)`
@@ -85,7 +86,17 @@ reports its own as before.
   passes.
 - `./validate test` `20261217T131115-test-71be8c` on `427a7af45`: 16.4 min
   (`20261217T121223-test-9cc8e4` 15.8 min), the same 196 failures (equal
-  `failing:` lists). `clang++` processes 100 → 70 (summed wall 453 s → 346 s):
-  eight backend builds fewer, about 6 s of CPU each idle, about 50 CPU s per
-  suite. The suite time moves by more than that between runs (15.4 to
+  `failing:` lists). `clang++` processes 100 → 70 (summed wall 453 s → 346 s), about ten
+  three-file builds fewer by count where seven net were expected (eight
+  callers take the shared one built once); the rest is the self-host
+  measurement unit's own builds, whose number varies between runs. At about 6 s
+  of CPU per build idle this is about 40 to 60 CPU s per suite. The suite time moves by more than that between runs (15.4 to
   16.4 min with this change), so the saving is not visible in it.
+
+Re-review of the fix (`3b27f7492`, `6f133a48e`): findings 1 to 3 resolved,
+finding 4 mostly; no blocker. Applied: this Result's description and build
+count. Not applied: the exit trap stops only the `llvm_link.py` process, so a
+bare `test.sh` that exits early can leave its supervisor and `clang++` running
+for up to about ten seconds (`./validate` stops the group); the failed build's
+stderr is not printed. The sanitized and mismatched-identity paths are checked
+by reading the source, not by a test.

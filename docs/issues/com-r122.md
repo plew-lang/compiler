@@ -1,6 +1,6 @@
 ---
 id: com-r122
-status: open
+status: in_progress
 deps: [com-siw1]
 links: []
 created: 2026-12-17T12:40:44Z
