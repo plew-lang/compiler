@@ -41,3 +41,27 @@ in a scratch copy where a control's detecting power is in question).
 
 The control's time before and after; the suite keeps its failing set;
 independent review.
+
+## Result
+
+Reason: resolved, in `0a3f8ee5f`. `tests/compiler/frontend/GateControl/Tests.pw`
+is a combined program that does not import the compiler, with five members
+(`Passes`, `PrintsOther`, `ExitsOther`, `Panics`, `RunnerFault`), all printing
+one line or panicking. The control declares them in its scratch manifest with
+the expectations each runner control needs (a pass, a wrong stdout, a wrong
+exit, exit 134, a runner `ValueError` from an argument with a NUL byte); the
+anchor harness of the adapter control, the build-failure control and the
+dispatch control are unchanged. No control needs the compiler: what they check
+is the runner's reporting of a member, not what a member tests.
+
+The panic member panics explicitly: `argAt` of a missing argument returns an
+empty string, it does not panic.
+
+| | Unit `internal_harness_gate` | Internal phase | Suite |
+|---|---|---|---|
+| Before, `20261217T133846-test-76bc17` | 184 s | 433 s | 16.4 min |
+| After, `20261217T140748-test-558f92` | 3 s | 396 s | 15.4 min |
+
+Idle, the control takes 7.6 s, mostly the backend archive it builds without the
+suite's shared one. The suite kept its 196 failures; registration accepts the
+new directory (its one failure is the known `test-distribution.py`, com-0549).
