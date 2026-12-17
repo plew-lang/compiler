@@ -14,8 +14,8 @@ root = Path(__file__).resolve().parents[3]
 compiler = Path(os.environ.get('PLEWC', root / 'bin/plewc')).absolute()
 config = os.environ.get('LLVM_CONFIG', '/opt/homebrew/opt/llvm/bin/llvm-config')
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--profile', choices=('provided-source-endpoints', 'call-inference', 'obligation-evidence'),
-                    default='provided-source-endpoints')
+# The provided source endpoints are a member of FrontendTests.pw (com-z8aw).
+parser.add_argument('--profile', choices=('call-inference', 'obligation-evidence'), required=True)
 parser.add_argument('--mode', choices=('native', 'compile-only', 'asan'), default='native')
 args = parser.parse_args()
 profile = args.profile
@@ -35,14 +35,11 @@ if profile == 'call-inference':
              'OperandRefusalChecks', 'RawDictionaryIndexChecks', 'MatchCoverageChecks', 'CallableCollisionChecks', 'ReturnTargetChecks',
              'GiveTargetChecks', 'ImplicitCallConstraintChecks', 'ForwardingReceiverChecks', 'ProjectedResultSelectorChecks')
     scope = 'selected signatures and call type argument constraints'
-elif profile == 'obligation-evidence':
+else:
     test_dir /= 'obligation'
     names = ('ObligationEvidenceMain', *(p.stem for p in sorted(test_dir.glob('*.pw'))
                                          if p.stem != 'ObligationEvidenceMain'))
     scope = 'declaration obligations, retained evidence and source ownership'
-else:
-    names = ('ProvidedSourceEndpointMain',)
-    scope = 'private endpoint and argument guards, exact instances, strict receivers and generic/associated frontend checks'
 tests = [test_dir / (name + '.pw') for name in names]
 golden = test_dir / (names[0] + '.out')
 test = b'\n'.join(path.read_bytes() for path in tests)
@@ -62,10 +59,7 @@ inputs = {str(p.relative_to(root / 'src')): sha(p) for p in (root / 'src').rglob
 (out / 'inputs.json').write_text(json.dumps(inputs, indent=2) + '\n')
 support_paths = {compiler.resolve(), root / 'Plew.toml', root / 'Plew.lock', golden, Path(__file__).resolve()}
 support_paths.update(tests)
-if profile == 'provided-source-endpoints':
-    for fixture in ('traitprovidedblanketgeneric', 'traitprovidedblanketassociated'):
-        support_paths.update((root / 'tests/fixtures/part' / fixture).iterdir())
-elif profile == 'call-inference':
+if profile == 'call-inference':
     support_paths.add(root / 'tests/fixtures/run/associated_output_expected_result_view.pw')
     for fixture in ('abstract_provided_projected_operand_wrong_type', 'direct_method_projected_operand_wrong_type',
                     'direct_projected_operand_wrong_type', 'deferred_branch_call_context_wrong_type', 'try_non_result_return',

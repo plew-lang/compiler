@@ -4804,6 +4804,17 @@
    "program": "frontend/FrontendTests.pw"
   },
   {
+   "file": "frontend/ProvidedSourceEndpointMain.pw",
+   "owner": "Frontend",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ProvidedSourceEndpointMain.out"
+    }
+   ],
+   "program": "frontend/FrontendTests.pw"
+  },
+  {
    "file": "frontend/UniqueCaptureFailureDomains.pw",
    "cases": [
     {
@@ -8305,9 +8316,6 @@
    "frontend/test-program-preparation.py"
   ],
   "frontend/ProjectedResultSelectorChecks.pw": [
-   "frontend/test-private-frontend.py"
-  ],
-  "frontend/ProvidedSourceEndpointMain.pw": [
    "frontend/test-private-frontend.py"
   ],
   "frontend/RawDictionaryIndexChecks.pw": [

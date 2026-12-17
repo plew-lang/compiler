@@ -4,7 +4,7 @@ use ./SourceAccess only { SourceResource }
 fn requireMissingSourceEndpoint(proof: StaticConformanceProof) {
     match proof { StaticConformanceProof.Missing => {} _ => { panic("invalid source endpoint accepted") } }
 }
-fn main() {
+fn testProvidedSourceEndpointMain() {
     mut val compiler = <Comp />
     analyzeFrontendForRequests(c: inout compiler, input: <FrontendInput.File path="plew:std/SourceEndpointProbe.pw" />, sources: <SourceAccess stdRoot="std/".bytes() resources=[<SourceResource path="plew:std/SourceEndpointProbe.pw".bytes() text="trait P[T] {{}}\ntrait Q[T] {{}}\ntrait Child[T]: P[T] {{}}\nimpl[T] P[T] as Q[T] {{}}\nstruct S {{}}\nimpl S as P[I64] {{}}\nimpl S as P[Bool] {{}}\npub impl S {{ fn anchor() {{}} }}\nfn root[T](value: T) where T: P[I64] {{}}\nfn superRoot[T](value: T) where T: Child[I64] {{}}\nfn main() {{}}" />] />).unwrap()
     val provider = compiler.internBytes(s: "P")
