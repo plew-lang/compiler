@@ -1,6 +1,6 @@
 ---
 id: com-ydsa
-status: in_progress
+status: open
 deps: []
 links: []
 created: 2026-12-17T13:36:09Z

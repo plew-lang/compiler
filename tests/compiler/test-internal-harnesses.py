@@ -67,7 +67,6 @@ find it, or whose count of result lines differs, has not seen a complete run
 (controls: tests/tooling/test-internal-harness-gate.py).
 """
 import argparse
-import collections
 import concurrent.futures
 import json
 import os
@@ -523,25 +522,13 @@ def main():
         return 1
     needed = sorted({h['program'] for h in harnesses if 'program' in h}, key=lambda p: -len(programs[p]['members']))
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        # The combined programs are the longest builds: they start first. A program's members are
-        # ready when its build ends, in whatever order the builds end, and a free worker takes a
-        # ready member before a standalone harness (com-ydsa).
-        running = {pool.submit(runner.build_program, path, programs[path]): path for path in needed}
-        members = collections.deque()
-        standalone = collections.deque(h for h in harnesses if 'program' not in h)
-        results = []
-        while running or members or standalone:
-            while len(running) < args.jobs and (members or standalone):
-                harness = members.popleft() if members else standalone.popleft()
-                running[pool.submit(runner.member if 'program' in harness else runner.one, harness)] = None
-            done, _ = concurrent.futures.wait(running, return_when=concurrent.futures.FIRST_COMPLETED)
-            for future in done:
-                path = running.pop(future)
-                if path is None:
-                    results.append(future.result())
-                else:
-                    future.result()
-                    members.extend(h for h in harnesses if h.get('program') == path)
+        # The combined programs are the longest builds: they start first, and each member runs once its program is built.
+        builds = [(path, pool.submit(runner.build_program, path, programs[path])) for path in needed]
+        futures = [pool.submit(runner.one, h) for h in harnesses if 'program' not in h]
+        for path, build in builds:
+            build.result()
+            futures += [pool.submit(runner.member, h) for h in harnesses if h.get('program') == path]
+        results = [future.result() for future in futures]
     for path in needed:
         binary, failure = runner.programs[path]
         if failure is None and all(runner.outcome[m['file']] for m in programs[path]['members'] if m in harnesses):
