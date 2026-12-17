@@ -51,3 +51,26 @@ Behavior-preserving change of the harness.
 
 The suite keeps the failing set of `20261217T121223-test-9cc8e4`; the removed compiles and the suite time
 are recorded; independent review.
+
+## Result
+
+`scripts/support/llvm_link.py` splits `compiler_backend()` (the shared archive
+when `PLEW_COMPILER_BACKEND` names a record built with the same resolved
+llvm-config and no sanitizer is requested, otherwise its own build) from
+`build_compiler_backend()`; `--shared-compiler-backend CONFIG OUTPUT` builds the
+archive and writes the record. `tests/harness/test.sh` starts that build after
+the runtime object, beside the setup checks, and exports the record before the
+check units start; a failed build exports nothing, so each caller builds and
+reports its own as before.
+
+- Alone, idle: the shared build takes 6 s; `test-direct-array-classifier.py`
+  passes with it in 14.3 s (20.1 s building its own); one internal harness
+  (`--only codegen/ReturningModule.pw`) passes and its shared directory holds
+  no backend objects; `tooling/test-native-build-watch.py` (another
+  llvm-config) still builds its own and passes.
+- `./validate test` `20261217T124418-test-ed345d`: 15.4 min (before
+  `20261217T121223-test-9cc8e4`, 15.8 min), the same 196 failures (equal
+  `failing:` lists); `clang++` compiles 34 → 13 (the shared three and the ten of
+  the excluded scripts), their summed wall time 416 s → 65 s; setup stays 81 s.
+  The 416 s was wall time under load: the three compiles take about 6 s of CPU,
+  so the saving is about 40 CPU s per removed build.
