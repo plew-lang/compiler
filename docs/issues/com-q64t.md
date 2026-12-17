@@ -58,6 +58,26 @@ This is a refactor of the test form (TDD table: behavior-preserving).
   names the removed scripts.
 - The 60-second progress rule covers the build and every member.
 
+## Result
+
+`2dec2465a`: the four mains are members of `codegen/BackendTests.pw` (owner
+`Backend`); the four codegen scripts and their unit lines are gone, and the
+manifest no longer lists the mains as consumed. Appended to one module, the
+members declared the same LLVM C functions (a duplicate `extern(c)`
+declaration is an error, spec/15); the fifteen declarations, identical in
+every member, are stated once in the program file, and `tests/README.md`
+states that rule for owner programs.
+
+- The four members alone: the program built and ran in 36 s and all four
+  passed with `ok` (before: about 150 s each, about 600 s).
+- `./validate test` `20261217T015453-test-a99d6e`: 20.1 min (before
+  `20261216T222634-test-a8d348`, 24.2 min), the same 196 failures (the
+  `failing:` lists are equal). Phases: setup 123, run 559, internal 375,
+  panic 13, reject 94, part 31, partreject 6; no check is still running after
+  the phases. `ready_local_plan_owner` takes 0 s; the longest units are now
+  program preparation 534, self-host measurement 315, compiler callback 241,
+  source entry ABI 207.
+
 ## Completion
 
 Members pass; the removed scripts leave no reference; the unit's time and the
