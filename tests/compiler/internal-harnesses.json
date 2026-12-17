@@ -8195,6 +8195,17 @@
     }
    ],
    "program": "codegen/BackendTests.pw"
+  },
+  {
+   "file": "codegen/OwnershipGlueMain.pw",
+   "owner": "Backend",
+   "cases": [
+    {
+     "args": [],
+     "stdout": "ok\n"
+    }
+   ],
+   "program": "codegen/BackendTests.pw"
   }
  ],
  "consumed": {
@@ -8230,9 +8241,6 @@
   ],
   "codegen/MidStatementAppendMain.pw": [
    "codegen/test-mid-statement-append.py"
-  ],
-  "codegen/OwnershipGlueMain.pw": [
-   "codegen/test-ownership-glue.py"
   ],
   "codegen/PhysicalSignature.pw": [
    "architecture/test-completed-async-protocol.py",

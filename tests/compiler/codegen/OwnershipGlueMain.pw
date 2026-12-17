@@ -1,20 +1,14 @@
 // Appended to an unchanged Backend snapshot; source cleanup executes separately.
+// Member of BackendTests.pw, whose shared block declares the C functions it calls.
 use ./Frontend only { analyzeFrontendDeclarations, FrontendInput }
 use ./SourceAccess only { SourceAccess }
-extern(c) {
-    fn LLVMGetCalledValue(value~: LLVMValueRef) -> LLVMValueRef
-    fn LLVMGetArgOperand(value~: LLVMValueRef, index~: U32) -> LLVMValueRef
-    fn LLVMGetOperand(value~: U64, index~: U32) -> LLVMValueRef
-    fn LLVMIsAExtractValueInst(value~: LLVMValueRef) -> U64
-    fn LLVMIsALoadInst(value~: LLVMValueRef) -> U64
-}
 fn glueOk[T](result: Result[T, CompileDiagnostic]) -> T {
     match result { Result.Ok(value: val value) => { return value } Result.Err(error: val error) => { eprint(text: error.message()) panic "valid glue protocol rejected" } }
 }
 fn glueInternal[T](result: Result[T, CompileDiagnostic]) {
     match result { Result.Ok(value: _) => { panic "malformed glue accepted" } Result.Err(error: val error) => { match error.failureDomain() { FailureDomain.Internal => {} _ => { panic "wrong glue failure domain" } } } }
 }
-fn main() {
+fn testOwnershipGlueMain() {
     val context = LLVMContextCreate()
     val name = <CString.copied text="ownership-glue-control" />
     val module = LLVMModuleCreateWithNameInContext(name.ptr, context)
