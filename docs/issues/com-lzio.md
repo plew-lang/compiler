@@ -1,6 +1,6 @@
 ---
 id: com-lzio
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-16T16:03:27Z
@@ -225,6 +225,12 @@ fixtures and 23 compiler-importing ones) and the internal gate (about 8
 minutes, mostly the five combined programs and sixteen single builds, now
 under the load of the concurrent checks); the unit `ready_local_plan_owner`
 is the longest single path.
+
+Independent review (`15f52a57d..1500020af`, then the fixes up to
+`8b35d7a70`) asked for the 60-second rule on every case, the global module
+header comparison, the time of each measure, the open references to the moved
+tests and the ASan B corpus; all are in, and the review found the Completion
+met at `8b35d7a70`.
 
 ## Excluded
 
