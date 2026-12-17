@@ -164,8 +164,9 @@ Implemented on compiler `feature/source-aggregate-facts` (`15f52a57d` ..
   twenty-one are inputs of other checks (the ASan ownership list 14, return
   transfer 3, an origin check 1, diagnostics scripts 3). The ASan B corpus
   names `tests/compiler/run/Tests.pw`, so one instrumented compile still
-  covers the moved sources (checked on LLVM 22: three members of
-  `run/Tests.pw` and one internal harness pass under ASan).
+  covers the moved sources (not run here: the ASan profile is blocked
+  by com-8g8d; on LLVM 22 the internal ASan gate passes three members of
+  `run/Tests.pw` and one internal harness).
 - **Global module control.** One harness build serves the four modes; each
   split module is still compared with the target of the harness the CLI
   emitted.
@@ -205,19 +206,22 @@ entry ABI 227.
 
 ### Each measure alone (same compiler source, JOBS=8, idle machine)
 
-Before is the test code of `9d3955ef5`, after is `HEAD`; each step ran alone,
-one after another, and kept its failing set (internal 5, moved 12, checks the
-same units).
+For the first three rows before is the test code of `9d3955ef5` and after is
+`HEAD`; each step ran alone, one after another, and the before failing sets
+(internal 5, moved 12) are those of the after run of the suite under the new
+names. The checks row runs the units of `HEAD` one at a time (the serial tail
+of before, in a fresh runtime directory) and eight-wide; both fail the same
+three units (`program_preparation`, `registration`, `source_graph_programs`).
 
 | Measure | Before | After |
 |---|---|---|
 | Internal harnesses (205) | 966 s, one build per harness | 267 s, five programs and the single builds |
 | Moved run/panic fixtures (350) | 1,095 s, one compile per fixture | 99 s, one program |
 | Global module control | 125 s, four builds | 53 s, one build |
-| Independent checks (63 units) | 1,717 s one after another | 857 s eight-wide, overlapping the phases in the suite |
+| Independent checks (63 units) | 1,995 s one after another | 857 s eight-wide, overlapping the phases in the suite |
 
 Where the rest goes: the run phase (about 10 minutes for 1,494 cheap
-fixtures and 23 compiler-importing ones) and the internal gate (about 9
+fixtures and 23 compiler-importing ones) and the internal gate (about 8
 minutes, mostly the five combined programs and sixteen single builds, now
 under the load of the concurrent checks); the unit `ready_local_plan_owner`
 is the longest single path.
