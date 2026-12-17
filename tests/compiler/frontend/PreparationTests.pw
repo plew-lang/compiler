@@ -1,0 +1,17 @@
+// Test program of com-k76d: tests/compiler/frontend/test-program-preparation.py
+// builds it once, without LLVM, and starts it once per test, naming the test as
+// the first argument; the test's own arguments follow.
+use @Std/Process only { argAt }
+use ./DiagnosticValues only { testDiagnosticValues }
+use ./FrontendInputs only { testFrontendInputs }
+use ./PreparedProgram only { testPreparedProgram }
+use ./StringLiteralValues only { testStringLiteralValues }
+
+fn main() {
+    val name = argAt(1I64)
+    if name == "DiagnosticValues" { testDiagnosticValues() return }
+    if name == "FrontendInputs" { testFrontendInputs() return }
+    if name == "PreparedProgram" { testPreparedProgram() return }
+    if name == "StringLiteralValues" { testStringLiteralValues() return }
+    panic("unknown test: " + name)
+}

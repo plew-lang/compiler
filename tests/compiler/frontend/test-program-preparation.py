@@ -10,10 +10,17 @@ args=parser.parse_args()
 c=Path(__file__).resolve().parents[3];out=args.out.resolve();out.mkdir(parents=True,exist_ok=False);carrier=args.compiler.absolute()
 sys.path.insert(0,str(c/'scripts/support'));from clang_environment import apply
 apply();watch=[sys.executable,'-B',str(c/'scripts/support/watch-command.py'),'--']
-with (out/'compile.stderr').open('wb') as log:
- subprocess.run([sys.executable,'-B',str(c/'scripts/support/trace-command.py'),str(out/'compile.log'),'--',str(carrier),'--emit-object',str(out/'check.o'),'--trace-phases',str(Path(__file__).with_name('PreparedProgram.pw'))],cwd=c,stderr=log,check=True)
-with (out/'runtime.c').open('wb') as f:subprocess.run([*watch,str(carrier),'--runtime'],stdout=f,check=True)
-subprocess.run([*watch,'/usr/bin/clang','-O2',str(out/'check.o'),str(out/'runtime.c'),'-o',str(out/'check')],check=True)
+# One program holds the four probes (PreparationTests.pw); its first argument names one.
+# It is built once at -O0 (com-k76d: 110 s in all against 176 s at -O2, whose build is
+# single-threaded) and linked as the internal harness gate links a combined program: its
+# machine passes, logged under --out, are the progress the supervisor needs.
+program=Path(__file__).with_name('PreparationTests.pw')
+import llvm_link,native_build
+clang=llvm_link.selected_clang(os.environ.get('LLVM_CONFIG','/opt/homebrew/opt/llvm/bin/llvm-config'))
+def stage(name,command,**options):native_build.logged(command,stdout_path=options.pop('output',out/(name+'.stdout')),stderr_path=out/(name+'.stderr'),trace_log=out/(name+'.trace.log'),cwd=c,**options)
+stage('runtime',[carrier,'--runtime'],output=out/'runtime.c')
+stage('compile',[carrier,'--trace-phases',program],output=out/'check.ll')
+stage('link',[clang,'-O0','-w','-mllvm','-debug-pass=Executions',out/'check.ll',out/'runtime.c','-o',out/'check'],clang=True)
 (out/'std').symlink_to(c/'std',target_is_directory=True)
 results=[]
 # The probe analyses a caller-owned Comp. An owned projection refusal is located at its
@@ -29,14 +36,14 @@ cases=[('run','cow_struct'),('run','async_match'),('run','closure_return_boundar
 def one(kind,name):
  source=c/f'tests/fixtures/{kind}/{name}.pw'; expected=0 if kind=='run' else 1
  flags=['--gen'] if kind=='genreject' else []
- result=subprocess.run([*watch,str(out/'check'),*flags,str(source)],cwd=c,capture_output=True)
+ result=subprocess.run([*watch,str(out/'check'),'PreparedProgram',*flags,str(source)],cwd=c,capture_output=True)
  assert result.returncode==expected,(name,result.stderr)
  if expected:
   reference=subprocess.run([*watch,str(carrier),*flags,str(source)],cwd=c,capture_output=True)
   assert result.stderr==raw(name,reference.stderr),(name,result.stderr,reference.stderr)
  else:assert result.stdout==b'prepared\n',result.stdout
  if expected:
-  returning=subprocess.run([*watch,str(out/'check'),'--return-gen-failure' if kind=='genreject' else '--return-failure',str(source)],cwd=c,capture_output=True)
+  returning=subprocess.run([*watch,str(out/'check'),'PreparedProgram','--return-gen-failure' if kind=='genreject' else '--return-failure',str(source)],cwd=c,capture_output=True)
   assert returning.returncode==0,(name,returning.returncode,returning.stderr)
   assert returning.stdout==b'returned\n',returning.stdout
   assert returning.stderr==raw(name,reference.stderr),(name,returning.stderr,reference.stderr)
@@ -51,29 +58,19 @@ deps=subprocess.check_output(['/usr/bin/otool','-L',str(out/'check')],text=True)
 assert 'LLVM' not in deps,deps
 
 # Explicit requests must ignore the CLI environment and remain independent.
-with (out/'inputs-compile.stderr').open('wb') as log:
- subprocess.run([sys.executable,'-B',str(c/'scripts/support/trace-command.py'),str(out/'inputs-compile.log'),'--',str(carrier),'--emit-object',str(out/'inputs.o'),'--trace-phases',str(Path(__file__).with_name('FrontendInputs.pw'))],cwd=c,stderr=log,check=True)
-subprocess.run([*watch,'/usr/bin/clang','-O2',str(out/'inputs.o'),str(out/'runtime.c'),'-o',str(out/'inputs')],check=True)
-result=subprocess.run([*watch,str(out/'inputs'),'/nonexistent/ignored.pw'],input=b'invalid source input',capture_output=True)
+result=subprocess.run([*watch,str(out/'check'),'FrontendInputs','/nonexistent/ignored.pw'],input=b'invalid source input',capture_output=True)
 assert result.returncode==0,(result.returncode,result.stderr)
 assert result.stdout==Path(__file__).with_name('FrontendInputs.out').read_bytes(),result.stdout
-input_deps=subprocess.check_output(['/usr/bin/otool','-L',str(out/'inputs')],text=True)
-assert 'LLVM' not in input_deps,input_deps
 print('PASS explicit frontend inputs',flush=True)
-(out/'inputs-results.json').write_text(json.dumps({'status':'passed','dependencies':input_deps},indent=2))
+(out/'inputs-results.json').write_text(json.dumps({'status':'passed','dependencies':deps},indent=2))
 # Rendering a structured diagnostic must not exit the host process.
-with (out/'diagnostic-compile.stderr').open('wb') as log:
- subprocess.run([sys.executable,'-B',str(c/'scripts/support/trace-command.py'),str(out/'diagnostic-compile.log'),'--',str(carrier),'--emit-object',str(out/'diagnostic.o'),'--trace-phases',str(Path(__file__).with_name('DiagnosticValues.pw'))],cwd=c,stderr=log,check=True)
-subprocess.run([*watch,'/usr/bin/clang','-O2',str(out/'diagnostic.o'),str(out/'runtime.c'),'-o',str(out/'diagnostic')],check=True)
-result=subprocess.run([*watch,str(out/'diagnostic')],capture_output=True)
+result=subprocess.run([*watch,str(out/'check'),'DiagnosticValues'],capture_output=True)
 assert result.returncode==0,(result.returncode,result.stderr)
 assert result.stdout==Path(__file__).with_name('DiagnosticValues.out').read_bytes(),result.stdout
 assert result.stderr==Path(__file__).with_name('DiagnosticValues.err').read_bytes(),result.stderr
 print('PASS returning diagnostic rendering',flush=True)
 # Literal decoding reports semantic failures without terminating its caller.
-subprocess.run([*watch,str(carrier),'--emit-object',str(out/'literal.o'),str(Path(__file__).with_name('StringLiteralValues.pw'))],cwd=c,check=True)
-subprocess.run([*watch,'/usr/bin/clang','-O2',str(out/'literal.o'),str(out/'runtime.c'),'-o',str(out/'literal')],check=True)
-result=subprocess.run([*watch,str(out/'literal')],capture_output=True)
+result=subprocess.run([*watch,str(out/'check'),'StringLiteralValues'],capture_output=True)
 assert result.returncode==0,(result.returncode,result.stderr)
 assert result.stdout==Path(__file__).with_name('StringLiteralValues.out').read_bytes(),result.stdout
 assert result.stderr==b'',result.stderr

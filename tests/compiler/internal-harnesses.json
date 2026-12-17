@@ -883,15 +883,6 @@
    "program": "frontend/Tests.pw"
   },
   {
-   "file": "frontend/DiagnosticValues.pw",
-   "cases": [
-    {
-     "stdout_file": "frontend/DiagnosticValues.out",
-     "stderr_file": "frontend/DiagnosticValues.err"
-    }
-   ]
-  },
-  {
    "file": "frontend/DiscoveryMembershipFailureDomains.pw",
    "cases": [
     {
@@ -8241,6 +8232,9 @@
   "frontend/DestructionShapeInput.pw": [
    "frontend/DestructionShape.pw"
   ],
+  "frontend/DiagnosticValues.pw": [
+   "frontend/test-program-preparation.py"
+  ],
   "frontend/ExistentialInterfaceMain.pw": [
    "frontend/test-existential-interfaces.py"
   ],
@@ -8270,6 +8264,9 @@
   ],
   "frontend/OperandRefusalChecks.pw": [
    "frontend/test-private-frontend.py"
+  ],
+  "frontend/PreparationTests.pw": [
+   "frontend/test-program-preparation.py"
   ],
   "frontend/PreparedProgram.pw": [
    "codegen/test-mid-canonical-production.sh",

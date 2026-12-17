@@ -7,13 +7,14 @@ use @Std/Process only { argCount, argAt }
 use ../../../src/Diag only { emitDiagnostic }
 use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Path only { computeStdRoot }
-fn main() {
+// A test of PreparationTests.pw: argument 1 names it, the CLI arguments follow.
+pub fn testPreparedProgram() {
     mut val compiler: Comp = <Comp />
-    val returningGenFailure = argCount() > 1I64 && argAt(1I64) == "--return-gen-failure"
-    val returningFailure = returningGenFailure || (argCount() > 1I64 && argAt(1I64) == "--return-failure")
+    val returningGenFailure = argCount() > 2I64 && argAt(2I64) == "--return-gen-failure"
+    val returningFailure = returningGenFailure || (argCount() > 2I64 && argAt(2I64) == "--return-failure")
     if returningFailure {
         match analyzeFrontend(c: inout compiler,
-            input: <FrontendInput.File path=argAt(2I64) />,
+            input: <FrontendInput.File path=argAt(3I64) />,
             sources: <SourceAccess stdRoot=computeStdRoot(arg0: argAt(0I64).bytes()) />,
             options: <FrontendOptions genMode=returningGenFailure />) {
             Result.Ok(value: _) => {}
@@ -24,7 +25,7 @@ fn main() {
             }
         }
     } else {
-        runFrontend(c: inout compiler)
+        runFrontend(c: inout compiler, firstArgument: 2I64)
     }
     match PreparedProgram.prepare(c: inout compiler) {
         Result.Ok(value: _) => { print("prepared") }

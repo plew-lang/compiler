@@ -125,21 +125,28 @@ function-value argument admission (`com-l4x2`).
 
 ## LLVM-independent program preparation
 
+`PreparationTests.pw` is one test program of four members, `PreparedProgram.pw`,
+`FrontendInputs.pw`, `DiagnosticValues.pw` and `StringLiteralValues.pw`; its
+first argument names the test to run and the test's own arguments follow.
+`test-program-preparation.py` builds it once at `-O0`, links it with only its C
+runtime, asserts that no LLVM dylib is needed, and starts it once per check.
+
 `PreparedProgram.pw` invokes the production frontend and shared preparation,
-without importing Backend. `test-program-preparation.py` links the probe with
-only its C runtime, asserts that no LLVM dylib is needed, and compares successful
-CoW/async/closure preparation and borrow/receiver/global conflict diagnostics
-with the selected compiler. It does not execute the checked application's main
-or claim whole-target checking of unused bodies.
+without importing Backend. The script compares successful CoW/async/closure
+preparation and borrow/receiver/global conflict diagnostics with the selected
+compiler. It does not execute the checked application's main or claim
+whole-target checking of unused bodies.
 
 `FrontendInputs.pw` exercises explicit in-memory input with two independent
-Comp instances, source names, and options. The same script compiles and links
-it without LLVM, passes a nonexistent source argument and invalid stdin, and
-compares with FrontendInputs.out: analysis must use only the supplied requests.
+Comp instances, source names, and options. The script passes a nonexistent
+source argument and invalid stdin, and compares with FrontendInputs.out:
+analysis must use only the supplied requests.
 
-`DiagnosticValues.pw` is also run by that script. It renders two structured
-diagnostics, checks their exact stderr format, and continues to normal exit.
-This verifies rendering, not propagation from all existing frontend failures.
+`DiagnosticValues.pw` renders two structured diagnostics, checks their exact
+stderr format, and continues to normal exit. This verifies rendering, not
+propagation from all existing frontend failures. `StringLiteralValues.pw`
+checks that literal decoding reports semantic failures without terminating its
+caller.
 
 The returning-failure mode calls analyzeFrontend directly and then prepares Mid.
 It verifies the same diagnostic as the terminal CLI for borrow conflicts, missing

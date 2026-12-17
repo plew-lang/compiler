@@ -12,7 +12,7 @@ fn inspect(source: Array[U8]) {
     }
 }
 
-fn main() {
+pub fn testStringLiteralValues() {
     // Literal braces and a Unicode brace are decoded exactly once.
     expect(source: [34U8, 123U8, 123U8, 125U8, 125U8, 34U8], bytes: [123U8, 125U8, 0U8])
     expect(source: [34U8, 92U8, 117U8, 123U8, 55U8, 98U8, 125U8, 34U8], bytes: [123U8, 0U8])
