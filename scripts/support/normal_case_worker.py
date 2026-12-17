@@ -71,20 +71,22 @@ def redirected(stdin=None, stderr=None):
 def watched(command, *, stdout=None, stdin=None, stderr=None):
     """`watch-command.py -- COMMAND`: the exit status, 124 for a stall, 128+n for a signal."""
     with open(os.devnull if stdout is None else stdout, 'wb') as output, redirected(stdin, stderr):
-        return process_watch.run(list(map(str, command)), stdout=output)
+        return process_watch.run(list(map(str, command)), stdout=output, forward_signal=True)
 
 
 def linked(command, log, stderr):
     """`native_build.py --clang --log LOG -- COMMAND`."""
     with redirected(None, stderr):
-        return process_watch.run(native_build.prepared(command, clang=True), log_path=log, traced=True)
+        return process_watch.run(native_build.prepared(command, clang=True), log_path=log, traced=True,
+                                 forward_signal=True)
 
 
 def source_rejection(command, stderr):
     """`watch-command.py -- compiler_failure_result.py --require-source-rejection -- COMMAND`."""
     def runner(command, *, env, pass_fds, **options):
         with open(os.devnull, 'wb') as output:
-            return types.SimpleNamespace(returncode=process_watch.run(command, env=env, pass_fds=pass_fds, stdout=output),
+            return types.SimpleNamespace(returncode=process_watch.run(command, env=env, pass_fds=pass_fds, stdout=output,
+                                                                               forward_signal=True),
                                          stdout=None, stderr=None)
     with redirected(None, stderr):
         try:

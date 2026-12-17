@@ -89,7 +89,7 @@ def capture_traced(command, *, log_path, cwd, env, pass_fds):
 
 
 def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1, *,
-        cwd=None, env=None, pass_fds=(), stdout=None, diagnostics=None):
+        cwd=None, env=None, pass_fds=(), stdout=None, diagnostics=None, forward_signal=False):
     identifier = uuid.uuid4().hex
     notifications = ProgressEvents(identifier, interval=min(1.0, idle_seconds / 4))
     process = None
@@ -241,9 +241,9 @@ def run(command, log_path=None, traced=False, idle_seconds=60, grace_seconds=1, 
         print(f'trace-command: state={state} exit={code} events={count} log={log_path}' + (f' error={error}' if error else ''), file=sys.stderr, flush=True)
     if state == 'stalled':
         return 124
-    if requested[0] and callable(handlers.get(requested[0])):
-        # A caller that handles the signal itself, such as a worker running several steps in one
-        # process, receives it once its step is stopped, as a shell running the step would.
+    if forward_signal and requested[0] and callable(handlers.get(requested[0])):
+        # A caller that runs several steps in one process (normal_case_worker.py) asks for the
+        # signal once its step is stopped, as the shell that ran each step received it.
         handlers[requested[0]](requested[0], None)
     if state == 'interrupted':
         return 128 + (requested[0] or signal.SIGTERM)
