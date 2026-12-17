@@ -211,7 +211,7 @@ unit_thinlto_object() {
 
 unit_lexical_call_access() {
     # Recording of lexical call access: the positive run and the control that omits the recording.
-    if python3 -B ./tests/compiler/frontend/test-lexical-call-access.py --compiler "$PLEWC" --out "$RUNTIME_DIR/lexical-call-access"; then
+    if LLVM_CONFIG="$LC" python3 -B ./tests/compiler/frontend/test-lexical-call-access.py --compiler "$PLEWC" --out "$RUNTIME_DIR/lexical-call-access"; then
         :
     else
         fail=$((fail + 1)); failed="$failed lexical-call-access"

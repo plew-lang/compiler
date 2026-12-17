@@ -65,11 +65,13 @@ def main():
     carrier = args.compiler.resolve()
     sys.path.insert(0, str(ROOT/'scripts/support'))
     import clang_environment
+    import llvm_link
+    import native_build
     clang_environment.apply()
+    clang = llvm_link.selected_clang(os.environ.get('LLVM_CONFIG', '/opt/homebrew/opt/llvm/bin/llvm-config'))
     watch = [sys.executable, '-B', str(ROOT/'scripts/support/watch-command.py'), '--']
-    trace = [sys.executable, '-B', str(ROOT/'scripts/support/trace-command.py')]
     fixture = ROOT/'tests/compiler/frontend/fixtures/LexicalCallBinding/InoutIndex.pw'
-    inputs = [carrier, Path(__file__), fixture, ROOT/'Plew.toml', ROOT/'Plew.lock', *sorted((ROOT/'src').rglob('*.pw')), *sorted((ROOT/'std').rglob('*.pw')), *sorted((carrier.parent/'std').rglob('*.pw')), ROOT/'scripts/support/trace-command.py', ROOT/'scripts/support/watch-command.py']
+    inputs = [carrier, Path(__file__), fixture, ROOT/'Plew.toml', ROOT/'Plew.lock', *sorted((ROOT/'src').rglob('*.pw')), *sorted((ROOT/'std').rglob('*.pw')), *sorted((carrier.parent/'std').rglob('*.pw')), *(ROOT/'scripts/support'/name for name in ('watch-command.py', 'native_build.py', 'process_watch.py', 'llvm_link.py', 'clang_environment.py'))]
     def hashes(): return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
     frozen = hashes(); results = []
     runtime = out/'runtime.c'
@@ -94,11 +96,14 @@ def main():
             assert text.count(line) == 1
             path.write_text(text.replace(line, '', 1))
         probe = folder/'tests/compiler/frontend/AccessProbe.pw'; probe.parent.mkdir(parents=True); probe.write_text(PROBE)
-        obj = folder/'probe.o'
-        with (folder/'compile.stderr').open('wb') as log:
-            subprocess.run([*trace, str(folder/'compile.log'), '--', str(carrier), '--emit-object', str(obj), '--trace-phases', str(probe)], cwd=ROOT, stderr=log, check=True)
+        # The probe reads what the frontend records; it is built as the internal gate builds its programs,
+        # IR linked at -O0, not through the optimizing object pipeline (com-z8aw).
+        ir = folder/'probe.ll'
+        native_build.logged([carrier, '--trace-phases', probe], stdout_path=ir, stderr_path=folder/'compile.stderr',
+                            trace_log=folder/'compile.log', cwd=ROOT)
         program = folder/'probe'
-        subprocess.run([*watch, '/usr/bin/clang', '-O1', str(obj), str(runtime), '-o', str(program)], check=True)
+        native_build.logged([clang, '-O0', '-w', ir, runtime, '-o', program], stdout_path=folder/'link.stdout',
+                            stderr_path=folder/'link.stderr', trace_log=folder/'link.log', clang=True)
         run = subprocess.run([*watch, str(program), str(fixture)], cwd=ROOT, capture_output=True, timeout=60)
         (folder/'stdout').write_bytes(run.stdout); (folder/'stderr').write_bytes(run.stderr)
         if label == 'retained':
