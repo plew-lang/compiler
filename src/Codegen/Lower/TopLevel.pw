@@ -53,7 +53,7 @@ pub impl Comp {
                 if si < e.structTypeParamSendable.count() {
                     sendableFlags = e.structTypeParamSendable[si]
                 }
-                externTP = (try self.lowerTypeParamNames(names: e.structTypeParams[si], anchor: defOff, sendableFlags: sendableFlags))
+                externTP = (try self.lowerTypeParamNames(names: e.structTypeParams[si], anchor: defOff, sendableFlags: sendableFlags, declaredName: if si < e.structNameSpans.count() { give e.structNameSpans[si] } else { give <Span start=0U64 end=0U64 /> }))
             }
             val noFields: Array[FieldDef] = []
             // `String` is the one intrinsic that is really a value-semantics struct over a
@@ -127,7 +127,7 @@ impl Comp {
                 paramFlags.append(syntaxExternStructTypeParamIsSendable(file: self.syntax, ext: ext, structIndex: i, index: pi))
                 pi += 1U64
             }
-            val typeParams: Array[Bind] = (try self.lowerTypeParamSpans(spans: paramSpans, anchor: defSpan.start, sendableFlags: paramFlags))
+            val typeParams: Array[Bind] = (try self.lowerTypeParamSpans(spans: paramSpans, anchor: defSpan.start, sendableFlags: paramFlags, declaredName: name))
             val noFields: Array[FieldDef] = []
             mut val fields: Array[FieldDef] = noFields
             mut val isExtern: Bool = true

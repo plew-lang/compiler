@@ -15,7 +15,7 @@ use ./Diag only { eprintU64 }
 use ./Ir only { ExistentialRequirementSignature, ExistentialWitnessPlan, SelectedCallableSubstitution, BodyOrigin, FinalExistentialMember, ClosureSignature, ForTypeRecipe, CallArgumentSource, CallTemplateArgument, CallTemplateKind, SemanticAccessInput, SemanticClosureCaptureMode, SemanticClosureCapture, SemanticClosureParameter, SemanticMatchKind, SemanticMatchArm, SemanticMatchPayload, FinalMatchResolution, FinalMatchArmResolution, FinalMatchPayloadResolution, FinalStorageResolution, FinalExistentialResolution, FinalForResolution, ValueConversionBoundary, EnumPayloadConversion, ValueConversionProof, BodySignature, StaticProofNode, FrozenWitnessMatch, ConversionProofNode, FrozenEnumPayloadConversion, CallResultProjection, CallReceiverPassing, CallArgumentPassing, CallResolutionTypeArgRange, CallResolutionParameterTypeRange, CallResolutionConversionRange, CallResolutionArgumentPassingRange, CallResolutionArgumentRange, FinalCallArguments, CallEvaluationArgument }
 use @Plew/Syntax only { StringPartAst }
 use ./Ir only { DynamicCallTemplateTarget, ConformanceProofDemand, ConformanceProofResult }
-use ./Ir only { SemanticClosure }
+use ./Ir only { SemanticClosure, CapabilityRange }
 use ./Ir only { CallableConstraintEvidence, ProjectionNormalizationStep, SelectedCallConstraints, SourceCallSignature, SourceCallParameterState, SelectedWitnessInstantiation, WitnessConditionPlan, ExistentialBoxEvidence, DeclarationTypeScope, DeclarationObligationState, CallConstraintInstance, DeclarationConversion, ExistentialImplementation }
 use ./Ir only { SemanticTry, SemanticMatch, MatchSource, ProtocolSelection, OperatorSelection, InvocationCompletion, SemanticExpressionTypeState, SemanticCompletionOwner, SemanticExpressionCompletion, TypeCompatibility, TypeArgumentMatch, ConditionClause, ConditionClauseRange }
 use @Plew/Syntax only { CondClause, syntaxConditionClause }
@@ -1804,6 +1804,15 @@ struct AuthoredArrayLiteral {
     val elements: ExprRange
 }
 impl AuthoredArrayLiteral { factory }
+// The receipt of an authored anonymous record literal (`(a: x, b: y)`). It
+// names the expression slot, so a later rewrite that keeps the slot a record
+// literal keeps it (`replaceConstructionExpression`).
+struct AuthoredRecordLiteral {
+    val serial: U64
+    val start: U64
+    val end: U64
+}
+impl AuthoredRecordLiteral { factory }
 
 // Passive Lower identity for the complete authored closure signature, not a
 // source capability or a second local environment. Expr keeps its Param array CoW.
@@ -1940,6 +1949,7 @@ pub struct Comp {
     mut val failedArrayContexts: Array[SourceArrayContextFailure] = []
     mut val authoredArrayLiterals: Dictionary[U64, AuthoredArrayLiteral] = [:]
     mut val authoredConstructions: Dictionary[U64, AuthoredConstruction] = [:]
+    mut val authoredRecordLiterals: Dictionary[U64, AuthoredRecordLiteral] = [:]
     mut val authoredValueBlockOwners: Dictionary[U64, U64] = [:]
     mut val authoredForIterators: Dictionary[U64, U64] = [:]
     // Nonfatal diagnostics remain owned by the compilation/session. Only the
@@ -1987,6 +1997,9 @@ pub struct Comp {
     // Monotonic identity allocator for lexical generic binders. It is separate
     // from the name interner because same-spelled binders are not one term.
     pub mut val nextParamId: U64 = 1
+    // ParamId -> published range of a binder whose range is not `Copyable`
+    // (absent means `Copyable`). Written only by `lowerTypeParamBinds`.
+    pub mut val binderCapabilities: Dictionary[U64, CapabilityRange] = [:]
     // Active conditional witnesses are query state, never proof assumptions.
     pub mut val activeProjectionProofs: Array[U64] = []
     pub mut val activeConditionAdmission: Array[U64] = []
@@ -2956,6 +2969,7 @@ part ./SourceNamedDeclarations
 part ./SourceOperatorRequirements
 part ./SourceGenericFailures
 part ./SourceArrayFailures
+part ./SourceContainerFailures
 part ./SourceTypeConstraintVisibility
 part ./SourceClosureSignatures
 part ./ParameterGroups

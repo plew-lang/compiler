@@ -142,6 +142,16 @@
    "program": "frontend/Tests.pw"
   },
   {
+   "file": "frontend/ContainerFormationCapabilities.pw",
+   "cases": [
+    {
+     "args": [],
+     "stdout_file": "frontend/ContainerFormationCapabilities.out"
+    }
+   ],
+   "program": "frontend/Tests.pw"
+  },
+  {
    "file": "frontend/AssociatedMemberQueryMain.pw",
    "owner": "Frontend",
    "adapters": [

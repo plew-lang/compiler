@@ -1,5 +1,5 @@
 // A literal inside a parameter default.
-// Refused at the forming literal, as Source: spec/02 (Array[T] takes copyable types only); com-kq6m.
+// Refused at the forming literal, as Source: spec/03 and spec/06 (Array[T] is an ordinary [T] binder); com-kq6m.
 unique struct File { pub val fd: I64 }
 pub impl File { factory }
 fn f(n: U64 = [<File fd=1 />].count()) -> U64 { return n }

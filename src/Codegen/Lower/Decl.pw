@@ -160,20 +160,20 @@ pub impl Comp {
         return <Result.Ok value=out />
     }
 
-    inout fn lowerTypeParamNames(names: Array[String], anchor: U64, sendableFlags: Array[Bool] = []) -> Result[Array[Bind], CompileDiagnostic] {
+    inout fn lowerTypeParamNames(names: Array[String], anchor: U64, sendableFlags: Array[Bool] = [], declaredName: Span = <Span start=0U64 end=0U64 />) -> Result[Array[Bind], CompileDiagnostic] {
         mut val spans: Array[Bind] = []
         mut val i: U64 = 0
         while i < names.count() {
             spans.append(self.internBytes(s: names[i]))
             i += 1
         }
-        return <Result.Ok value=(try self.lowerTypeParamBinds(names: spans, anchor: anchor, sendableFlags: sendableFlags)) />
+        return <Result.Ok value=(try self.lowerTypeParamBinds(names: spans, anchor: anchor, sendableFlags: sendableFlags, declaredName: declaredName)) />
     }
 
     // SyntaxFile already owns identifier spellings in the compiler source arena.
     // Preserve those spans instead of rebuilding String names solely to allocate
     // the same semantic generic binders.
-    inout fn lowerTypeParamSpans(spans: Array[Span], anchor: U64, sendableFlags: Array[Bool] = []) -> Result[Array[Bind], CompileDiagnostic] {
+    inout fn lowerTypeParamSpans(spans: Array[Span], anchor: U64, sendableFlags: Array[Bool] = [], declaredName: Span = <Span start=0U64 end=0U64 />) -> Result[Array[Bind], CompileDiagnostic] {
         mut val names: Array[Bind] = []
         mut val i: U64 = 0U64
         while i < spans.count() {
@@ -181,12 +181,15 @@ pub impl Comp {
             names.append(<Bind nameStart=span.start nameLen=span.end - span.start fieldStart=span.start fieldLen=span.end - span.start offset=span.start />)
             i += 1U64
         }
-        return <Result.Ok value=(try self.lowerTypeParamBinds(names: names, anchor: anchor, sendableFlags: sendableFlags)) />
+        return <Result.Ok value=(try self.lowerTypeParamBinds(names: names, anchor: anchor, sendableFlags: sendableFlags, declaredName: declaredName)) />
     }
 
     // The sole semantic binder sink for both value-AST and SyntaxFile decoders.
     // It assigns lexical ParamIds and enforces distinctness within one bracket list.
-    inout fn lowerTypeParamBinds(names: Array[Bind], anchor: U64, sendableFlags: Array[Bool] = []) -> Result[Array[Bind], CompileDiagnostic] {
+    // `declaredName` is the declaration that owns the binders (a nominal or
+    // function name, or an impl's subject head); it selects the interim range.
+    inout fn lowerTypeParamBinds(names: Array[Bind], anchor: U64, sendableFlags: Array[Bool] = [], declaredName: Span = <Span start=0U64 end=0U64 />) -> Result[Array[Bind], CompileDiagnostic] {
+        val capability = self.interimBinderCapability(anchor: anchor, declaredName: declaredName)
         mut val out: Array[Bind] = []
         mut val i: U64 = 0U64
         while i < names.count() {
@@ -207,10 +210,36 @@ pub impl Comp {
             }
             val paramId: U64 = self.nextParamId
             self.nextParamId += 1U64
-            out.append(<Bind nameStart=b.nameStart nameLen=b.nameLen nameId=bId paramId=paramId fieldStart=b.fieldStart fieldLen=b.fieldLen offset=b.offset isSendable=isSendable />)
+            match capability {
+                CapabilityRange.Copyable => {}
+                _ => { self.binderCapabilities[paramId] = capability }
+            }
+            out.append(<Bind nameStart=b.nameStart nameLen=b.nameLen nameId=bId paramId=paramId fieldStart=b.fieldStart fieldLen=b.fieldLen offset=b.offset isSendable=isSendable capability=capability />)
             i += 1
         }
         return <Result.Ok value=out />
+    }
+
+    // Interim range source until capability markers are parsed (met-b2la): the
+    // pre-migration reference surface of `@Std/Core` admits unique arguments
+    // (com-kq6m, user decision of 2026-12-18; met-op15 narrows the weak types).
+    // Identity is the declaring module plus the declared name, so a user type
+    // spelled `Ref` stays `Copyable`. Every other binder is `Copyable`.
+    inout fn interimBinderCapability(anchor: U64, declaredName: Span) -> CapabilityRange {
+        if declaredName.end <= declaredName.start || anchor == 0U64 || self.moduleOf(offset: anchor) != self.modules.coreModule { return <CapabilityRange.Copyable /> }
+        val start = declaredName.start
+        val len = declaredName.end - declaredName.start
+        for name in ["Ref", "MutableRef", "WeakRef", "WeakMutableRef", "StrongRefCell", "WeakRefCell", "refNew", "mutableRefNew", "refWeak", "mutableRefAsRef", "mutableRefWeak", "weakAlive", "weakLock", "weakMutableAlive", "weakMutableLock"] {
+            if rangeEquals(bytes: self.arena.bytes, start: start, len: len, kw: name) { return <CapabilityRange.AllowUnique /> }
+        }
+        return <CapabilityRange.Copyable />
+    }
+
+    fn binderCapability(paramId: U64) -> CapabilityRange {
+        return match self.binderCapabilities.get(key: paramId) {
+            Optional.Some(v: val capability) => capability
+            Optional.None => <CapabilityRange.Copyable />
+        }
     }
 
     inout fn lowerFieldDef(f: FieldAst) -> Result[FieldDef, CompileDiagnostic] {
@@ -246,7 +275,7 @@ pub impl Comp {
             flags.append(syntaxDeclTypeParamIsSendable(file: self.syntax, decl: d, index: i))
             i += 1U64
         }
-        return <Result.Ok value=(try self.lowerTypeParamSpans(spans: names, anchor: d.span.start, sendableFlags: flags)) />
+        return <Result.Ok value=(try self.lowerTypeParamSpans(spans: names, anchor: d.span.start, sendableFlags: flags, declaredName: d.name)) />
     }
 
     inout fn lowerSyntaxFieldDef(f: SyntaxField) -> Result[FieldDef, CompileDiagnostic] {
@@ -457,7 +486,7 @@ pub impl Comp {
 
     inout fn lowerStructDeclInScope(d: DeclAst, scope: U64) -> Result[(), CompileDiagnostic] {
         val nm: Bind = self.internBytes(s: d.name)
-        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: d.typeParams, anchor: d.span.start, sendableFlags: d.typeParamSendable))
+        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: d.typeParams, anchor: d.span.start, sendableFlags: d.typeParamSendable, declaredName: d.nameSpan))
         // field types may reference `[T]` — make them the lowering-time scope so lowerType
         // marks type-parameter heads as skip (siteOffset 0). Restored at function end.
         self.cur.typeParams = typeParams
@@ -492,7 +521,7 @@ pub impl Comp {
 
     inout fn lowerEnumDeclInScope(d: DeclAst, scope: U64) -> Result[(), CompileDiagnostic] {
         val nm: Bind = self.internBytes(s: d.name)
-        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: d.typeParams, anchor: d.span.start, sendableFlags: d.typeParamSendable))
+        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: d.typeParams, anchor: d.span.start, sendableFlags: d.typeParamSendable, declaredName: d.nameSpan))
         // variant payload types may reference `[T]` — see lowerStructDecl.
         self.cur.typeParams = typeParams
         mut val variants: Array[Variant] = []
@@ -539,7 +568,7 @@ impl Comp {
     inout fn lowerFuncDeclInSourceScope(d: DeclAst) -> Result[(), CompileDiagnostic] {
         val nameStart: U64 = d.nameSpan.start
         val nameLen: U64 = d.nameSpan.end - d.nameSpan.start
-        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: d.typeParams, anchor: nameStart, sendableFlags: d.typeParamSendable))
+        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: d.typeParams, anchor: nameStart, sendableFlags: d.typeParamSendable, declaredName: d.nameSpan))
         // param / return / body-local types may reference `[T]` — make them the lowering-time
         // scope so lowerType marks type-parameter heads as skip (siteOffset 0).
         val savedTP: Array[Bind] = self.cur.typeParams

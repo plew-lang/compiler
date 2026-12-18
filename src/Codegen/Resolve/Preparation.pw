@@ -24,6 +24,7 @@ impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: self.arena.functionAt(index: owner).defOffset, msg: "internal error: lexical body has incomplete default argument plans") />
         }
         try self.completeSourceConversions(owner: <SemanticCompletionOwner.Function index=owner />)
+        try self.checkSourceContainerFormationsWithOrigin(owner: <SemanticCompletionOwner.Function index=owner />, origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Function index=owner /> />)
         val admitted = try self.admitRecordedBodyCallConstraints(owner: owner)
         if self.viaWitnesses.count() != 0U64 {
             match self.viaCallByFunction.get(key: owner) {
@@ -137,6 +138,7 @@ impl Comp {
             return <Result.Err error=self.diagnosticAt(offset: target, msg: "internal error: global default argument plans are incomplete") />
         }
         try self.completeSourceConversions(owner: <SemanticCompletionOwner.Global target=target />)
+        try self.checkSourceContainerFormationsWithOrigin(owner: <SemanticCompletionOwner.Global target=target />, origin: <SourceRecordOrigin.CheckingRequest session=self.sourceFactSession() root=<SemanticCompletionOwner.Global target=target /> />)
         try self.prepareGlobalCallTemplateConstraints(target: target)
         val admitted = try self.admitGlobalCallConstraints(target: target)
         try self.checkSourceConversionEvidence(owner: <SemanticCompletionOwner.Global target=target />)

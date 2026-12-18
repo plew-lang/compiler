@@ -1,0 +1,10 @@
+// Input of ContainerFormationCapabilities.pw: a user type spelled like the
+// `@Std/Core` reference surface, an ordinary generic, and an inferred unique
+// array literal.
+unique struct File { pub val fd: I64 }
+pub impl File { factory }
+struct Ref[T] { val value: T }
+fn keep[T](x: T) {}
+fn main() {
+    val xs = [<File fd=1 />]
+}

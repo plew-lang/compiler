@@ -317,9 +317,7 @@ pub impl Comp {
                 }
                 val children = self.pushExprs(exprs: es)
                 result = self.pushExpr(e: <Expr.Array elems=children />)
-                if children.len == 0U64 {
-                    self.authoredArrayLiterals[result] = <AuthoredArrayLiteral serial=self.arena.exprOriginSerial[result] start=span.start end=span.end elements=children />
-                }
+                self.authoredArrayLiterals[result] = <AuthoredArrayLiteral serial=self.arena.exprOriginSerial[result] start=span.start end=span.end elements=children />
             }
             ExprAst.DictLit(val keys, val vals, val span) => {
                 // Keep source entries until Record supplies their expected type.
@@ -329,6 +327,7 @@ pub impl Comp {
                 // Labels and child expressions are structural source information.
                 val fs: Array[MakeField] = (try self.lowerMakeFields(fields: fields))
                 result = self.pushExpr(e: <Expr.Make typeStart=0 typeLen=0 variantStart=0 variantLen=0 isEnum=false ty=0 fields=self.pushMakeFields(fields: fs) />)
+                self.authoredRecordLiterals[result] = <AuthoredRecordLiteral serial=self.arena.exprOriginSerial[result] start=span.start end=span.end />
             }
             ExprAst.Cast(val operand, val ty, val span) => {
                 val o: U64 = (try self.lowerExpr(e: operand))
@@ -593,9 +592,7 @@ pub impl Comp {
                 }
                 val children = self.pushExprs(exprs: elems)
                 result = self.pushExpr(e: <Expr.Array elems=children />)
-                if children.len == 0U64 {
-                    self.authoredArrayLiterals[result] = <AuthoredArrayLiteral serial=self.arena.exprOriginSerial[result] start=e.span.start end=e.span.end elements=children />
-                }
+                self.authoredArrayLiterals[result] = <AuthoredArrayLiteral serial=self.arena.exprOriginSerial[result] start=e.span.start end=e.span.end elements=children />
             }
             SyntaxExprKind.DictLit => {
                 result = (try self.lowerSyntaxDictLit(expr: e))
@@ -603,6 +600,7 @@ pub impl Comp {
             SyntaxExprKind.RecordLit => {
                 val fields: Array[MakeField] = (try self.lowerSyntaxMakeFields(expr: e))
                 result = self.pushExpr(e: <Expr.Make typeStart=0U64 typeLen=0U64 variantStart=0U64 variantLen=0U64 isEnum=false ty=0U64 fields=self.pushMakeFields(fields: fields) />)
+                self.authoredRecordLiterals[result] = <AuthoredRecordLiteral serial=self.arena.exprOriginSerial[result] start=e.span.start end=e.span.end />
             }
             SyntaxExprKind.Cast => {
                 val ty: PType = (try self.lowerSyntaxType(id: e.type0))

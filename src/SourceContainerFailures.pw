@@ -1,0 +1,90 @@
+// Inferred containers discharge their element ranges where they are formed
+// (com-kq6m; design/generics.md, capability discharge). The final aggregate
+// facts of a completed owner are the formations; temporary inference terms
+// are never read.
+impl Comp {
+    // The capability relation for an argument position whose range is
+    // `Copyable`: not a declared unique nominal, not a binder whose published
+    // range admits unique, and not a record holding either. Associated types
+    // are `Copyable` until capability markers exist (met-b2la).
+    fn termProvenCopyable(term: U64) -> Bool {
+        if term == 0U64 || term >= self.arena.typeCount() { return true }
+        if self.arena.typeTermIsUnique(ref: term) { return false }
+        val type = self.arena.typeTermAt(index: term)
+        if type.paramId != 0U64 && type.assocNameId == 0U64 && type.projectionReceiver == 0U64 {
+            match self.binderCapability(paramId: type.paramId) {
+                CapabilityRange.Copyable => {}
+                _ => { return false }
+            }
+        }
+        if type.isRecord {
+            for index in 0U64..<type.recordFieldTerms.len {
+                if !self.termProvenCopyable(term: self.arena.typeRecordFieldAt(index: type.recordFieldTerms.start + index)) { return false }
+            }
+        }
+        return true
+    }
+
+    // Runs once the owner's recording is complete and before its call
+    // constraints are admitted, so a literal is refused before a call that
+    // receives it. Nested closures are their own owners.
+    inout fn checkSourceContainerFormationsWithOrigin(owner: SemanticCompletionOwner, origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+        self.sourceFacts.activate(owner: owner)
+        val aggregates = self.sourceFacts.activeBuilder.data.aggregates
+        for aggregate in aggregates {
+            if aggregate.resultTerm == 0U64 || aggregate.resultTerm >= self.arena.typeCount() { continue }
+            val result = self.arena.typeTermAt(index: aggregate.resultTerm)
+            match aggregate.kind {
+                SemanticAggregateKind.Array => {
+                    // The element slot of the formed `Array[E]`, after boxing;
+                    // never a child's own term.
+                    if result.args.len == 1U64 && !self.termProvenCopyable(term: self.arena.typeArgumentAt(index: result.args.start)) {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: aggregate.exprId), msg: "a unique value cannot be stored in an Array; wrap it in Ref[T]", failureDomain: self.sourceContainerFormationDomain(owner: owner, exprId: aggregate.exprId, origin: origin, isArray: true)) />
+                    }
+                }
+                SemanticAggregateKind.Struct => {
+                    if result.isRecord && !self.termProvenCopyable(term: aggregate.resultTerm) {
+                        return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: aggregate.exprId), msg: "an anonymous record cannot hold a unique value; declare a named `unique struct`", failureDomain: self.sourceContainerFormationDomain(owner: owner, exprId: aggregate.exprId, origin: origin, isArray: false)) />
+                    }
+                }
+                _ => {}
+            }
+        }
+        val children = self.sourceFacts.children(owner: owner)
+        for expression in children {
+            try self.checkSourceContainerFormationsWithOrigin(owner: <SemanticCompletionOwner.Closure expression=expression />, origin: origin)
+        }
+        self.sourceFacts.activate(owner: owner)
+        return <Result.Ok value=() />
+    }
+
+    // Source only when the owned checking request completes the owner that
+    // authored the literal; any other completion keeps the same report
+    // Unclassified.
+    fn sourceContainerFormationDomain(owner: SemanticCompletionOwner, exprId: U64, origin: SourceRecordOrigin, isArray: Bool) -> FailureDomain {
+        val root = match origin {
+            SourceRecordOrigin.Raw => { return <FailureDomain.Unclassified /> }
+            SourceRecordOrigin.CheckingRequest(session: val session, val root) => {
+                if session != self.sourceFactSession() { return <FailureDomain.Unclassified /> }
+                give root
+            }
+        }
+        if !semanticCompletionOwnersEqual(recorded: self.lexicalSourceFactOwner(owner: owner), prepared: root) { return <FailureDomain.Unclassified /> }
+        if exprId >= self.arena.exprs.count() || exprId >= self.arena.exprOriginSerial.count() { return <FailureDomain.Unclassified /> }
+        val serial = self.arena.exprOriginSerial[exprId]
+        if isArray {
+            val literal = match self.authoredArrayLiterals.get(key: exprId) { Optional.Some(v: val literal) => literal Optional.None => { return <FailureDomain.Unclassified /> } }
+            val authored = match self.arena.exprs[exprId] {
+                Expr.Array(elems: val elements) => literal.serial == serial && elements.start == literal.elements.start && elements.len == literal.elements.len
+                _ => false
+            }
+            return if authored { give <FailureDomain.Source /> } else { give <FailureDomain.Unclassified /> }
+        }
+        val literal = match self.authoredRecordLiterals.get(key: exprId) { Optional.Some(v: val literal) => literal Optional.None => { return <FailureDomain.Unclassified /> } }
+        val authored = match self.arena.exprs[exprId] {
+            Expr.Make(typeStart: _, val typeLen, variantStart: _, variantLen: _, val isEnum, ty: _, fields: _) => literal.serial == serial && typeLen == 0U64 && !isEnum
+            _ => false
+        }
+        return if authored { give <FailureDomain.Source /> } else { give <FailureDomain.Unclassified /> }
+    }
+}

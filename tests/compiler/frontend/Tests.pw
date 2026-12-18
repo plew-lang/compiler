@@ -13,6 +13,7 @@ use ./AuthoredTypeUseProvenance only { testAuthoredTypeUseProvenance }
 use ./AuthoredTypeUseRoles only { testAuthoredTypeUseRoles }
 use ./BranchCandidateFrontiers only { testBranchCandidateFrontiers }
 use ./CallableLayoutSignatures only { testCallableLayoutSignatures }
+use ./ContainerFormationCapabilities only { testContainerFormationCapabilities }
 use ./CaptureLimitFailureDomains only { testCaptureLimitFailureDomains }
 use ./CaptureTypeSupportDomains only { testCaptureTypeSupportDomains }
 use ./ClosureParameterFailureDomains only { testClosureParameterFailureDomains }
@@ -120,6 +121,7 @@ fn main() {
     val name = argAt(1I64)
     if name == "ArrayViewAdmission" { testArrayViewAdmission() return }
     if name == "AssignmentFailureDomains" { testAssignmentFailureDomains() return }
+    if name == "ContainerFormationCapabilities" { testContainerFormationCapabilities() return }
     if name == "AssociatedReceiverApplicability" { testAssociatedReceiverApplicability() return }
     if name == "AssociatedReceiverPendingArguments" { testAssociatedReceiverPendingArguments() return }
     if name == "AuthoredNestedSignature" { testAuthoredNestedSignature() return }

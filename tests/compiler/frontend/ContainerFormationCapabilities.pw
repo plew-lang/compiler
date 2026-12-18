@@ -1,0 +1,104 @@
+// com-kq6m: binder ranges are published once by declaration lowering, and an
+// inferred array literal is refused at its formation, as Source only while
+// the literal keeps its authored receipt.
+use ../../../src/Frontend only { Comp, FrontendInput, analyzeFrontendForRequests }
+use ../../../src/SourceAccess only { SourceAccess }
+use ../../../src/Diag only { CompileDiagnostic, FailureDomain }
+use ../../../src/Ir only { Bind, CapabilityRange, Expr }
+use @Std/Io only { print }
+use @Plew/Syntax only { rangeEquals }
+
+fn input() -> FrontendInput {
+    return <FrontendInput.File path="tests/compiler/frontend/fixtures/ContainerFormation/Main.pw" />
+}
+
+fn allowsUnique(binder: Bind) -> Bool {
+    return match binder.capability { CapabilityRange.AllowUnique => true _ => false }
+}
+
+fn copyable(binder: Bind) -> Bool {
+    return match binder.capability { CapabilityRange.Copyable => true _ => false }
+}
+
+fn requireStruct(compiler: inout Comp, name: String, core: Bool, allows: Bool) {
+    mut val found = false
+    for index in 0U64..<compiler.arena.structCount() {
+        val declaration = compiler.arena.structAt(index: index)
+        if !rangeEquals(bytes: compiler.arena.bytes, start: declaration.nameStart, len: declaration.nameLen, kw: name) || declaration.typeParams.count() != 1U64 { continue }
+        if (compiler.moduleOf(offset: declaration.defOffset) == compiler.modules.coreModule) != core { continue }
+        found = true
+        val binder = declaration.typeParams[0]
+        if allows != allowsUnique(binder: binder) || (!allows && !copyable(binder: binder)) { panic("struct binder range") }
+        val indexed = match compiler.binderCapability(paramId: binder.paramId) { CapabilityRange.AllowUnique => true _ => false }
+        if indexed != allows { panic("published range index") }
+    }
+    if !found { panic("missing struct " + name) }
+}
+
+fn requireFunction(compiler: inout Comp, name: String, core: Bool, allows: Bool) {
+    mut val found = false
+    for index in 0U64..<compiler.arena.functionCount() {
+        val function = compiler.arena.functionAt(index: index)
+        if !rangeEquals(bytes: compiler.arena.bytes, start: function.nameStart, len: function.nameLen, kw: name) || function.typeParams.len == 0U64 { continue }
+        if (compiler.moduleOf(offset: function.defOffset) == compiler.modules.coreModule) != core { continue }
+        found = true
+        val binder = compiler.arena.funcBindAt(binds: function.typeParams, index: 0U64)
+        if allows != allowsUnique(binder: binder) || (!allows && !copyable(binder: binder)) { panic("function binder range") }
+    }
+    if !found { panic("missing function " + name) }
+}
+
+fn literal(compiler: Comp) -> U64 {
+    for index in 0U64..<compiler.arena.exprs.count() {
+        match compiler.arena.exprs[index] {
+            Expr.Array(elems: val elements) => { if elements.len == 1U64 { return index } }
+            _ => {}
+        }
+    }
+    panic("missing literal")
+}
+
+fn refusal(compiler: inout Comp) -> CompileDiagnostic {
+    val name = compiler.internBytes(s: "main")
+    return match compiler.prepareLexicalBody(fnIdx: compiler.arena.firstFunctionNamed(nameId: name.nameId)) {
+        Result.Err(error: val diagnostic) => {
+            if diagnostic.message() != "a unique value cannot be stored in an Array; wrap it in Ref[T]" { panic(diagnostic.message()) }
+            give diagnostic
+        }
+        Result.Ok(value: _) => { panic("unique array literal was accepted") }
+    }
+}
+
+pub fn testContainerFormationCapabilities() {
+    mut val raw = <Comp />
+    match analyzeFrontendForRequests(c: inout raw, input: input(), sources: <SourceAccess stdRoot="std/".bytes() />) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
+    }
+    requireStruct(compiler: inout raw, name: "Ref", core: true, allows: true)
+    requireStruct(compiler: inout raw, name: "WeakMutableRef", core: true, allows: true)
+    requireStruct(compiler: inout raw, name: "StrongRefCell", core: true, allows: true)
+    requireStruct(compiler: inout raw, name: "Buffer", core: true, allows: false)
+    requireStruct(compiler: inout raw, name: "Ref", core: false, allows: false)
+    requireFunction(compiler: inout raw, name: "refNew", core: true, allows: true)
+    requireFunction(compiler: inout raw, name: "weakMutableLock", core: true, allows: true)
+    requireFunction(compiler: inout raw, name: "weak", core: true, allows: true)
+    requireFunction(compiler: inout raw, name: "keep", core: false, allows: false)
+    print("binder ranges published")
+
+    val owned = refusal(compiler: inout raw)
+    match owned.failureDomain() { FailureDomain.Source => {} _ => { panic("authored literal lost source") } }
+    mut val unreceipted = <Comp />
+    match analyzeFrontendForRequests(c: inout unreceipted, input: input(), sources: <SourceAccess stdRoot="std/".bytes() />) {
+        Result.Ok(value: _) => {}
+        Result.Err(error: val diagnostic) => { panic(diagnostic.message()) }
+    }
+    // A literal whose slot no longer carries its authored receipt keeps the
+    // same report but cannot be interpreted as Source.
+    val expression = literal(compiler: unreceipted)
+    unreceipted.arena.exprOriginSerial[expression] = unreceipted.arena.exprOriginSerial[expression] + 1000000U64
+    val raw = refusal(compiler: inout unreceipted)
+    if raw.message() != owned.message() { panic("unreceipted literal reached another refusal") }
+    match raw.failureDomain() { FailureDomain.Unclassified => {} _ => { panic("unreceipted literal acquired source") } }
+    print("formation domain needs the authored receipt")
+}

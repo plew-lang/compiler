@@ -1117,7 +1117,7 @@ impl Comp {
     }
 
     inout fn lowerImplInSourceScope(im: ImplAst, stagedBounds: inout Array[FuncBound]) -> Result[(), CompileDiagnostic] {
-        val implParamBinds: Array[Bind] = (try self.lowerTypeParamNames(names: im.implParams, anchor: im.span.start, sendableFlags: im.implParamSendable))
+        val implParamBinds: Array[Bind] = (try self.lowerTypeParamNames(names: im.implParams, anchor: im.span.start, sendableFlags: im.implParamSendable, declaredName: im.recvType.nameSpan))
         val receiverParams = self.cur.typeParams
         self.cur.typeParams = implParamBinds
         val normalizedImpl = (try self.normalizeImplAstTrait(im: im))
@@ -1293,7 +1293,7 @@ impl Comp {
             implFlags.append(syntaxImplParamIsSendable(file: self.syntax, impl: im, index: i))
             i += 1U64
         }
-        val implParamBinds: Array[Bind] = (try self.lowerTypeParamSpans(spans: implSpans, anchor: im.span.start, sendableFlags: implFlags))
+        val implParamBinds: Array[Bind] = (try self.lowerTypeParamSpans(spans: implSpans, anchor: im.span.start, sendableFlags: implFlags, declaredName: syntaxType(file: self.syntax, id: im.recvType).name))
         val receiverParams = self.cur.typeParams
         self.cur.typeParams = implParamBinds
         val normalizedImpl = (try self.normalizeSyntaxImplTrait(im: im))
@@ -1436,7 +1436,7 @@ impl Comp {
     inout fn lowerSigToFuncInSourceScope(sig: SigAst, isExtern: Bool, isCExtern: Bool) -> Result[LoweredSourceSignature, CompileDiagnostic] {
         val nameStart: U64 = sig.nameSpan.start
         val nameLen: U64 = sig.nameSpan.end - sig.nameSpan.start
-        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: sig.typeParams, anchor: nameStart, sendableFlags: sig.typeParamSendable))
+        val typeParams: Array[Bind] = (try self.lowerTypeParamNames(names: sig.typeParams, anchor: nameStart, sendableFlags: sig.typeParamSendable, declaredName: sig.nameSpan))
         // a requirement signature's `[U]` (and the trait's own params, kept in self.cur.typeParams
         // by lowerTrait) are in scope for its param/return types — skip those heads in lowerType.
         val savedTP: Array[Bind] = self.cur.typeParams
@@ -1527,7 +1527,7 @@ impl Comp {
             flags.append(syntaxSigTypeParamIsSendable(file: self.syntax, sig: sig, index: i))
             i += 1U64
         }
-        val typeParams: Array[Bind] = (try self.lowerTypeParamSpans(spans: spans, anchor: sig.name.start, sendableFlags: flags))
+        val typeParams: Array[Bind] = (try self.lowerTypeParamSpans(spans: spans, anchor: sig.name.start, sendableFlags: flags, declaredName: sig.name))
         val savedTP: Array[Bind] = self.cur.typeParams
         mut val scope: Array[Bind] = savedTP
         i = 0U64

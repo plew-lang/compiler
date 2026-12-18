@@ -971,6 +971,17 @@ pub struct Bind {
     // A generic type parameter written `[sendable T]`. False for ordinary binders and
     // for non-type uses of Bind (match binds, field pairs, module ranges, ...).
     pub val isSendable: Bool = false
+    // The capability range of a generic binder (spec/06), published once by
+    // `lowerTypeParamBinds`; formations discharge it (design/generics.md).
+    pub val capability: CapabilityRange = <CapabilityRange.Copyable />
+}
+
+// `[T]`, `[unique T]` and `[allowunique T]` (spec/06): the type arguments a
+// binder admits.
+pub enum CapabilityRange {
+    Copyable
+    UniqueOnly
+    AllowUnique
 }
 
 // A call argument: the expression plus whether it was passed `inout` (which
