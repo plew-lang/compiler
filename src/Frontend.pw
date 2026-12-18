@@ -1451,11 +1451,17 @@ struct SourceExistentialBindingFailure {
 impl SourceExistentialBindingFailure { factory }
 // Spec 08 merged inherited bindings (com-6k7i). A conflict is a value, so the
 // written-type admission owns its classification and the bound-interface
-// consumers treat it as a broken admission invariant.
+// consumers treat it as a broken admission invariant. `other` is empty when
+// both bindings already reach one instance; otherwise it holds the second
+// instance that can merge with `instance` under some type arguments.
 struct ExistentialBindingConflict {
     val traitIndex: U64
     val memberStart: U64
     val memberLen: U64
+    val instance: Array[U64]
+    val other: Array[U64] = []
+    val first: U64
+    val second: U64
 }
 impl ExistentialBindingConflict { factory }
 enum ExistentialEquations { Bound(predicates: Array[TraitAssocPredicate]) Conflict(conflict: ExistentialBindingConflict) }

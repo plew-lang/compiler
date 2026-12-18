@@ -43,7 +43,7 @@ def main():
                 failures.append(f'{name}: no refusal within {BUDGET_SECONDS}s')
                 continue
             elapsed = time.monotonic() - started
-            if not result.limit or REASON not in (result.stderr or b''):
+            if not result.implementation_limit or REASON not in (result.stderr or b''):
                 failures.append(f'{name}: rc={result.returncode} domain={result.failure_domain} stderr={(result.stderr or b"")[-300:]!r}')
             else:
                 print(f'PASS {name} limit {elapsed:.2f}s')

@@ -232,9 +232,10 @@ C lowering owns scalar widths, target-required extension attributes, compatible 
 The implemented exposure subset distinguishes a source restriction from an ABI
 capability refusal. Invalid exposure declarations or conflicting external source
 signatures retain Source failure. A checked parameter/result outside the current
-C ABI/ownership subset retains Limit failure, including the current Buffer,
+C ABI/ownership subset retains an Unimplemented failure owned by met-2qbc
+(spec 15 leaves boundary eligibility undecided), including the current Buffer,
 Ref, String and Array controls. An error establishing the checked type/destruction
-contract propagates unchanged; it is not converted to Limit merely because it
+contract propagates unchanged; it is not converted to Unimplemented merely because it
 occurred during emission. Tests require the exact domain, normal failed process,
 intended reason and absence of sanitizer/supervisor failure. This does not define
 a permanent source prohibition or promise a direct C representation for every

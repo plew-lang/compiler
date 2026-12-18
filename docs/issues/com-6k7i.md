@@ -128,9 +128,16 @@ Review findings to settle in this task (independent review of 4326a2645):
   the current text names only `Source.Item`.
 - Admission of an unused `any` must not reach the ancestor expansion cost:
   `trait Grow[A]: Grow[Array[A]] {}` with `fn f(x: any Grow[I32]) {}` passes
-  in 0.1 s at the old carrier and runs over 40 s now. The expansion cost itself
-  (pairwise comparison of growing arguments before the 4096-ancestor limit,
-  also reached by member access before this task) gets its own task.
+  in 0.1 s at the old carrier and runs over 40 s now. Admission must build
+  the interface under option beta, so the expansion itself is made cheap here:
+  candidates are bucketed by a structural shape consistent with type identity
+  instead of comparing every pair of growing arguments before the
+  4096-ancestor limit, and an inherited instance whose arguments nest deeper
+  than 128 (the structural-overlap analysis depth) stops the expansion. Without
+  that bound the cheap expansion reached 4096-deep terms and overflowed the
+  stack of the recursive term readers. The growing chain then refuses as `Limit` (spec 06
+  fixed analysis limit) for both the unused and the used form
+  (`tests/compiler/frontend/test-existential-expansion-limit.py`).
 - `docs/design/representation-and-abi.md` and com-fsuq still say `Limit` for
   the managed expose refusals.
 - Missing fixtures: concrete used parameter and result rejects, the two

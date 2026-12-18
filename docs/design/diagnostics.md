@@ -43,10 +43,14 @@ Compiler diagnostic values retain a producer-owned `FailureDomain`: `Source`,
 `Limit` is a deliberate bound with no planned change, such as a fixed analysis
 depth or resource bound. `Unimplemented` refuses a program the specification
 admits, or whose eligibility the specification leaves undecided while an open
-task owns that decision; each producer and each test expecting it names that
-open owner (`unimplemented-owner: <task>`), checked by
-`tests/tooling/test-unimplemented-owners.py`, so closing the owner finds the
-refusal to turn into support or a `Source` rejection. The default is
+task owns that decision. Each producer names that open owner
+(`unimplemented-owner: <task>`); `tests/tooling/test-unimplemented-owners.py`
+requires the marker at every producer and an open owner for every marker in
+sources and tests, so closing the owner finds the refusal to turn into support
+or a `Source` rejection. Tests that expect the refusal carry the marker too;
+the check validates those markers but does not discover an unmarked test,
+except the closure-capture fixtures, whose test requires one per refused case.
+Such a test fails anyway once its producer changes. The default is
 `Unclassified`, which cannot establish source rejection. A producer assigns
 `Source` only when its own operation has established a source-language violation;
 being called from the frontend or wrapping a parser/validator error is not enough.

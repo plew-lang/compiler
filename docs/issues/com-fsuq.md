@@ -11,7 +11,7 @@ tags: [verification, tooling]
 ---
 # Reject non-source failures in negative-test result classification
 
-Require Source for normal reject/partreject, ASan B source cases and the ten source-invalid/conflicting-ABI expose controls. Require precise Limit for the eight managed-ABI capability controls. No lane may pass an unrelated failure, signal, timeout or sanitizer error.
+Require Source for normal reject/partreject, ASan B source cases and the ten source-invalid/conflicting-ABI expose controls. Require precise Unimplemented (owned by met-2qbc; com-6k7i moved them from Limit) for the eight managed-ABI capability controls. No lane may pass an unrelated failure, signal, timeout or sanitizer error.
 
 Confirmed audit evidence: evidence/test-audit/rejection-classification.json (meta) executes the actual worker bodies extracted from tests/harness/test.sh, with production supervisors and fixed compiler doubles. Without .err, silent exit 1 and a plewc internal-error diagnostic plus exit 1 both publish PASS for both phases. With a reason companion, unrelated text fails in the measured controls. No real compiler miscompile/rejection or individual wrong expectation is claimed.
 
@@ -137,16 +137,16 @@ The user authorized checking the eight managed expose inputs against actual
 backend support, correcting their tests, and recording future support. Preserve
 all18 cases: six source-exposure restrictions and four conflicting external ABI
 cases require Source; the eight Buffer[I64]/Ref[I64]/String/Array[I64] parameter
-and result cases require precise Limit, normal exit1, intended ABI reason and
+and result cases require precise Unimplemented (com-6k7i), normal exit1, intended ABI reason and
 no sanitizer/supervisor failure. Ordinary reject/partreject and ASan B source
 lanes remain Source-only. Do not accept arbitrary non-source failures or tag an
 implementation restriction as a language prohibition. No skip or deletion.
 
 The source-owned boolean support query first obtains checked final destruction;
 its failed contract/ABI queries propagate their original domain, while its
-explicit supported-subset false result produces Limit. Preserve supported scalar,
+explicit supported-subset false result produces Unimplemented. Preserve supported scalar,
 pointer, narrow integer/F32 and native O0/O2 controls. Controlled doubles must
-cover Source/Limit cross-substitution, wrong reason, status/signal/timeout,
+cover Source/Unimplemented cross-substitution, wrong reason, status/signal/timeout,
 sanitizer and missing/malformed channel. The original 80 RED and subsequent88
 controls remain historical evidence, not proof of this amended contract.
 
@@ -160,7 +160,7 @@ checkpoint is retained in meta; these tasks remain in_progress and unclosed.
 
 The [approved finite correction](../../../evidence/rejection-domains/diagnostic-domain-implementation/managed-abi-correction.json)
 records meaningful fixed-candidate RED, new build20261106T024018-build-0778a6
-with unchanged inputs, actual Source10/Limit8 and C/Plew/Clang/O0/O2 positives,
+with unchanged inputs, actual Source10/Limit8 (Limit before com-6k7i) and C/Plew/Clang/O0/O2 positives,
 96 controlled domain/status/reason contrasts and CLI regression7. Independent
 managed_expose_refusal_review accepts this finite correction, including exact
 old/new eight inputs and producer preconditions. No skip/deletion or new ABI
