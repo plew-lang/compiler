@@ -42,6 +42,42 @@ the expose-managed lane of `tests/tooling/test-rejection-domains.py` expects
 `unimplemented`, met-2qbc's "retain precise Limit refusal" reads
 `Unimplemented`, and the diagnostics design states the pending-decision case.
 
+User decision 2026-12-18 (recommended option a1/b1, with spec addition): the
+`Limit` refusal "cannot establish equivalent inherited associated bindings for
+this existential target" (`Codegen/ExistentialInterfaces.pw`
+boundExistentialEquations), missing from the original scope, becomes `Source`.
+Spec 08 gains one rule shared by `any` and `where`: when inherited associated
+bindings reach one merged parent instance, they must be provably equal;
+otherwise the constraint is a source error where it is written. Cases, with
+`trait Source[A] { type Item }`:
+
+- a, provably different: `trait Pair[A, B]: Source[A, Item = I64] +
+  Source[B, Item = String]` used as `any Pair[I32, I32]` -> error.
+- b, not provably equal: `trait Pair2[A, B, C, D]: Source[A, Item = C] +
+  Source[B, Item = D]` used as `any Pair2[T, T, T, U]` -> error; write
+  `any Pair2[T, T, T, T]` when equality is intended. No instantiation-time
+  check (option b2).
+- c, equal: `Source[A, Item = I64] + Source[B, Item = I64]` as
+  `any Same[I32, I32]`, and ordinary diamonds -> accepted.
+
+The trait declarations themselves stay valid. Grounds: the binding is an
+output constraint no type can satisfy twice; Rust and Swift (checked locally
+with rustc 1.97.1 and Swift 6.2.3) reject both a and b where a generic
+constraint is written, and accept them silently only in existentials, which
+leaves an uninhabited first-class type. Rejected alternatives: declaration-time
+unification over each trait's ancestors (option D) cannot cover where-clause
+conflicts composed at the use site (`where P: L + R`, or two bounds on one
+instance), so the general conformance-path check must stay and D would add a
+second rule and a new unifier; rejecting every diamond contradicts spec 08;
+keeping `Limit` contradicts its definition. The where path already rejects
+these through the general conformance-path uniqueness check.
+
+Follow-ups owned elsewhere: [com-8b1m](com-8b1m.md) moves the existential
+decision to the written type (today it runs only on member access, so an
+unused `any Pair[I32, I32]` parameter is accepted);
+[com-z05k](com-z05k.md) fixes the where-path report, which points at line 1 of
+the inherited trait declaration with an unspecific ambiguity message.
+
 ## Scope
 
 - `FailureDomain.Unimplemented` with the failure-channel token
@@ -53,7 +89,13 @@ the expose-managed lane of `tests/tooling/test-rejection-domains.py` expects
   values ("not implemented", com-b1ro) become `Unimplemented`; the nested
   closure literal refusals (the spec does not prohibit nesting) become
   `Unimplemented` owned by com-b1ro; the expose C-backend ABI refusals become
-  `Unimplemented` owned by met-2qbc (decision above).
+  `Unimplemented` owned by met-2qbc (decision above); the existential
+  inherited-binding conflict becomes `Source` with a message naming the merged
+  instance and both bindings (decision above).
+- Spec 08 rule for merged inherited associated bindings, shared by `any` and
+  `where`, with the a/b/c examples; spec and design synchronized.
+- Fixtures: reject cases a and b through a member access (the current
+  reporting point; com-8b1m moves it), run case c and an ordinary diamond.
 - A registration check that every `Unimplemented` producer and expecting
   fixture names an open owner task.
 - Update the failure-channel and rejection-domain controls and the capture
