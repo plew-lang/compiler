@@ -26,6 +26,22 @@ A remaining `Unimplemented` refusal marks unimplemented specification: every
 producer and every fixture that expects one names its owning open task, so
 closing that task finds each refusal to turn into a positive.
 
+User decision 2026-12-18 (option A): `Unimplemented` also covers a refusal whose
+eligibility the specification leaves undecided while an open task owns that
+decision. The expose C-backend ABI refusals of managed parameters and results
+(`String`, `Array[T]`, `Ref[T]`, `Buffer[T]`; spec 15 lists boundary-type
+eligibility as undecided) become `Unimplemented` owned by
+[met-2qbc](met-2qbc.md). Closing met-2qbc then fails the owner check, which
+forces each refusal to become either an implementation (admitted form) or a
+`Source` rejection (prohibited form). Rejected option B kept them `Limit` and
+widened `Limit` to pending decisions: that mixes permanent bounds with refusals
+that will change and leaves them outside the owner check. Source is not
+available because the specification does not prohibit them. Consequences:
+`Backend/Llvm/ProvidedFns.pw` producers carry `unimplemented-owner: met-2qbc`,
+the expose-managed lane of `tests/tooling/test-rejection-domains.py` expects
+`unimplemented`, met-2qbc's "retain precise Limit refusal" reads
+`Unimplemented`, and the diagnostics design states the pending-decision case.
+
 ## Scope
 
 - `FailureDomain.Unimplemented` with the failure-channel token
@@ -35,8 +51,9 @@ closing that task finds each refusal to turn into a positive.
 - Classify each current `Limit` producer: the "analysis limit exceeded"
   producers stay `Limit`; closure capture of generic struct and function-typed
   values ("not implemented", com-b1ro) become `Unimplemented`; the nested
-  closure literal and the expose C-backend ABI refusals are checked against the
-  spec and classified with the reason recorded.
+  closure literal refusals (the spec does not prohibit nesting) become
+  `Unimplemented` owned by com-b1ro; the expose C-backend ABI refusals become
+  `Unimplemented` owned by met-2qbc (decision above).
 - A registration check that every `Unimplemented` producer and expecting
   fixture names an open owner task.
 - Update the failure-channel and rejection-domain controls and the capture
