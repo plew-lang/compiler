@@ -1,6 +1,6 @@
 ---
 id: com-6k7i
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-18T05:16:50Z
@@ -72,10 +72,18 @@ second rule and a new unifier; rejecting every diamond contradicts spec 08;
 keeping `Limit` contradicts its definition. The where path already rejects
 these through the general conformance-path uniqueness check.
 
-Follow-ups owned elsewhere: [com-8b1m](com-8b1m.md) moves the existential
-decision to the written type (today it runs only on member access, so an
-unused `any Pair[I32, I32]` parameter is accepted);
-[com-z05k](com-z05k.md) fixes the where-path report, which points at line 1 of
+User decision 2026-12-18 (option A): [com-8b1m](com-8b1m.md) is folded into
+this task. Implementation found that the conflict detector runs from member
+access and Mono witness realization (`boundExistentialInterface` callers),
+none of which holds the written receipt the [diagnostics
+design](../design/diagnostics.md) requires before assigning `Source`. The
+decision therefore moves to admission of each written `any` type, whose
+receipt grants source authority, so an unused `any Pair[I32, I32]` parameter
+is rejected too; the member-access path then treats a conflict as an internal
+invariant. Rejected option B kept `Unclassified` here and deferred `Source` to
+com-8b1m, leaving a known source rule unclassified on main.
+
+Follow-up owned elsewhere: [com-z05k](com-z05k.md) fixes the where-path report, which points at line 1 of
 the inherited trait declaration with an unspecific ambiguity message.
 
 ## Scope
@@ -94,8 +102,12 @@ the inherited trait declaration with an unspecific ambiguity message.
   instance and both bindings (decision above).
 - Spec 08 rule for merged inherited associated bindings, shared by `any` and
   `where`, with the a/b/c examples; spec and design synchronized.
-- Fixtures: reject cases a and b through a member access (the current
-  reporting point; com-8b1m moves it), run case c and an ordinary diamond.
+- Decide the conflict when a written `any` type is admitted (folded
+  com-8b1m): parameters, locals, results and generic targets, used or not,
+  reported at the written type; member access and witness realization treat a
+  conflict as `Internal`.
+- Fixtures: reject cases a and b at the written type, including an unused
+  parameter; run case c and an ordinary diamond.
 - A registration check that every `Unimplemented` producer and expecting
   fixture names an open owner task.
 - Update the failure-channel and rejection-domain controls and the capture

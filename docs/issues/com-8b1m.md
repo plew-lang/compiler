@@ -1,6 +1,6 @@
 ---
 id: com-8b1m
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-18T11:42:26Z
@@ -18,3 +18,9 @@ Spec 08 (com-6k7i decision 2026-12-18): when inherited associated bindings of on
 
 Reject fixtures for unused and used parameters, locals, results and generic targets, reported at the written type; run controls for consistent merges and ordinary diamonds; no self-host regression beyond noise; independent review.
 
+## Closure
+
+Folded into [com-6k7i](com-6k7i.md) by user decision 2026-12-18: `Source`
+classification needs the written-type receipt, so the move to written-type
+admission is part of that task's completion. Its acceptance criteria carry over
+there.
