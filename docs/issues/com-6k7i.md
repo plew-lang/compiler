@@ -1,6 +1,6 @@
 ---
 id: com-6k7i
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-18T05:16:50Z
@@ -119,9 +119,11 @@ the only Source authority.
 
 Review findings to settle in this task (independent review of 4326a2645):
 
-- Written bindings must count as proof: `trait L: Source[I32, Item = Out]
-  { type Out }`, `trait M: L + Source[I32, Item = I64] {}`, `any M[Out =
-  I64]` is valid but is rejected now.
+- Written bindings must count as proof: `any M[Out = I64]` over an inherited
+  `Out` is valid but rejected now. User decision 2026-12-18 (option A):
+  `any` binds inherited associated types too (spec 08 formation), and this
+  case moves to [com-hsw0](com-hsw0.md), which owns inherited bindings in
+  `any` formation. This task keeps the rule and its other findings.
 - The message must name the merged instance and both bindings (scope below);
   the current text names only `Source.Item`.
 - Admission of an unused `any` must not reach the ancestor expansion cost:
