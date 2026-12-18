@@ -18,7 +18,7 @@ fn testRootUseMain() {
         compiler.pendingDiagnostics.append(diagnostic)
         val drained = compiler.takeDiagnostics()
         if drained.count() != 1U64 || !drained[0U64].isSourceRejection() || drained[0U64].message() != diagnostic.message() { panic("drain lost source input failure") }
-        for domain in [<FailureDomain.Internal />, <FailureDomain.Input />, <FailureDomain.Tool />, <FailureDomain.Limit />, <FailureDomain.Unclassified />] {
+        for domain in [<FailureDomain.Internal />, <FailureDomain.Input />, <FailureDomain.Tool />, <FailureDomain.Limit />, <FailureDomain.Unimplemented />, <FailureDomain.Unclassified />] {
             val injected = compiler.diagnosticAt(offset: start, msg: diagnostic.message(), failureDomain: domain)
             if ownedFrontendFailure(c: compiler, diagnostic: injected).isSourceRejection() { panic("source input context promoted unrelated same-text failure") }
         }

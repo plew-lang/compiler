@@ -6,7 +6,8 @@ use ../../../src/Diag only { FailureDomain }
 use @Plew/Syntax only { rangeEquals }
 use @Std/Io only { print }
 
-// expected: 0 preserves storage mode, 1 is a precise Limit, 2 is raw Unclassified.
+// expected: 0 preserves storage mode, 1 is a precise Unimplemented refusal, 2 is raw Unclassified.
+// unimplemented-owner: com-b1ro (generic struct and function-typed captures; com-6k7i)
 fn verify(compiler: inout Comp, type: U64, mutable: Bool, array: Bool, supported: Bool, expected: U64) {
     val info = compiler.typeInfoOfRef(ref: type)
     val local = <Local nameStart=0U64 nameLen=0U64 tyStart=info.nameStart tyLen=info.nameLen isArray=array ty=type isInout=false isMut=mutable owned=false moved=false cnum=0U64 />
@@ -17,7 +18,7 @@ fn verify(compiler: inout Comp, type: U64, mutable: Bool, array: Bool, supported
             Result.Err(error: val diagnostic) => {
                 if diagnostic.isSourceRejection() { panic("raw representation query acquired source authority") }
                 match diagnostic.failureDomain() {
-                    FailureDomain.Limit => { if expected != 1U64 { panic("unique/unknown incorrectly classified Limit") } }
+                    FailureDomain.Unimplemented => { if expected != 1U64 { panic("unique/unknown incorrectly classified Unimplemented") } }
                     FailureDomain.Unclassified => { if expected != 2U64 { panic("known limit lost domain") } }
                     _ => { panic("unexpected representation domain") }
                 }
@@ -25,7 +26,7 @@ fn verify(compiler: inout Comp, type: U64, mutable: Bool, array: Bool, supported
                 val drained = compiler.takeDiagnostics()
                 if drained.count() != 1U64 || drained[0U64].message() != diagnostic.message() || drained[0U64].isSourceRejection() { panic("drain changed raw failure") }
                 match drained[0U64].failureDomain() {
-                    FailureDomain.Limit => { if expected != 1U64 { panic("drain changed unique/unknown domain") } }
+                    FailureDomain.Unimplemented => { if expected != 1U64 { panic("drain changed unique/unknown domain") } }
                     FailureDomain.Unclassified => { if expected != 2U64 { panic("drain lost implementation limit") } }
                     _ => { panic("drain substituted another domain") }
                 }

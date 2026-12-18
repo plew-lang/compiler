@@ -38,7 +38,8 @@ pub fn testCheckedProgramBoundary() {
                 ExecutableCompilationResult.Success(compilation: val compilation) => { panic "concrete limit accepted" }
                 ExecutableCompilationResult.Failure(diagnostic: val diagnostic) => {
                     if diagnostic.message() != "closure capture of generic struct values is not implemented" { panic diagnostic.message() }
-                    match diagnostic.failureDomain() { FailureDomain.Limit => {} _ => { panic "concrete capture refusal lost Limit domain" } }
+                    // unimplemented-owner: com-b1ro (capture refusal; com-6k7i)
+                    match diagnostic.failureDomain() { FailureDomain.Unimplemented => {} _ => { panic "concrete capture refusal lost Unimplemented domain" } }
                     if diagnostic.isSourceRejection() { panic "concrete capture limit became a language rejection" }
                 }
             }

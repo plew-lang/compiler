@@ -29,7 +29,7 @@ fn run(input: FrontendInput, message: String, functionName: String = "main", laz
                 if !raw.sourceFailureHasOwner(diagnostic: diagnostic) { panic("shared observer lost retained cause") }
                 if zeroExpression && refusal.expression() != 0U64 { panic("zero-expression fixture changed") }
                 if closureOwner { match refusal.owner() { DiagnosticOwner.Closure(expression: _) => {} _ => { panic("closure refusal lost owner kind") } } }
-                for domain in [<FailureDomain.Unclassified />, <FailureDomain.Internal />, <FailureDomain.Limit />, <FailureDomain.Source />] {
+                for domain in [<FailureDomain.Unclassified />, <FailureDomain.Internal />, <FailureDomain.Limit />, <FailureDomain.Unimplemented />, <FailureDomain.Source />] {
                     val report = <CompileDiagnostic failureDomain=domain location=refusal.location() message=message notes=[<DiagnosticNote location=refusal.location() message="retained note" />] />
                     if raw.sourceFailureHasOwner(diagnostic: report) { panic("plain report acquired cause evidence") }
                     if report.notes().count() != 1U64 { panic("plain report note lost") }

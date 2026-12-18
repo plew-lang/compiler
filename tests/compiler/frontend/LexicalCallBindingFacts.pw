@@ -62,7 +62,8 @@ fn pendingLimit() {
         match compiler.prepareLexicalBody(fnIdx: function) {
             Result.Ok(value: _) => { panic("pending implementation limit became a callable") }
             Result.Err(error: val diagnostic) => {
-                match diagnostic.failureDomain() { FailureDomain.Limit => {} _ => { panic("pending implementation limit was reclassified") } }
+                // unimplemented-owner: com-b1ro (capture refusal; com-6k7i)
+                match diagnostic.failureDomain() { FailureDomain.Unimplemented => {} _ => { panic("pending implementation limit was reclassified") } }
                 if diagnostic.message() != "closure capture of generic struct values is not implemented" || diagnostic.nonCallableBinding().isSome() { panic("pending implementation limit was replaced") }
             }
         }

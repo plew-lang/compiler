@@ -17,6 +17,7 @@ fn domainNumber(domain: FailureDomain) -> U64 {
         FailureDomain.Tool => 3U64
         FailureDomain.Limit => 4U64
         FailureDomain.Internal => 5U64
+        FailureDomain.Unimplemented => 6U64
     }
 }
 
@@ -48,7 +49,7 @@ fn escapedLocation() -> DiagnosticLocation {
 }
 
 pub fn testDiagnosticValueLifetime() {
-    val domains = [<FailureDomain.Unclassified />, <FailureDomain.Source />, <FailureDomain.Input />, <FailureDomain.Tool />, <FailureDomain.Limit />, <FailureDomain.Internal />]
+    val domains = [<FailureDomain.Unclassified />, <FailureDomain.Source />, <FailureDomain.Input />, <FailureDomain.Tool />, <FailureDomain.Limit />, <FailureDomain.Internal />, <FailureDomain.Unimplemented />]
     for index in 0U64..<domains.count() {
         val value = diagnostic(domain: domains[index])
         if domainNumber(domain: value.failureDomain()) != index { panic("domain changed") }

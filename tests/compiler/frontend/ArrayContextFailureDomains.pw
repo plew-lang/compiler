@@ -38,7 +38,7 @@ fn mutations(compiler: Comp, refusal: ArrayContextRefusal) {
     mut val foreign = <Comp />
     analyzeFrontendForRequests(c: inout foreign, input: input(), sources: <SourceAccess />).unwrap()
     if foreign.sourceArrayContextHasOwner(refusal: refusal) { panic("foreign session accepted array evidence") }
-    for domain in [<FailureDomain.Unclassified />, <FailureDomain.Internal />, <FailureDomain.Limit />, <FailureDomain.Source />] {
+    for domain in [<FailureDomain.Unclassified />, <FailureDomain.Internal />, <FailureDomain.Limit />, <FailureDomain.Unimplemented />, <FailureDomain.Source />] {
         val report = <CompileDiagnostic failureDomain=domain location=refusal.location() message=message() />
         if compiler.sourceFailureHasOwner(diagnostic: report) { panic("equal-text report acquired array evidence") }
     }

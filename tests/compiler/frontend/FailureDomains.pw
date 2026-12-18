@@ -20,7 +20,7 @@ pub fn testFailureDomains() {
     }
     val source = diagnostic(domain: <FailureDomain.Source />)
     if !source.isSourceRejection() { panic("explicit source failure was lost") }
-    val others: Array[FailureDomain] = [<FailureDomain.Internal />, <FailureDomain.Input />, <FailureDomain.Tool />, <FailureDomain.Limit />, <FailureDomain.Unclassified />]
+    val others: Array[FailureDomain] = [<FailureDomain.Internal />, <FailureDomain.Input />, <FailureDomain.Tool />, <FailureDomain.Limit />, <FailureDomain.Unimplemented />, <FailureDomain.Unclassified />]
     for domain in others {
         val other = diagnostic(domain: domain)
         if other.isSourceRejection() { panic("non-source failure was source rejection") }
