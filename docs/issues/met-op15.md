@@ -35,6 +35,15 @@ Pinned Syntax and [Lower/Expr](../../src/Codegen/Lower/Expr.pw) implement Arrow/
 ArrowMethod (`->`) and internal Deref, rather than the adopted source `.*`.
 Internal Deref is therefore not proof of source syntax support.
 
+## Interim Capability Range
+
+Until this migration, com-kq6m's binder-range producer treats the whole
+pre-migration reference surface (`Ref`, `MutableRef`, `WeakRef`,
+`WeakMutableRef`, their cells, impls and intrinsics) as `[allowunique T]`
+(user decision 2026-12-18). The migration replaces that list with the declared
+ranges of the migrated declarations; the weak types then take spec/03's
+`WeakRef[R]` range.
+
 ## Completion Boundary
 
 Migrate construction/conversion, ordinary visibility and exact standard-declaration

@@ -135,13 +135,20 @@ ranges of spec/06.
    The anonymous record publishes no binders: spec/03 and spec/02 fix every
    record field position to `Copyable`. Associated types are `Copyable` until
    capability markers exist. Until [met-b2la](met-b2la.md) parses markers, the
-   producer is the only reader of an interim source for the range: the binders
-   of the `@Std/Core` declarations spec/03 declares `[allowunique T]` (`Ref`,
-   `MutableRef`, and `StrongRefCell`, their storage) are `AllowUnique`;
-   every other binder is `Copyable`. met-b2la replaces that source with the
-   written marker; no consumer changes. This is the endpoint for consumers and a
-   recorded compromise for the producer's input. **Open (question 1 below):**
-   which binders the interim source covers.
+   producer is the only reader of an interim source for the range. By user
+   decision (2026-12-18, question 1, option A) the whole pre-migration
+   reference surface of `@Std/Core` is `AllowUnique` until
+   [met-op15](met-op15.md) migrates it: the binders of `Ref`, `MutableRef`,
+   `WeakRef`, `WeakMutableRef`, the cells `StrongRefCell` and `WeakRefCell`,
+   the impls whose subject is one of them, and the reference intrinsics
+   `refNew` … `weakMutableLock`. They are identified by declaration identity
+   (the declaration in `@Std/Core`), not by spelling, so a user type named
+   `Ref` is `Copyable`. Every other binder is `Copyable`. This keeps every
+   program accepted today; the weak types stay wider than spec/03's
+   `WeakRef[R]` until met-op15, which removes them from the list, and met-b2la
+   replaces the list with written markers. No consumer changes on either.
+   This is the endpoint for consumers and a recorded compromise for the
+   producer's input.
 2. **Discharge of an inferred formation.** The fact that forms the type, read
    once its type is final at owner completion
    (`checkSourceTypingObligationsWithOrigin`, after `activate`): the owner's
@@ -180,9 +187,8 @@ ranges of spec/06.
      [com-yeua](com-yeua.md) unique containment slice removes them, after
      com-rszh: the arena walk also refuses inferred `Box[File]` in function
      bodies, where the body walk does not run. The
-     exemptions differ from the published ranges for `WeakRef`, `WeakMutableRef`
-     and `WeakRefCell` (spec/03: `WeakRef[R]` is an ordinary binder); that slice
-     reconciles them.
+     exemptions name the same reference surface as the interim list but by
+     spelling; the written discharge reads the published ranges instead.
    - Field contagion on the struct synthesized for a record stays as the
      fail-closed backstop ([com-gqgo](com-gqgo.md)).
 
@@ -219,24 +225,23 @@ spec/08 fixes both ranges; [com-q71d](com-q71d.md) owns their discharge at
 associated-binding and conformance admission. Injecting a unique Self into an
 ordinary `any P` is com-vp0o's.
 
-### Open Design Questions
+### Design Decisions
 
-1. **Interim range of the standard reference surface.** Spec/03 gives `Ref`
-   and `MutableRef` `[allowunique T]`, but std still has the pre-migration
-   surface ([met-op15](met-op15.md)): `impl[T] Ref[T]`, intrinsic functions
-   `refNew[T]` … `weakMutableLock[T]`, and `WeakRef[T]`/`WeakMutableRef[T]`
-   typed by the referent (spec: `WeakRef[R]` takes the strong handle; no
-   `WeakMutableRef`), used with unique referents by existing positive fixtures
-   (`weakref_match_temp`, `mid_readonly_weak_cell`). Either the whole old
-   reference surface (types, impls, intrinsics, weak types) is `AllowUnique`
-   until met-op15, or only the spec's declarations are, and the rest is
-   migrated first.
-2. **Domain of a refusal by a range narrower than the spec.** `Optional`,
-   `Result` and other spec `[allowunique T]` binders stay `Copyable` until
-   met-b2la; met-b2la records `optional_unique` as an implementation limit.
-   When com-rszh discharges them, the refusal is either Source (the current
-   guard's behavior) or a Limit refusal. Array and record refusals are Source
-   by spec either way.
+User decisions 2026-12-18 on the two questions the spec and design left open:
+
+1. **Interim range of the standard reference surface: option A.** The whole
+   pre-migration reference surface is `AllowUnique` until met-op15 (item 1 of
+   the adopted design). The alternative, only spec/03's `Ref`/`MutableRef`,
+   would reject existing positives (`weakref_match_temp`,
+   `mid_readonly_weak_cell`) and `Ref[File]` method calls once com-rszh
+   discharges call binders, pulling met-op15 into phase three.
+2. **Domain of a refusal by a range narrower than the spec:
+   `Unimplemented`.** `Optional`, `Result` and the other spec
+   `[allowunique T]` binders stay `Copyable` until met-b2la; a refusal they
+   cause is a spec-admitted program this compiler does not support, so it is
+   neither Source nor the permanent `Limit`. [com-6k7i](com-6k7i.md) adds the
+   domain; com-rszh uses it and names met-b2la. Array and record refusals stay
+   Source: spec/02 and spec/03 forbid them.
 
 ### Design Review
 
@@ -248,8 +253,8 @@ the Source path and the order against call constraints were unspecified;
 missing scenarios (empty literal typed by a call, defaults, closures,
 statement position, record inside a construction, Unclassified control); the
 guarantee claimed call-formed arrays (com-rszh's); com-yeua's guard removal
-needs com-rszh first. Uncovered formation sites filed as com-q71d. Questions 1
-and 2 above go to the user before RED.
+needs com-rszh first. Uncovered formation sites filed as com-q71d. The two
+questions it raised are decided above.
 
 ### Scenarios
 

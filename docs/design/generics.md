@@ -204,10 +204,12 @@ are not walked again: a type built from discharged formations by substitution
 is already well formed, and a temporary inference term is not a formation.
 A range is one of spec/06's three (copyable, unique only, allowunique). Until
 capability markers are parsed ([met-b2la](../issues/met-b2la.md)), the producer
-reads it from an interim source; which standard binders it covers is open
-([com-kq6m](../issues/com-kq6m.md#open-design-questions)), every other binder is
-copyable. com-kq6m records the discharge sites and which task retires each
-older guard.
+reads it from an interim source: the pre-migration standard reference surface
+is allowunique until [met-op15](../issues/met-op15.md), every other binder is
+copyable. A refusal caused by an interim range narrower than the spec's is
+`Unimplemented`, not Source. [com-kq6m](../issues/com-kq6m.md#design-decisions)
+records the decisions, the discharge sites and which task retires each older
+guard.
 
 Recursive capability instances consume the completed
 [structural summary](types-and-evidence.md#structural-recursion-and-shared-capability-decisions)

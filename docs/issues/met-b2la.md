@@ -64,6 +64,14 @@ allowunique/unique binders, autounique, capability-qualified existential/associa
 
 Batch0031 adds exactly reject/type_param_unique_marker.pw. Its historical marker rejection is a current unsupported Syntax lane, not an adopted ban on [unique T]. The actual ordinary struct Box owning a unique T violates adopted ownership classification; a unique struct with the same binder is a distinct future positive. Reconcile this exact negative purpose and reason when implementing capability markers without weakening old guards before end-to-end ownership exists. No new feature implementation or actual compilation was done in audit.
 
+## Interim Ranges and Unimplemented Refusals
+
+Until markers are parsed, com-kq6m's producer reads binder ranges from an
+interim source, and com-rszh refuses a unique argument for a binder the spec
+declares `[allowunique T]` (`Optional`, `Result`, ...) in the
+`Unimplemented` domain ([com-6k7i](com-6k7i.md)), naming this task. Parsing
+markers replaces the interim source; each such refusal then becomes a positive.
+
 ## Legacy Optional negative
 
 [reject/optional_unique](../../tests/fixtures/reject/optional_unique.pw) pins the

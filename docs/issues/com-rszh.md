@@ -1,7 +1,7 @@
 ---
 id: com-rszh
 status: open
-deps: [com-kq6m]
+deps: [com-kq6m, com-6k7i]
 links: []
 created: 2026-12-17T16:43:17Z
 type: bug
@@ -37,7 +37,21 @@ A call or construction whose inferred type argument for an ordinary binder is
 unique is refused at that call, through the discharge point com-kq6m's design
 selects for binder ranges, as a source rejection of the body that forms it.
 Cover generic functions, methods and associated functions, with the argument
-inferred from arguments and from the expected result.
+inferred from arguments and from the expected result, and nominal
+constructions (`<Box value=... />`, enum variants), whose aggregate fact
+discharges the declaration's binders.
+
+Ranges are those com-kq6m publishes. The pre-migration `@Std/Core` reference
+surface is `AllowUnique` (user decision 2026-12-18), so `Ref[File]`
+construction, methods and intrinsics stay accepted. A binder that the spec
+declares `[allowunique T]` but that stays `Copyable` until met-b2la
+(`Optional`, `Result`, ...) refuses a unique argument in the `Unimplemented`
+domain ([com-6k7i](com-6k7i.md)), naming met-b2la; `optional_unique` moves from
+the reject fixtures to that domain's registration. An ordinary binder (`[T]`
+in the spec too) refuses it as Source.
+
+When this task lands, remove `checkSourceGenericUniqueArguments` and the
+`checkGenericOwnership` flag: the formation discharges cover their globals.
 
 ## Excluded
 
