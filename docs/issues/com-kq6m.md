@@ -295,6 +295,59 @@ compile (`classification=1`) and `unique_array_literal_element_read` ends in
 control passes. The raw-completion Unclassified control is added with the
 implementation, where the private owner path exists.
 
+### Result
+
+Implemented at `6ecd45179`:
+
+- **Producer.** `Bind.capability` (`CapabilityRange`: `Copyable`,
+  `UniqueOnly`, `AllowUnique`) is set by `lowerTypeParamBinds` and indexed by
+  ParamId (`binderCapabilities`, non-`Copyable` only). Each lowering site
+  passes the declaration that owns its binders: the nominal or function name,
+  or the impl subject's head. `interimBinderCapability` answers `AllowUnique`
+  for the listed reference surface only when the declaration is in
+  `modules.coreModule`.
+- **Discharge.** `checkSourceContainerFormationsWithOrigin`
+  (`src/SourceContainerFailures.pw`) reads the owner's final aggregates, and
+  those of its nested closures, after `completeSourceConversions` and before
+  `admitRecordedBodyCallConstraints`, and for a global before
+  `prepareGlobalCallTemplateConstraints`. The array rule reads the element
+  argument of `resultTerm`. The record rule reads `resultTerm` recursively:
+  a declared unique nominal, a binder whose range is not `Copyable`, or a
+  record holding one is refused. A diverging literal (`EvaluationOnly`, no
+  result) forms no value and is not read.
+- **Receipts.** `authoredArrayLiterals` covers every authored literal, and a
+  new `authoredRecordLiterals` names the slot and serial (no field range, so a
+  rewrite that keeps a record literal keeps it). The domain is Source when the
+  origin is the current session's checking request for the lexical owner and
+  the receipt matches; otherwise it is Unclassified with the same report.
+
+Reliance (completion 3): the compiler and the standard library build and reach
+the self-host fixed point with the rule. No existing fixture failed in the
+normal suite, so none relies on the accepted forms.
+
+Tests: the 17 RED fixtures and the run control pass. Internal harness
+`frontend/ContainerFormationCapabilities.pw` (input
+`fixtures/ContainerFormation/Main.pw`) checks that the Core binders of `Ref`,
+`WeakMutableRef`, `StrongRefCell`, `refNew`, `weakMutableLock` and the `weak`
+method are `AllowUnique`, and the same-index lookup agrees. It checks that
+Core `Buffer`, a user `struct Ref[T]` and a user generic are `Copyable`. It
+also checks that the same refusal is Source with the receipt and Unclassified
+when the slot's serial no longer matches it. Normal suite
+`20261218T071237-test-fe9b5c`: the failure set equals the baseline
+(196, no new or fixed failures).
+
+Self-host `20261218T072639-self-host-c35cf4` (carrier `ca8bf2b5f519`): inputs
+unchanged, fixed point at generation 3, wall 8.965250 / 9.045990 / 8.694019 s,
+median 8.965250 s (limit 9.0). Same-source pairs (both binaries compile
+`6ecd45179`'s `src` with `scripts/diagnostics/measure-self-compile.sh`, six
+alternating pairs, load average about 2): the `b51b28f19` compiler (sha256
+`510f424d`) has median 8.580 s and the new generation-1 compiler (`a6bb84e4`)
+8.551 s, with identical LLVM output (`85532b91`) in all twelve runs. The rule
+adds no measurable cost; the formal median varies with execution conditions.
+
+The old mechanisms stay as designed (Adopted Design 4): com-rszh and com-yeua
+remove them, so completion 4's removal is owned there.
+
 ## Completion
 
 1. Answer the design questions above from spec and design, record the adopted
