@@ -50,6 +50,17 @@ domain ([com-6k7i](com-6k7i.md)), naming met-b2la; `optional_unique` moves from
 the reject fixtures to that domain's registration. An ordinary binder (`[T]`
 in the spec too) refuses it as Source.
 
+A binder that forms a container from such an argument is the same shape: at
+compiler `6ecd45179`, `fn g[T](x: T) { val xs = [x] }` called as
+`g(x: <File fd=1 />)` ends in an internal Mid verification error
+(Unclassified; the `b51b28f19` compiler too). The body is checked abstractly
+against `T`'s `Copyable` range, so the refusal belongs at this call
+(com-kq6m review).
+
+`termProvenCopyable` (`SourceContainerFailures.pw`) treats an out-of-range
+term as copyable; when this task extends the check, make that an internal
+error (com-kq6m review).
+
 When this task lands, remove `checkSourceGenericUniqueArguments` and the
 `checkGenericOwnership` flag: the formation discharges cover their globals.
 

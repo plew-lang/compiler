@@ -1,6 +1,6 @@
 ---
 id: com-kq6m
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-13T04:52:26Z
@@ -342,8 +342,16 @@ median 8.965250 s (limit 9.0). Same-source pairs (both binaries compile
 `6ecd45179`'s `src` with `scripts/diagnostics/measure-self-compile.sh`, six
 alternating pairs, load average about 2): the `b51b28f19` compiler (sha256
 `510f424d`) has median 8.580 s and the new generation-1 compiler (`a6bb84e4`)
-8.551 s, with identical LLVM output (`85532b91`) in all twelve runs. The rule
+8.551 s, with identical LLVM output (`85532b91`) in all twelve runs
+([data](../../../evidence/source-aggregate-facts/kq6m-same-source-timing.json)). The rule
 adds no measurable cost; the formal median varies with execution conditions.
+
+Domain controls: both owner-completion sites pass the current session's
+checking request for the owner itself, so the Raw and foreign-root branches of
+`sourceContainerFormationDomain` are unreachable today; the Unclassified
+control is the lost receipt (serial mismatch) in the internal harness. The
+check reads the origin at completion, not the one saved when the literal was
+recorded, as the design states.
 
 The old mechanisms stay as designed (Adopted Design 4): com-rszh and com-yeua
 remove them, so completion 4's removal is owned there.
@@ -359,6 +367,42 @@ remove them, so completion 4's removal is owned there.
    become their refusal reason.
 3. Check whether the compiler, the standard library or existing fixtures rely
    on the accepted forms before changing acceptance, and record each one found.
-4. Implement the adopted design and remove the mechanisms it replaces. Run the
-   normal suite and the self-host fixed point, and obtain an independent
-   review.
+4. Implement the adopted design. Its replaced mechanisms are removed by the
+   tasks that take over their roles (Adopted Design 4: com-rszh, then
+   com-yeua's unique containment slice), not here. Run the normal suite and
+   the self-host fixed point, and obtain an independent review.
+
+## Independent Review and Closing Record
+
+Reviewed by an independent subagent at compiler `9ebc465db` (implementation
+`6ecd45179`, RED `a1ae2d9c8`): no blocker. Its own probes confirmed Source
+refusals at the literal for call results as elements, uncalled generic bodies,
+impl and provided bodies, `if`/`match` results, an indexed record literal,
+`for` sources, `[move f]`, unique enums, an array inside a record and a closure
+in a global initializer; acceptance of `Array[any P]` boxing, `(a: self.v)` in a
+generic body and a user `struct Ref[T]` body; the 17 fixtures under the old
+carrier (16 compile, one Unclassified internal error) and the new one (all
+Source); the four empty-literal readers; the record receipt across
+`replaceConstructionExpression`; and the suite and self-host evidence against
+the committed inputs.
+
+| Finding | Disposition |
+|---|---|
+| Completion 4 asked to remove the replaced mechanisms, against Adopted Design 4 | Completion 4 now states the removal owners |
+| com-yeua did not record the removal of `checkArrayElemsNotUnique` and `checkGenericUniqueArgs` | Recorded in com-yeua's unique containment slice, after com-rszh |
+| worklog and `evidence/self-host-history.txt` not updated | Updated and committed with this record |
+| Raw data of the same-source pairs not reachable | Saved under `evidence/source-aggregate-facts/` and linked above |
+| Raw and foreign-root domain branches have no reaching path | Recorded under Domain controls above; the receipt control covers Unclassified |
+| `Bind.capability` has no production reader; synthetic `Bind` copies keep `Copyable` | Kept: the field is the declaration fact and `binderCapabilities` the index consumers read; consumers that start reading `Bind.capability` (com-rszh, com-q71d) must read the lowered binders, not synthetic copies |
+| The array rule tests copyability directly, not Array's published range | Kept: `Array`'s binder is `Copyable`, so the result is the same; com-yeua's written discharge reads the published ranges |
+| The non-`Copyable` binder branch of the record rule and the value-AST producer sites have no test | Kept: no source inside `@Std/Core` forms such a literal, and the compiler builds no value-AST for source declarations; com-rszh's call discharge will exercise the published ranges |
+| Minor costs: `moduleOf` per binder list, a 15-name list per Core declaration, one receipt per literal | Kept: no difference measurable in the same-source pairs |
+| `termProvenCopyable` treats an out-of-range term as copyable | Kept for now: aggregates record arena terms, so an out-of-range term is an internal invariant breach this check does not diagnose; com-rszh, which extends this check, makes it an internal error |
+| `fn g[T](x: T) { [x] }` called with `File` ends in an internal error | Same root as com-rszh; added to its problem |
+| `compiler/tmp/capture-limits-*` accumulates after each normal run | Filed as [com-xpcy](com-xpcy.md) |
+
+Closed with completion 1 to 4 met: the design and its review above, RED at
+`b51b28f19`, the reliance check (none), the implementation with the normal
+suite `20261218T071237-test-fe9b5c` (failure set equal to the baseline) and
+the self-host fixed point `20261218T072639-self-host-c35cf4` (median
+8.965250 s).

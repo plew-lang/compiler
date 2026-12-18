@@ -2252,6 +2252,15 @@ accepted ([com-kq6m](com-kq6m.md)). `reject/optional_unique` pins the old
 generic-argument guard for a type the adopted specification accepts
 ([met-b2la](met-b2la.md)); its Source classification is unchanged here.
 
+The unique containment slice also retires the older written-type guards that
+[com-kq6m](com-kq6m.md#adopted-design) (Adopted Design 4) leaves in place:
+`checkArrayElemsNotUnique` (written `Array[E]` in `monoWork.arrayElems`) and
+the whole-arena `checkGenericUniqueArgs` with its spelling exemptions for the
+reference cells. Written uses discharge the binder ranges that com-kq6m
+publishes (`binderCapabilities`) at type-use admission instead. Remove them
+only after [com-rszh](com-rszh.md): the arena walk is today the only refusal
+of an inferred `Box[File]` inside function bodies.
+
 Open, to settle inside this task:
 
 - `patternTypeSemanticFailure` (`Registration.pw`) runs after the seal and
