@@ -74,12 +74,14 @@ pub impl LlvmCtx {
         mut val index = 0U64
         while index < prepared.parameterTypes.count() {
             if !(try self.exposedCTypeSupported(c: inout c, ref: prepared.parameterTypes[index])) {
-                return <Result.Err error=c.diagnosticAt(offset: declaration.nameStart, msg: "expose parameter ABI is not supported by the C backend", failureDomain: <FailureDomain.Limit />) />
+                // unimplemented-owner: met-2qbc (spec 15 leaves managed boundary eligibility undecided)
+                return <Result.Err error=c.diagnosticAt(offset: declaration.nameStart, msg: "expose parameter ABI is not supported by the C backend", failureDomain: <FailureDomain.Unimplemented />) />
             }
             index += 1U64
         }
         if declaration.hasRet && !(try self.exposedCTypeSupported(c: inout c, ref: prepared.resultType)) {
-            return <Result.Err error=c.diagnosticAt(offset: declaration.nameStart, msg: "expose return ABI is not supported by the C backend", failureDomain: <FailureDomain.Limit />) />
+            // unimplemented-owner: met-2qbc (spec 15 leaves managed boundary eligibility undecided)
+            return <Result.Err error=c.diagnosticAt(offset: declaration.nameStart, msg: "expose return ABI is not supported by the C backend", failureDomain: <FailureDomain.Unimplemented />) />
         }
         mut val name: Array[U8] = []
         index = 0U64

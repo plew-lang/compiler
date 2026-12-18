@@ -5708,10 +5708,12 @@ impl Comp {
                 return <Result.Err error=<CompileDiagnostic.uniqueCapture refusal=<UniqueCaptureRefusal session=self.sourceFactSession() failureIndex=failureIndex expression=closure.exprId bindingTarget=lo.nameStart location=self.diagnosticAt(offset: lo.nameStart, msg: "").location() /> /> />
             }
             CaptureTypeSupport.GenericStruct => {
-                return <Result.Err error=self.diagnosticAt(offset: lo.nameStart, msg: "closure capture of generic struct values is not implemented", failureDomain: <FailureDomain.Limit />) />
+                // unimplemented-owner: com-b1ro (the spec admits these captures)
+                return <Result.Err error=self.diagnosticAt(offset: lo.nameStart, msg: "closure capture of generic struct values is not implemented", failureDomain: <FailureDomain.Unimplemented />) />
             }
             CaptureTypeSupport.FunctionValue => {
-                return <Result.Err error=self.diagnosticAt(offset: lo.nameStart, msg: "closure capture of function-typed values is not implemented", failureDomain: <FailureDomain.Limit />) />
+                // unimplemented-owner: com-b1ro (the spec admits these captures)
+                return <Result.Err error=self.diagnosticAt(offset: lo.nameStart, msg: "closure capture of function-typed values is not implemented", failureDomain: <FailureDomain.Unimplemented />) />
             }
             _ => { return <Result.Err error=self.diagnosticAt(offset: lo.nameStart, msg: "closure capture does not support unique, generic struct, or function-typed values") /> }
         }
@@ -6674,7 +6676,8 @@ pub impl Comp {
             Expr.Ident(start: _, len: _) => { try self.scanBindingInsts(exprId: exprId) }
             Expr.Closure(val params, val hasRet, val retStart, val retLen, val retIsArray, val retTy, val body, isDiverging: _) => {
                 if self.cur.inClosure {
-                    return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "v1 rejects nested closure literals; use a named helper or a single closure boundary", failureDomain: <FailureDomain.Limit />) />
+                    // unimplemented-owner: com-b1ro (the spec does not prohibit nested closures)
+                    return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "v1 rejects nested closure literals; use a named helper or a single closure boundary", failureDomain: <FailureDomain.Unimplemented />) />
                 }
                 // Captures and the ABI come from the checked lexical record.
                 // Creating a closure does not request its executable body.

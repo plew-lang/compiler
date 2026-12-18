@@ -123,10 +123,17 @@ impl Comp {
         return <Result.Ok value=index />
     }
 
-    // Canonical declaration order removes written-order differences. A
-    // target must justify coincident equations; unknown equality is not a
-    // reason to choose one incoming path or report a false source conflict.
-    inout fn boundExistentialEquations(constraint: TraitConstraint, traitIndex: U64, root: TraitBound, offset: U64) -> Result[Array[TraitAssocPredicate], CompileDiagnostic] {
+    // Canonical declaration order removes written-order differences. Spec 08:
+    // inherited bindings that reach one merged parent instance must be
+    // provably equal, so both a proven difference and an unknown equality are
+    // source errors; neither incoming path is chosen.
+    fn existentialSourceText(start: U64, len: U64) -> String {
+        mut val bytes: Array[U8] = []
+        for index in 0U64..<len { bytes.append(self.arena.bytes[start + index]) }
+        return stringFromBytesUnchecked(bytes)
+    }
+
+    inout fn boundExistentialEquations(constraint: TraitConstraint, traitIndex: U64, root: TraitBound, offset: U64) -> Result[ExistentialEquations, CompileDiagnostic] {
         val declaration = self.decls.traitAt(index: traitIndex)
         mut val predicates: Array[TraitAssocPredicate] = []
         for index in 0U64..<declaration.assocTypes.count() {
@@ -137,7 +144,7 @@ impl Comp {
                 if predicate.member != member.nameId { continue }
                 val value = self.normalizeBoundProjectionTerm(ref: predicate.value, context: root, projectionPath: [])
                 if selected != 0U64 && !self.typeRefEq(a: selected, b: value) {
-                    return <Result.Err error=self.diagnosticAt(offset: offset, msg: "cannot establish equivalent inherited associated bindings for this existential target", failureDomain: <FailureDomain.Limit />) />
+                    return <Result.Ok value=<ExistentialEquations.Conflict conflict=<ExistentialBindingConflict traitIndex=traitIndex memberStart=member.nameStart memberLen=member.nameLen /> /> />
                 }
                 selected = value
                 span = predicate.span
@@ -149,17 +156,58 @@ impl Comp {
             for member in predicates { if member.member == predicate.member { known = true break } }
             if !known { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "existential constraint binding has no admitted associated declaration", failureDomain: <FailureDomain.Input />) /> }
         }
-        return <Result.Ok value=predicates />
+        return <Result.Ok value=<ExistentialEquations.Bound predicates=predicates /> />
+    }
+
+    // Consumers read only admitted written `any` types: the written-type
+    // admission rejected every merged binding conflict (spec 08), and a value
+    // of an instantiated conflicting target cannot be boxed (no conformance)
+    // nor dispatched symbolically (its merged members are ambiguous).
+    inout fn boundExistentialInterface(target: U64, receiver: U64, offset: U64) -> Result[U64, CompileDiagnostic] {
+        val build = try self.buildBoundExistentialInterface(target: target, receiver: receiver, offset: offset)
+        return match build {
+            BoundExistentialBuild.Bound(index: val index) => <Result.Ok value=index />
+            BoundExistentialBuild.Conflict(conflict: _) => <Result.Err error=self.diagnosticAt(offset: offset, msg: "internal error: an admitted existential type has conflicting inherited associated bindings", failureDomain: <FailureDomain.Internal />) />
+        }
+    }
+
+    // Spec 08: decided where the `any` type is written. Only the owned
+    // type-use admission with its written receipt grants Source authority.
+    inout fn checkExistentialBindingsWithOrigin(ref: U64, occurrence: U64, origin: SourceTypeUseOrigin) -> Result[(), CompileDiagnostic] {
+        if ref >= self.arena.typeCount() { return <Result.Ok value=() /> }
+        val type = self.arena.typeAt(index: ref)
+        if !type.isAny || self.recordAnyTraitIndex(anyRef: ref) >= self.decls.traitCount() { return <Result.Ok value=() /> }
+        val build = try self.buildBoundExistentialInterface(target: ref, receiver: ref, offset: type.nameStart)
+        val conflict = match build {
+            BoundExistentialBuild.Bound(index: _) => { return <Result.Ok value=() /> }
+            BoundExistentialBuild.Conflict(conflict: val conflict) => conflict
+        }
+        val declaration = self.decls.traitAt(index: conflict.traitIndex)
+        val message = "inherited bindings of `" + self.existentialSourceText(start: declaration.nameStart, len: declaration.nameLen) + "." + self.existentialSourceText(start: conflict.memberStart, len: conflict.memberLen) + "` are not provably equal for this existential type"
+        val raw = self.diagnosticAt(offset: type.nameStart, msg: message)
+        val evidence = match self.captureSourceTypeUseFailureEvidence(occurrence: occurrence, origin: origin) { Optional.Some(v: val evidence) => evidence Optional.None => { return <Result.Err error=raw /> } }
+        if evidence.receipt.term != ref { return <Result.Err error=raw /> }
+        val refusal = <ExistentialBindingRefusal session=self.sourceFactSession() occurrence=occurrence event=self.failedExistentialBindings.count() location=raw.location() message=message />
+        self.failedExistentialBindings.append(<SourceExistentialBindingFailure refusal=refusal evidence=evidence />)
+        return <Result.Err error=<CompileDiagnostic.existentialBinding refusal=refusal /> />
+    }
+
+    fn sourceExistentialBindingFailureHasOwner(refusal: ExistentialBindingRefusal) -> Bool {
+        if refusal.session() != self.sourceFactSession() || refusal.event() >= self.failedExistentialBindings.count() { return false }
+        val proof = self.failedExistentialBindings[refusal.event()]
+        val original = proof.refusal
+        if original.session() != refusal.session() || original.occurrence() != refusal.occurrence() || original.event() != refusal.event() || !original.location().same(other: refusal.location()) || original.message() != refusal.message() { return false }
+        return self.sourceTypeUseFailureEvidenceMatches(evidence: proof.evidence, occurrence: refusal.occurrence())
     }
 
     // Interpret each saved ancestor recipe once for a target/receiver pair.
     // This is substitution under the public interface, not conformance search.
-    inout fn boundExistentialInterface(target: U64, receiver: U64, offset: U64) -> Result[U64, CompileDiagnostic] {
+    inout fn buildBoundExistentialInterface(target: U64, receiver: U64, offset: U64) -> Result[BoundExistentialBuild, CompileDiagnostic] {
         try self.checkAuthoredSignatureAdmissionOutcome()
         match self.boundExistentialInterfaceIndex.get(key: target) {
             Optional.Some(v: val receivers) => {
                 match receivers.get(key: receiver) {
-                    Optional.Some(v: val index) => { return <Result.Ok value=index /> }
+                    Optional.Some(v: val index) => { return <Result.Ok value=<BoundExistentialBuild.Bound index=index /> /> }
                     Optional.None => {}
                 }
             }
@@ -175,7 +223,10 @@ impl Comp {
             val substituted = self.traitConstraintInBound(constraint: ancestor.bound.constraint, bound: root, traitIndex: traitIndex)
             mut val arguments = substituted.key.positionalArgs
             for index in 0U64..<arguments.count() { arguments[index] = self.normalizeBoundProjectionTerm(ref: arguments[index], context: root, projectionPath: []) }
-            val equations = try self.boundExistentialEquations(constraint: substituted, traitIndex: ancestor.traitIndex, root: root, offset: offset)
+            val equations = match try self.boundExistentialEquations(constraint: substituted, traitIndex: ancestor.traitIndex, root: root, offset: offset) {
+                ExistentialEquations.Bound(predicates: val predicates) => predicates
+                ExistentialEquations.Conflict(conflict: val conflict) => { return <Result.Ok value=<BoundExistentialBuild.Conflict conflict=conflict /> /> }
+            }
             ancestors.append(<TraitBound subject=receiver constraint=<TraitConstraint key=<TraitInstanceKey owner=substituted.key.owner positionalArgs=arguments /> positionalArgsOpen=substituted.positionalArgsOpen assocPredicates=equations /> offset=ancestor.bound.offset />)
         }
         // Distinct symbolic instances can coincide after target substitution.
@@ -195,7 +246,10 @@ impl Comp {
             for equation in bound.constraint.assocPredicates { equations.append(equation) }
             val combined = <TraitConstraint key=saved.constraint.key positionalArgsOpen=saved.constraint.positionalArgsOpen assocPredicates=equations />
             val owner = self.sourceExistentialInterfaces[interface].ancestors[position].traitIndex
-            val normalized = try self.boundExistentialEquations(constraint: combined, traitIndex: owner, root: root, offset: offset)
+            val normalized = match try self.boundExistentialEquations(constraint: combined, traitIndex: owner, root: root, offset: offset) {
+                ExistentialEquations.Bound(predicates: val predicates) => predicates
+                ExistentialEquations.Conflict(conflict: val conflict) => { return <Result.Ok value=<BoundExistentialBuild.Conflict conflict=conflict /> /> }
+            }
             // Update every already-seen alias, retaining its source location.
             for alias in 0U64..=position {
                 val prior = ancestors[alias]
@@ -222,7 +276,7 @@ impl Comp {
         mut val receivers: Dictionary[U64, U64] = self.boundExistentialInterfaceIndex.getOr(key: target, fallback: [:])
         receivers[receiver] = index
         self.boundExistentialInterfaceIndex[target] = receivers
-        return <Result.Ok value=index />
+        return <Result.Ok value=<BoundExistentialBuild.Bound index=index /> />
     }
 
     inout fn existentialInterfaceSignatureRead(target: U64, traitIndex: U64, slot: U64, receiver: U64, offset: U64, proofRead: SignatureProofRead = <SignatureProofRead.Admission />) -> Result[RequirementSignatureRead, CompileDiagnostic] {

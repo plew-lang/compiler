@@ -43,6 +43,7 @@ fn failureDomainTag(domain: FailureDomain) -> String {
         FailureDomain.Input => "input"
         FailureDomain.Tool => "tool"
         FailureDomain.Limit => "limit"
+        FailureDomain.Unimplemented => "unimplemented"
         FailureDomain.Internal => "internal"
         FailureDomain.Unclassified => "unclassified"
     }

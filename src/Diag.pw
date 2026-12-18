@@ -78,7 +78,7 @@ pub enum DiagnosticSeverity { Error Warning }
 
 // The producer owns this classification. Message text and severity alone do
 // not distinguish an invalid source program from a compiler or input failure.
-pub enum FailureDomain { Unclassified Source Input Tool Limit Internal }
+pub enum FailureDomain { Unclassified Source Input Tool Limit Unimplemented Internal }
 
 pub struct DiagnosticNote {
     pub val location: DiagnosticLocation
@@ -456,6 +456,25 @@ pub impl TypeSignatureRefusal {
     fn notes() -> Array[DiagnosticNote] { return self.notes }
 }
 
+// Spec 08: a written `any` type whose inherited associated bindings reach one
+// merged parent instance without being provably equal. Only the admitting
+// type-use service can interpret the saved written-type evidence as Source.
+pub struct ExistentialBindingRefusal {
+    val session: U64
+    val occurrence: U64
+    val event: U64
+    val location: DiagnosticLocation
+    val message: String
+}
+pub impl ExistentialBindingRefusal {
+    factory
+    fn session() -> U64 { return self.session }
+    fn occurrence() -> U64 { return self.occurrence }
+    fn event() -> U64 { return self.event }
+    fn location() -> DiagnosticLocation { return self.location }
+    fn message() -> String { return self.message }
+}
+
 pub struct ProjectionMemberRefusal {
     val session: U64
     val occurrence: U64
@@ -830,6 +849,7 @@ enum DiagnosticData {
     IndexRequirement(refusal: IndexRequirementRefusal)
     TypeVisibility(refusal: TypeVisibilityRefusal)
     TypeSignature(refusal: TypeSignatureRefusal)
+    ExistentialBinding(refusal: ExistentialBindingRefusal)
     ProjectionMember(refusal: ProjectionMemberRefusal)
     ClosureSignature(refusal: ClosureSignatureRefusal)
     LoopTarget(refusal: LoopTargetRefusal)
@@ -883,6 +903,15 @@ pub impl CompileDiagnostic {
     fn typeVisibility() -> Optional[TypeVisibilityRefusal] {
         return match self.storage[0U64] {
             DiagnosticData.TypeVisibility(refusal: val refusal) => <Optional.Some v=refusal />
+            _ => <Optional.None />
+        }
+    }
+    factory existentialBinding(refusal: ExistentialBindingRefusal) {
+        return <CompileDiagnostic storage=[<DiagnosticData.ExistentialBinding refusal=refusal />] />
+    }
+    fn existentialBinding() -> Optional[ExistentialBindingRefusal] {
+        return match self.storage[0U64] {
+            DiagnosticData.ExistentialBinding(refusal: val refusal) => <Optional.Some v=refusal />
             _ => <Optional.None />
         }
     }
@@ -1107,6 +1136,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.IndexRequirement(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.TypeVisibility(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.TypeSignature(refusal: _) => <DiagnosticSeverity.Error />
+            DiagnosticData.ExistentialBinding(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ProjectionMember(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.ClosureSignature(refusal: _) => <DiagnosticSeverity.Error />
             DiagnosticData.LoopTarget(refusal: _) => <DiagnosticSeverity.Error />
@@ -1138,6 +1168,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.IndexRequirement(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.TypeVisibility(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.TypeSignature(refusal: _) => <FailureDomain.Unclassified />
+            DiagnosticData.ExistentialBinding(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ProjectionMember(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.ClosureSignature(refusal: _) => <FailureDomain.Unclassified />
             DiagnosticData.LoopTarget(refusal: _) => <FailureDomain.Unclassified />
@@ -1169,6 +1200,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.IndexRequirement(refusal: val refusal) => refusal.location()
             DiagnosticData.TypeVisibility(refusal: val refusal) => refusal.location()
             DiagnosticData.TypeSignature(refusal: val refusal) => refusal.location()
+            DiagnosticData.ExistentialBinding(refusal: val refusal) => refusal.location()
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.location()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.location()
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.location()
@@ -1199,6 +1231,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.IndexRequirement(refusal: _) => "subscript requires an Index implementation for reading or an IndexSet implementation for writing"
             DiagnosticData.TypeVisibility(refusal: val refusal) => refusal.message()
             DiagnosticData.TypeSignature(refusal: val refusal) => refusal.message()
+            DiagnosticData.ExistentialBinding(refusal: val refusal) => refusal.message()
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.message()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.message()
             DiagnosticData.LoopTarget(refusal: val refusal) => refusal.kind().message()
@@ -1231,6 +1264,7 @@ pub impl CompileDiagnostic {
             DiagnosticData.IndexRequirement(refusal: _) => []
             DiagnosticData.TypeVisibility(refusal: _) => []
             DiagnosticData.TypeSignature(refusal: val refusal) => refusal.notes()
+            DiagnosticData.ExistentialBinding(refusal: _) => []
             DiagnosticData.ProjectionMember(refusal: val refusal) => refusal.notes()
             DiagnosticData.ClosureSignature(refusal: val refusal) => refusal.notes()
             DiagnosticData.LoopTarget(refusal: _) => []

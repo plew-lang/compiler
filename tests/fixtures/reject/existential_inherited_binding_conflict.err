@@ -1,1 +1,1 @@
-existential_inherited_binding_conflict.pw:11: inherited bindings of `Source.Item` are not provably equal
+existential_inherited_binding_conflict.pw:10: inherited bindings of `Source.Item` are not provably equal

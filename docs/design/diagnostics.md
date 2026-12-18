@@ -39,7 +39,14 @@ Admission must establish the preconditions before an internal consumer relies on
 Do not mechanically replace existing errors whose message says internal with panic. First establish exact owner, input stage, admission and failure origin. Existing returning-service errors must preserve their cause through retention and final consumers; neither a generic Failure nor an error-severity message establishes the source domain.
 
 Compiler diagnostic values retain a producer-owned `FailureDomain`: `Source`,
-`Input`, `Tool`, `Limit`, `Internal`, or `Unclassified`. The default is
+`Input`, `Tool`, `Limit`, `Unimplemented`, `Internal`, or `Unclassified`.
+`Limit` is a deliberate bound with no planned change, such as a fixed analysis
+depth or resource bound. `Unimplemented` refuses a program the specification
+admits, or whose eligibility the specification leaves undecided while an open
+task owns that decision; each producer and each test expecting it names that
+open owner (`unimplemented-owner: <task>`), checked by
+`tests/tooling/test-unimplemented-owners.py`, so closing the owner finds the
+refusal to turn into support or a `Source` rejection. The default is
 `Unclassified`, which cannot establish source rejection. A producer assigns
 `Source` only when its own operation has established a source-language violation;
 being called from the frontend or wrapping a parser/validator error is not enough.

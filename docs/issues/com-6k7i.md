@@ -83,6 +83,15 @@ is rejected too; the member-access path then treats a conflict as an internal
 invariant. Rejected option B kept `Unclassified` here and deferred `Source` to
 com-8b1m, leaving a known source rule unclassified on main.
 
+Instantiation needs no separate check: `fn take[T, U](p: any Pair[T, U])`
+keeps Source[T] and Source[U] distinct, so its written type is valid; with
+T = U no type can conform to the merged target, so no value is boxed, and the
+generic body cannot call the merged members (`p.tag()` is an ambiguous call,
+checked at candidate 6ecd45179). Bound-interface consumers therefore report a
+conflict as `Internal`. The conflict is a typed `BoundExistentialBuild`
+value; the written-type check owns a dedicated `ExistentialBindingRefusal`
+whose saved type-use evidence is the only Source authority.
+
 Follow-up owned elsewhere: [com-z05k](com-z05k.md) fixes the where-path report, which points at line 1 of
 the inherited trait declaration with an unspecific ambiguity message.
 

@@ -93,6 +93,7 @@ impl Comp {
             if checkTerm {
                 try self.checkFunctionTypeSignature(ref: ref, occurrence: id, origin: origin)
                 try self.checkAnyTypeFormation(ref: ref)
+                try self.checkExistentialBindingsWithOrigin(ref: ref, occurrence: id, origin: origin)
             }
             // The cache stores structural success for a term, not the
             // selection made for this specific authored projection.

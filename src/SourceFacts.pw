@@ -1338,6 +1338,10 @@ pub impl Comp {
             Optional.Some(v: val refusal) => { return self.sourceTypeSignatureFailureHasOwner(refusal: refusal) }
             Optional.None => {}
         }
+        match diagnostic.existentialBinding() {
+            Optional.Some(v: val refusal) => { return self.sourceExistentialBindingFailureHasOwner(refusal: refusal) }
+            Optional.None => {}
+        }
         match diagnostic.closureSignature() {
             Optional.Some(v: val refusal) => { return self.sourceClosureSignatureFailureHasOwner(refusal: refusal) }
             Optional.None => {}

@@ -70,7 +70,7 @@ use ./Manifest only { Dep, loadManifestDeps, resolveDepImport, resolveGitDepImpo
 use ./Lock only { Lock }
 use ./Diag only { ReturnTargetRefusal, ReturnTargetRefusalKind, GiveTargetRefusal, giveTargetMessage, MatchCoverageGap, MatchCoverageRefusal }
 use ./Cache only { cacheRoot }
-use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, ValueCompatibilityRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, OperandRefusalKind, OperandRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
+use ./Diag only { compileErrorAt, compileErrorAtFile, CompileDiagnostic, ArrayContextRefusal, ValueCompatibilityRefusal, UseAfterMoveRefusal, MissingFieldRefusal, MissingFieldKind, AssignmentRefusal, AssignmentRefusalKind, UniqueCopyRefusal, UniqueCaptureRefusal, NonCallableBindingRefusal, FreeCallVisibilityRefusal, FreeCallVisibilityKind, FreeCallAmbiguityRefusal, FreeCallAmbiguityKind, MemberCallAmbiguityRefusal, MemberCallAmbiguityKind, GenericCallConflictRefusal, OperandRefusalKind, OperandRefusal, genericCallConflictMessage, OpaqueNumericRefusal, OperatorRequirementRefusal, NamedDeclarationRefusal, NamedDeclarationKind, SourceTypingRefusal, IndexRequirementRefusal, TypeVisibilityRefusal, TypeSignatureRefusal, ExistentialBindingRefusal, ProjectionMemberRefusal, ClosureSignatureRefusal, LoopTargetRefusal, LoopTargetRefusalKind, opaqueNumericMessage, DiagnosticOwner, DiagnosticNote, DiagnosticLocation, DiagnosticSeverity, FailureDomain, emitDiagnostic, eprintInt, digitByte, digitStrU }
 use ./Ops only { opEq, opNe, opLt, opLe, opGt, opGe, opAdd, opSub, opMul, opDiv, opRem, opAnd, opOr, opNot, opBitAnd, opBitOr, opBitXor, opShl, opShr, opBitNot, opAssign, compoundBinOp, isBinTraitOp, binTraitName, binTraitMethodName, unaryMethodName }
 
 // Only an entirely unsuffixed numeric expression accepts a sibling's
@@ -1444,6 +1444,22 @@ struct SourceTypeSignatureFailure {
     val labels: LoweredFunctionTypeLabels
 }
 impl SourceTypeSignatureFailure { factory }
+struct SourceExistentialBindingFailure {
+    val refusal: ExistentialBindingRefusal
+    val evidence: SourceTypeUseFailureEvidence
+}
+impl SourceExistentialBindingFailure { factory }
+// Spec 08 merged inherited bindings (com-6k7i). A conflict is a value, so the
+// written-type admission owns its classification and the bound-interface
+// consumers treat it as a broken admission invariant.
+struct ExistentialBindingConflict {
+    val traitIndex: U64
+    val memberStart: U64
+    val memberLen: U64
+}
+impl ExistentialBindingConflict { factory }
+enum ExistentialEquations { Bound(predicates: Array[TraitAssocPredicate]) Conflict(conflict: ExistentialBindingConflict) }
+enum BoundExistentialBuild { Bound(index: U64) Conflict(conflict: ExistentialBindingConflict) }
 
 struct SourceTypeVisibilityFailure {
     val refusal: TypeVisibilityRefusal
@@ -2105,6 +2121,7 @@ pub struct Comp {
     mut val functionTypeLabelPositions: Dictionary[U64, LoweredFunctionTypeLabels] = [:]
     mut val failedProjectionMembers: Array[SourceProjectionMemberFailure] = []
     mut val failedTypeSignatures: Array[SourceTypeSignatureFailure] = []
+    mut val failedExistentialBindings: Array[SourceExistentialBindingFailure] = []
     mut val failedClosureSignatures: Array[SourceClosureSignatureFailure] = []
     mut val authoredClosureSignatures: Dictionary[U64, AuthoredClosureSignature] = [:]
     mut val authoredExpressionTypeSlots: Dictionary[U64, Array[(index: U64, occurrence: U64)]] = [:]
