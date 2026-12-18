@@ -1,6 +1,6 @@
 ---
 id: com-6k7i
-status: in_progress
+status: open
 deps: []
 links: []
 created: 2026-12-18T05:16:50Z
@@ -146,6 +146,29 @@ Review findings to settle in this task (independent review of 4326a2645):
 - The owner check finds producers and existing markers only; the diagnostics
   design must not claim it finds a test that expects `unimplemented` without a
   marker, or the check must do so.
+
+Second independent review (d1ec32842; normal suite 20261218T150822-test-b06d8e
+equal to baseline, self-host 20261218T152151-self-host-b9b898 median 8.974964 s)
+found no substitution path to the Internal conflict, and these open points:
+
+- B1: determined projections are not normalized before the merge analysis, so
+  `any Pair[K#Mk.Out, I32]` (concrete `Out = I64`) and `any Pair[G#Mk.Out,
+  I32]` under `where G: Mk[Out = I64]` are rejected as mergeable. The overload
+  relation has the same gap; filed as [com-w8jx](com-w8jx.md). Pending user
+  decision: whether this task waits for com-w8jx or completes with the
+  conservative rejection recorded as a divergence owned by com-w8jx.
+- B2: the unifier records no binding between a parameter or projection and a
+  projection (`structuralOverlap` returns Unproved), so `any Mirror[T, G.Out]`
+  is rejected although its bindings are equal under `T = G.Out`. Fix here:
+  treat an undetermined projection as a unification variable of its own.
+- S1: `existentialTypeText` spells function types as `fn[I64, a = I32]` and
+  drops the trait qualifier of `G#Mk.Out`; fix here.
+- S2/N3: record the RED/validation runs here and the candidate change in the
+  worklog; the diagnostics design must not claim that orphan source markers
+  are checked.
+- N1: the merge analysis is O(N^2) per written `any` over same-owner
+  ancestors and is not cached per bound interface; measured cost is within
+  noise but the median is 8.97 s against the 9.0 s limit.
 
 Follow-up owned elsewhere: [com-z05k](com-z05k.md) fixes the where-path report, which points at line 1 of
 the inherited trait declaration with an unspecific ambiguity message.

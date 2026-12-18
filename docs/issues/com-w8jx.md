@@ -1,0 +1,60 @@
+---
+id: com-w8jx
+status: open
+deps: []
+links: []
+created: 2026-12-18T15:47:31Z
+type: bug
+priority: 2
+assignee: Koji Murata
+parent: com-604k
+tags: [generics, associated-types, overload]
+---
+# Normalize determined associated outputs in declaration-time structural relations
+
+
+## Divergence
+
+Spec 07 (overload distinctness, 「確定済み等式と解析限界」) compares an associated
+projection after normalizing it with already determined equations, and spec 08
+(com-6k7i option beta) treats only undetermined projections as possibly equal
+to any type. Both declaration-time structural relations instead keep every
+projection unresolved:
+
+- Overloads: `fn g[G](a: G, x: G#Mk.Out) -> I64 where G: Mk[Out = I64]` and
+  `fn g[G](a: G, x: I32) -> I64 where G: Mk[Out = I64]` are rejected with
+  "cannot prove overload argument types distinct: unresolved type structure"
+  (bin/plewc at compiler d1ec32842 and the 12/7 carrier ca8bf2b5f519); the
+  first parameter is I64. `fn f(x: K#Mk.Out)` beside `fn f(x: I32)` with
+  `impl K as Mk { type Out = I64 }` is rejected the same way.
+- Existential merges (com-6k7i second review, B1): `any Pair[K#Mk.Out, I32]`
+  and `fn f[G](g: G, x: any Pair[G#Mk.Out, I32]) where G: Mk[Out = I64]` are
+  rejected as mergeable although both are `Pair[I64, I32]`. The 12/7 carrier
+  accepted them only because no merge analysis existed.
+
+Cause: `structuralOverlap` (`Codegen/Lower/Registration.pw`) returns Unproved
+for any projection, and its callers (`callableAdmissionTypes`,
+`potentialExistentialMergeConflict` via `buildBoundExistentialInterface`)
+normalize only the receiver's own bound (`normalizeBoundProjectionTerm` with
+the root or signature bound), not the occurrence's determined equations
+(enclosing where bindings, concrete conformance outputs).
+
+## Scope
+
+- One normalization of a written term in its declaration environment:
+  enclosing retained where-clause equations and outputs of a selected
+  concrete conformance, through the retained proof evidence (no fresh name
+  search, no search of general trait bounds, per spec 07).
+- Used by the overload distinctness relation and by the existential merge
+  analysis of com-6k7i before structural comparison; undetermined projections
+  stay unknown.
+- Fixtures: the overload pairs above accepted (and still rejected when the
+  output is I32 or undetermined); the two existential forms accepted.
+
+## Excluded
+
+Inference changes; treating general trait bounds as discriminators.
+
+## Completion
+
+RED fixtures; implementation; normal suite; independent review.
