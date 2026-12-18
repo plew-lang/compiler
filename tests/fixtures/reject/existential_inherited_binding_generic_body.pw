@@ -1,0 +1,24 @@
+// Spec 08 (com-6k7i, option beta): a written `any` type inside a generic body
+// is decided where it is written. `A = B` would merge Source[A] and Source[B]
+// with Item both C and D, so the local's type is the error; the caller that
+// chooses A = B is never consulted.
+use @Std/Io only { print }
+
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Pair[A, B, C, D]: Source[A, Item = C] + Source[B, Item = D] {
+    fn own() -> I64
+}
+
+fn walk[A, B, C, D](a: A, b: B, c: C, d: D) -> I64 {
+    val items: Array[any Pair[A, B, C, D]] = []
+    mut val total: I64 = 0
+    for item in items { total += item.own() }
+    return total
+}
+
+fn main() {
+    print(walk(a: 1I32, b: 2I32, c: 3I64, d: "s"))
+}

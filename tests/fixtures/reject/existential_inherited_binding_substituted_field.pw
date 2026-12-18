@@ -1,0 +1,20 @@
+// Spec 08 (com-6k7i, option beta): `any Pair[T, I32]` keeps Source[T] and
+// Source[I32] apart only while T is not I32. `Box[I32]` would merge them with
+// Item both I64 and String, so the written type is the error, before any
+// substitution.
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+
+struct Box[T] {
+    val value: any Pair[T, I32]
+}
+
+fn first(boxes: Array[Box[I32]]) -> I64 {
+    for item in boxes { return item.value.tag() }
+    return 0
+}
+
+fn main() {}

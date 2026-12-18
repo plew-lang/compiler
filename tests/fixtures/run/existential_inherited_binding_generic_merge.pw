@@ -1,0 +1,96 @@
+use @Std/Io only { print }
+
+// Spec 08 (com-6k7i, option beta): a written `any` type whose parent
+// instances can merge under some type arguments is valid when the bindings
+// stay equal under that merge. `Same` binds both to I64; `Mirror` binds A and
+// B, which are equal exactly when the instances merge. `Pair[I32, I64]`
+// cannot merge. The conflicting forms are reject fixtures
+// existential_inherited_binding_{generic_param,generic_body,substituted_field}.
+trait Source[A] {
+    type Item
+}
+trait Same[A, B]: Source[A, Item = I64] + Source[B, Item = I64] {
+    fn own() -> I64
+}
+trait Mirror[A, B]: Source[A, Item = A] + Source[B, Item = B] {
+    fn own() -> I64
+}
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {
+    fn own() -> I64
+}
+
+struct Wide {
+    pub val value: I64
+}
+pub impl Wide { factory }
+pub impl Wide as Source[I32] {
+    type Item = I64
+}
+pub impl Wide as Source[I64] {
+    type Item = I64
+}
+pub impl Wide as Same[I32, I64] {
+    fn own() -> I64 { return self.value }
+}
+
+struct Narrow {
+    pub val value: I64
+}
+pub impl Narrow { factory }
+pub impl Narrow as Source[I32] {
+    type Item = I64
+}
+pub impl Narrow as Same[I32, I32] {
+    fn own() -> I64 { return self.value * 10 }
+}
+
+struct Echo {
+    pub val value: I64
+}
+pub impl Echo { factory }
+pub impl Echo as Source[I64] {
+    type Item = I64
+}
+pub impl Echo as Mirror[I64, I64] {
+    fn own() -> I64 { return self.value }
+}
+
+struct Split {
+    pub val value: I64
+}
+pub impl Split { factory }
+pub impl Split as Source[I32] {
+    type Item = I64
+}
+pub impl Split as Source[I64] {
+    type Item = String
+}
+pub impl Split as Pair[I32, I64] {
+    fn own() -> I64 { return self.value }
+}
+
+fn sameTotal[T, U](items: Array[any Same[T, U]]) -> I64 {
+    mut val total: I64 = 0
+    for item in items { total += item.own() }
+    return total
+}
+
+fn mirrorTotal[T, U](items: Array[any Mirror[T, U]]) -> I64 {
+    mut val total: I64 = 0
+    for item in items { total += item.own() }
+    return total
+}
+
+fn pairOwn(source: any Pair[I32, I64]) -> I64 {
+    return source.own()
+}
+
+fn main() {
+    val apart: Array[any Same[I32, I64]] = [<Wide value=1 />]
+    val merged: Array[any Same[I32, I32]] = [<Narrow value=2 />]
+    val mirrored: Array[any Mirror[I64, I64]] = [<Echo value=3 />]
+    print(sameTotal(items: apart))
+    print(sameTotal(items: merged))
+    print(mirrorTotal(items: mirrored))
+    print(pairOwn(source: <Split value=4 />))
+}

@@ -1,1 +1,1 @@
-existential_inherited_binding_local.pw:10: inherited bindings of `Source.Item` are not provably equal
+existential_inherited_binding_local.pw:10: inherited bindings of `Item` in `Source[I32]` are not provably equal: `I64` and `String`

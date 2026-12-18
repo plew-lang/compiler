@@ -1,0 +1,13 @@
+// Spec 08 (com-6k7i): a conflicting merged type written only in a result is
+// rejected at the written type.
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+
+fn none() -> Array[any Pair[I32, I32]] {
+    return []
+}
+
+fn main() {}

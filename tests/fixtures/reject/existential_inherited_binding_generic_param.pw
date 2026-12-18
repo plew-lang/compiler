@@ -1,0 +1,12 @@
+// Spec 08 (com-6k7i, option beta): `any Pair[T, U]` merges Source[T] and
+// Source[U] when T = U, with Item both I64 and String, so the written type is
+// an error even though this parameter is unused.
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+
+fn ignore[T, U](source: any Pair[T, U]) {}
+
+fn main() {}

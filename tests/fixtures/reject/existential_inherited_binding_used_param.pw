@@ -1,0 +1,15 @@
+// Spec 08 (com-6k7i): a used parameter of a conflicting merged type is
+// rejected at its written type, not at the member call.
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {
+    fn own() -> I64
+}
+
+fn read(source: any Pair[I32, I32]) -> I64 {
+    return source.own()
+}
+
+fn main() {}

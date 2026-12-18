@@ -1,0 +1,1 @@
+existential_inherited_binding_generic_body.pw:16: inherited instances `Source[A]` and `Source[B]` can merge, and their bindings of `Item` are not provably equal: `C` and `D`
