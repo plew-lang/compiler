@@ -1,6 +1,6 @@
 ---
 id: com-6k7i
-status: in_progress
+status: open
 deps: []
 links: []
 created: 2026-12-18T05:16:50Z
@@ -56,7 +56,8 @@ otherwise the constraint is a source error where it is written. Cases, with
 - b, not provably equal: `trait Pair2[A, B, C, D]: Source[A, Item = C] +
   Source[B, Item = D]` used as `any Pair2[T, T, T, U]` -> error; write
   `any Pair2[T, T, T, T]` when equality is intended. No instantiation-time
-  check (option b2).
+  check (option b2); a merge substitution can create is decided at the
+  written type (option beta below).
 - c, equal: `Source[A, Item = I64] + Source[B, Item = I64]` as
   `any Same[I32, I32]`, and ordinary diamonds -> accepted.
 
@@ -83,14 +84,59 @@ is rejected too; the member-access path then treats a conflict as an internal
 invariant. Rejected option B kept `Unclassified` here and deferred `Source` to
 com-8b1m, leaving a known source rule unclassified on main.
 
-Instantiation needs no separate check: `fn take[T, U](p: any Pair[T, U])`
-keeps Source[T] and Source[U] distinct, so its written type is valid; with
-T = U no type can conform to the merged target, so no value is boxed, and the
-generic body cannot call the merged members (`p.tag()` is an ambiguous call,
-checked at candidate 6ecd45179). Bound-interface consumers therefore report a
-conflict as `Internal`. The conflict is a typed `BoundExistentialBuild`
-value; the written-type check owns a dedicated `ExistentialBindingRefusal`
-whose saved type-use evidence is the only Source authority.
+User decision 2026-12-18 (option beta, after independent review): a merge
+that substitution can create is decided where the `any` type is written. The
+earlier claim that instantiation needs no check was wrong. The review reached
+the conflict from valid written types and got the `Internal` report:
+
+- `struct Box[T] { val v: any Pair[T, I32] }` with `fn f(b: Box[I32])` and
+  `b.v.tag()`: `T = I32` merges `Source[I32]` (reported Internal at check).
+- `fn walk[A, B, C, D]` whose body holds `Array[any Pair2[A, B, C, D]]` and
+  calls the own member `x.own()`, called as `walk(a: 1I32, b: 2I32, c: 3I64,
+  d: "s")` (reported Internal at lowering).
+
+A value is not needed (an empty array suffices) and the trait's own members
+stay callable, so the merged type is reachable. Rule: when two inherited
+parent instances of one trait in a written `any` type can become the same
+instance for some choice of the type parameters in scope (their arguments
+unify; an associated projection or other opaque type unifies with anything),
+the inherited bindings must be provably equal under that unification;
+otherwise the written type is a source error. Results:
+`any Pair[T, I32]` and `any Pair[T, U]` are errors (spec 08 example e,
+currently accepted, changes); `any Pair[I32, I64]` stays valid;
+`any Same[T, U]` (both `Item = I64`) and `any Mirror[T, U]` (`Item = B` and
+`Item = A`, equal once `A = B`) stay valid. With this rule no substitution
+creates a conflict, so bound-interface consumers keep reporting one as
+`Internal`. Rejected option alpha checked each substitution site (struct and
+enum arguments, calls, body instantiation): the report lands far from the
+cause, for `walk` at a caller whose signature mentions no `any`, and every
+instantiation path needs Source evidence (the rejected option b2). The
+`where` path needs no change: a merged conflicting bound leaves no conforming
+type, so the call fails as an unsatisfied bound, never as `Internal`. The
+conflict stays a typed `BoundExistentialBuild` value; the written-type check
+owns a dedicated `ExistentialBindingRefusal` whose saved type-use evidence is
+the only Source authority.
+
+Review findings to settle in this task (independent review of 4326a2645):
+
+- Written bindings must count as proof: `trait L: Source[I32, Item = Out]
+  { type Out }`, `trait M: L + Source[I32, Item = I64] {}`, `any M[Out =
+  I64]` is valid but is rejected now.
+- The message must name the merged instance and both bindings (scope below);
+  the current text names only `Source.Item`.
+- Admission of an unused `any` must not reach the ancestor expansion cost:
+  `trait Grow[A]: Grow[Array[A]] {}` with `fn f(x: any Grow[I32]) {}` passes
+  in 0.1 s at the old carrier and runs over 40 s now. The expansion cost itself
+  (pairwise comparison of growing arguments before the 4096-ancestor limit,
+  also reached by member access before this task) gets its own task.
+- `docs/design/representation-and-abi.md` and com-fsuq still say `Limit` for
+  the managed expose refusals.
+- Missing fixtures: concrete used parameter and result rejects, the two
+  substitution cases above as rejects at the written type, accepted
+  `any Pair[I32, I64]`, generic `any Same[T, U]` and `any Mirror[T, U]`.
+- The owner check finds producers and existing markers only; the diagnostics
+  design must not claim it finds a test that expects `unimplemented` without a
+  marker, or the check must do so.
 
 Follow-up owned elsewhere: [com-z05k](com-z05k.md) fixes the where-path report, which points at line 1 of
 the inherited trait declaration with an unspecific ambiguity message.
@@ -110,13 +156,16 @@ the inherited trait declaration with an unspecific ambiguity message.
   inherited-binding conflict becomes `Source` with a message naming the merged
   instance and both bindings (decision above).
 - Spec 08 rule for merged inherited associated bindings, shared by `any` and
-  `where`, with the a/b/c examples; spec and design synchronized.
+  `where`, with the a/b/c examples, the option beta rule for merges that
+  substitution can create (example e becomes an error), and the corrected
+  reachability argument; spec and design synchronized.
 - Decide the conflict when a written `any` type is admitted (folded
   com-8b1m): parameters, locals, results and generic targets, used or not,
   reported at the written type; member access and witness realization treat a
   conflict as `Internal`.
 - Fixtures: reject cases a and b at the written type, including an unused
-  parameter; run case c and an ordinary diamond.
+  parameter, and the review's missing cases (decision above); run case c and
+  an ordinary diamond.
 - A registration check that every `Unimplemented` producer and expecting
   fixture names an open owner task.
 - Update the failure-channel and rejection-domain controls and the capture
