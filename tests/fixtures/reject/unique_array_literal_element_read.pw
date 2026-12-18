@@ -1,0 +1,8 @@
+// Reading an element used to end as an internal ownership error.
+// Refused at the forming literal, as Source: spec/02 (Array[T] takes copyable types only); com-kq6m.
+unique struct File { pub val fd: I64 }
+pub impl File { factory }
+fn main() {
+    val xs = [<File fd=1 />]
+    val f = xs[0]
+}

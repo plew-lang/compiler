@@ -1,0 +1,24 @@
+// Containers that com-kq6m's array and record rules accept (spec/02, spec/03):
+// unique values behind Ref handles, records and arrays of a copyable binder in
+// a generic body, and an empty literal typed by its annotation.
+use @Std/Io only { print }
+use @Std/Core only { Ref }
+unique struct File { pub val fd: I64 }
+pub impl File { factory }
+
+fn both[T](x: T) -> U64 {
+    val xs = [x, x]
+    val r = (a: x, b: 1I64)
+    if r.b == 1I64 { return xs.count() }
+    return 0U64
+}
+
+fn main() {
+    val refs = [<Ref value=<File fd=1 /> />, <Ref value=<File fd=2 /> />]
+    val held = (a: <Ref value=<File fd=3 /> />, b: 4I64)
+    val empty: Array[I64] = []
+    print(refs.count())
+    print(held.b)
+    print(both(x: 5I64))
+    print(empty.count())
+}

@@ -284,6 +284,17 @@ copyable binder inside a generic body, an empty literal with an expected type,
 and the existing written-type refusals (`array_unique`, `generic_unique_arg`,
 `optional_unique`) with their current reasons.
 
+### RED
+
+Fixtures: `tests/fixtures/reject/unique_array_literal*.pw` (11) and
+`unique_record_literal*.pw` (6), each with an `.err` that pins the rule and the
+literal's line; positive control `tests/fixtures/run/unique_container_controls.pw`.
+At the candidate `b51b28f19` (`bin/plewc`), through the reject worker: 16
+compile (`classification=1`) and `unique_array_literal_element_read` ends in
+`internal error: declaration function 1 ownership verification failed`; the
+control passes. The raw-completion Unclassified control is added with the
+implementation, where the private owner path exists.
+
 ## Completion
 
 1. Answer the design questions above from spec and design, record the adopted
