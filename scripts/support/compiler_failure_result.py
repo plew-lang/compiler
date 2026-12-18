@@ -11,7 +11,7 @@ import tempfile
 
 DESCRIPTOR_ENV = '_PLEW_COMPILER_FAILURE_FD'
 IDENTITY_ENV = '_PLEW_COMPILER_FAILURE_ID'
-DOMAINS = frozenset({'source', 'input', 'tool', 'limit', 'internal', 'unclassified'})
+DOMAINS = frozenset({'source', 'input', 'tool', 'limit', 'unimplemented', 'internal', 'unclassified'})
 
 
 def decode_record(data, identity):
@@ -49,6 +49,10 @@ class CompilerResult:
     @property
     def implementation_limit(self):
         return self.returncode == 1 and self.channel == 'complete' and self.failure_domain == 'limit'
+
+    @property
+    def unimplemented(self):
+        return self.returncode == 1 and self.channel == 'complete' and self.failure_domain == 'unimplemented'
 
     def record(self):
         return {'schema': 1, 'invocation': self.invocation,

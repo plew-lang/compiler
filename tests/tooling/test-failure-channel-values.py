@@ -64,7 +64,7 @@ def check(mode, expected_domain, *, descriptor=None, identity=None, repeat=1):
     results.append({'source_rejection': observed.source_rejection, 'mode': mode, 'descriptor': descriptor, 'identity': identity,
                     'expected_domain': expected_domain, 'record_count': repeat if expected_domain else 0,
                     'returncode': child.returncode, 'result': 'passed'})
-for domain in ['source', 'input', 'tool', 'limit', 'internal', 'unclassified']:
+for domain in ['source', 'input', 'tool', 'limit', 'unimplemented', 'internal', 'unclassified']:
     check(domain, domain)
 check('warning', 'unclassified')
 check('render', None)

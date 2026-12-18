@@ -18,13 +18,14 @@ FRAME = b'plew.compiler.failure.v1\n' + IDENTITY.encode() + b'\nsource\n'
 
 class FailureResultTests(unittest.TestCase):
     def test_domain_and_status_are_independent(self):
-        for domain in ['source', 'input', 'tool', 'limit', 'internal', 'unclassified']:
+        for domain in ['source', 'input', 'tool', 'limit', 'unimplemented', 'internal', 'unclassified']:
             data = b'plew.compiler.failure.v1\n' + IDENTITY.encode() + b'\n' + domain.encode() + b'\n'
             self.assertEqual(decode_record(data, IDENTITY), (domain, 'complete'))
             for code in [0, 1, 2, 124, 125, -6, -15]:
                 result = CompilerResult(code, IDENTITY, domain, 'complete')
                 self.assertEqual(result.source_rejection, domain == 'source' and code == 1)
                 self.assertEqual(result.implementation_limit, domain == 'limit' and code == 1)
+                self.assertEqual(result.unimplemented, domain == 'unimplemented' and code == 1)
 
     def test_missing_wrong_duplicate_partial_and_unknown_fail_closed(self):
         for data in [b'', FRAME[:-1], FRAME + FRAME, FRAME + b'\n',
@@ -33,6 +34,7 @@ class FailureResultTests(unittest.TestCase):
             domain, state = decode_record(data, IDENTITY)
             self.assertFalse(CompilerResult(1, IDENTITY, domain, state).source_rejection)
             self.assertFalse(CompilerResult(1, IDENTITY, domain, state).implementation_limit)
+            self.assertFalse(CompilerResult(1, IDENTITY, domain, state).unimplemented)
 
     def test_real_subprocess_gets_fresh_descriptor_and_identity(self):
         program = "import os,sys; os.write(int(os.environ['_PLEW_COMPILER_FAILURE_FD']), b'plew.compiler.failure.v1\\n'+os.environ['_PLEW_COMPILER_FAILURE_ID'].encode()+b'\\nsource\\n'); print('same diagnostic',file=sys.stderr);sys.exit(1)"

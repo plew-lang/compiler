@@ -1,3 +1,4 @@
+// unimplemented-owner: com-b1ro (generic struct captures)
 struct Box[T] { pub val value: T }
 pub impl[T] Box[T] { factory }
 fn make[T](value: T) -> fn() -> T {

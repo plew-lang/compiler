@@ -1,3 +1,4 @@
+// unimplemented-owner: com-b1ro (nested closure literals)
 use @Std/Io only { print }
 fn auditUnused() {
     val base: I32 = 1

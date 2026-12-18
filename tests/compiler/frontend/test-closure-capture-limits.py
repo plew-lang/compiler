@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Keep unsupported capture representations separate from source rejection."""
+"""Keep unsupported capture representations separate from source rejection.
+
+They are Unimplemented refusals (com-6k7i): the specification admits these
+closures. Each refused fixture names its open owner task with an
+`// unimplemented-owner:` line, which tests/tooling/test-unimplemented-owners.py
+validates."""
 import argparse
 from dataclasses import replace
 import hashlib
@@ -29,15 +34,15 @@ def matches(result, reason, success=False):
         return False
     if success:
         return result.returncode == 0 and result.failure_domain is None and result.channel == 'missing'
-    return result.implementation_limit and reason in stderr
+    return result.unimplemented and reason in stderr
 
 
 def controls():
     reason = b'target capture limit'
-    valid = CompilerResult(1, 'control', 'limit', 'complete', b'', reason)
+    valid = CompilerResult(1, 'control', 'unimplemented', 'complete', b'', reason)
     assert matches(valid, reason)
     invalid = [replace(valid, failure_domain=domain) for domain in
-               ('source', 'input', 'tool', 'internal', 'unclassified', None)]
+               ('source', 'input', 'tool', 'limit', 'internal', 'unclassified', None)]
     invalid += [replace(valid, returncode=code) for code in (0, 2, 124, -6, 134)]
     invalid += [replace(valid, channel=channel) for channel in
                 ('missing', 'malformed', 'unknown-domain', 'foreign-invocation')]
@@ -74,6 +79,9 @@ def main():
     rows, errors = [], []
     control_count = controls()
     for name in CASES:
+        if any((name, mode) not in SUCCESS for mode in ('check', 'aot', 'orc')) and \
+                b'// unimplemented-owner: ' not in (fixtures / (name + '.pw')).read_bytes():
+            errors.append(name + ': refused fixture names no unimplemented owner')
         reason = (fixtures / (name + '.err')).read_bytes().strip()
         for mode, flags in [('check', ['--check']), ('aot', []), ('orc', ['--run'])]:
             label = name + '-' + mode
@@ -89,7 +97,7 @@ def main():
             (out / (label + '.stdout')).write_bytes(result.stdout)
             (out / (label + '.stderr')).write_bytes(result.stderr)
             success = (name, mode) in SUCCESS
-            row = {'case': name, 'mode': mode, 'expectation': 'success' if success else 'limit',
+            row = {'case': name, 'mode': mode, 'expectation': 'success' if success else 'unimplemented',
                    **result.record()}
             rows.append(row)
             if not matches(result, reason, success):
@@ -104,8 +112,8 @@ def main():
             print(error, file=sys.stderr)
         return 1
     print('PASS closure-capture-limits: ' + str(len(rows)) + ' modes, ' +
-          str(sum(row['expectation'] == 'limit' for row in rows)) +
-          ' precise Limit refusals and ' + str(sum(row['expectation'] == 'success' for row in rows)) +
+          str(sum(row['expectation'] == 'unimplemented' for row in rows)) +
+          ' precise Unimplemented refusals and ' + str(sum(row['expectation'] == 'success' for row in rows)) +
           ' deferred/unrequested successes')
     return 0
 

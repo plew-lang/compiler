@@ -122,7 +122,8 @@ with tempfile.TemporaryDirectory(prefix='plew-expose-managed-') as folder:
         ]:
             source.write_text(imports + declaration + '\nfn main() {}\n')
             execution = failure_result.run_compiler([str(compiler), str(source)], capture_output=True, timeout=55)
-            assert execution.implementation_limit, (type_name, declaration, execution.record())
+            # unimplemented-owner: met-2qbc (spec 15 leaves managed boundary eligibility undecided; com-6k7i)
+            assert execution.unimplemented, (type_name, declaration, execution.record())
             assert not any(marker in execution.stderr for marker in [b'ERROR: AddressSanitizer', b'ERROR: LeakSanitizer', b'AddressSanitizer:DEADLYSIGNAL']), execution.stderr
             assert diagnostic in execution.stderr, execution.stderr
 print('PASS expose: C and Plew calls, external-only roots, integer/float/void/inout ABI, labels and name collisions')

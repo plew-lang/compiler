@@ -1,0 +1,48 @@
+use @Std/Io only { print }
+
+// Spec 08: inherited associated bindings that reach one merged parent instance
+// must be provably equal (com-6k7i). Equal merges and ordinary diamonds stay
+// valid; the conflicting cases are reject fixtures
+// existential_inherited_binding_{conflict,unproven}.
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Same[A, B]: Source[A, Item = I64] + Source[B, Item = I64] {}
+trait Mirror[A, B]: Source[A, Item = A] + Source[B, Item = B] {}
+trait Left: Source[I32, Item = I64] {}
+trait Right: Source[I32, Item = I64] {}
+trait Both: Left + Right {}
+
+struct Probe {
+    pub val value: I64
+}
+pub impl Probe { factory }
+pub impl Probe as Source[I32] {
+    type Item = I64
+    fn tag() -> I64 { return self.value }
+}
+pub impl Probe as Same[I32, I32] {}
+pub impl Probe as Left {}
+pub impl Probe as Right {}
+pub impl Probe as Both {}
+
+struct Echo {
+    pub val value: I64
+}
+pub impl Echo { factory }
+pub impl Echo as Source[I64] {
+    type Item = I64
+    fn tag() -> I64 { return self.value }
+}
+pub impl Echo as Mirror[I64, I64] {}
+
+fn viaSame(source: any Same[I32, I32]) -> I64 { return source.tag() }
+fn viaMirror(source: any Mirror[I64, I64]) -> I64 { return source.tag() }
+fn viaBoth(source: any Both) -> I64 { return source.tag() }
+
+fn main() {
+    print(viaSame(source: <Probe value=1 />))
+    print(viaMirror(source: <Echo value=2 />))
+    print(viaBoth(source: <Probe value=3 />))
+}

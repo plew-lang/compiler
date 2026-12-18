@@ -5,8 +5,9 @@ use ../../../src/SourceAccess only { SourceAccess }
 use ../../../src/Diag only { CompileDiagnostic, FailureDomain }
 use ../../../src/Ir only { Expr }
 use @Std/Io only { print }
+// unimplemented-owner: com-b1ro (nested closure literals; com-6k7i)
 fn requireLimit(diagnostic: CompileDiagnostic, message: String) {
-    match diagnostic.failureDomain() { FailureDomain.Limit => {} _ => { panic("limit domain was lost") } }
+    match diagnostic.failureDomain() { FailureDomain.Unimplemented => {} _ => { panic("unimplemented domain was lost") } }
     if diagnostic.isSourceRejection() || diagnostic.message() != message { panic("limit was reinterpreted") }
 }
 fn session(input: FrontendInput) -> CompilerSession {

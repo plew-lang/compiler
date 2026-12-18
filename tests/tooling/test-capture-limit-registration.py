@@ -28,7 +28,7 @@ if name in limits:
     else:
         kind='generic struct' if 'Generic' in name else 'function-typed'
         message='closure capture of '+kind+' values is not implemented'
-    domain=os.environ.get('CAPTURE_TEST_DOMAIN','limit')
+    domain=os.environ.get('CAPTURE_TEST_DOMAIN','unimplemented')
     if os.environ.get('CAPTURE_TEST_SANITIZER'):
         message+='\nERROR: AddressSanitizer: controlled failure'
 elif 'reject' in sys.argv[-1]:
@@ -58,10 +58,11 @@ sys.exit(profile == os.environ['PRIVATE_PROFILE_FAILURE'])
 '''
 
 cases = [
-    ('limit', 'limit', False, '', 0),
+    ('unimplemented', 'unimplemented', False, '', 0),
+    ('limit', 'limit', False, '', 1),
     ('source', 'source', False, '', 1),
-    ('sanitizer', 'limit', True, '', 1),
-    *((profile, 'limit', False, profile, 1) for profile in PRIVATE_PROFILES),
+    ('sanitizer', 'unimplemented', True, '', 1),
+    *((profile, 'unimplemented', False, profile, 1) for profile in PRIVATE_PROFILES),
 ]
 for label, domain, sanitizer, private_failure, expected in cases:
     with tempfile.TemporaryDirectory(prefix='capture-limit-registration-') as folder:
@@ -91,7 +92,7 @@ for label, domain, sanitizer, private_failure, expected in cases:
         for profile in PRIVATE_PROFILES:
             assert result.stdout.splitlines().count(f'ran private {profile} compile probe'.encode()) == 1,(label,result.stdout)
             assert (f'FAIL {profile}-private compile'.encode() in result.stdout) == (profile == private_failure),(label,result.stdout)
-        capture_failed = domain != 'limit' or sanitizer
+        capture_failed = domain != 'unimplemented' or sanitizer
         assert len(receipt['errors'])==(19 if capture_failed else 0),(label,receipt['errors'])
         if not capture_failed:
             assert b'PASS closure-capture-limits' in result.stdout

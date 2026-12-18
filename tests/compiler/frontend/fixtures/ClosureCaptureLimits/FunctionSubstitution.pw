@@ -1,3 +1,4 @@
+// unimplemented-owner: com-b1ro (function-typed captures)
 fn make[T](value: T) -> fn() -> T {
     return fn() -> T { return value }
 }

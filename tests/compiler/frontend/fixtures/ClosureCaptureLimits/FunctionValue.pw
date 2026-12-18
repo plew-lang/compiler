@@ -1,3 +1,4 @@
+// unimplemented-owner: com-b1ro (function-typed captures)
 fn main() {
     val inner: fn() -> I64 = fn() -> I64 {
         return 1

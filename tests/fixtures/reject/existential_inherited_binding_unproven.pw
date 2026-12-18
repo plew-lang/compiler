@@ -1,0 +1,15 @@
+// Spec 08 (com-6k7i): `any Pair[T, T, T, U]` merges both parents into
+// Source[T], whose Item must equal both T and U, which are not known to be
+// equal. Write `any Pair[T, T, T, T]` when equality is intended. No
+// instantiation-time check admits `take[I32, I32]`.
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Pair[A, B, C, D]: Source[A, Item = C] + Source[B, Item = D] {}
+
+fn take[T, U](source: any Pair[T, T, T, U]) -> I64 {
+    return source.tag()
+}
+
+fn main() {}

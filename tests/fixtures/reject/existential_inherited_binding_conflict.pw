@@ -1,0 +1,14 @@
+// Spec 08 (com-6k7i): `any Pair[I32, I32]` merges both parents into
+// Source[I32], whose Item cannot be both I64 and String. The error is
+// reported at the member access until com-8b1m moves it to the written type.
+trait Source[A] {
+    type Item
+    fn tag() -> I64
+}
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+
+fn take(source: any Pair[I32, I32]) -> I64 {
+    return source.tag()
+}
+
+fn main() {}

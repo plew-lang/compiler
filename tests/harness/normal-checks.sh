@@ -199,6 +199,11 @@ unit_compiler_failure_channel() {
     else
         fail=$((fail + 1)); failed="$failed rejection-domains"
     fi
+    if python3 -B ./tests/tooling/test-unimplemented-owners.py --self-test; then
+        :
+    else
+        fail=$((fail + 1)); failed="$failed unimplemented-owners"
+    fi
 }
 
 unit_thinlto_object() {

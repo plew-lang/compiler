@@ -9,6 +9,7 @@ fn main() {
         "input" => <FailureDomain.Input />
         "tool" => <FailureDomain.Tool />
         "limit" => <FailureDomain.Limit />
+        "unimplemented" => <FailureDomain.Unimplemented />
         "internal" => <FailureDomain.Internal />
         "unclassified" => <FailureDomain.Unclassified />
         _ => <FailureDomain.Source />
