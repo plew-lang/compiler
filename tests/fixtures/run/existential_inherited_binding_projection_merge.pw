@@ -4,8 +4,8 @@ use @Std/Io only { print }
 // a unification variable of its own. `Mirror[T, G#Mk.Out]` merges only when
 // T = G#Mk.Out, and its bindings are then equal; the same holds for two
 // undetermined projections. The written types are admitted whether called
-// or not; com-lr5x adds the calls (a member call through such a type fails at
-// instantiation before this change too). The unequal form is reject fixture
+// or not; com-lr5x adds the calls (a `for` loop over an array of such a type
+// fails at instantiation before this change too). The unequal form is reject fixture
 // existential_inherited_binding_projection_unequal.
 trait Source[A] {
     type Item
