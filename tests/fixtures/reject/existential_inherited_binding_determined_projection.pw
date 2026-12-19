@@ -1,0 +1,6 @@
+// The determined output makes both Source instances `Source[I32]`.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+fn bound[G](g: G, x: any Pair[G#Mk.Out, I32]) where G: Mk[Out = I32] {}
+fn main() {}

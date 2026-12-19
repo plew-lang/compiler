@@ -1,0 +1,31 @@
+use @Std/Io only { print }
+
+// Overloads compare associated projections after their determined
+// equations: a where-clause output or a concrete conformance output.
+trait Mk { type Out }
+struct K { val v: I64 }
+impl K as Mk { type Out = I64 }
+
+fn bound[G](g: G, x: G#Mk.Out) -> I64 where G: Mk[Out = I64] { return x }
+fn bound[G](g: G, x: I32) -> I64 where G: Mk[Out = I64] { return 20 }
+
+fn short[G](g: G, x: G.Out) -> I64 where G: Mk[Out = I64] { return x + 2 }
+fn short[G](g: G, x: I32) -> I64 where G: Mk[Out = I64] { return 40 }
+
+fn nested[G](g: G, x: Array[G.Out]) -> I64 where G: Mk[Out = I64] { return x[0] }
+fn nested[G](g: G, x: Array[I32]) -> I64 where G: Mk[Out = I64] { return 60 }
+
+fn concrete(x: K#Mk.Out) -> I64 { return x + 6 }
+fn concrete(x: I32) -> I64 { return 80 }
+
+fn main() {
+    val k = <K v=0 />
+    print(bound(g: k, x: 1))
+    print(bound(g: k, x: 1I32))
+    print(short(g: k, x: 1))
+    print(short(g: k, x: 1I32))
+    print(nested(g: k, x: [5]))
+    print(nested(g: k, x: [1I32]))
+    print(concrete(x: 1))
+    print(concrete(x: 1I32))
+}

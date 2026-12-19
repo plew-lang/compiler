@@ -1,0 +1,24 @@
+use @Std/Io only { print }
+
+// Determined projections are normalized before the inherited-binding merge
+// analysis: both written types below are `Pair[I64, I32]`, whose two Source
+// instances cannot merge.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {
+    fn total() -> I64
+}
+trait Mk { type Out }
+struct K { val v: I64 }
+impl K as Mk { type Out = I64 }
+struct Both { val n: I64 }
+impl Both as Source[I64] { type Item = I64 }
+impl Both as Source[I32] { type Item = String }
+impl Both as Pair[I64, I32] { fn total() -> I64 { return self.n } }
+
+fn concrete(x: any Pair[K#Mk.Out, I32]) -> I64 { return x.total() }
+fn bound[G](g: G, x: any Pair[G#Mk.Out, I32]) -> I64 where G: Mk[Out = I64] { return x.total() + 1 }
+
+fn main() {
+    print(concrete(x: <Both n=1 />))
+    print(bound(g: <K v=0 />, x: <Both n=1 />))
+}

@@ -58,3 +58,13 @@ Inference changes; treating general trait bounds as discriminators.
 ## Completion
 
 RED fixtures; implementation; normal suite; independent review.
+
+## Scenarios
+
+| Case | Fixture | Expected | RED (bin/plewc d1ec32842) |
+|---|---|---|---|
+| where output, `G#Mk.Out` / `G.Out` / `Array[G.Out]` vs I32 overloads; concrete `K#Mk.Out` vs I32 | run/overload_determined_projection | accepted, 1 20 3 40 5 60 7 80 | rejected: unresolved type structure (also on carrier ca8bf2b5f519) |
+| where output equal to the other overload | reject/overload_determined_projection_equal | Source overlap error | rejected as unresolved (classification) |
+| undetermined output | reject/overload_unproved_projection | unchanged | control (baseline failure owned elsewhere, classification) |
+| `any Pair[K#Mk.Out, I32]`, `any Pair[G#Mk.Out, I32]` with `Out = I64` | run/existential_inherited_binding_determined_projection | accepted, 1 2 | rejected as mergeable; PASS on carrier ca8bf2b5f519 |
+| same with `Out = I32` | reject/existential_inherited_binding_determined_projection | direct binding conflict at the written type | "can merge" message (diagnostic mismatch) |
