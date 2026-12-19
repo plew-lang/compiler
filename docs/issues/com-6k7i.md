@@ -1,7 +1,7 @@
 ---
 id: com-6k7i
 status: open
-deps: []
+deps: [com-w8jx]
 links: []
 created: 2026-12-18T05:16:50Z
 type: task
@@ -154,9 +154,10 @@ found no substitution path to the Internal conflict, and these open points:
 - B1: determined projections are not normalized before the merge analysis, so
   `any Pair[K#Mk.Out, I32]` (concrete `Out = I64`) and `any Pair[G#Mk.Out,
   I32]` under `where G: Mk[Out = I64]` are rejected as mergeable. The overload
-  relation has the same gap; filed as [com-w8jx](com-w8jx.md). Pending user
-  decision: whether this task waits for com-w8jx or completes with the
-  conservative rejection recorded as a divergence owned by com-w8jx.
+  relation has the same gap; filed as [com-w8jx](com-w8jx.md). Decision (user,
+  2026-12-19): this task waits for com-w8jx and completes after it, so the
+  merge analysis never lands rejecting determined projections; the B1
+  fixtures belong to com-w8jx and are rechecked here.
 - B2: the unifier records no binding between a parameter or projection and a
   projection (`structuralOverlap` returns Unproved), so `any Mirror[T, G.Out]`
   is rejected although its bindings are equal under `T = G.Out`. Fix here:
