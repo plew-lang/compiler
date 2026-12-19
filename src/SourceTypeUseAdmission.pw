@@ -93,7 +93,6 @@ impl Comp {
             if checkTerm {
                 try self.checkFunctionTypeSignature(ref: ref, occurrence: id, origin: origin)
                 try self.checkAnyTypeFormation(ref: ref)
-                try self.checkExistentialBindingsWithOrigin(ref: ref, occurrence: id, origin: origin)
             }
             // The cache stores structural success for a term, not the
             // selection made for this specific authored projection.
@@ -106,6 +105,84 @@ impl Comp {
             }
         }
         return <Result.Ok value=() />
+    }
+
+    // The admitted reader of a written occurrence. A term without a projection
+    // is its own admitted term; a projected one exists once recipe admission
+    // has completed for it.
+    inout fn admittedTypeUseTerm(id: U64) -> Result[Optional[U64], CompileDiagnostic] {
+        val written = (try self.signatureOccurrence(id: id)).term
+        if !self.arena.typeContainsAssociatedProjection(ref: written) { return <Result.Ok value=<Optional.Some v=written /> /> }
+        return <Result.Ok value=self.admittedTypeUseTerms.get(key: id) />
+    }
+
+    // A callable parameter's admitted term, admitting its declaration's
+    // signature on demand when the overload relation reads it first.
+    inout fn admittedCallableParameterTerm(id: U64) -> Result[Optional[U64], CompileDiagnostic] {
+        match try self.admittedTypeUseTerm(id: id) {
+            Optional.Some(v: val admitted) => { return <Result.Ok value=<Optional.Some v=admitted /> /> }
+            Optional.None => {}
+        }
+        val occurrence = try self.signatureOccurrence(id: id)
+        val scope = match self.sourceTypeUses.scopeAt(token: occurrence.scope) { Optional.Some(v: val scope) => scope Optional.None => { return <Result.Ok value=<Optional.None /> /> } }
+        match scope.function {
+            Optional.Some(v: val owner) => {
+                if self.sourceTypeUses.signatureFor(function: owner).isSome() { try self.admittedSourceSignature(function: owner) }
+            }
+            Optional.None => {
+                if scope.requirement.isSome() && !self.authoredRequirementViews.contains(key: occurrence.scope) {
+                    try self.requireEarlySignatureConstruction(offset: occurrence.site)
+                    try self.admitRawRequirementSignature(token: occurrence.scope)
+                }
+            }
+        }
+        return self.admittedTypeUseTerm(id: id)
+    }
+
+    // Existential bindings are judged on the admitted term by the owned check
+    // that holds the origin (com-w8jx). With `admittedOnly`, a projected
+    // occurrence not yet admitted is left to the check at its admission.
+    inout fn checkAdmittedExistentialBindings(occurrences: Array[U64], origin: SourceTypeUseOrigin, admittedOnly: Bool) -> Result[(), CompileDiagnostic] {
+        for id in occurrences {
+            val occurrence = try self.signatureOccurrence(id: id)
+            if occurrence.term >= self.arena.typeCount() || !self.arena.typeAt(index: occurrence.term).isAny { continue }
+            match try self.admittedTypeUseTerm(id: id) {
+                Optional.Some(v: val admitted) => { try self.checkExistentialBindingsWithOrigin(admitted: admitted, occurrence: id, origin: origin) }
+                Optional.None => {
+                    if !admittedOnly {
+                        return <Result.Err error=self.diagnosticAt(offset: occurrence.site, msg: "written existential type has no admitted term", failureDomain: <FailureDomain.Internal />) />
+                    }
+                }
+            }
+        }
+        return <Result.Ok value=() />
+    }
+
+    inout fn checkAdmittedDeclarationExistentials(occurrences: Array[U64], origin: FrontendDeclarationOrigin) -> Result[(), CompileDiagnostic] {
+        val permission = match origin { FrontendDeclarationOrigin.SourceAdmission => <SourceTypeUseOrigin.Declaration /> FrontendDeclarationOrigin.Raw => <SourceTypeUseOrigin.Raw /> }
+        return self.checkAdmittedExistentialBindings(occurrences: occurrences, origin: permission, admittedOnly: false)
+    }
+
+    // A body type admitted for a request: the owned existential check runs on
+    // every written occurrence of the admitted recipe before any consumer.
+    inout fn admitRequestedBodyTypeUse(id: U64, term: U64, owner: SemanticCompletionOwner, request: SourceRecordOrigin) -> Result[LocalAnnotationProof, CompileDiagnostic] {
+        val proof = try self.admitBodyTypeUse(id: id, term: term, owner: owner)
+        try self.checkAdmittedRecipeExistentials(recipe: proof.recipe, request: request)
+        return <Result.Ok value=proof />
+    }
+
+    inout fn checkAdmittedRecipeExistentials(recipe: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+        mut val occurrences: Array[U64] = []
+        self.collectRecipeOccurrences(recipe: recipe, occurrences: inout occurrences)
+        if self.genMode { return <Result.Ok value=() /> }
+        return self.checkAdmittedExistentialBindings(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=request />, admittedOnly: false)
+    }
+
+    fn collectRecipeOccurrences(recipe: U64, occurrences: inout Array[U64]) {
+        val node = match self.sourceTypeUses.recipeAt(id: recipe) { Optional.Some(v: val node) => node Optional.None => { return } }
+        if node.occurrence != 0U64 { occurrences.append(node.occurrence) }
+        for child in node.children { self.collectRecipeOccurrences(recipe: child, occurrences: inout occurrences) }
+        if node.sourceRecipe != 0U64 { self.collectRecipeOccurrences(recipe: node.sourceRecipe, occurrences: inout occurrences) }
     }
 
     // The actual visibility decision remains here for both owned and Raw callers.
@@ -218,7 +295,10 @@ impl Comp {
 
 impl Comp {
     inout fn checkRequestedTypeUsesWithOrigin(occurrences: Array[U64], origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
-        if !self.genMode { try self.checkSourceTypeUsesWithOrigin(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=origin />) }
+        if !self.genMode {
+            try self.checkSourceTypeUsesWithOrigin(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=origin />)
+            try self.checkAdmittedExistentialBindings(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=origin />, admittedOnly: true)
+        }
         return self.checkAuthoredTypeViews(occurrences: occurrences, requested: self.currentSourceOwner())
     }
 }

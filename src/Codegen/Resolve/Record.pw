@@ -41,7 +41,7 @@ impl Comp {
         return <Result.Ok value=self.diagnosticAt(offset: offset, msg: "for-loop requires an Iterable or Iterator", failureDomain: domain) />
     }
 
-    inout fn recordCastTarget(exprId: U64, written: U64) -> Result[U64, CompileDiagnostic] {
+    inout fn recordCastTarget(exprId: U64, written: U64, request: SourceRecordOrigin) -> Result[U64, CompileDiagnostic] {
         val occurrenceId = self.authoredCastTargets.getOr(key: exprId, fallback: 0U64)
         if occurrenceId == 0U64 { return <Result.Ok value=written /> }
         val owner = match self.currentSourceOwner() {
@@ -53,13 +53,13 @@ impl Comp {
             Optional.Some(v: val saved) => { return <Result.Ok value=saved.sourceTerm /> }
             Optional.None => {}
         }
-        val proof = try self.admitBodyTypeUse(id: occurrenceId, term: written, owner: owner)
+        val proof = try self.admitRequestedBodyTypeUse(id: occurrenceId, term: written, owner: owner, request: request)
         self.markAdmittedRecipeTypeUses(recipe: proof.recipe)
         self.sourceFacts.activeBuilder.data.castTargetProofs[exprId] = proof
         return <Result.Ok value=proof.sourceTerm />
     }
 
-    inout fn recordExpressionTypeSlots(exprId: U64, written: Array[U64]) -> Result[Array[U64], CompileDiagnostic] {
+    inout fn recordExpressionTypeSlots(exprId: U64, written: Array[U64], request: SourceRecordOrigin) -> Result[Array[U64], CompileDiagnostic] {
         val authored = self.authoredExpressionTypeSlots.getOr(key: exprId, fallback: [])
         if authored.count() == 0U64 { return <Result.Ok value=written /> }
         val owner = match self.currentSourceOwner() {
@@ -76,7 +76,7 @@ impl Comp {
                     if argument.index >= arguments.count() {
                         return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "expression has an invalid type slot occurrence", failureDomain: <FailureDomain.Internal />) />
                     }
-                    val proof = try self.admitBodyTypeUse(id: argument.occurrence, term: arguments[argument.index], owner: owner)
+                    val proof = try self.admitRequestedBodyTypeUse(id: argument.occurrence, term: arguments[argument.index], owner: owner, request: request)
                     self.markAdmittedRecipeTypeUses(recipe: proof.recipe)
                     checked.append(proof)
                 }
@@ -93,7 +93,7 @@ impl Comp {
         return <Result.Ok value=arguments />
     }
 
-    inout fn recordConstructionHead(exprId: U64, occurrence: U64, written: U64) -> Result[U64, CompileDiagnostic] {
+    inout fn recordConstructionHead(exprId: U64, occurrence: U64, written: U64, request: SourceRecordOrigin) -> Result[U64, CompileDiagnostic] {
         val use = try self.signatureOccurrence(id: occurrence)
         if written == 0U64 || !self.typeRefEq(a: written, b: use.term, sourceTerms: true) { return <Result.Err error=self.associatedMemberInputFailure(message: "construction changed its written head before admission") /> }
         val owner = match self.currentSourceOwner() { Optional.Some(v: val owner) => owner Optional.None => { return <Result.Err error=self.associatedMemberInputFailure(message: "construction head has no source owner") /> } }
@@ -101,7 +101,7 @@ impl Comp {
         val proof = match self.sourceFacts.activeBuilder.data.constructionHeadProofs.get(key: exprId) {
             Optional.Some(v: val proof) => proof,
             Optional.None => {
-                val proof = try self.admitBodyTypeUse(id: occurrence, term: use.term, owner: owner)
+                val proof = try self.admitRequestedBodyTypeUse(id: occurrence, term: use.term, owner: owner, request: request)
                 self.markAdmittedRecipeTypeUses(recipe: proof.recipe)
                 self.sourceFacts.activeBuilder.data.constructionHeadProofs[exprId] = proof
                 give proof
@@ -118,16 +118,16 @@ impl Comp {
         return <Result.Ok value=self.bodyTypeNeedsViewAdmission(ref: (try self.signatureOccurrence(id: occurrence)).term) />
     }
 
-    inout fn recordExpressionNominalType(exprId: U64, written: U64) -> Result[U64, CompileDiagnostic] {
+    inout fn recordExpressionNominalType(exprId: U64, written: U64, request: SourceRecordOrigin) -> Result[U64, CompileDiagnostic] {
         try self.requireConstructionWrittenHead(exprId: exprId, term: written)
         if try self.constructionHeadNeedsAdmission(exprId: exprId) {
-            return self.recordConstructionHead(exprId: exprId, occurrence: (try self.constructionHeadOccurrence(exprId: exprId)), written: written)
+            return self.recordConstructionHead(exprId: exprId, occurrence: (try self.constructionHeadOccurrence(exprId: exprId)), written: written, request: request)
         }
         if !self.authoredExpressionTypeSlots.contains(key: exprId) { return <Result.Ok value=written /> }
         if written == 0U64 || written >= self.arena.typeCount() {
             return <Result.Err error=self.diagnosticAt(offset: self.exprOffset(id: exprId), msg: "authored expression type slots have no nominal term", failureDomain: <FailureDomain.Internal />) />
         }
-        val arguments = try self.recordExpressionTypeSlots(exprId: exprId, written: self.arena.typeAt(index: written).args)
+        val arguments = try self.recordExpressionTypeSlots(exprId: exprId, written: self.arena.typeAt(index: written).args, request: request)
         val term = self.rebuildTypeTermChildren(ref: written, children: arguments)
         val authored = self.authoredExpressionTypeSlots.getOr(key: exprId, fallback: [])
         val checked = self.sourceFacts.activeBuilder.data.expressionTypeSlotProofs.getOr(key: exprId, fallback: [])
@@ -139,20 +139,22 @@ impl Comp {
         return <Result.Ok value=term />
     }
 
-    inout fn recordBindingAnnotation(nameStart: U64, written: U64, occurrence: Optional[U64]) -> Result[Optional[LocalAnnotationProof], CompileDiagnostic] {
+    inout fn recordBindingAnnotation(nameStart: U64, written: U64, occurrence: Optional[U64], request: SourceRecordOrigin) -> Result[Optional[LocalAnnotationProof], CompileDiagnostic] {
         match self.currentSourceOwner() {
             Optional.Some(v: val owner) => {
                 match owner {
                     SemanticCompletionOwner.Global(target: val target) => {
                         if target == nameStart && (written != 0U64 || occurrence.isSome()) {
-                            return <Result.Ok value=<Optional.Some v=(try self.requireGlobalAnnotation(target: target, id: occurrence, written: written)) /> />
+                            val proof = try self.requireGlobalAnnotation(target: target, id: occurrence, written: written)
+                            try self.checkAdmittedRecipeExistentials(recipe: proof.recipe, request: request)
+                            return <Result.Ok value=<Optional.Some v=proof /> />
                         }
                     }
                     _ => {}
                 }
                 match occurrence {
                     Optional.Some(v: val id) => {
-                        val proof = try self.admitBodyTypeUse(id: id, term: written, owner: owner)
+                        val proof = try self.admitRequestedBodyTypeUse(id: id, term: written, owner: owner, request: request)
                         self.markAdmittedRecipeTypeUses(recipe: proof.recipe)
                         return <Result.Ok value=<Optional.Some v=proof /> />
                     }
@@ -191,7 +193,7 @@ impl Comp {
         }
     }
 
-    inout fn recordTraitValueView(exprId: U64, receiver: U64, source: ResolvedViewSource, authoredArguments: Optional[Array[U64]] = <Optional.None />) -> Result[ResolvedViewSource, CompileDiagnostic] {
+    inout fn recordTraitValueView(exprId: U64, receiver: U64, source: ResolvedViewSource, request: SourceRecordOrigin, authoredArguments: Optional[Array[U64]] = <Optional.None />) -> Result[ResolvedViewSource, CompileDiagnostic] {
         if receiver == 0U64 { return <Result.Ok value=source /> }
         val owner = match self.currentSourceOwner() {
             Optional.Some(v: val owner) => owner,
@@ -225,7 +227,7 @@ impl Comp {
                 arguments = []
                 mut val admitted: Array[LocalAnnotationProof] = []
                 for index in 0U64..<occurrences.count() {
-                    val argument = try self.admitBodyTypeUse(id: occurrences[index], term: writtenArguments[index], owner: owner)
+                    val argument = try self.admitRequestedBodyTypeUse(id: occurrences[index], term: writtenArguments[index], owner: owner, request: request)
                     arguments.append(argument.sourceTerm)
                     admitted.append(argument)
                     for equation in argument.normalizations {
@@ -2593,7 +2595,7 @@ impl Comp {
         match self.arena.exprs[exprId] {
             Expr.ExtView(recv: _, source: val selector, strip: val strip) => {
                 if strip && self.authoredExpressionTypeSlots.contains(key: exprId) {
-                    try self.recordExpressionTypeSlots(exprId: exprId, written: selector.traitInstance.positionalArgs)
+                    try self.recordExpressionTypeSlots(exprId: exprId, written: selector.traitInstance.positionalArgs, request: origin.request)
                 } else if !strip && selector.traitInstance.positionalArgs.count() != 0U64 {
                     authored = try self.requiredBodyValueViewArguments(exprId: exprId, selector: selector, owner: self.currentSourceOwner())
                 }
@@ -2604,17 +2606,17 @@ impl Comp {
             for id in authored.unwrap() { self.markAdmittedRecipeTypeUses(recipe: (try self.signatureOccurrence(id: id)).recipe) }
         }
         val castTarget = match self.arena.exprs[exprId] {
-            Expr.Cast(operand: _, tyStart: _, tyLen: _, val ty) => { give try self.recordCastTarget(exprId: exprId, written: ty) }
+            Expr.Cast(operand: _, tyStart: _, tyLen: _, val ty) => { give try self.recordCastTarget(exprId: exprId, written: ty, request: origin.request) }
             _ => 0U64
         }
         val construction = match self.arena.exprs[exprId] {
             Expr.Make(typeStart: _, typeLen: _, variantStart: _, variantLen: _, isEnum: _, val ty, fields: _) => {
-                give try self.recordExpressionNominalType(exprId: exprId, written: ty)
+                give try self.recordExpressionNominalType(exprId: exprId, written: ty, request: origin.request)
             }
             Expr.Method(recv: _, nameStart: _, nameLen: _, args: _) => {
                 mut val receiver = 0U64
                 if self.authoredExpressionTypeSlots.contains(key: exprId) || (try self.constructionHeadNeedsAdmission(exprId: exprId)) {
-                    receiver = try self.recordExpressionNominalType(exprId: exprId, written: self.syntheticCallReceiverTerm(exprId: exprId, fallback: 0U64))
+                    receiver = try self.recordExpressionNominalType(exprId: exprId, written: self.syntheticCallReceiverTerm(exprId: exprId, fallback: 0U64), request: origin.request)
                 }
                 give receiver
             }
@@ -2626,7 +2628,7 @@ impl Comp {
                 if self.authoredExpressionTypeSlots.contains(key: exprId) {
                     mut val slots: Array[U64] = [retTy]
                     for parameter in params { slots.append(parameter.ty) }
-                    admitted = try self.recordExpressionTypeSlots(exprId: exprId, written: slots)
+                    admitted = try self.recordExpressionTypeSlots(exprId: exprId, written: slots, request: origin.request)
                 }
                 give admitted
             }
@@ -2890,7 +2892,7 @@ impl Comp {
                     if source.traitInstance.owner != 0U64 {
                         val receiver = self.parametricExprTerm(exprId: recv)
                         if receiver != 0U64 {
-                            admittedTrait = <Optional.Some v=(try self.recordTraitValueView(exprId: exprId, receiver: receiver, source: source)) />
+                            admittedTrait = <Optional.Some v=(try self.recordTraitValueView(exprId: exprId, receiver: receiver, source: source, request: origin.request)) />
                         }
                     } else {
                         extension = try self.recordValueExtension(exprId: exprId, receiver: self.parametricExprTerm(exprId: recv), source: source)
@@ -2985,7 +2987,7 @@ impl Comp {
                             self.recordExpressionExtensionSources(exprId: exprId, proofs: extensionProofs)
                         }
                         val selectedSource = if source.traitInstance.owner != 0U64 {
-                            give try self.recordTraitValueView(exprId: exprId, receiver: receiverTerm, source: source, authoredArguments: authored)
+                            give try self.recordTraitValueView(exprId: exprId, receiver: receiverTerm, source: source, request: origin.request, authoredArguments: authored)
                         } else { give source }
                         mut val present: Bool = false
                         mut val i: U64 = 0U64
@@ -3970,7 +3972,7 @@ impl Comp {
                 if preparedExpr != 0U64 && preparedExpr - 1U64 != init {
                     return <Result.Err error=self.diagnosticAt(offset: nameStart, msg: "internal error: assignment input lost its evaluation occurrence", failureDomain: <FailureDomain.Internal />) />
                 }
-                val annotation = try self.recordBindingAnnotation(nameStart: nameStart, written: ty, occurrence: annotationOccurrence)
+                val annotation = try self.recordBindingAnnotation(nameStart: nameStart, written: ty, occurrence: annotationOccurrence, request: origin.request)
                 val expected = if annotation.isSome() { give annotation.unwrap().sourceTerm } else { give ty }
                 try self.collectRecordedType(ref: expected)
                 try self.recordExprWithOrigin(exprId: init, expectedTerm: expected, admittedContext: annotation.isSome(), origin: origin, expectedOrigin: if annotation.isSome() { give <SourceExpectedContext.Contract term=expected /> } else { give <SourceExpectedContext.None /> })

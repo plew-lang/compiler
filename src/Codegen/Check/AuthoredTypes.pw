@@ -1658,6 +1658,12 @@ impl Comp {
                 val occurrence = try self.signatureOccurrence(id: node.occurrence)
                 if occurrence.scope == sourceScope {
                     try self.admitSignatureOccurrence(id: node.occurrence, occurrence: occurrence, scope: scopes.local, assumptions: scopes.assumptions, receiverRef: scopes.receiver, receiverEquations: validation.receiverEquations, equations: inout equations, proofs: inout validation.proofs, boundOperands: validation.boundOperands, selections: inout validation.selections, inheritedProjection: inheritedProjection, receiverOccurrence: receiverOccurrence)
+                    // The admitted reader of this occurrence: its written term
+                    // after the retained equations, as every consumer reads it.
+                    if self.arena.typeContainsAssociatedProjection(ref: node.term) {
+                        val grounded = self.groundTermInEnvironment(ref: node.term, params: [], values: [], selfRef: scopes.receiver)
+                        self.admittedTypeUseTerms[node.occurrence] = try self.replayProjectionNormalizations(ref: grounded, normalizations: equations, offset: occurrence.site)
+                    }
                 } else {
                     if self.bodyTypeNeedsViewAdmission(ref: occurrence.term) {
                         return <Result.Err error=self.diagnosticAt(offset: occurrence.site, msg: "implementation type occurrence has no admission from its declaration", failureDomain: <FailureDomain.Internal />) />

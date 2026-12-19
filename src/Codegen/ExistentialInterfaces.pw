@@ -366,24 +366,30 @@ impl Comp {
         }
     }
 
-    // Spec 08: decided where the `any` type is written. Only the owned
-    // type-use admission with its written receipt grants Source authority.
-    inout fn checkExistentialBindingsWithOrigin(ref: U64, occurrence: U64, origin: SourceTypeUseOrigin) -> Result[(), CompileDiagnostic] {
-        if ref >= self.arena.typeCount() { return <Result.Ok value=() /> }
-        val type = self.arena.typeAt(index: ref)
-        if !type.isAny || self.recordAnyTraitIndex(anyRef: ref) >= self.decls.traitCount() { return <Result.Ok value=() /> }
-        val build = try self.buildBoundExistentialInterface(target: ref, receiver: ref, offset: type.nameStart)
+    // Spec 08: decided where the `any` type is written, on the occurrence's
+    // admitted term (com-w8jx). Only the owned type-use check with its
+    // written receipt grants Source authority.
+    inout fn checkExistentialBindingsWithOrigin(admitted: U64, occurrence: U64, origin: SourceTypeUseOrigin) -> Result[(), CompileDiagnostic] {
+        if admitted >= self.arena.typeCount() || self.checkedExistentialTerms.contains(admitted) { return <Result.Ok value=() /> }
+        val type = self.arena.typeAt(index: admitted)
+        if !type.isAny || self.recordAnyTraitIndex(anyRef: admitted) >= self.decls.traitCount() { return <Result.Ok value=() /> }
+        val written = (try self.signatureOccurrence(id: occurrence)).term
+        val site = self.arena.typeAt(index: written).nameStart
+        val build = try self.buildBoundExistentialInterface(target: admitted, receiver: admitted, offset: site)
         val conflict = match build {
-            BoundExistentialBuild.Bound(index: val bound) => match try self.potentialExistentialMergeConflict(bound: bound, offset: type.nameStart) {
+            BoundExistentialBuild.Bound(index: val bound) => match try self.potentialExistentialMergeConflict(bound: bound, offset: site) {
                 Optional.Some(v: val potential) => potential
-                Optional.None => { return <Result.Ok value=() /> }
+                Optional.None => {
+                    self.checkedExistentialTerms.insert(admitted)
+                    return <Result.Ok value=() />
+                }
             }
             BoundExistentialBuild.Conflict(conflict: val conflict) => conflict
         }
         val message = self.existentialBindingConflictMessage(conflict: conflict)
-        val raw = self.diagnosticAt(offset: type.nameStart, msg: message)
+        val raw = self.diagnosticAt(offset: site, msg: message)
         val evidence = match self.captureSourceTypeUseFailureEvidence(occurrence: occurrence, origin: origin) { Optional.Some(v: val evidence) => evidence Optional.None => { return <Result.Err error=raw /> } }
-        if evidence.receipt.term != ref { return <Result.Err error=raw /> }
+        if evidence.receipt.term != written { return <Result.Err error=raw /> }
         val refusal = <ExistentialBindingRefusal session=self.sourceFactSession() occurrence=occurrence event=self.failedExistentialBindings.count() location=raw.location() message=message />
         self.failedExistentialBindings.append(<SourceExistentialBindingFailure refusal=refusal evidence=evidence />)
         return <Result.Err error=<CompileDiagnostic.existentialBinding refusal=refusal /> />

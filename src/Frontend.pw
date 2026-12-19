@@ -2128,6 +2128,10 @@ pub struct Comp {
     mut val failedProjectionMembers: Array[SourceProjectionMemberFailure] = []
     mut val failedTypeSignatures: Array[SourceTypeSignatureFailure] = []
     mut val failedExistentialBindings: Array[SourceExistentialBindingFailure] = []
+    // Admitted term of each written occurrence whose term has a projection,
+    // recorded by recipe admission. Owned type-use checks read it (com-w8jx).
+    mut val admittedTypeUseTerms: Dictionary[U64, U64] = [:]
+    mut val checkedExistentialTerms: Set[U64] = Set.new()
     mut val failedClosureSignatures: Array[SourceClosureSignatureFailure] = []
     mut val authoredClosureSignatures: Dictionary[U64, AuthoredClosureSignature] = [:]
     mut val authoredExpressionTypeSlots: Dictionary[U64, Array[(index: U64, occurrence: U64)]] = [:]
@@ -3775,6 +3779,9 @@ fn loadFrontendDeclarations(c: inout Comp, input: FrontendInput, sources: Source
     // Both declaration layout collection and lexical body checks consume
     // the same admitted signature frontier.
     try c.admitAuthoredFunctionViews()
+    // Every declaration type use is admitted now; its existential bindings
+    // are judged on the admitted term (spec/08, com-w8jx).
+    if !c.genMode { try c.checkAdmittedDeclarationExistentials(occurrences: c.loweringTypeUses, origin: origin) }
     // Ordinary bodies infer constructions and register Let/Cast/Make types
     // during Record. The independent gen pipeline retains its full-input scan.
     tracePhase(c: inout c, label: "instantiation-collection:start")
