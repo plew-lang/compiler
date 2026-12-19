@@ -2377,8 +2377,9 @@ impl Comp {
                 give <SourceGiveContext.ResultBlock blockId=blkId />
             }
         }
-        match self.blockTypeUses.get(key: blkId) {
-            Optional.Some(v: val uses) => { try self.checkRequestedTypeUsesWithOrigin(occurrences: uses, origin: origin.request) }
+        val blockUses = self.blockTypeUses.get(key: blkId)
+        match blockUses {
+            Optional.Some(v: val uses) => { try self.checkRequestedTypeUsesWithOrigin(occurrences: uses, origin: origin.request, admitted: false) }
             Optional.None => {}
         }
         mut val i: U64 = 0
@@ -2410,6 +2411,10 @@ impl Comp {
                 }
             }
             i += 1
+        }
+        match blockUses {
+            Optional.Some(v: val uses) => { try self.checkBlockExistentialsAdmitted(occurrences: uses, origin: origin.request) }
+            Optional.None => {}
         }
         // The checked statements already composed this block's completion.
         // Guard validation must consume that result rather than reopen syntax.
@@ -2632,8 +2637,9 @@ impl Comp {
             }
             _ => [],
         }
+        // Every admission of this expression's own type uses ran above.
         match self.expressionTypeUses.get(key: exprId) {
-            Optional.Some(v: val uses) => { try self.checkRequestedTypeUsesWithOrigin(occurrences: uses, origin: origin.request) }
+            Optional.Some(v: val uses) => { try self.checkRequestedTypeUsesWithOrigin(occurrences: uses, origin: origin.request, admitted: true) }
             Optional.None => {}
         }
         // Recording owns its destination slot. Parent expressions can be

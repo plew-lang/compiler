@@ -172,9 +172,9 @@ impl Comp {
     }
 
     inout fn checkAdmittedRecipeExistentials(recipe: U64, request: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+        if self.genMode { return <Result.Ok value=() /> }
         mut val occurrences: Array[U64] = []
         self.collectRecipeOccurrences(recipe: recipe, occurrences: inout occurrences)
-        if self.genMode { return <Result.Ok value=() /> }
         return self.checkAdmittedExistentialBindings(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=request />, admittedOnly: false)
     }
 
@@ -294,12 +294,22 @@ impl Comp {
 }
 
 impl Comp {
-    inout fn checkRequestedTypeUsesWithOrigin(occurrences: Array[U64], origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+    // `admitted` states that every admission site of these occurrences has
+    // run: a block's statement-owned uses are admitted by its statements, so
+    // the block checks them again with `admitted` after its last statement.
+    inout fn checkRequestedTypeUsesWithOrigin(occurrences: Array[U64], origin: SourceRecordOrigin, admitted: Bool) -> Result[(), CompileDiagnostic] {
         if !self.genMode {
             try self.checkSourceTypeUsesWithOrigin(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=origin />)
-            try self.checkAdmittedExistentialBindings(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=origin />, admittedOnly: true)
+            try self.checkAdmittedExistentialBindings(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=origin />, admittedOnly: !admitted)
         }
         return self.checkAuthoredTypeViews(occurrences: occurrences, requested: self.currentSourceOwner())
+    }
+
+    // After a block's statements: no projected existential the block owns may
+    // remain unjudged (com-w8jx fails closed).
+    inout fn checkBlockExistentialsAdmitted(occurrences: Array[U64], origin: SourceRecordOrigin) -> Result[(), CompileDiagnostic] {
+        if self.genMode { return <Result.Ok value=() /> }
+        return self.checkAdmittedExistentialBindings(occurrences: occurrences, origin: <SourceTypeUseOrigin.Body request=origin />, admittedOnly: false)
     }
 }
 

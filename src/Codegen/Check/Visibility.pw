@@ -335,7 +335,7 @@ pub impl Comp {
     }
 
     inout fn checkRequestedTypeUses(occurrences: Array[U64]) -> Result[(), CompileDiagnostic] {
-        return self.checkRequestedTypeUsesWithOrigin(occurrences: occurrences, origin: <SourceRecordOrigin.Raw />)
+        return self.checkRequestedTypeUsesWithOrigin(occurrences: occurrences, origin: <SourceRecordOrigin.Raw />, admitted: false)
     }
 
     inout fn checkTypeUseVisibility(ref: U64) -> Result[(), CompileDiagnostic] {
