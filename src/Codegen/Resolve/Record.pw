@@ -145,9 +145,7 @@ impl Comp {
                 match owner {
                     SemanticCompletionOwner.Global(target: val target) => {
                         if target == nameStart && (written != 0U64 || occurrence.isSome()) {
-                            val proof = try self.requireGlobalAnnotation(target: target, id: occurrence, written: written)
-                            try self.checkAdmittedRecipeExistentials(recipe: proof.recipe, request: request)
-                            return <Result.Ok value=<Optional.Some v=proof /> />
+                            return <Result.Ok value=<Optional.Some v=(try self.requireGlobalAnnotation(target: target, id: occurrence, written: written)) /> />
                         }
                     }
                     _ => {}

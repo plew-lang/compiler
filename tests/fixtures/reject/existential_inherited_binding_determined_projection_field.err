@@ -1,0 +1,1 @@
+existential_inherited_binding_determined_projection_field.pw:8: inherited bindings of `Item` in `Source[I32]` are not provably equal: `I64` and `String`

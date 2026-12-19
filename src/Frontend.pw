@@ -3779,6 +3779,8 @@ fn loadFrontendDeclarations(c: inout Comp, input: FrontendInput, sources: Source
     // Both declaration layout collection and lexical body checks consume
     // the same admitted signature frontier.
     try c.admitAuthoredFunctionViews()
+    // Global annotations are declaration type uses too.
+    try c.admitGlobalAnnotations()
     // Every declaration type use is admitted now; its existential bindings
     // are judged on the admitted term (spec/08, com-w8jx).
     if !c.genMode { try c.checkAdmittedDeclarationExistentials(occurrences: c.loweringTypeUses, origin: origin) }
@@ -3843,7 +3845,6 @@ fn analyzeFrontendDeclarationsWithOrigin(c: inout Comp, input: FrontendInput, so
     // checked only when finalization enqueues their grounded BodyInstance; that
     // is the one semantic edge Mono and LLVM will actually consume.
     tracePhase(c: inout c, label: "generic-checks:start")
-    try c.admitGlobalAnnotations()
     try recordSemanticExpressionTypes(c: inout c)
     // Allocate the persistent expression cache before abstract generic checking.
     // `checkGenericBodies` resolves each lexical identifier under its symbolic
@@ -3938,7 +3939,6 @@ fn analyzeFrontendRequestsWithOrigin(c: inout Comp, input: FrontendInput, source
         return <Result.Err error=c.diagnosticAt(offset: 0U64, msg: "source body requests cannot use generator mode") />
     }
     try loadFrontendDeclarations(c: inout c, input: input, sources: sources, options: options, origin: origin)
-    try c.admitGlobalAnnotations()
     c.semanticRecordingStarted = true
     c.buildExprTyTable()
     try c.verifyProgramForAdmission(includeBodies: false, origin: origin)

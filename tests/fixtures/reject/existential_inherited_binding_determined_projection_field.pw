@@ -1,0 +1,10 @@
+// A nested field type reads its admitted term.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+struct K {}
+impl K as Mk { type Out = I32 }
+struct S {
+    val x: Array[any Pair[K#Mk.Out, I32]]
+}
+fn main() {}

@@ -1,6 +1,6 @@
 ---
 id: com-w8jx
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-18T15:47:31Z
@@ -68,6 +68,26 @@ RED fixtures; implementation; normal suite; independent review.
 | undetermined output | reject/overload_unproved_projection | unchanged | control (baseline failure owned elsewhere, classification) |
 | `any Pair[K#Mk.Out, I32]`, `any Pair[G#Mk.Out, I32]` with `Out = I64` | run/existential_inherited_binding_determined_projection | accepted, 1 2 | rejected as mergeable; PASS on carrier ca8bf2b5f519 |
 | same with `Out = I32` | reject/existential_inherited_binding_determined_projection | direct binding conflict at the written type | "can merge" message (diagnostic mismatch) |
+| global annotation `Array[any Pair[K#Mk.Out, I32]]` | reject/existential_inherited_binding_determined_projection_global | Source conflict at the global | classification on carrier ca8bf2b5f519; Internal "no admitted term" on the first 261e7c7bb build (global annotations admitted after the pass) |
+| struct field `Array[any Pair[K#Mk.Out, I32]]` | reject/..._field | Source conflict at the field | classification on carrier ca8bf2b5f519 |
+| body `val c: Array[any Pair[G#Mk.Out, I32]]` | reject/..._local | Source conflict at the annotation | classification on carrier ca8bf2b5f519 |
+| closure parameter `any Pair[G#Mk.Out, I32]` | reject/..._closure | Source conflict at the parameter | classification on carrier ca8bf2b5f519 |
+
+## Implementation (2026-12-19)
+
+- Recipe admission records `admittedTypeUseTerms` for projected written
+  occurrences; `admittedTypeUseTerm` is the reader.
+- Declarations: `checkAdmittedDeclarationExistentials` runs after
+  `admitAuthoredFunctionViews` and `admitGlobalAnnotations`, which moved into
+  the declaration phase because global annotations are declaration type uses.
+- Bodies: the record helpers that admit body types pass the request to
+  `admitRequestedBodyTypeUse`; the block-start check judges only occurrences
+  already admitted.
+- Overloads: `callableAdmissionTypes` reads `admittedCallableParameterTerm`
+  (pulling signature or requirement admission on demand). The bound loop
+  remains only for parameters with no written occurrence.
+- Normal suite on 261e7c7bb: 196 failures, the same set as
+  `20261218T150822-test-b06d8e`.
 
 ## Progress (2026-12-19)
 

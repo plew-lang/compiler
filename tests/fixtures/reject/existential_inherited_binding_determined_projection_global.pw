@@ -1,0 +1,8 @@
+// A global annotation is a declaration type use, judged after its admission.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+struct K {}
+impl K as Mk { type Out = I32 }
+val g: Array[any Pair[K#Mk.Out, I32]] = []
+fn main() {}

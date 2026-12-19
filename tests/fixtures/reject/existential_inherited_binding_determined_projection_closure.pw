@@ -1,0 +1,8 @@
+// A closure parameter type is a body type slot admitted by the request.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+fn f[G](g: G) where G: Mk[Out = I32] {
+    val c = fn(x: any Pair[G#Mk.Out, I32]) -> I64 { return 1I64 }
+}
+fn main() {}

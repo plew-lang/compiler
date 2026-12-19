@@ -1,0 +1,8 @@
+// A body annotation is judged where its request admits it.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+fn f[G](g: G) where G: Mk[Out = I32] {
+    val c: Array[any Pair[G#Mk.Out, I32]] = []
+}
+fn main() {}

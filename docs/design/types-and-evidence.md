@@ -142,6 +142,19 @@ source diagnostics consume the same
 query outcome with the owning occurrence evidence; a declaration-local membership
 Boolean is not the authority for an inherited projection.
 
+Recipe admission retains the admitted term of every written occurrence whose
+term has a projection: the term after that occurrence's retained equations. It
+receives no request origin, so a memoized admission never gives the domain of
+whichever caller pulled it first. A judgment over a written type's meaning reads
+that term in the owned type-use check that holds the origin and the written
+receipt. Existential binding agreement (spec/08) runs this way: declaration
+uses, global annotations included, in one pass after every declaration
+admission; body uses at the request-owned admission entry, before any consumer.
+A term without a projection is its own admitted term; a projected occurrence
+without one fails closed. The overload relation reads admitted parameter terms
+too; only a parameter with no written occurrence falls back to its declaration
+bounds. See [com-w8jx](../issues/com-w8jx.md).
+
 Abstract declaration reads and concrete reads share constructor and saved-selection
 interpretation. They differ in whether evidence may remain symbolic or must be
 instantiated; an unknown output never licenses another declaring-owner choice.
