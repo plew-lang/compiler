@@ -191,7 +191,26 @@ impl Comp {
         }
     }
 
-    inout fn recordTraitValueView(exprId: U64, receiver: U64, source: ResolvedViewSource, request: SourceRecordOrigin, authoredArguments: Optional[Array[U64]] = <Optional.None />) -> Result[ResolvedViewSource, CompileDiagnostic] {
+    // A value view's written type arguments are body type uses of the view
+    // expression: they are admitted, and their existentials judged, before
+    // the expression's own type-use check (com-w8jx).
+    inout fn admitValueViewArguments(selector: ResolvedViewSource, occurrences: Array[U64], request: SourceRecordOrigin) -> Result[Array[LocalAnnotationProof], CompileDiagnostic] {
+        val written = selector.traitInstance.positionalArgs
+        if occurrences.count() != written.count() {
+            return <Result.Err error=self.diagnosticAt(offset: selector.writtenStart, msg: "trait value view lost its authored arguments", failureDomain: <FailureDomain.Internal />) />
+        }
+        val owner = match self.currentSourceOwner() {
+            Optional.Some(v: val owner) => owner,
+            Optional.None => { return <Result.Err error=self.diagnosticAt(offset: selector.writtenStart, msg: "trait value view has no lexical body", failureDomain: <FailureDomain.Internal />) /> },
+        }
+        mut val admitted: Array[LocalAnnotationProof] = []
+        for index in 0U64..<occurrences.count() {
+            admitted.append(try self.admitRequestedBodyTypeUse(id: occurrences[index], term: written[index], owner: owner, request: request))
+        }
+        return <Result.Ok value=admitted />
+    }
+
+    inout fn recordTraitValueView(exprId: U64, receiver: U64, source: ResolvedViewSource, admittedArguments: Optional[Array[LocalAnnotationProof]] = <Optional.None />) -> Result[ResolvedViewSource, CompileDiagnostic] {
         if receiver == 0U64 { return <Result.Ok value=source /> }
         val owner = match self.currentSourceOwner() {
             Optional.Some(v: val owner) => owner,
@@ -217,17 +236,14 @@ impl Comp {
         val writtenArguments = source.traitInstance.positionalArgs
         mut val arguments = writtenArguments
         mut val receipts: Optional[Array[LocalAnnotationProof]] = <Optional.None />
-        match authoredArguments {
-            Optional.Some(v: val occurrences) => {
-                if occurrences.count() != writtenArguments.count() {
+        match admittedArguments {
+            Optional.Some(v: val admitted) => {
+                if admitted.count() != writtenArguments.count() {
                     return <Result.Err error=self.diagnosticAt(offset: source.writtenStart, msg: "trait value view lost its authored arguments", failureDomain: <FailureDomain.Internal />) />
                 }
                 arguments = []
-                mut val admitted: Array[LocalAnnotationProof] = []
-                for index in 0U64..<occurrences.count() {
-                    val argument = try self.admitRequestedBodyTypeUse(id: occurrences[index], term: writtenArguments[index], owner: owner, request: request)
+                for argument in admitted {
                     arguments.append(argument.sourceTerm)
-                    admitted.append(argument)
                     for equation in argument.normalizations {
                         try self.appendRetainedProjectionEquation(step: equation, normalizations: inout receiverEquations)
                     }
@@ -2594,19 +2610,22 @@ impl Comp {
             val context = (try self.requireConstructionContext(ctxRef: normalizedContext, offset: self.exprOffset(id: exprId)))
             try self.resolveConstructionContext(exprId: exprId, context: context)
         }
-        mut val authored: Optional[Array[U64]] = <Optional.None />
+        mut val authored: Optional[Array[LocalAnnotationProof]] = <Optional.None />
         match self.arena.exprs[exprId] {
             Expr.ExtView(recv: _, source: val selector, strip: val strip) => {
                 if strip && self.authoredExpressionTypeSlots.contains(key: exprId) {
                     try self.recordExpressionTypeSlots(exprId: exprId, written: selector.traitInstance.positionalArgs, request: origin.request)
                 } else if !strip && selector.traitInstance.positionalArgs.count() != 0U64 {
-                    authored = try self.requiredBodyValueViewArguments(exprId: exprId, selector: selector, owner: self.currentSourceOwner())
+                    match try self.requiredBodyValueViewArguments(exprId: exprId, selector: selector, owner: self.currentSourceOwner()) {
+                        Optional.Some(v: val occurrences) => {
+                            for id in occurrences { self.markAdmittedRecipeTypeUses(recipe: (try self.signatureOccurrence(id: id)).recipe) }
+                            authored = <Optional.Some v=(try self.admitValueViewArguments(selector: selector, occurrences: occurrences, request: origin.request)) />
+                        }
+                        Optional.None => {}
+                    }
                 }
             }
             _ => {}
-        }
-        if authored.isSome() {
-            for id in authored.unwrap() { self.markAdmittedRecipeTypeUses(recipe: (try self.signatureOccurrence(id: id)).recipe) }
         }
         val castTarget = match self.arena.exprs[exprId] {
             Expr.Cast(operand: _, tyStart: _, tyLen: _, val ty) => { give try self.recordCastTarget(exprId: exprId, written: ty, request: origin.request) }
@@ -2896,7 +2915,7 @@ impl Comp {
                     if source.traitInstance.owner != 0U64 {
                         val receiver = self.parametricExprTerm(exprId: recv)
                         if receiver != 0U64 {
-                            admittedTrait = <Optional.Some v=(try self.recordTraitValueView(exprId: exprId, receiver: receiver, source: source, request: origin.request)) />
+                            admittedTrait = <Optional.Some v=(try self.recordTraitValueView(exprId: exprId, receiver: receiver, source: source)) />
                         }
                     } else {
                         extension = try self.recordValueExtension(exprId: exprId, receiver: self.parametricExprTerm(exprId: recv), source: source)
@@ -2991,7 +3010,7 @@ impl Comp {
                             self.recordExpressionExtensionSources(exprId: exprId, proofs: extensionProofs)
                         }
                         val selectedSource = if source.traitInstance.owner != 0U64 {
-                            give try self.recordTraitValueView(exprId: exprId, receiver: receiverTerm, source: source, request: origin.request, authoredArguments: authored)
+                            give try self.recordTraitValueView(exprId: exprId, receiver: receiverTerm, source: source, admittedArguments: authored)
                         } else { give source }
                         mut val present: Bool = false
                         mut val i: U64 = 0U64
