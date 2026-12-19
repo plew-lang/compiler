@@ -69,7 +69,7 @@ RED fixtures; implementation; normal suite; independent review.
 | `any Pair[K#Mk.Out, I32]`, `any Pair[G#Mk.Out, I32]` with `Out = I64` | run/existential_inherited_binding_determined_projection | accepted, 1 2 | rejected as mergeable; PASS on carrier ca8bf2b5f519 |
 | same with `Out = I32` | reject/existential_inherited_binding_determined_projection | direct binding conflict at the written type | "can merge" message (diagnostic mismatch) |
 
-## Progress and open question (2026-12-19)
+## Progress (2026-12-19)
 
 - Overloads: `callableAdmissionTypes` now reads a projected parameter through
   the declaration's admitted signature reader (`readCallableParameterPatterns`,
@@ -107,3 +107,43 @@ entrypoints through a retained admission origin, body admissions through the
 record functions that call `admitBodyTypeUse`), or the owned existential
 checks run after admission for each origin, reading a per-occurrence admitted
 term recorded by the recipe admission.
+
+### Decision: the owned check consumes the admitted term (user, 2026-12-19)
+
+Recipe admission stays authority-neutral: it produces the admitted term and
+receives no request origin. The existential binding agreement is a judgment
+over that term, so the owned type-use check, which holds the origin and the
+written receipt, runs it on the admitted term.
+
+Reasons, from the design:
+- diagnostics.md separates the semantic check from the authorized Source
+  interpretation, keeps authority with the owned request consumer, and avoids a
+  global source flag. Admission is memoized and pulled on demand; an origin
+  inside it would make the domain depend on the first caller, and declarations
+  would need a retained admission origin, close to that flag.
+- types-and-evidence.md: consumers read projections from the admitted reader,
+  and Source type-use admission consumes that result.
+- com-kq6m already places written-type formation checks on the admitted term
+  and receipt, with the domain from origin and receipt.
+
+Placement:
+- Declarations: split the owned check by dependency. Checks admission depends
+  on (visibility, projection member selection, function-type signature, `any`
+  formation) stay at the nominal-dependency phase. Existential binding
+  agreement runs in an owned pass after every declaration admission, reading
+  the admitted term of each occurrence. com-yeua's and com-gqgo's written-type
+  discharge belongs in the same pass.
+- Bodies: body types are admitted lazily by the record helpers that call
+  `admitBodyTypeUse`, all called from `recordExprWithOrigin` or
+  `recordStmtWithOrigin`, which hold the request origin. One owned entry there
+  calls `admitBodyTypeUse` and checks the admitted term with that origin; the
+  origin goes one hop to the record helpers, not into admission.
+- New fact: a common reader of the admitted term per written occurrence (the
+  admitted occurrence receipt). A term with no projection is its own admitted
+  term, so the existing early check stays valid for it. A projected occurrence
+  without an admitted term is an internal-contract gap and fails closed.
+
+Unverified: whether every projected declaration `any` is admitted before the
+post-admission pass, and whether every body type-use kind reaches the record
+helpers. Recipe admission assigns `Source` directly for some refusals (view
+selection, cycles); whether a raw entry reaches them is not checked.
