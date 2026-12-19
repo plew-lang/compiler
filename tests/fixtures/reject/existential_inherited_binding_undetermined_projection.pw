@@ -1,0 +1,6 @@
+// An undetermined output may still equal I32, so the instances can merge.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+fn f[G](g: G, x: any Pair[G#Mk.Out, I32]) where G: Mk {}
+fn main() {}

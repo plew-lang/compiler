@@ -1,0 +1,7 @@
+// The requirement's where makes G#Mk.Out equal to I32.
+trait Mk { type Out }
+trait Q {
+    fn sel[G](g: G, x: G#Mk.Out) -> I64 where G: Mk[Out = I32]
+    fn sel[G](g: G, x: I32) -> I64 where G: Mk[Out = I32]
+}
+fn main() {}

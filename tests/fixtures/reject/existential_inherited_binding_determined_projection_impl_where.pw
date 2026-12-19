@@ -1,0 +1,9 @@
+// The implementation-wide where determines G#Mk.Out = I32.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+struct Holder[G] { val g: G }
+impl[G] Holder[G] where G: Mk[Out = I32] {
+    fn f(x: any Pair[G#Mk.Out, I32]) {}
+}
+fn main() {}

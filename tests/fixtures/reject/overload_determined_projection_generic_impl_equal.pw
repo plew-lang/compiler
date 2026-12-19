@@ -1,0 +1,7 @@
+// The generic implementation makes Box[I32]#Mk.Out equal to I32.
+trait Mk { type Out }
+struct Box[T] { val v: T }
+impl[T] Box[T] as Mk { type Out = T }
+fn c(x: Box[I32]#Mk.Out) -> I64 { return 1 }
+fn c(x: I32) -> I64 { return 2 }
+fn main() {}

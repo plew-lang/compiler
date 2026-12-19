@@ -1,0 +1,58 @@
+use @Std/Io only { print }
+
+// Determined projections in further positions: an implementation-wide where,
+// a generic implementation's concrete output, `Self#Mk.Out` in a concrete
+// implementation, and trait requirements determined by an inherited binding
+// or by a where binding. Each pair is distinct from `I32`.
+trait Mk { type Out }
+struct K { val v: I64 }
+impl K as Mk { type Out = I64 }
+struct Box[T] { val v: T }
+impl[T] Box[T] as Mk { type Out = T }
+
+struct Holder[G] { val g: G }
+impl[G] Holder[G] where G: Mk[Out = I64] {
+    fn sel(x: G#Mk.Out) -> I64 { return x }
+    fn sel(x: I32) -> I64 { return 20 }
+}
+
+fn boxed(x: Box[I64]#Mk.Out) -> I64 { return x + 2 }
+fn boxed(x: I32) -> I64 { return 40 }
+
+impl K {
+    fn own(x: Self#Mk.Out) -> I64 { return x + 4 }
+    fn own(x: I32) -> I64 { return 60 }
+}
+
+trait Inherited: Mk[Out = I64] {
+    fn pick(x: Self#Mk.Out) -> I64
+    fn pick(x: I32) -> I64
+}
+impl K as Inherited {
+    fn pick(x: I64) -> I64 { return x + 6 }
+    fn pick(x: I32) -> I64 { return 80 }
+}
+
+trait Bounded {
+    fn take[G](g: G, x: G#Mk.Out) -> I64 where G: Mk[Out = I64]
+    fn take[G](g: G, x: I32) -> I64 where G: Mk[Out = I64]
+}
+impl K as Bounded {
+    fn take[G](g: G, x: G#Mk.Out) -> I64 where G: Mk[Out = I64] { return x + 8 }
+    fn take[G](g: G, x: I32) -> I64 where G: Mk[Out = I64] { return 100 }
+}
+
+fn main() {
+    val k = <K v=0 />
+    val h = <Holder g=k />
+    print(h.sel(x: 1I64))
+    print(h.sel(x: 1I32))
+    print(boxed(x: 1I64))
+    print(boxed(x: 1I32))
+    print(k.own(x: 1I64))
+    print(k.own(x: 1I32))
+    print(k.pick(x: 1I64))
+    print(k.pick(x: 1I32))
+    print(k.take(g: k, x: 1I64))
+    print(k.take(g: k, x: 1I32))
+}

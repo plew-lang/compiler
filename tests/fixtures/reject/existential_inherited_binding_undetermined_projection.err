@@ -1,0 +1,1 @@
+existential_inherited_binding_undetermined_projection.pw:5: inherited instances `Source[G.Out]` and `Source[I32]` can merge, and their bindings of `Item` are not provably equal: `I64` and `String`

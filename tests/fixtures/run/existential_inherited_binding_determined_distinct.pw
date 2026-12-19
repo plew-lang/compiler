@@ -1,0 +1,24 @@
+use @Std/Io only { print }
+
+// Two determined outputs that differ: `Pair[G#Mk.Out, H#Mk.Out]` is
+// `Pair[I64, I32]`, whose Source instances are distinct, so the different
+// `Item` bindings are allowed (spec 08).
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {
+    fn total() -> I64
+}
+trait Mk { type Out }
+struct Wide { val v: I64 }
+impl Wide as Mk { type Out = I64 }
+struct Narrow { val v: I64 }
+impl Narrow as Mk { type Out = I32 }
+struct Both { val n: I64 }
+impl Both as Source[I64] { type Item = I64 }
+impl Both as Source[I32] { type Item = String }
+impl Both as Pair[I64, I32] { fn total() -> I64 { return self.n } }
+
+fn both[G, H](g: G, h: H, x: any Pair[G#Mk.Out, H#Mk.Out]) -> I64 where G: Mk[Out = I64], H: Mk[Out = I32] { return x.total() }
+
+fn main() {
+    print(both(g: <Wide v=0 />, h: <Narrow v=0 />, x: <Both n=3 />))
+}
