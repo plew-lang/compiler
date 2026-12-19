@@ -228,9 +228,10 @@ by the normal suite yet):
   unproved and is rejected unless the bindings are equal without it. RED on
   the 02debc4a6 fixed point, GREEN on the candidate: run
   existential_inherited_binding_projection_merge, reject
-  existential_inherited_binding_projection_unequal (control). Member calls
-  through these types at instantiation fail before this change too; filed
-  as [com-lr5x](com-lr5x.md).
+  existential_inherited_binding_projection_unequal (control). Iterating an
+  `Array` of these types with `for` at instantiation fails before this change
+  too, for any element type with a projection argument (not specific to
+  existentials); filed as [com-lr5x](com-lr5x.md).
 - S1: `existentialTypeText` spells `fn(value: I32) -> I64`, `diverge fn()`
   and `G#Mk.Out`; reject existential_inherited_binding_function_text (RED
   `fn[I64, value = I32]` and `fn[]`), and the
