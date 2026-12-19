@@ -163,7 +163,7 @@ Review follow-up (2026-12-19):
   Earlier admission changes which of two errors comes first when both the
   view receiver and a projected argument are wrong; that now matches
   unprojected arguments and casts (diagnostics.md leaves the order to the
-  domain). Out-of-scope findings are filed separately (see below).
+  domain). Out-of-scope findings filed: [com-m5oj](com-m5oj.md) (composed value view loses Source), [com-mvsf](com-mvsf.md) (type-qualified instance call Internal), [com-lhy1](com-lhy1.md) (cumulative self-host increase).
 - Focused review of 02debc4a6 (2026-12-19): no contract violation; reusing
   the saved receipts is sound (receipts do not depend on the receiver, facts
   are only saved after a successful judgment, Mono replay unchanged, LLVM IR
