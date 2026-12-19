@@ -99,6 +99,11 @@ RED fixtures; implementation; normal suite; independent review.
   pass. Self-host `20261219T082426-self-host-450422`: passed, inputs unchanged,
   median 8.957567 s.
 
+- d3195b581: normal suite `20261219T085349-test-e0db93`, 196 failures, same
+  set, inputs unchanged; the three value view fixtures pass. Self-host
+  `20261219T090721-self-host-7591b5`: passed, inputs unchanged, median
+  9.097425 s.
+
 ## Independent review (2026-12-19, revision cdef40d7c)
 
 No contract violation in this task's diff; scenarios met except the
@@ -135,6 +140,17 @@ Review follow-up (2026-12-19):
   `overload_determined_projection_{impl_where,requirement_inherited,requirement_where,concrete,generic_impl,self}_equal`.
   On the pre-task compiler all are RED except the two controls
   (undetermined, requirement where).
+- Second review (revision 8af8d75cf) found that 9f83215b9 broke value views:
+  their written type arguments were admitted later, inside
+  `recordTraitValueView`, so a projected `any` argument reached the Internal
+  guard in both accepted and rejected programs (f8220b3ca handled them).
+  d3195b581 admits them with the request origin before the expression's
+  check (`admitValueViewArguments`) and passes the proofs to
+  `recordTraitValueView`. Fixtures (8cd73e02e, RED on 9f83215b9): run
+  `existential_inherited_binding_determined_value_view` (bound and chained
+  call forms), reject `existential_inherited_binding_determined_value_view`
+  and `..._value_view_call`. All 48 reviewer probes give the same result as
+  f8220b3ca.
 - Cost: `checkAdmittedRecipeExistentials` now exits in gen mode before
   collecting the recipe; the collection itself is kept (a nested `any` can
   sit below a root without one).
