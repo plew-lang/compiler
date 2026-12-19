@@ -88,6 +88,13 @@ RED fixtures; implementation; normal suite; independent review.
   remains only for parameters with no written occurrence.
 - Normal suite on 261e7c7bb: 196 failures, the same set as
   `20261218T150822-test-b06d8e`.
+- f8220b3ca: normal suite `20261219T054038-test-fce04f`, 196 failures, same
+  set. Self-host `20261219T055408-self-host-e86d21`: fixed point, median
+  9.005034 s, over the 9.0 s limit. Same-source alternating comparison shows
+  no compiler slowdown (old 8.3615 s, new 8.3415 s, identical LLVM;
+  meta `evidence/source-aggregate-facts/w8jx-same-source-timing.json`): the
+  increase comes from the larger input or the environment. Stopped for the
+  user under the goal's stop condition; independent review not yet done.
 
 ## Progress (2026-12-19)
 
