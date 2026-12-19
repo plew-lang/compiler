@@ -1,6 +1,6 @@
 ---
 id: com-lhy1
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-19T10:13:18Z
@@ -44,6 +44,20 @@ Evidence: meta `evidence/self-host-attribution/since-02729111a.json`.
   0.37 s. What inflates it (heat or load after the generation builds and
   links, other machine load) is not isolated.
 
+- Steps: the 6ecd451 step was already compared on one source (meta
+  `evidence/source-aggregate-facts/kq6m-same-source-timing.json`, identical
+  LLVM, 8.5795 s to 8.5505 s) and the f8220b3ca step too (w8jx evidence); the
+  remaining steps are bounded by the near-zero endpoint compiler effect.
+- Aggregation: +0.035 s is the median of per-round averages; the median of
+  the 20 paired differences is +0.069 s. Retired instructions (independent
+  review, `/usr/bin/time -l`) give compiler +0.07 G (+0.1%) and input
+  +0.75 G (+0.95%) of about 80 G, with equal peak memory (2.94-2.99 GB).
+- Formal-run shape: up to 12-13 only the measurement right after the ThinLTO
+  link was slow and the median took a fast value (e9837e: 8.96, 8.43, 8.44);
+  from 12-18 the second measurement is slow too (23797b: 9.05, 9.15, 8.78),
+  while the link time stayed about 310 s. The step follows the date, not a
+  revision. A formal run of 02729111a in today's environment was not repeated.
+
 Conclusion: no compiler slowdown accounts for the increase; it is input growth
 (small) and the formal measurement environment (most). This meets the
 selected goal's stop condition for environment or input growth. Open for a
@@ -52,3 +66,6 @@ cool-down or interleaved baseline before timing) or revisit the limit.
 
 User decision 2026-12-19: keep the formal measurement and the 9.5 s limit
 unchanged and continue the met-si6j work.
+
+Independent review 2026-12-19: closable; no contract violation. Its optional
+points are folded into the findings above.
