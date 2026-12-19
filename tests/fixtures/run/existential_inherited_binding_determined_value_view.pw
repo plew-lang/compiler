@@ -1,0 +1,26 @@
+use @Std/Io only { print }
+
+// A value view's written type arguments are normalized with the determined
+// output before the inherited-binding analysis: `Pair[G#Mk.Out, I32]` is
+// `Pair[I64, I32]` here, whose Source instances are distinct.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = I64] + Source[B, Item = String] {}
+trait Mk { type Out }
+trait Marker[T] { fn number() -> I64 }
+struct Number {}
+struct K {}
+impl K as Mk { type Out = I64 }
+impl Number as Marker[any Pair[I64, I32]] { fn number() -> I64 { return 42I64 } }
+
+fn bound[G](g: G, value: Number) -> I64 where G: Mk[Out = I64] {
+    val viewed = value#Marker[any Pair[G#Mk.Out, I32]]
+    return viewed.number()
+}
+fn chained[G](g: G, value: Number) -> I64 where G: Mk[Out = I64] {
+    return value#Marker[any Pair[G#Mk.Out, I32]].number() + 1
+}
+
+fn main() {
+    print(bound(g: <K />, value: <Number />))
+    print(chained(g: <K />, value: <Number />))
+}
