@@ -194,7 +194,7 @@ impl Comp {
     // A value view's written type arguments are body type uses of the view
     // expression: they are admitted, and their existentials judged, before
     // the expression's own type-use check (com-w8jx).
-    inout fn admitValueViewArguments(selector: ResolvedViewSource, occurrences: Array[U64], request: SourceRecordOrigin) -> Result[Array[LocalAnnotationProof], CompileDiagnostic] {
+    inout fn admitValueViewArguments(exprId: U64, selector: ResolvedViewSource, occurrences: Array[U64], request: SourceRecordOrigin) -> Result[Array[LocalAnnotationProof], CompileDiagnostic] {
         val written = selector.traitInstance.positionalArgs
         if occurrences.count() != written.count() {
             return <Result.Err error=self.diagnosticAt(offset: selector.writtenStart, msg: "trait value view lost its authored arguments", failureDomain: <FailureDomain.Internal />) />
@@ -202,6 +202,17 @@ impl Comp {
         val owner = match self.currentSourceOwner() {
             Optional.Some(v: val owner) => owner,
             Optional.None => { return <Result.Err error=self.diagnosticAt(offset: selector.writtenStart, msg: "trait value view has no lexical body", failureDomain: <FailureDomain.Internal />) /> },
+        }
+        // A re-recorded view reuses the receipts its saved fact retains.
+        self.sourceFacts.activate(owner: owner)
+        match self.sourceFacts.activeBuilder.data.traitValueViews.get(key: exprId) {
+            Optional.Some(v: val fact) => {
+                match fact.arguments {
+                    Optional.Some(v: val saved) => { if self.semanticViewSourceEq(a: fact.selection.selector, b: selector) { return <Result.Ok value=saved /> } }
+                    Optional.None => {}
+                }
+            }
+            Optional.None => {}
         }
         mut val admitted: Array[LocalAnnotationProof] = []
         for index in 0U64..<occurrences.count() {
@@ -2619,7 +2630,7 @@ impl Comp {
                     match try self.requiredBodyValueViewArguments(exprId: exprId, selector: selector, owner: self.currentSourceOwner()) {
                         Optional.Some(v: val occurrences) => {
                             for id in occurrences { self.markAdmittedRecipeTypeUses(recipe: (try self.signatureOccurrence(id: id)).recipe) }
-                            authored = <Optional.Some v=(try self.admitValueViewArguments(selector: selector, occurrences: occurrences, request: origin.request)) />
+                            authored = <Optional.Some v=(try self.admitValueViewArguments(exprId: exprId, selector: selector, occurrences: occurrences, request: origin.request)) />
                         }
                         Optional.None => {}
                     }
