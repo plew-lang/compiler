@@ -104,6 +104,11 @@ RED fixtures; implementation; normal suite; independent review.
   `20261219T090721-self-host-7591b5`: passed, inputs unchanged, median
   9.097425 s.
 
+- 02debc4a6 (reuses saved value view receipts): normal suite
+  `20261219T093843-test-c7195e`, 196 failures, same set, inputs unchanged.
+  Self-host `20261219T095209-self-host-23797b`: passed, inputs unchanged,
+  median 9.048552 s.
+
 ## Independent review (2026-12-19, revision cdef40d7c)
 
 No contract violation in this task's diff; scenarios met except the
@@ -151,6 +156,14 @@ Review follow-up (2026-12-19):
   call forms), reject `existential_inherited_binding_determined_value_view`
   and `..._value_view_call`. All 48 reviewer probes give the same result as
   f8220b3ca.
+- Third review (revision 16a711a89): no contract violation; completion
+  conditions met. Its cost note: d3195b581 re-admitted value view arguments
+  on every re-recording, where the saved-fact fast path had skipped them;
+  02debc4a6 reuses the receipts the saved fact retains, as cast targets do.
+  Earlier admission changes which of two errors comes first when both the
+  view receiver and a projected argument are wrong; that now matches
+  unprojected arguments and casts (diagnostics.md leaves the order to the
+  domain). Out-of-scope findings are filed separately (see below).
 - Cost: `checkAdmittedRecipeExistentials` now exits in gen mode before
   collecting the recipe; the collection itself is kept (a nested `any` can
   sit below a root without one).
