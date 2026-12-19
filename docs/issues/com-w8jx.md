@@ -1,6 +1,6 @@
 ---
 id: com-w8jx
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-12-18T15:47:31Z
@@ -164,6 +164,12 @@ Review follow-up (2026-12-19):
   view receiver and a projected argument are wrong; that now matches
   unprojected arguments and casts (diagnostics.md leaves the order to the
   domain). Out-of-scope findings are filed separately (see below).
+- Focused review of 02debc4a6 (2026-12-19): no contract violation; reusing
+  the saved receipts is sound (receipts do not depend on the receiver, facts
+  are only saved after a successful judgment, Mono replay unchanged, LLVM IR
+  identical to d3195b581). Optional: the `markAdmittedRecipeTypeUses` loop
+  in the value view branch (predates this task) could move to the uncached
+  branch as cast targets do. Task closed.
 - Cost: `checkAdmittedRecipeExistentials` now exits in gen mode before
   collecting the recipe; the collection itself is kept (a nested `any` can
   sit below a root without one).
