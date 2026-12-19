@@ -106,8 +106,10 @@ is part of the reject-classification residual owned by
   existential receiver (pre-existing): filed [com-lq0g](com-lq0g.md); the
   types-and-evidence sentence now names the exception.
 - Out of scope, filed: [com-3pyg](com-3pyg.md) (unknown type names in unused
-  signatures accepted), [com-57sr](com-57sr.md) (trait-side `type A = X`
-  accepted). `where P: Pair[I32, I32]` is accepted, contradicting
+  signatures accepted), [com-57sr](com-57sr.md) (trait, implementation and enum
+  bodies silently drop unrecognized tokens, including a trait-side
+  `type A = X`), [com-7gpq](com-7gpq.md) (a conformance may leave an
+  associated type unbound). `where P: Pair[I32, I32]` is accepted, contradicting
   [com-z05k](com-z05k.md)'s premise; recorded there.
 
 Remaining before closing:
