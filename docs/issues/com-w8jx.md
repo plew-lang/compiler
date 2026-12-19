@@ -94,6 +94,10 @@ RED fixtures; implementation; normal suite; independent review.
   Same-source alternating comparison shows no compiler slowdown (old
   8.3615 s, new 8.3415 s, identical LLVM; meta
   `evidence/source-aggregate-facts/w8jx-same-source-timing.json`).
+- 9f83215b9: normal suite `20261219T081036-test-368415`, 196 failures, same
+  set as `20261219T054038-test-fce04f`, inputs unchanged; the ten new fixtures
+  pass. Self-host `20261219T082426-self-host-450422`: passed, inputs unchanged,
+  median 8.957567 s.
 
 ## Independent review (2026-12-19, revision cdef40d7c)
 
@@ -112,21 +116,28 @@ is part of the reject-classification residual owned by
   associated type unbound). `where P: Pair[I32, I32]` is accepted, contradicting
   [com-z05k](com-z05k.md)'s premise; recorded there.
 
-Remaining before closing:
-- Body side: the block-start check skips projected occurrences not yet
-  admitted, so a body type use that no record helper admits is never judged.
-  The probed positions (let, cast, construction heads, enum construction,
-  closure parameters and results, for bindings, default bodies, global
-  closures) all reach admission, but nothing enforces it. Add the fail-closed
-  check (for example at request completion) or record why none is needed.
-- Fixtures the review asked for: the undetermined control
-  (`any Pair[G#Mk.Out, I32] where G: Mk` stays mergeable); implementation-wide
-  where for overloads and existentials; requirement overloads determined by an
-  inherited binding and by a where binding; a concrete `K#Mk.Out` overload
-  equal to I32, generic-impl `Box[I64]#Mk.Out`, and `Self#Mk.Out` in a concrete
-  implementation; a pair determined as `Out = I64` and `Out = I32` accepted.
-- Optional cost: `checkAdmittedRecipeExistentials` collects the recipe before
-  testing for any `any` and before the gen-mode exit.
+Review follow-up (2026-12-19):
+- Body side fails closed (9f83215b9). Expression-owned type uses are admitted
+  before their expression's check, so that check now requires an admitted
+  term; block-owned uses are checked again after the block's last statement
+  (statements after a source control transfer are already rejected; execution-
+  unreachable statements are still recorded). Probed positions: let in nested
+  blocks, match arms, for and if-let bodies, closure parameters and nested
+  closure bodies, function literals, casts, generic construction heads, unused
+  and generic functions, global initializers, execution-unreachable code; all
+  reach the Source conflict and none the Internal guard.
+- Fixtures (ccd7a72d9): run `overload_determined_projection_positions`
+  (implementation-wide where, generic implementation output, `Self#Mk.Out`,
+  requirements by inherited binding and by where) and
+  `existential_inherited_binding_determined_distinct` (`Out = I64` with
+  `Out = I32` accepted); reject `existential_inherited_binding_undetermined_projection`
+  (control), `..._determined_projection_impl_where`, and
+  `overload_determined_projection_{impl_where,requirement_inherited,requirement_where,concrete,generic_impl,self}_equal`.
+  On the pre-task compiler all are RED except the two controls
+  (undetermined, requirement where).
+- Cost: `checkAdmittedRecipeExistentials` now exits in gen mode before
+  collecting the recipe; the collection itself is kept (a nested `any` can
+  sit below a root without one).
 - The cumulative self-host increase since `02729111a` (8.442 s to 9.005 s,
   mostly at 6ecd451) is not caused by this task; it is worth its own
   investigation under validation.md's accumulation rule.
@@ -205,7 +216,7 @@ Placement:
   term, so the existing early check stays valid for it. A projected occurrence
   without an admitted term is an internal-contract gap and fails closed.
 
-Unverified: whether every projected declaration `any` is admitted before the
-post-admission pass, and whether every body type-use kind reaches the record
-helpers. Recipe admission assigns `Source` directly for some refusals (view
+Settled since: the declaration pass fails closed on a projected `any` with
+no admitted term (Implementation), and bodies fail closed since 9f83215b9
+(Independent review follow-up). Recipe admission assigns `Source` directly for some refusals (view
 selection, cycles); whether a raw entry reaches them is not checked.
