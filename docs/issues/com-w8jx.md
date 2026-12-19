@@ -79,7 +79,10 @@ RED fixtures; implementation; normal suite; independent review.
   (local worker checks; normal suite not run). Not yet settled: the previous
   `traitBoundTypeTerm` loop over signature bounds still runs for
   requirement/Raw scopes and must be replaced or justified.
-- Existential merge analysis: blocked on a design question. The written-type
+- Existential merge analysis: user decision 2026-12-19, refined option A:
+  the existential binding checks read the written type after its retained
+  equations (the shared `checkAuthoredTypeRecipe` admission, which every
+  scope kind uses and whose `sourceTerm` every consumer reads). Previous note: The written-type
   check (`checkSourceTypeUsesWithOrigin`, nominal-dependency phase) runs before
   `admitAuthoredFunctionViews` publishes the retained equations, and the
   design does not say which environment that check normalizes in. Options:
@@ -89,3 +92,18 @@ RED fixtures; implementation; normal suite; independent review.
   B. keep the check at the written-type phase and normalize there from the
      scope's declared premises and concrete conformances, duplicating the
      equations admission later records.
+
+### Finding while implementing refined A (2026-12-19)
+
+The recipe admission has the normalized term but not the Source authority the
+diagnostics design requires (owned admission request plus written receipt;
+`captureSourceTypeUseFailureEvidence(occurrence, origin)`). The owned
+written-type checks have the authority but run before admission:
+declaration uses at the nominal-dependency phase (before
+`admitAuthoredFunctionViews`), body uses at block start (before the lazy
+`admitBodyTypeUse` calls in record resolution, which carry no request origin).
+Either the request origin is carried into recipe admission (declaration
+entrypoints through a retained admission origin, body admissions through the
+record functions that call `admitBodyTypeUse`), or the owned existential
+checks run after admission for each origin, reading a per-occurrence admitted
+term recorded by the recipe admission.
