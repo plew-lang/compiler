@@ -18,3 +18,14 @@ tags: [diagnostics, generics]
 
 Reject fixtures for the three reproductions report the bound line and both bindings, Source classified; existing ambiguity fixtures keep their behavior or are updated with recorded reasons; independent review.
 
+## Review finding (2026-12-19)
+
+At f8220b3ca (and the d1ec32842 generation-1 compiler), the declarations alone
+are accepted: `fn f[P](p: P) where P: Pair[I32, I32] {}` and the `L + R` form
+produce no diagnostic; a call with a non-conforming argument reports only
+"type argument does not conform". Spec 08 makes the merged binding conflict a
+Source error where the constraint is written, so the exclusion "changing which
+programs are rejected" does not hold: this task's scope needs the rejection at
+the written bound, not only the message. Found by the com-w8jx independent
+review.
+

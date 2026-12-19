@@ -1,6 +1,6 @@
 ---
 id: com-w8jx
-status: in_progress
+status: open
 deps: []
 links: []
 created: 2026-12-18T15:47:31Z
@@ -90,11 +90,44 @@ RED fixtures; implementation; normal suite; independent review.
   `20261218T150822-test-b06d8e`.
 - f8220b3ca: normal suite `20261219T054038-test-fce04f`, 196 failures, same
   set. Self-host `20261219T055408-self-host-e86d21`: fixed point, median
-  9.005034 s, over the 9.0 s limit. Same-source alternating comparison shows
-  no compiler slowdown (old 8.3615 s, new 8.3415 s, identical LLVM;
-  meta `evidence/source-aggregate-facts/w8jx-same-source-timing.json`): the
-  increase comes from the larger input or the environment. Stopped for the
-  user under the goal's stop condition; independent review not yet done.
+  9.005034 s, within the 9.5 s limit set by the user on 2026-12-19.
+  Same-source alternating comparison shows no compiler slowdown (old
+  8.3615 s, new 8.3415 s, identical LLVM; meta
+  `evidence/source-aggregate-facts/w8jx-same-source-timing.json`).
+
+## Independent review (2026-12-19, revision cdef40d7c)
+
+No contract violation in this task's diff; scenarios met except the
+`overload_unproved_projection` control. That fixture's classification failure
+is part of the reject-classification residual owned by
+[com-yeua](com-yeua.md). Findings and their handling:
+
+- Implementation `Self` in a written existential type reads as the
+  existential receiver (pre-existing): filed [com-lq0g](com-lq0g.md); the
+  types-and-evidence sentence now names the exception.
+- Out of scope, filed: [com-3pyg](com-3pyg.md) (unknown type names in unused
+  signatures accepted), [com-57sr](com-57sr.md) (trait-side `type A = X`
+  accepted). `where P: Pair[I32, I32]` is accepted, contradicting
+  [com-z05k](com-z05k.md)'s premise; recorded there.
+
+Remaining before closing:
+- Body side: the block-start check skips projected occurrences not yet
+  admitted, so a body type use that no record helper admits is never judged.
+  The probed positions (let, cast, construction heads, enum construction,
+  closure parameters and results, for bindings, default bodies, global
+  closures) all reach admission, but nothing enforces it. Add the fail-closed
+  check (for example at request completion) or record why none is needed.
+- Fixtures the review asked for: the undetermined control
+  (`any Pair[G#Mk.Out, I32] where G: Mk` stays mergeable); implementation-wide
+  where for overloads and existentials; requirement overloads determined by an
+  inherited binding and by a where binding; a concrete `K#Mk.Out` overload
+  equal to I32, generic-impl `Box[I64]#Mk.Out`, and `Self#Mk.Out` in a concrete
+  implementation; a pair determined as `Out = I64` and `Out = I32` accepted.
+- Optional cost: `checkAdmittedRecipeExistentials` collects the recipe before
+  testing for any `any` and before the gen-mode exit.
+- The cumulative self-host increase since `02729111a` (8.442 s to 9.005 s,
+  mostly at 6ecd451) is not caused by this task; it is worth its own
+  investigation under validation.md's accumulation rule.
 
 ## Progress (2026-12-19)
 

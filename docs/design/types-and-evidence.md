@@ -150,8 +150,10 @@ that term in the owned type-use check that holds the origin and the written
 receipt. Existential binding agreement (spec/08) runs this way: declaration
 uses, global annotations included, in one pass after every declaration
 admission; body uses at the request-owned admission entry, before any consumer.
-A term without a projection is its own admitted term; a projected occurrence
-without one fails closed. The overload relation reads admitted parameter terms
+A term without a projection is its own admitted term, except that an
+implementation's written `Self` is not yet read as the implementing type
+([com-lq0g](../issues/com-lq0g.md)); a projected occurrence without one fails
+closed. The overload relation reads admitted parameter terms
 too; only a parameter with no written occurrence falls back to its declaration
 bounds. See [com-w8jx](../issues/com-w8jx.md).
 
