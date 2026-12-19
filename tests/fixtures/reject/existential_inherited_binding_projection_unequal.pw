@@ -1,0 +1,7 @@
+// Spec 08 (com-6k7i B2): `Source[T]` and `Source[G#Mk.Out]` merge when
+// T = G#Mk.Out; their bindings `T` and `I64` are not provably equal then.
+trait Source[A] { type Item }
+trait Pair[A, B, C, D]: Source[A, Item = C] + Source[B, Item = D] {}
+trait Mk { type Out }
+fn f[T, G](key: G, x: any Pair[T, G#Mk.Out, T, I64]) where G: Mk {}
+fn main() {}

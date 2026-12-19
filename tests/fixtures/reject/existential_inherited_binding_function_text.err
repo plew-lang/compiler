@@ -1,0 +1,1 @@
+existential_inherited_binding_function_text.pw:5: inherited bindings of `Item` in `Source[I32]` are not provably equal: `fn(value: I32) -> I64` and `diverge fn()`

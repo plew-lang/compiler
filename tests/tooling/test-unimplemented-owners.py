@@ -50,19 +50,16 @@ def check(root=ROOT, required=REQUIRED):
         relative = str(path.relative_to(root))
         lines = path.read_text().splitlines()
         for index, line in enumerate(lines):
+            label = relative + ':' + str(index + 1)
+            # Every source marker names an open owner, beside a producer or not.
+            for match in MARKER.finditer(line):
+                markers += 1
+                errors += owner_errors(label, match.group(1), root)
             if not PRODUCER.search(line):
                 continue
             producers[relative] = producers.get(relative, 0) + 1
-            label = relative + ':' + str(index + 1)
-            found = None
-            for previous in lines[max(0, index - WINDOW):index + 1]:
-                match = MARKER.search(previous)
-                if match:
-                    found = match.group(1)
-            if found is None:
+            if not any(MARKER.search(previous) for previous in lines[max(0, index - WINDOW):index + 1]):
                 errors.append(label + ': Unimplemented producer names no owner within ' + str(WINDOW) + ' lines')
-            else:
-                errors += owner_errors(label, found, root)
     for relative, count in required.items():
         if producers.get(relative, 0) < count:
             errors.append(relative + ': expected at least ' + str(count) + ' Unimplemented producers, found ' +
@@ -91,6 +88,8 @@ def self_test():
         ('closed owner', '// unimplemented-owner: com-aaaa\n' + producer, 'closed', 'is closed'),
         ('missing owner', '// unimplemented-owner: com-bbbb\n' + producer, 'open', 'does not exist'),
         ('required producer removed', 'val x = 1\n', 'open', 'expected at least 1'),
+        ('orphan source marker', '// unimplemented-owner: com-bbbb\n' + '\n' * WINDOW +
+         '// unimplemented-owner: com-aaaa\n' + producer, 'open', 'does not exist'),
     ]
     for label, source, state, expected in cases:
         with tempfile.TemporaryDirectory(prefix='unimplemented-owners-') as folder:
@@ -122,7 +121,7 @@ def main():
             print(error, file=sys.stderr)
         return 1
     print('PASS unimplemented owners: ' + str(producers) + ' producers and ' + str(markers) +
-          ' test markers name open tasks; ' + str(controls) + ' controls')
+          ' source and test markers name open tasks; ' + str(controls) + ' controls')
     return 0
 
 

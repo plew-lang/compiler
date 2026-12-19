@@ -1,0 +1,1 @@
+existential_inherited_binding_projection_unequal.pw:6: inherited instances `Source[T]` and `Source[G#Mk.Out]` can merge, and their bindings of `Item` are not provably equal: `T` and `I64`

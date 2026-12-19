@@ -1,0 +1,63 @@
+use @Std/Io only { print }
+
+// Spec 08 (com-6k7i B2): in the merge analysis an undetermined projection is
+// a unification variable of its own. `Mirror[T, G#Mk.Out]` merges only when
+// T = G#Mk.Out, and its bindings are then equal; the same holds for two
+// undetermined projections. The written types are admitted whether called
+// or not; com-lr5x adds the calls (a member call through such a type fails at
+// instantiation before this change too). The unequal form is reject fixture
+// existential_inherited_binding_projection_unequal.
+trait Source[A] {
+    type Item
+}
+trait Mirror[A, B]: Source[A, Item = A] + Source[B, Item = B] {
+    fn own() -> I64
+}
+trait Mk {
+    type Out
+}
+
+struct Key {}
+pub impl Key { factory }
+pub impl Key as Mk {
+    type Out = I64
+}
+
+struct Narrow {}
+pub impl Narrow { factory }
+pub impl Narrow as Mk {
+    type Out = I32
+}
+
+struct Echo {
+    pub val value: I64
+}
+pub impl Echo { factory }
+pub impl Echo as Source[I32] {
+    type Item = I32
+}
+pub impl Echo as Source[I64] {
+    type Item = I64
+}
+pub impl Echo as Mirror[I32, I64] {
+    fn own() -> I64 { return self.value }
+}
+
+fn paramTotal[T, G](key: G, items: Array[any Mirror[T, G#Mk.Out]]) -> I64 where G: Mk {
+    mut val total: I64 = 0
+    for item in items { total += item.own() }
+    return total
+}
+
+fn projectionTotal[G, H](left: G, right: H, items: Array[any Mirror[G#Mk.Out, H#Mk.Out]]) -> I64 where G: Mk, H: Mk {
+    mut val total: I64 = 0
+    for item in items { total += item.own() }
+    return total
+}
+
+fn main() {
+    val mirrored: Array[any Mirror[I32, I64]] = [<Echo value=3 />, <Echo value=4 />]
+    mut val total: I64 = 0
+    for item in mirrored { total += item.own() }
+    print(total)
+}

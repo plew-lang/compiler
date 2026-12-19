@@ -1,0 +1,6 @@
+// Spec 08 (com-6k7i S1): the report spells a function-typed binding in its
+// written form.
+trait Source[A] { type Item }
+trait Pair[A, B]: Source[A, Item = fn(value: I32) -> I64] + Source[B, Item = diverge fn()] {}
+fn ignore(source: any Pair[I32, I32]) {}
+fn main() {}

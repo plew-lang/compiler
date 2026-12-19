@@ -1464,6 +1464,14 @@ struct ExistentialBindingConflict {
     val second: U64
 }
 impl ExistentialBindingConflict { factory }
+// One solved equation of the spec 08 merge analysis. `variable` is a type
+// parameter occurrence or an undetermined projection, identified by type
+// identity; `term` is what the unifier bound it to.
+struct ExistentialMergeBinding {
+    val variable: U64
+    val term: U64
+}
+impl ExistentialMergeBinding { factory }
 enum ExistentialEquations { Bound(predicates: Array[TraitAssocPredicate]) Conflict(conflict: ExistentialBindingConflict) }
 enum BoundExistentialBuild { Bound(index: U64) Conflict(conflict: ExistentialBindingConflict) }
 

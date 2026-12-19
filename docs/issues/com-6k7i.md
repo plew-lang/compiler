@@ -215,3 +215,29 @@ RED: controls that require `unimplemented` for the moved producers and the
 owner registration; implement; normal suite (and the ASan B profile where the
 capture limits are registered); independent review.
 
+
+Progress 2026-12-19 (WIP on feature/source-aggregate-facts, not validated
+by the normal suite yet):
+
+- B2: the merge analysis has its own unifier
+  (`existentialMergeUnify`, `Codegen/ExistentialInterfaces.pw`) in which a
+  type parameter and an undetermined projection are unification variables;
+  the overload relation keeps `structuralOverlap`, where a projection stays
+  unproved. A variable that occurs inside another projection's receiver
+  (`T` against `T#Mk.Out`) records no equation, so such a merge stays
+  unproved and is rejected unless the bindings are equal without it. RED on
+  the 02debc4a6 fixed point, GREEN on the candidate: run
+  existential_inherited_binding_projection_merge, reject
+  existential_inherited_binding_projection_unequal (control). Member calls
+  through these types at instantiation fail before this change too; filed
+  as [com-lr5x](com-lr5x.md).
+- S1: `existentialTypeText` spells `fn(value: I32) -> I64`, `diverge fn()`
+  and `G#Mk.Out`; reject existential_inherited_binding_function_text (RED
+  `fn[I64, value = I32]` and `fn[]`), and the
+  existential_inherited_binding_undetermined_projection expectation now
+  reads `Source[G#Mk.Out]`.
+- S2/N3: `tests/tooling/test-unimplemented-owners.py` now checks every
+  source marker, not only those beside a producer (control "orphan source
+  marker", RED before), so the diagnostics design's claim holds.
+- N1: pairs are formed within each owner group; the per-term cache
+  (`checkedExistentialTerms`) is keyed like the bound interface.
