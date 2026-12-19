@@ -68,3 +68,24 @@ RED fixtures; implementation; normal suite; independent review.
 | undetermined output | reject/overload_unproved_projection | unchanged | control (baseline failure owned elsewhere, classification) |
 | `any Pair[K#Mk.Out, I32]`, `any Pair[G#Mk.Out, I32]` with `Out = I64` | run/existential_inherited_binding_determined_projection | accepted, 1 2 | rejected as mergeable; PASS on carrier ca8bf2b5f519 |
 | same with `Out = I32` | reject/existential_inherited_binding_determined_projection | direct binding conflict at the written type | "can merge" message (diagnostic mismatch) |
+
+## Progress and open question (2026-12-19)
+
+- Overloads: `callableAdmissionTypes` now reads a projected parameter through
+  the declaration's admitted signature reader (`readCallableParameterPatterns`,
+  retained recipe equations) when the parameter's authored scope names its
+  function. run/overload_determined_projection passes and
+  reject/overload_determined_projection_equal reports the Source overlap
+  (local worker checks; normal suite not run). Not yet settled: the previous
+  `traitBoundTypeTerm` loop over signature bounds still runs for
+  requirement/Raw scopes and must be replaced or justified.
+- Existential merge analysis: blocked on a design question. The written-type
+  check (`checkSourceTypeUsesWithOrigin`, nominal-dependency phase) runs before
+  `admitAuthoredFunctionViews` publishes the retained equations, and the
+  design does not say which environment that check normalizes in. Options:
+  A. run the existential binding checks where each written type's retained
+     equations are admitted (signature, implementation bound, nominal, body
+     admission) and read the normalized term there;
+  B. keep the check at the written-type phase and normalize there from the
+     scope's declared premises and concrete conformances, duplicating the
+     equations admission later records.

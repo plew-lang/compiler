@@ -20,12 +20,12 @@ fn concrete(x: I32) -> I64 { return 80 }
 
 fn main() {
     val k = <K v=0 />
-    print(bound(g: k, x: 1))
+    print(bound(g: k, x: 1I64))
     print(bound(g: k, x: 1I32))
-    print(short(g: k, x: 1))
+    print(short(g: k, x: 1I64))
     print(short(g: k, x: 1I32))
-    print(nested(g: k, x: [5]))
+    print(nested(g: k, x: [5I64]))
     print(nested(g: k, x: [1I32]))
-    print(concrete(x: 1))
+    print(concrete(x: 1I64))
     print(concrete(x: 1I32))
 }

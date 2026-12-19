@@ -905,10 +905,29 @@ pub impl Comp {
     // never borrow a caller/body cursor or substitute prospective call arguments.
     inout fn callableAdmissionTypes(function: Func) -> Result[Array[U64], CompileDiagnostic] {
         mut val types: Array[U64] = []
+        mut val admitted: Optional[Array[U64]] = <Optional.None />
         mut val index = 0U64
         while index < function.params.count() {
             val parameter = self.funcParamAt(params: function.params, index: index)
             mut val term = parameter.ty
+            if parameter.authoredTypeUse != 0U64 && self.arena.typeContainsAssociatedProjection(ref: term) {
+                if admitted.isNone() {
+                    val occurrence = try self.signatureOccurrence(id: parameter.authoredTypeUse)
+                    match self.sourceTypeUses.scopeAt(token: occurrence.scope) {
+                        Optional.Some(v: val scope) => {
+                            match scope.function {
+                                Optional.Some(v: val owner) => { admitted = <Optional.Some v=(try self.readCallableParameterPatterns(function: owner)).types /> }
+                                Optional.None => {}
+                            }
+                        }
+                        Optional.None => {}
+                    }
+                }
+                match admitted {
+                    Optional.Some(v: val terms) => { if index < terms.count() { term = terms[index] } }
+                    Optional.None => {}
+                }
+            }
             if !self.arena.typeIsClosed(ref: term) {
                 term = self.groundTermInEnvironment(ref: term, params: [], values: [], selfRef: function.recvTy)
                 if self.arena.typeContainsAssociatedProjection(ref: term) {
