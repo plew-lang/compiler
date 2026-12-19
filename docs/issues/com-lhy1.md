@@ -48,5 +48,7 @@ Conclusion: no compiler slowdown accounts for the increase; it is input growth
 (small) and the formal measurement environment (most). This meets the
 selected goal's stop condition for environment or input growth. Open for a
 user decision: whether to change the formal measurement (for example a
-cool-down or interleaved baseline before timing) or revisit the limit. Not
-independently reviewed yet.
+cool-down or interleaved baseline before timing) or revisit the limit.
+
+User decision 2026-12-19: keep the formal measurement and the 9.5 s limit
+unchanged and continue the met-si6j work.
