@@ -1,6 +1,6 @@
 ---
 id: com-6k7i
-status: open
+status: closed
 deps: [com-w8jx]
 links: []
 created: 2026-12-18T05:16:50Z
@@ -216,8 +216,8 @@ owner registration; implement; normal suite (and the ASan B profile where the
 capture limits are registered); independent review.
 
 
-Progress 2026-12-19 (implemented in 2301d0159 on feature/source-aggregate-facts;
-validation below):
+Progress (implemented in 2301d0159 and, after the third review, b07fffb9d and
+80e321ee9 on feature/source-aggregate-facts; validation below):
 
 - B2: the merge analysis uses the shared structural unifier
   (`structuralOverlap`, `Codegen/Lower/Registration.pw`) with
@@ -238,76 +238,6 @@ validation below):
   this change too, for any element type with a projection argument (not
   specific to existentials); filed as [com-lr5x](com-lr5x.md), which adds the
   `for` loops of the run fixture to its calls.
-- S1: `existentialTypeText` spells function types as `fn[I64, a = I32]` and
-  drops the trait qualifier of `G#Mk.Out`; fix here.
-- S2/N3: record the RED/validation runs here and the candidate change in the
-  worklog; the diagnostics design must not claim that orphan source markers
-  are checked.
-- N1: the merge analysis is O(N^2) per written `any` over same-owner
-  ancestors and is not cached per bound interface; measured cost is within
-  noise but the median is 8.97 s against the 9.0 s limit.
-
-Follow-up owned elsewhere: [com-z05k](com-z05k.md) fixes the where-path report, which points at line 1 of
-the inherited trait declaration with an unspecific ambiguity message.
-
-## Scope
-
-- `FailureDomain.Unimplemented` with the failure-channel token
-  `unimplemented`, carried through results, caches and the channel like the
-  other domains.
-- [Diagnostics design](../design/diagnostics.md) defines it beside `Limit`.
-- Classify each current `Limit` producer: the "analysis limit exceeded"
-  producers stay `Limit`; closure capture of generic struct and function-typed
-  values ("not implemented", com-b1ro) become `Unimplemented`; the nested
-  closure literal refusals (the spec does not prohibit nesting) become
-  `Unimplemented` owned by com-b1ro; the expose C-backend ABI refusals become
-  `Unimplemented` owned by met-2qbc (decision above); the existential
-  inherited-binding conflict becomes `Source` with a message naming the merged
-  instance and both bindings (decision above).
-- Spec 08 rule for merged inherited associated bindings, shared by `any` and
-  `where`, with the a/b/c examples, the option beta rule for merges that
-  substitution can create (example e becomes an error), and the corrected
-  reachability argument; spec and design synchronized.
-- Decide the conflict when a written `any` type is admitted (folded
-  com-8b1m): parameters, locals, results and generic targets, used or not,
-  reported at the written type; member access and witness realization treat a
-  conflict as `Internal`.
-- Fixtures: reject cases a and b at the written type, including an unused
-  parameter, and the review's missing cases (decision above); run case c and
-  an ordinary diamond.
-- A registration check that every `Unimplemented` producer and expecting
-  fixture names an open owner task.
-- Update the failure-channel and rejection-domain controls and the capture
-  limit profile for the moved refusals.
-
-## Excluded
-
-Implementing any refused feature; the narrower-than-spec capability refusals
-themselves ([com-rszh](com-rszh.md) uses this domain for them).
-
-## Completion
-
-RED: controls that require `unimplemented` for the moved producers and the
-owner registration; implement; normal suite (and the ASan B profile where the
-capture limits are registered); independent review.
-
-
-Progress 2026-12-19 (implemented in 2301d0159 on feature/source-aggregate-facts;
-validation below):
-
-- B2: the merge analysis has its own unifier
-  (`existentialMergeUnify`, `Codegen/ExistentialInterfaces.pw`) in which a
-  type parameter and an undetermined projection are unification variables;
-  the overload relation keeps `structuralOverlap`, where a projection stays
-  unproved. A variable that occurs inside another projection's receiver
-  (`T` against `T#Mk.Out`) records no equation, so such a merge stays
-  unproved and is rejected unless the bindings are equal without it. RED on
-  the 02debc4a6 fixed point, GREEN on the candidate: run
-  existential_inherited_binding_projection_merge, reject
-  existential_inherited_binding_projection_unequal (control). Iterating an
-  `Array` of these types with `for` at instantiation fails before this change
-  too, for any element type with a projection argument (not specific to
-  existentials); filed as [com-lr5x](com-lr5x.md).
 - S1: `existentialTypeText` spells `fn(value: I32) -> I64`, `diverge fn()`,
   `sendable fn() -> I32`, `any sendable Shape` and `G#Mk.Out`; reject
   existential_inherited_binding_function_text (RED `fn[I64, value = I32]`
@@ -341,7 +271,7 @@ Third independent review (2301d0159) and dispositions:
    (finding 6, spec 08 says a projection may equal any type; no spec change).
 2. `sendable` function and existential types lost `sendable` in the report;
    fixed with existential_inherited_binding_sendable_text.
-3. The worklog did not name the candidate; updated at closing.
+3. The worklog did not name the candidate; it now names 80e321ee9.
 4. The ASan B profile had no result. Gate 20261220T021133-asan-f1f65c failed
    the capture-limit check only because the output directory of an earlier
    gate run (20261218T124911-asan-433715) persisted in `/tmp/plew_asan`;
@@ -369,3 +299,10 @@ closure capture limits pass under ASan (24 modes, 19 precise Unimplemented
 refusals), then the gate stops at the ownership link (com-8g8d); self-host
 20261220T030313-self-host-0ada58, inputs unchanged, median 9.109013 s.
 
+Re-review of 80e321ee9 (same reviewer): findings 1-8 resolved (counterexample
+probes rerun in both argument orders; the overload relation under the
+`Unproved` policy is equivalent to the previous code and its probes give the
+same diagnostics on the old and new fixed points; the `Variables` policy is
+sound as an over-approximation of merges); the ASan evidence above meets the
+Completion's B profile (corpus and capture limits); the duplicated sections
+of this record were removed. Completion met; closed 2026-12-20.
