@@ -1,11 +1,16 @@
 use @Std/Io only { print }
 
-// Spec 08 (com-6k7i B2): in the merge analysis an undetermined projection is
-// a unification variable of its own. `Mirror[T, G#Mk.Out]` merges only when
-// T = G#Mk.Out, and its bindings are then equal; the same holds for two
-// undetermined projections. The written types are admitted whether called
-// or not; com-lr5x adds the calls (a `for` loop over an array of such a type
-// fails at instantiation before this change too). The unequal form is reject fixture
+// Spec 08 (com-6k7i B2): in the merge analysis an undetermined projection may
+// equal any type, so it is an opaque unification variable of its own; the
+// variables of its receiver do not occur in it. `Mirror[T, G#Mk.Out]` merges
+// only when T = G#Mk.Out, and its bindings are then equal; the same holds for
+// two undetermined projections, for `G` against `G#Mk.Out` in either order and
+// for `G` against `Array[G#Mk.Out]`. The written types are admitted whether
+// called or not, and the calls below instantiate them with distinct and with
+// merging instances. com-lr5x adds the `for` loops of paramTotal and
+// projectionTotal to the calls (a `for` loop over an array whose element type
+// has a projection argument fails at instantiation before this change too).
+// The unequal form is reject fixture
 // existential_inherited_binding_projection_unequal.
 trait Source[A] {
     type Item
@@ -13,6 +18,7 @@ trait Source[A] {
 trait Mirror[A, B]: Source[A, Item = A] + Source[B, Item = B] {
     fn own() -> I64
 }
+trait Pair2[A, B, C, D]: Source[A, Item = C] + Source[B, Item = D] {}
 trait Mk {
     type Out
 }
@@ -23,23 +29,46 @@ pub impl Key as Mk {
     type Out = I64
 }
 
-struct Narrow {}
-pub impl Narrow { factory }
-pub impl Narrow as Mk {
-    type Out = I32
+// `Loop#Mk.Out` is `Loop`, so `Mirror[G, G#Mk.Out]` merges at G = Loop.
+struct Loop {}
+pub impl Loop { factory }
+pub impl Loop as Mk {
+    type Out = Loop
 }
 
 struct Echo {
     pub val value: I64
 }
 pub impl Echo { factory }
-pub impl Echo as Source[I32] {
-    type Item = I32
-}
 pub impl Echo as Source[I64] {
     type Item = I64
 }
-pub impl Echo as Mirror[I32, I64] {
+pub impl Echo as Mirror[I64, I64] {
+    fn own() -> I64 { return self.value }
+}
+
+struct Duo {
+    pub val value: I64
+}
+pub impl Duo { factory }
+pub impl Duo as Source[I32] {
+    type Item = I32
+}
+pub impl Duo as Source[I64] {
+    type Item = I64
+}
+pub impl Duo as Mirror[I32, I64] {
+    fn own() -> I64 { return self.value }
+}
+
+struct Ring {
+    pub val value: I64
+}
+pub impl Ring { factory }
+pub impl Ring as Source[Loop] {
+    type Item = Loop
+}
+pub impl Ring as Mirror[Loop, Loop] {
     fn own() -> I64 { return self.value }
 }
 
@@ -55,9 +84,48 @@ fn projectionTotal[G, H](left: G, right: H, items: Array[any Mirror[G#Mk.Out, H#
     return total
 }
 
+fn paramOwn[T, G](key: G, item: any Mirror[T, G#Mk.Out]) -> I64 where G: Mk {
+    return item.own()
+}
+
+fn reversedOwn[T, G](key: G, item: any Mirror[G#Mk.Out, T]) -> I64 where G: Mk {
+    return item.own()
+}
+
+fn projectionOwn[G, H](left: G, right: H, item: any Mirror[G#Mk.Out, H#Mk.Out]) -> I64 where G: Mk, H: Mk {
+    return item.own()
+}
+
+fn firstOwn[T, G](key: G, items: Array[any Mirror[T, G#Mk.Out]]) -> I64 where G: Mk {
+    return items[0].own()
+}
+
+fn receiverOwn[G](key: G, item: any Mirror[G, G#Mk.Out]) -> I64 where G: Mk {
+    return item.own()
+}
+
+fn receiverReversedOwn[G](key: G, item: any Mirror[G#Mk.Out, G]) -> I64 where G: Mk {
+    return item.own()
+}
+
+fn nestedReceiver[G](key: G, item: any Mirror[G, Array[G#Mk.Out]]) where G: Mk {}
+
+fn nestedReceiverReversed[G](key: G, item: any Mirror[Array[G#Mk.Out], G]) where G: Mk {}
+
+fn pairReceiver[G](key: G, item: any Pair2[G, G#Mk.Out, G#Mk.Out, G]) where G: Mk {}
+
+fn pairReceiverReversed[G](key: G, item: any Pair2[G#Mk.Out, G, G, G#Mk.Out]) where G: Mk {}
+
 fn main() {
-    val mirrored: Array[any Mirror[I32, I64]] = [<Echo value=3 />, <Echo value=4 />]
-    mut val total: I64 = 0
-    for item in mirrored { total += item.own() }
-    print(total)
+    val merged: any Mirror[I64, I64] = <Echo value=1 />
+    val distinct: any Mirror[I32, I64] = <Duo value=2 />
+    val ring: any Mirror[Loop, Loop] = <Ring value=6 />
+    val list: Array[any Mirror[I64, I64]] = [<Echo value=5 />]
+    print(paramOwn(key: <Key />, item: merged))
+    print(paramOwn(key: <Key />, item: distinct))
+    print(reversedOwn(key: <Key />, item: merged))
+    print(projectionOwn(left: <Key />, right: <Key />, item: merged))
+    print(firstOwn(key: <Key />, items: list))
+    print(receiverOwn(key: <Loop />, item: ring))
+    print(receiverReversedOwn(key: <Loop />, item: ring))
 }

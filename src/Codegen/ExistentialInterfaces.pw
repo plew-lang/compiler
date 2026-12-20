@@ -221,6 +221,7 @@ impl Comp {
         }
         mut val text = ""
         if type.isAny { text = "any " }
+        if type.isAny && type.isSendable { text = text + "sendable " }
         if type.isRecord {
             text = text + "("
             for index in 0U64..<type.recordFieldTerms.count() {
@@ -233,6 +234,7 @@ impl Comp {
         // A function type keeps its result in slot 0 and its labeled
         // parameters after it; a Unit result is not written.
         if type.paramId == 0U64 && type.args.count() != 0U64 && rangeEquals(bytes: self.arena.bytes, start: type.nameStart, len: type.nameLen, kw: "fn") {
+            if type.isSendable { text = text + "sendable " }
             if type.isDiverging { text = text + "diverge " }
             text = text + "fn("
             for index in 1U64..<type.args.count() {
@@ -277,123 +279,13 @@ impl Comp {
         return "inherited instances " + instance + " and `" + self.existentialInstanceText(traitIndex: conflict.traitIndex, arguments: conflict.other) + "` can merge, and their bindings of " + member + " are not provably equal: " + bindings
     }
 
-    // Spec 08 merge analysis: a type parameter and an undetermined projection
-    // (determined ones were normalized on the admitted term) are both
-    // unification variables. A projection is identified by type identity.
-    inout fn existentialMergeVariable(ref: U64) -> Bool {
-        if self.structuralVariable(ref: ref) != 0U64 { return true }
-        if ref == 0U64 || ref >= self.arena.typeTermCount() { return false }
-        val term = self.arena.typeTermAt(index: ref)
-        return term.isProjection() && !term.hasTopLevelView()
-    }
-
-    inout fn existentialSameMergeVariable(a: U64, b: U64) -> Bool {
-        val left = self.structuralVariable(ref: a)
-        val right = self.structuralVariable(ref: b)
-        if left != 0U64 || right != 0U64 { return left == right }
-        return self.typeRefEq(a: a, b: b)
-    }
-
-    inout fn existentialMergeBindingIndex(bindings: Array[ExistentialMergeBinding], variable: U64) -> U64 {
-        for index in 0U64..<bindings.count() {
-            if self.existentialSameMergeVariable(a: bindings[index].variable, b: variable) { return index }
-        }
-        return bindings.count()
-    }
-
-    // Follow the substitution chain of a merge variable.
-    inout fn existentialResolvedTerm(ref: U64, bindings: Array[ExistentialMergeBinding]) -> U64 {
-        mut val current = ref
-        mut val steps = 0U64
-        while steps <= bindings.count() {
-            if !self.existentialMergeVariable(ref: current) { return current }
-            val index = self.existentialMergeBindingIndex(bindings: bindings, variable: current)
-            if index >= bindings.count() { return current }
-            current = bindings[index].term
-            steps += 1U64
-        }
-        return current
-    }
-
-    // Does `variable` occur in `ref` under the bindings? Inside another
-    // projection an occurrence proves nothing, because that projection may
-    // reduce to any type; the result is then unproved.
-    inout fn existentialMergeOccurrence(variable: U64, ref: U64, bindings: Array[ExistentialMergeBinding], depth: U64) -> StructuralOccurrence {
-        if depth >= 128U64 { return <StructuralOccurrence.AnalysisLimit /> }
-        if ref >= self.arena.typeTermCount() { return <StructuralOccurrence.Unproved /> }
-        if self.existentialMergeVariable(ref: ref) {
-            if self.existentialSameMergeVariable(a: variable, b: ref) { return <StructuralOccurrence.Present /> }
-            val index = self.existentialMergeBindingIndex(bindings: bindings, variable: ref)
-            if index < bindings.count() { return self.existentialMergeOccurrence(variable: variable, ref: bindings[index].term, bindings: bindings, depth: depth + 1U64) }
-            if self.structuralVariable(ref: ref) != 0U64 { return <StructuralOccurrence.Absent /> }
-        } else {
-            val term = self.arena.typeTermAt(index: ref)
-            if term.isProjection() || term.paramId != 0U64 { return <StructuralOccurrence.Unproved /> }
-        }
-        val projection = self.existentialMergeVariable(ref: ref)
-        mut val result = <StructuralOccurrence.Absent />
-        for index in 0U64..<self.typeTermRefChildCount(ref: ref) {
-            match self.existentialMergeOccurrence(variable: variable, ref: self.typeTermRefChildRef(ref: ref, index: index), bindings: bindings, depth: depth + 1U64) {
-                StructuralOccurrence.Present => {
-                    if projection { return <StructuralOccurrence.Unproved /> }
-                    return <StructuralOccurrence.Present />
-                }
-                StructuralOccurrence.AnalysisLimit => { return <StructuralOccurrence.AnalysisLimit /> }
-                StructuralOccurrence.Unproved => { result = <StructuralOccurrence.Unproved /> }
-                StructuralOccurrence.Absent => {}
-            }
-        }
-        return result
-    }
-
-    // First-order unification of two parent instance arguments with the
-    // merge variables above. `Possible` records the most general unifier;
-    // `Unproved` records no equation, so equality is then not assumed.
-    inout fn existentialMergeUnify(a: U64, b: U64, bindings: inout Array[ExistentialMergeBinding], depth: U64) -> StructuralOverlap {
-        if depth >= 128U64 { return <StructuralOverlap.AnalysisLimit /> }
-        if a >= self.arena.typeTermCount() || b >= self.arena.typeTermCount() { return <StructuralOverlap.Unproved /> }
-        if a == b { return <StructuralOverlap.Possible /> }
-        val left = self.existentialResolvedTerm(ref: a, bindings: bindings)
-        val right = self.existentialResolvedTerm(ref: b, bindings: bindings)
-        if left != a || right != b { return self.existentialMergeUnify(a: left, b: right, bindings: inout bindings, depth: depth + 1U64) }
-        if self.existentialMergeVariable(ref: a) {
-            if self.existentialMergeVariable(ref: b) && self.existentialSameMergeVariable(a: a, b: b) { return <StructuralOverlap.Possible /> }
-            match self.existentialMergeOccurrence(variable: a, ref: b, bindings: bindings, depth: depth + 1U64) {
-                StructuralOccurrence.Present => { return <StructuralOverlap.Disjoint /> }
-                StructuralOccurrence.Unproved => { return <StructuralOverlap.Unproved /> }
-                StructuralOccurrence.AnalysisLimit => { return <StructuralOverlap.AnalysisLimit /> }
-                StructuralOccurrence.Absent => {}
-            }
-            bindings.append(<ExistentialMergeBinding variable=a term=b />)
-            return <StructuralOverlap.Possible />
-        }
-        if self.existentialMergeVariable(ref: b) { return self.existentialMergeUnify(a: b, b: a, bindings: inout bindings, depth: depth + 1U64) }
-        val leftTerm = self.arena.typeTermAt(index: a)
-        val rightTerm = self.arena.typeTermAt(index: b)
-        if leftTerm.isProjection() || rightTerm.isProjection() || leftTerm.paramId != 0U64 || rightTerm.paramId != 0U64 { return <StructuralOverlap.Unproved /> }
-        if !self.typeTermRefSameHead(a: a, b: b) { return <StructuralOverlap.Disjoint /> }
-        val count = self.typeTermRefChildCount(ref: a)
-        if count != self.typeTermRefChildCount(ref: b) { return <StructuralOverlap.Disjoint /> }
-        mut val result = <StructuralOverlap.Possible />
-        for index in 0U64..<count {
-            if self.typeTermRefIdentityChildLabel(ref: a, index: index) != self.typeTermRefIdentityChildLabel(ref: b, index: index) { return <StructuralOverlap.Disjoint /> }
-            match self.existentialMergeUnify(a: self.typeTermRefChildRef(ref: a, index: index), b: self.typeTermRefChildRef(ref: b, index: index), bindings: inout bindings, depth: depth + 1U64) {
-                StructuralOverlap.Disjoint => { return <StructuralOverlap.Disjoint /> }
-                StructuralOverlap.AnalysisLimit => { return <StructuralOverlap.AnalysisLimit /> }
-                StructuralOverlap.Unproved => { result = <StructuralOverlap.Unproved /> }
-                StructuralOverlap.Possible => {}
-            }
-        }
-        return result
-    }
-
     // Type identity after applying the unifier of two parent instances. An
     // unbound variable equals only itself, so an unknown equality is never
     // assumed.
-    inout fn existentialEqualUnder(a: U64, b: U64, bindings: Array[ExistentialMergeBinding], depth: U64, offset: U64) -> Result[Bool, CompileDiagnostic] {
+    inout fn existentialEqualUnder(binding~: U64, other~: U64, bindings: Array[StructuralBinding], depth: U64, offset: U64) -> Result[Bool, CompileDiagnostic] {
         if depth >= 128U64 { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "analysis limit exceeded while comparing merged existential bindings", failureDomain: <FailureDomain.Limit />) /> }
-        val left = self.existentialResolvedTerm(ref: a, bindings: bindings)
-        val right = self.existentialResolvedTerm(ref: b, bindings: bindings)
+        val left = self.structuralResolvedTerm(ref: binding, bindings: bindings, projections: <StructuralProjections.Variables />)
+        val right = self.structuralResolvedTerm(ref: other, bindings: bindings, projections: <StructuralProjections.Variables />)
         if left == right { return <Result.Ok value=true /> }
         if left >= self.arena.typeTermCount() || right >= self.arena.typeTermCount() { return <Result.Ok value=false /> }
         if !self.typeTermRefSameHead(a: left, b: right) { return <Result.Ok value=false /> }
@@ -401,7 +293,7 @@ impl Comp {
         if count != self.typeTermRefChildCount(ref: right) { return <Result.Ok value=false /> }
         for index in 0U64..<count {
             if self.typeTermRefIdentityChildLabel(ref: left, index: index) != self.typeTermRefIdentityChildLabel(ref: right, index: index) { return <Result.Ok value=false /> }
-            if !(try self.existentialEqualUnder(a: self.typeTermRefChildRef(ref: left, index: index), b: self.typeTermRefChildRef(ref: right, index: index), bindings: bindings, depth: depth + 1U64, offset: offset)) { return <Result.Ok value=false /> }
+            if !(try self.existentialEqualUnder(self.typeTermRefChildRef(ref: left, index: index), self.typeTermRefChildRef(ref: right, index: index), bindings: bindings, depth: depth + 1U64, offset: offset)) { return <Result.Ok value=false /> }
         }
         return <Result.Ok value=true />
     }
@@ -429,10 +321,10 @@ impl Comp {
                 val b = ancestors[right].constraint
                 if a.key.positionalArgs.count() != b.key.positionalArgs.count() { continue }
                 if self.sameResolvedTypeRefs(a: a.key.positionalArgs, b: b.key.positionalArgs) { continue }
-                mut val bindings: Array[ExistentialMergeBinding] = []
+                mut val bindings: Array[StructuralBinding] = []
                 mut val disjoint = false
                 for index in 0U64..<a.key.positionalArgs.count() {
-                    match self.existentialMergeUnify(a: a.key.positionalArgs[index], b: b.key.positionalArgs[index], bindings: inout bindings, depth: 0U64) {
+                    match self.structuralOverlap(a.key.positionalArgs[index], b.key.positionalArgs[index], bindings: inout bindings, projections: <StructuralProjections.Variables />, depth: 0U64) {
                         StructuralOverlap.Disjoint => { disjoint = true }
                         StructuralOverlap.AnalysisLimit => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "analysis limit exceeded while unifying existential parent instances", failureDomain: <FailureDomain.Limit />) /> }
                         StructuralOverlap.Possible | StructuralOverlap.Unproved => {}
@@ -445,7 +337,7 @@ impl Comp {
                 for first in a.assocPredicates {
                     for second in b.assocPredicates {
                         if first.member != second.member { continue }
-                        if try self.existentialEqualUnder(a: first.value, b: second.value, bindings: bindings, depth: 0U64, offset: offset) { continue }
+                        if try self.existentialEqualUnder(first.value, second.value, bindings: bindings, depth: 0U64, offset: offset) { continue }
                         mut val memberStart = 0U64
                         mut val memberLen = 0U64
                         for index in 0U64..<declaration.assocTypes.count() {

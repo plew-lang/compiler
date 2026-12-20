@@ -1,0 +1,8 @@
+// Spec 08 (com-6k7i B2): an undetermined projection is opaque, so `G` does
+// not occur in `G#Mk.Out`; `Source[G]` and `Source[Array[G#Mk.Out]]` merge
+// when G = Array[G#Mk.Out], and their bindings `I64` and `String` differ.
+trait Source[A] { type Item }
+trait Pair2[A, B, C, D]: Source[A, Item = C] + Source[B, Item = D] {}
+trait Mk { type Out }
+fn f[G](key: G, x: any Pair2[G, Array[G#Mk.Out], I64, String]) where G: Mk {}
+fn main() {}

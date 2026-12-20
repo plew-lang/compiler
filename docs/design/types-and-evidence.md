@@ -40,8 +40,25 @@ Keep the following questions distinct:
 - **Inference matching:** which explicitly designated inference binders can be bound by these inputs?
 - **Conformance:** does this subject satisfy this trait constraint in this resolution environment?
 - **Grounding:** what does this saved term or proof become under this explicit instance environment?
+- **Structural overlap:** can these two terms denote one type for some choice of their variables, and under which most general substitution?
 
 An expected type can guide an unresolved literal or child expression; it cannot overwrite an incompatible completed type. Compatibility must inspect the completed aggregate or function type and retain required conversion evidence. A block wrapper does not authorize a second interpretation of its result. The body-checking chapter owns the order and publication of contextual inference.
+
+Structural overlap is one bounded first-order unification (`structuralOverlap`)
+with two clients that differ only in how an undetermined associated projection
+counts. Declaration-time overload and conformance distinctness need proof of
+disjointness, so a projection supplies no evidence either way and stays
+unproved (`StructuralProjections.Unproved`). The spec 08 merge analysis of a
+written `any` type asks whether two inherited parent instances can become one;
+a projection may equal any type there, so each undetermined projection is an
+opaque variable of its own, identified by type identity, and the variables of
+its receiver do not occur in it (`StructuralProjections.Variables`). Treating
+the projection as independent over-approximates the possible merges, so the
+bindings compared under the resulting most general unifier are equal under
+every real merge. Determined projections are normalized before either client
+compares. There is no second unifier per client: the policy is the only
+difference, and a copy would drift from the shared identity and occurrence
+rules.
 
 Directional matching binds only the declared pattern/inference binders. Query-side generic parameters remain rigid. A failed candidate's tentative substitutions must not escape into another candidate or become a successful proof. Structural mismatch, conflicting bindings, and a valid obligation deferred until instantiation are different outcomes.
 

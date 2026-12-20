@@ -807,10 +807,16 @@ pub impl Comp {
     // Receiver unification relates separate impl binders; trait-owned binders
     // already share their owner identity. Method-owned ParamIds remain distinct.
     // Never use the positional alpha-matcher above as a disjointness oracle.
-    inout fn structuralBindingIndex(bindings: Array[StructuralBinding], paramId: U64) -> U64 {
+    // Under `StructuralProjections.Variables` an undetermined projection is a
+    // variable too, identified by its type identity.
+    inout fn structuralBindingIndex(bindings: Array[StructuralBinding], variable: U64) -> U64 {
+        val paramId = self.structuralVariable(ref: variable)
         mut val index = 0U64
         while index < bindings.count() {
-            if bindings[index].paramId == paramId { return index }
+            val binding = bindings[index]
+            if paramId != 0U64 {
+                if binding.paramId == paramId { return index }
+            } else if binding.projection != 0U64 && self.typeRefEq(a: binding.projection, b: variable) { return index }
             index += 1U64
         }
         return bindings.count()
@@ -823,14 +829,53 @@ pub impl Comp {
         return term.paramId
     }
 
-    inout fn structuralOccurrence(paramId: U64, ref: U64, bindings: Array[StructuralBinding], depth: U64) -> StructuralOccurrence {
+    inout fn structuralIsVariable(ref: U64, projections: StructuralProjections) -> Bool {
+        if self.structuralVariable(ref: ref) != 0U64 { return true }
+        match projections {
+            StructuralProjections.Unproved => { return false }
+            StructuralProjections.Variables => {}
+        }
+        if ref == 0U64 || ref >= self.arena.typeTermCount() { return false }
+        val term = self.arena.typeTermAt(index: ref)
+        return term.isProjection() && !term.hasTopLevelView()
+    }
+
+    inout fn structuralSameVariable(variable: U64, other: U64) -> Bool {
+        val paramId = self.structuralVariable(ref: variable)
+        val otherParamId = self.structuralVariable(ref: other)
+        if paramId != 0U64 || otherParamId != 0U64 { return paramId == otherParamId }
+        return self.typeRefEq(a: variable, b: other)
+    }
+
+    inout fn structuralBinding(variable: U64, term: U64) -> StructuralBinding {
+        val paramId = self.structuralVariable(ref: variable)
+        if paramId != 0U64 { return <StructuralBinding paramId=paramId term=term /> }
+        return <StructuralBinding paramId=0U64 projection=variable term=term />
+    }
+
+    // Follow the substitution of a bound variable to its representative.
+    inout fn structuralResolvedTerm(ref: U64, bindings: Array[StructuralBinding], projections: StructuralProjections) -> U64 {
+        mut val current = ref
+        mut val steps = 0U64
+        while steps <= bindings.count() {
+            if !self.structuralIsVariable(ref: current, projections: projections) { return current }
+            val index = self.structuralBindingIndex(bindings: bindings, variable: current)
+            if index >= bindings.count() { return current }
+            current = bindings[index].term
+            steps += 1U64
+        }
+        return current
+    }
+
+    // A free variable is opaque: in particular an undetermined projection
+    // may equal any type, so the variables of its receiver do not occur in it.
+    inout fn structuralOccurrence(variable: U64, ref: U64, bindings: Array[StructuralBinding], projections: StructuralProjections, depth: U64) -> StructuralOccurrence {
         if depth >= 128U64 { return <StructuralOccurrence.AnalysisLimit /> }
         if ref >= self.arena.typeTermCount() { return <StructuralOccurrence.Unproved /> }
-        val variable = self.structuralVariable(ref: ref)
-        if variable != 0U64 {
-            if variable == paramId { return <StructuralOccurrence.Present /> }
-            val index = self.structuralBindingIndex(bindings: bindings, paramId: variable)
-            if index < bindings.count() { return self.structuralOccurrence(paramId: paramId, ref: bindings[index].term, bindings: bindings, depth: depth + 1U64) }
+        if self.structuralIsVariable(ref: ref, projections: projections) {
+            if self.structuralSameVariable(variable: variable, other: ref) { return <StructuralOccurrence.Present /> }
+            val index = self.structuralBindingIndex(bindings: bindings, variable: ref)
+            if index < bindings.count() { return self.structuralOccurrence(variable: variable, ref: bindings[index].term, bindings: bindings, projections: projections, depth: depth + 1U64) }
             return <StructuralOccurrence.Absent />
         }
         val term = self.arena.typeTermAt(index: ref)
@@ -838,7 +883,7 @@ pub impl Comp {
         mut val result = <StructuralOccurrence.Absent />
         mut val index = 0U64
         while index < self.typeTermRefChildCount(ref: ref) {
-            match self.structuralOccurrence(paramId: paramId, ref: self.typeTermRefChildRef(ref: ref, index: index), bindings: bindings, depth: depth + 1U64) {
+            match self.structuralOccurrence(variable: variable, ref: self.typeTermRefChildRef(ref: ref, index: index), bindings: bindings, projections: projections, depth: depth + 1U64) {
                 StructuralOccurrence.Present => { return <StructuralOccurrence.Present /> }
                 StructuralOccurrence.AnalysisLimit => { return <StructuralOccurrence.AnalysisLimit /> }
                 StructuralOccurrence.Unproved => { result = <StructuralOccurrence.Unproved /> }
@@ -849,47 +894,50 @@ pub impl Comp {
         return result
     }
 
-    // Finite first-order structural equality under a retained substitution.
-    // Unknown projections never supply negative evidence. Nominal fields are
-    // not expanded; records, function labels and associated arguments use the
-    // canonical child traversal shared with type identity.
-    inout fn structuralOverlap(a: U64, b: U64, bindings: inout Array[StructuralBinding], depth: U64) -> StructuralOverlap {
+    // Finite first-order structural equality under a retained substitution,
+    // shared by overload distinctness and the spec 08 merge analysis. With
+    // `StructuralProjections.Unproved` unknown projections never supply
+    // negative evidence; with `Variables` each undetermined projection is a
+    // variable of its own. Nominal fields are not expanded; records, function
+    // labels and associated arguments use the canonical child traversal
+    // shared with type identity.
+    inout fn structuralOverlap(left~: U64, right~: U64, bindings: inout Array[StructuralBinding], projections: StructuralProjections, depth: U64) -> StructuralOverlap {
         if depth >= 128U64 { return <StructuralOverlap.AnalysisLimit /> }
-        if a >= self.arena.typeTermCount() || b >= self.arena.typeTermCount() { return <StructuralOverlap.Unproved /> }
-        if a == b { return <StructuralOverlap.Possible /> }
-        val av = self.structuralVariable(ref: a)
-        val bv = self.structuralVariable(ref: b)
-        if av != 0U64 {
-            val index = self.structuralBindingIndex(bindings: bindings, paramId: av)
-            if index < bindings.count() { return self.structuralOverlap(a: bindings[index].term, b: b, bindings: inout bindings, depth: depth + 1U64) }
+        if left >= self.arena.typeTermCount() || right >= self.arena.typeTermCount() { return <StructuralOverlap.Unproved /> }
+        if left == right { return <StructuralOverlap.Possible /> }
+        val leftVariable = self.structuralIsVariable(ref: left, projections: projections)
+        val rightVariable = self.structuralIsVariable(ref: right, projections: projections)
+        if leftVariable {
+            val index = self.structuralBindingIndex(bindings: bindings, variable: left)
+            if index < bindings.count() { return self.structuralOverlap(bindings[index].term, right, bindings: inout bindings, projections: projections, depth: depth + 1U64) }
         }
-        if bv != 0U64 {
-            val index = self.structuralBindingIndex(bindings: bindings, paramId: bv)
-            if index < bindings.count() { return self.structuralOverlap(a: a, b: bindings[index].term, bindings: inout bindings, depth: depth + 1U64) }
+        if rightVariable {
+            val index = self.structuralBindingIndex(bindings: bindings, variable: right)
+            if index < bindings.count() { return self.structuralOverlap(left, bindings[index].term, bindings: inout bindings, projections: projections, depth: depth + 1U64) }
         }
-        if av != 0U64 {
-            if av == bv { return <StructuralOverlap.Possible /> }
-            match self.structuralOccurrence(paramId: av, ref: b, bindings: bindings, depth: depth + 1U64) {
+        if leftVariable {
+            if rightVariable && self.structuralSameVariable(variable: left, other: right) { return <StructuralOverlap.Possible /> }
+            match self.structuralOccurrence(variable: left, ref: right, bindings: bindings, projections: projections, depth: depth + 1U64) {
                 StructuralOccurrence.Present => { return <StructuralOverlap.Disjoint /> }
                 StructuralOccurrence.Unproved => { return <StructuralOverlap.Unproved /> }
                 StructuralOccurrence.AnalysisLimit => { return <StructuralOverlap.AnalysisLimit /> }
                 StructuralOccurrence.Absent => {}
             }
-            bindings.append(<StructuralBinding paramId=av term=b />)
+            bindings.append(self.structuralBinding(variable: left, term: right))
             return <StructuralOverlap.Possible />
         }
-        if bv != 0U64 { return self.structuralOverlap(a: b, b: a, bindings: inout bindings, depth: depth + 1U64) }
-        val left = self.arena.typeTermAt(index: a)
-        val right = self.arena.typeTermAt(index: b)
-        if left.assocNameId != 0U64 || right.assocNameId != 0U64 || left.paramId != 0U64 || right.paramId != 0U64 { return <StructuralOverlap.Unproved /> }
-        if !self.typeTermRefSameHead(a: a, b: b) { return <StructuralOverlap.Disjoint /> }
-        val count = self.typeTermRefChildCount(ref: a)
-        if count != self.typeTermRefChildCount(ref: b) { return <StructuralOverlap.Disjoint /> }
+        if rightVariable { return self.structuralOverlap(right, left, bindings: inout bindings, projections: projections, depth: depth + 1U64) }
+        val leftTerm = self.arena.typeTermAt(index: left)
+        val rightTerm = self.arena.typeTermAt(index: right)
+        if leftTerm.assocNameId != 0U64 || rightTerm.assocNameId != 0U64 || leftTerm.paramId != 0U64 || rightTerm.paramId != 0U64 { return <StructuralOverlap.Unproved /> }
+        if !self.typeTermRefSameHead(a: left, b: right) { return <StructuralOverlap.Disjoint /> }
+        val count = self.typeTermRefChildCount(ref: left)
+        if count != self.typeTermRefChildCount(ref: right) { return <StructuralOverlap.Disjoint /> }
         mut val result = <StructuralOverlap.Possible />
         mut val index = 0U64
         while index < count {
-            if self.typeTermRefIdentityChildLabel(ref: a, index: index) != self.typeTermRefIdentityChildLabel(ref: b, index: index) { return <StructuralOverlap.Disjoint /> }
-            match self.structuralOverlap(a: self.typeTermRefChildRef(ref: a, index: index), b: self.typeTermRefChildRef(ref: b, index: index), bindings: inout bindings, depth: depth + 1U64) {
+            if self.typeTermRefIdentityChildLabel(ref: left, index: index) != self.typeTermRefIdentityChildLabel(ref: right, index: index) { return <StructuralOverlap.Disjoint /> }
+            match self.structuralOverlap(self.typeTermRefChildRef(ref: left, index: index), self.typeTermRefChildRef(ref: right, index: index), bindings: inout bindings, projections: projections, depth: depth + 1U64) {
                 StructuralOverlap.Disjoint => { return <StructuralOverlap.Disjoint /> }
                 StructuralOverlap.AnalysisLimit => { return <StructuralOverlap.AnalysisLimit /> }
                 StructuralOverlap.Unproved => { result = <StructuralOverlap.Unproved /> }
@@ -985,7 +1033,7 @@ pub impl Comp {
         mut val result = <StructuralOverlap.Disjoint />
         if ap.noLabel == bp.noLabel && (ap.noLabel || ap.nameId == bp.nameId) {
             mut val trial = receiverBindings
-            val comparison = self.structuralOverlap(a: aTypes[ai], b: bTypes[bi], bindings: inout trial, depth: 0U64)
+            val comparison = self.structuralOverlap(aTypes[ai], bTypes[bi], bindings: inout trial, projections: <StructuralProjections.Unproved />, depth: 0U64)
             match comparison {
                 StructuralOverlap.AnalysisLimit => { return <Result.Err error=self.diagnosticAt(offset: bp.nameStart, msg: "overload argument structural analysis limit exceeded") /> }
                 StructuralOverlap.Disjoint => {}
@@ -1016,7 +1064,7 @@ pub impl Comp {
         if a.nameId != b.nameId { return <Result.Ok value=false /> }
         mut val receiverBindings: Array[StructuralBinding] = []
         if a.hasRecv || a.isAssoc {
-            val comparison = self.structuralOverlap(a: self.typeRefWithoutOuterViews(ref: a.recvTy), b: self.typeRefWithoutOuterViews(ref: b.recvTy), bindings: inout receiverBindings, depth: 0U64)
+            val comparison = self.structuralOverlap(self.typeRefWithoutOuterViews(ref: a.recvTy), self.typeRefWithoutOuterViews(ref: b.recvTy), bindings: inout receiverBindings, projections: <StructuralProjections.Unproved />, depth: 0U64)
             match comparison {
                 StructuralOverlap.Disjoint => { return <Result.Ok value=false /> }
                 StructuralOverlap.Unproved => { return <Result.Err error=self.diagnosticAt(offset: b.defOffset, msg: "cannot prove overload receiver domain compatibility: unresolved type structure") /> }
@@ -1374,13 +1422,13 @@ pub impl Comp {
     inout fn dependentConformanceSubjectsMayOverlap(left: U64, right: U64, arguments: PatternTypeInput, comparison: PatternTypeInput, offset: U64) -> Result[Bool, CompileDiagnostic] {
         if arguments.count() != comparison.count() { return <Result.Ok value=false /> }
         mut val bindings: Array[StructuralBinding] = []
-        match self.structuralOverlap(a: self.typeRefWithoutOuterViews(ref: left), b: self.typeRefWithoutOuterViews(ref: right), bindings: inout bindings, depth: 0U64) {
+        match self.structuralOverlap(self.typeRefWithoutOuterViews(ref: left), self.typeRefWithoutOuterViews(ref: right), bindings: inout bindings, projections: <StructuralProjections.Unproved />, depth: 0U64) {
             StructuralOverlap.Disjoint => { return <Result.Ok value=false /> }
             StructuralOverlap.AnalysisLimit => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "conformance overlap analysis limit exceeded", failureDomain: <FailureDomain.Limit />) /> }
             StructuralOverlap.Possible | StructuralOverlap.Unproved => {}
         }
         for index in 0U64..<arguments.count() {
-            match self.structuralOverlap(a: arguments.at(index: index, declarations: self.decls), b: comparison.at(index: index, declarations: self.decls), bindings: inout bindings, depth: 0U64) {
+            match self.structuralOverlap(arguments.at(index: index, declarations: self.decls), comparison.at(index: index, declarations: self.decls), bindings: inout bindings, projections: <StructuralProjections.Unproved />, depth: 0U64) {
                 StructuralOverlap.Disjoint => { return <Result.Ok value=false /> }
                 StructuralOverlap.AnalysisLimit => { return <Result.Err error=self.diagnosticAt(offset: offset, msg: "conformance overlap analysis limit exceeded", failureDomain: <FailureDomain.Limit />) /> }
                 StructuralOverlap.Possible | StructuralOverlap.Unproved => {}

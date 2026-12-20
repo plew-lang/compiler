@@ -3219,8 +3219,20 @@ pub enum StructuralOccurrence {
     Unproved
     AnalysisLimit
 }
+// How the structural relation treats an undetermined associated projection.
+// Overload distinctness needs a proof, so a projection supplies no evidence
+// (`Unproved`). The spec 08 merge analysis asks whether two instances can
+// become one; there a projection may equal any type and is an opaque
+// variable of its own (`Variables`).
+pub enum StructuralProjections {
+    Unproved
+    Variables
+}
+// A type parameter variable is identified by its ParamId; a projection
+// variable (paramId 0) by the identity of its `projection` term.
 pub struct StructuralBinding {
     pub val paramId: U64
+    pub val projection: U64 = 0U64
     pub val term: U64
 }
 pub impl StructuralBinding { factory }

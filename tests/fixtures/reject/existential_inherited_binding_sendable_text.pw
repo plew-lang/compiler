@@ -1,0 +1,7 @@
+// Spec 08 (com-6k7i S1): the report spells `sendable` function and
+// existential types in their written form.
+trait Source[A] { type Item }
+trait Shape {}
+trait Pair[A, B]: Source[A, Item = (run: sendable fn() -> I32, shape: any sendable Shape)] + Source[B, Item = (run: fn() -> I32, shape: any Shape)] {}
+fn ignore(source: any Pair[I32, I32]) {}
+fn main() {}
