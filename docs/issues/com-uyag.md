@@ -1,6 +1,6 @@
 ---
 id: com-uyag
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-12-20T09:08:36Z
@@ -138,3 +138,101 @@ checks it from these viewpoints, with each finding dispositioned here:
   design was questioned rather than accommodated by a patch.
 - Consistency: one owner per fact, no remaining reselection path, and the
   inventory and harness redefinition follow from the contract.
+
+## Progress
+
+### Contract written (deliverables 1 and 2)
+
+[types-and-evidence: Instance Substitution Through Root Evidence](../design/types-and-evidence.md#instance-substitution-through-root-evidence)
+is the new owner. It defines the instance environment as parameter map plus
+root evidence, names the root producers, makes projection substitution atomic
+(justifying premise -> root -> retained derivation -> declaring conformance ->
+output substituted in that conformance's environment), applies the same rule
+to abstract proofs, keeps first-concrete admission only for trait-subject
+derivations, keeps the Missing / foreign / Deferred / Ready outcomes, treats
+same-type predicates as admission conditions, makes saved equations
+derivable data that must agree with the root, and records the Swift rationale
+and Plew's deviations. Synchronized: generics.md section 5 intro and table
+rows, frontend-handoffs.md section 5 (conditional normalization), the
+associated-clause paragraph of types-and-evidence section 5, the comparisons
+(Rust re-selection not followed, Swift model adopted), architecture.md stage
+table. body-checking section 5 (iteration retains the canonical requirement
+and its proof) and checked-body-storage (caller evidence bound to callee
+binders) already agree and are unchanged.
+
+Root identification (deliverable 2): a projection's justification is the
+evidence recorded when it was admitted (an authored premise of the same
+subject and exact trait instance, or a derivation from one); the root is the
+environment entry for that premise by declaration-bound identity
+(`CallableConstraintBindings` source clause; `environment.proof` for a
+provided body or trait-self; a selected witness's condition proofs and its
+conformance's associated-clause and supertrait rows). A trait path is needed
+when the premise is not the declaring trait (supertrait, associated clause,
+trait-subject edge). Spelling and receiver structure never select it.
+
+### Conflicts with existing design and their resolution
+
+- generics.md section 5 said instantiation "establishes the unique concrete
+  terminal witness" as "legitimate concrete selection". With roots admitted by
+  the caller with a unique source path, that selection repeats a decided fact
+  (and can miss caller-scoped facts such as a module-internal conformance).
+  Resolved by changing the existing design: concrete witnesses are read from
+  roots; the only query left is first-concrete admission of trait-subject
+  derivations (a Plew construct Swift lacks), owned by
+  [com-fmbo](com-fmbo.md). architecture.md's "first concrete witness
+  selection" row changed with it.
+- frontend-handoffs section 5 made saved conditional equations the authority
+  for replay. Resolved: condition proofs are roots; saved equations are
+  derivable, must agree, and are retired or kept as checked caches by
+  [com-376x](com-376x.md).
+- types-and-evidence section 5 attributed an associated-clause receiver's
+  conformance to first-concrete admission when a caller fixes it. Resolved:
+  the caller's admitted root determines it.
+- Spec check: no spec change. Spec 06 (instantiation does not change meaning)
+  and spec 08 (conformance visibility, existential formation binds every
+  associated type) support the contract; spec 09 (views are part of the type
+  term) means a viewed subject's root keeps its view.
+
+### Inventory (deliverable 3) and owners
+
+Source-time closure and selection under lexical assumptions (Check, Resolve,
+Infer and Frontend callers of `closeBodyProjectionTerms`,
+`recordConditionTypeNormalization`, `traitPatternProof` during declaration
+checking) is the reference site and stays. Rows that run for an instance:
+
+| Row | Disposition | Owner |
+|---|---|---|
+| Ground.pw `closeBodyProjectionTermsRecording` `traitPatternProof` fallback for an instance | read root | com-ghw0 |
+| Resolve.pw `resolveTy` -> `resolveAssocProjection` -> `assocBindingFor` / `concreteConformanceProof` (Cursor, Existence query); `assocItemRef`; `chainValueArgIndex` | read root, remove Cursor path | com-ghw0 |
+| InterfaceEvidence.pw `replaySelectedWitnessContext` binds/self grounding by substitution only | read root (com-lr5x) | com-ghw0 |
+| Call.pw `instantiateStaticMemberProof` -> `instantiateBoundProof` (AssumedBound, AssumedSupertraitPath, AssumedTraitPath root, TraitSelf); `rebaseInterfaceBound` | read root | com-fmbo |
+| Call.pw `checkFirstConcreteSourcePath` | keep: first-concrete admission of trait-subject derivations | com-fmbo (restrict to that case) |
+| Call.pw `providedPlacementCandidates` / `providedBodyProof` / `providedBodyEvidence` canonical fallback and its `selectWitnessConditionEvidence` miss | verify producer or read root | com-47yn |
+| Call.pw `callArgumentConversion` existential boxing reached from Mono | verify producer or read root | com-47yn |
+| Bounds.pw `environmentWithCallableConstraints` Declaration branch, `checkSelectedCallableBounds` | expected declaration-root producer; confirm | com-47yn |
+| Resolve.pw `selectWitnessConditionEvidence` at witness selection | keep: producer of a selected witness's condition roots | - |
+| `replayDeclarationAssumption` / `readRetainedCallableConstraint` | already reads roots; becomes the shared reader | com-ghw0 / com-fmbo |
+| Saved equations: `WitnessConditionPlan`, `ConformanceAssociatedEvidence`, `ConformanceSupertraitEvidence`, `SelectedCallConstraints`, `CallableConstraintEvidence.Requirement` normalizations; instantiation replay of `AuthoredTypeViewProof` equations | derivable; retire or checked cache | com-376x |
+| Source-occurrence receipts of written types (`AuthoredTypeViewProof`, `AuthoredSignatureViews` at source) | keep: reference-site decisions | - |
+
+### Harness redefinition (deliverable 4)
+
+tests/compiler/frontend/RetainedProofEquationContexts.pw keeps its
+environment (`Input[Token] as Source where T: Parser`, child binding
+`Leaf[T#Parser.Output]`, nested `Leaf[Leaf[...]]`). Under root reads the
+equation is derivable from the condition root `Token: Parser`, so:
+
+- childMissing / nestedMissing become positive: with no saved equations the
+  child binding replays Ready and closes to `Leaf[I64]` /
+  `Leaf[Leaf[I64]]` from the root (assert the exact term, not only Ready).
+- New rootMissing / nestedRootMissing take over the old negative guard: the
+  witness's condition plan without the `T: Parser` proof must not become
+  Ready, and no conformance query may run (the panic message keeps "repaired
+  ... by query").
+- New foreignRoot: a condition proof for another subject or trait instance is
+  rejected as an error.
+- wrongOutput / foreignEquation stay: a saved equation that disagrees with the
+  root is rejected (derivable data must agree).
+- cycle, associated and retainedOutput unchanged.
+
+com-ghw0 implements this together with its behavior change.

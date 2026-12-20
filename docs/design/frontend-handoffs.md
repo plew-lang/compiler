@@ -264,11 +264,14 @@ children, not necessarily checked every child's body. Deferred is legal only for
 validated lexical dependencies; foreign scopes, missing proofs, and concrete
 Deferred states fail.
 
-Conditional projection normalization saves the projection, prerequisite proof,
-and output equation in its witness plan. Readers check receiver/trait/output and
-scope, then replay the saved equation structurally. Instantiation grounds its
-saved prerequisite. Missing output is unknown, not Unit; missing equations cannot
-be invented by a new selection.
+A conditional witness's condition proofs are roots of its environment. A
+projection in its bindings, conditions or associated outputs is substituted
+through those roots ([instance substitution](types-and-evidence.md#instance-substitution-through-root-evidence)).
+A saved normalization step for such a projection is derivable data: readers
+check receiver/trait/output and scope, and it must agree with the root.
+Instantiation grounds a saved prerequisite by reading roots. Missing output is
+unknown, not Unit; a missing root or equation cannot be invented by a new
+selection.
 
 ## 6. Conversion and Existential Handoffs
 

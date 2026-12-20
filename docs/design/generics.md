@@ -174,13 +174,13 @@ Indexes may narrow comparisons by declaration. Full environment equality remains
 
 ## 5. Discharging Saved Obligations
 
-Instantiation consumes a successful source artifact and explicit environment. It grounds saved terms, substitutes selected proof edges and conditions, and establishes the unique concrete terminal witness for an abstract requirement when static dispatch requires it. This is legitimate concrete selection within the source-selected requirement and provenance, not source overload resolution repeated with extra concrete capabilities.
+Instantiation consumes a successful source artifact and explicit environment. It grounds saved terms, substitutes selected proof edges and conditions, and reads concrete terminal witnesses and associated outputs from the environment's [root evidence](types-and-evidence.md#instance-substitution-through-root-evidence). Its only concrete conformance query is first-concrete admission of a derivation whose uniqueness the abstract source could not establish; that checks the source-selected derivation and is not source overload resolution repeated with extra concrete capabilities.
 
 | Source fact | Instance work | Final consumer |
 |---|---|---|
 | Selected direct call with symbolic types | Substitute its signature, arguments, conversions and obligations; identify the callee instance | Mid call construction and backend target |
-| Bound/provided requirement and abstract proof | Instantiate retained paths/conditions; establish a unique concrete witness for static dispatch | Grounded requirement call and witness construction |
-| Associated projection | Ground the receiver and exact trait instance; read the selected associated output | Expression, signature, and layout preparation |
+| Bound/provided requirement and abstract proof | Read the root for the assumed premise and ground retained paths/conditions; first-concrete admission only for trait-subject derivations | Grounded requirement call and witness construction |
+| Associated projection | Substitute it as one unit: read the output from the root that justified it, then substitute that output in the declaring conformance's environment | Expression, signature, and layout preparation |
 | Selected aggregate/pattern/try protocol | Ground saved mappings, payload types and conversions | Construction, match, propagation and cleanup lowering |
 | Closure signature and capture descriptor | Ground lexical types and instantiate the closure body under its own identity | Environment representation and closure dispatch |
 | Existential operation | Preserve selected requirement and runtime evidence/slot contract | Dynamic dispatch; no statically known conformer is required |

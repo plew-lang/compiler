@@ -30,9 +30,18 @@ Producer: caller admission of the callee's clauses (call constraint plan ->
 condition proofs. Saved fact: root proofs in `InstanceEnvironment`.
 Consumers: `groundTermForBody` / `closeBodyProjectionTerms`,
 `replaySelectedWitnessContext` / `finishRetainedWitness`, and every other row
-com-uyag assigns here. Competing paths to remove: the `traitPatternProof`
-fallback in `closeBodyProjectionTermsRecording` and any other
-instantiation-time reselection com-uyag lists.
+com-uyag assigns here. Competing paths to remove (com-uyag inventory):
+
+- the `traitPatternProof` fallback in `closeBodyProjectionTermsRecording`
+  (src/Codegen/Mono/Ground.pw) when it runs for an instance (source-time
+  closure under lexical assumptions is the reference site and stays);
+- the Cursor path `resolveTy` -> `resolveAssocProjection` ->
+  `assocBindingFor` / `concreteConformanceProof` (src/Codegen/Mono/Resolve.pw,
+  an Existence query with empty assumptions), with its users `assocItemRef`
+  (Iterator `Item`, Ground.pw) and `chainValueArgIndex` (Chain `Value`,
+  Mono/Call.pw);
+- substitution-only grounding of retained witness binds and self in
+  `replaySelectedWitnessContext` (the com-lr5x defect).
 
 ## Scenarios
 
@@ -43,10 +52,12 @@ instantiation-time reselection com-uyag lists.
 - Root along a trait path (projection of an associated type of a bound, for
   example `G#Iterable.Iter#Iterator.Item`).
 - Provided-body proof and implementation-clause roots.
-- View control: a caller whose root was selected through an extension view
-  that shadows the bare implementation; the instance must read the view's
-  output. Unverified whether today's body reselection gets this wrong;
-  check it on the pre-change candidate and record RED or GREEN.
+- Module-internal conformance: a caller in module M passes a type whose
+  conformance `impl Key as Mk` is internal to M into a generic function of
+  another module that reads `G#Mk.Out`. Unverified whether today's body
+  reselection misses it; record RED or GREEN on the pre-change candidate.
+- View control: `G := Key#Ext` where the extension supplies the conformance;
+  views are part of the type term, so this is expected GREEN before and after.
 - Preserved: existing generic, conditional witness and projection fixtures;
   RetainedProofEquationContexts redefined as com-uyag specifies (missing,
   foreign and wrong-path roots still rejected; normal scenarios unchanged).

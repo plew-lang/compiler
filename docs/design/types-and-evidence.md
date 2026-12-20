@@ -89,9 +89,87 @@ environment. Argument-context, result-publication and checking consumers do not
 apply that same environment again. Any remaining projection closure is a
 separate evidence read, not another binder substitution.
 
-A projection such as `T#Iterator.Item` retains its receiver and exact trait instance while abstract. A bound may justify it without a concrete conformer. Instantiation can produce its concrete associated output from the retained evidence. It must not resolve the printed word `Item` as a new nominal name or choose a different trait because another implementation happens to return the requested output.
+A projection such as `T#Iterator.Item` retains its receiver and exact trait instance while abstract. A bound may justify it without a concrete conformer. Instantiation produces its concrete associated output from the instance's [root evidence](#instance-substitution-through-root-evidence). It must not resolve the printed word `Item` as a new nominal name or choose a different trait because another implementation happens to return the requested output.
 
 Symbolic but justified terms are valid abstract results. Missing evidence and unfinished inference are not. A consumer requiring a concrete result must reject or defer that request explicitly, rather than treating an unresolved projection as an arbitrary layout-compatible type.
+
+### Instance Substitution Through Root Evidence
+
+An instance environment is its parameter map together with its root evidence:
+the proof supplied for each declaration-bound clause the instance satisfies
+(callable and implementation clauses, by declaration-bound identity), the
+selected proof of a provided body, and, for a selected witness, its impl-binder
+condition proofs together with the conformance's own associated-clause and
+supertrait rows. A reference site selects each root once, under its own scope
+and visibility: an ordinary caller admits the callee's clauses with the unique
+source path; a declaration root or sealed synthetic plan is its own first
+producer; an existential injection fixes the conformance of the boxed type.
+Everything instantiated below that point reads roots. It does not ask the
+conformance query again.
+
+Substitution treats an associated projection whose receiver depends on a mapped
+parameter as one unit, not as "substitute the receiver, then look the member
+up". Identify the evidence that justified the projection at its source: an
+authored premise for the same subject and exact trait instance, or a
+derivation from one through supertrait edges, associated clauses or retained
+trait paths. Take the root the environment holds for that premise, follow the
+same retained derivation to the declaring conformance, and read the associated
+output there. The output is a term of the declaring conformance's own
+environment (its impl binders and condition roots); substitute it in that
+environment by the same rule. A projection whose receiver was already fixed at
+its source occurrence is consumed from that occurrence's admitted decision.
+
+Abstract proofs follow the same rule. An assumed bound, an assumed supertrait
+path, the root of an assumed trait path and trait-self evidence are
+instantiated by reading the corresponding root and grounding the retained
+edges; the concrete terminal witness is the one the root determines. Static
+dispatch needs no further selection, because the root was admitted with a
+unique source path. The one instantiation-time query is first-concrete
+admission of a derivation whose uniqueness the abstract source could not
+establish: a path that relies on a trait-subject edge (`impl P as Q`), where a
+concrete subject may also reach `Q` another way. That admission checks the
+recorded derivation against the concrete subject once per instance and fails on
+ambiguity; its result is then read like a root. It never substitutes a
+different declaring conformance.
+
+The existing outcome states are unchanged. A missing root for a justifying
+premise is a producer failure, not a request to search. A root for another
+subject, trait instance or scope is foreign evidence and fails. Deferred is
+legal only while the root's own arguments depend on validated lexical binders
+of an enclosing abstract context; a concrete Deferred fails. Same-type
+predicates (`T: Parser[Output = I64]`) are conditions the reference site checks
+when it admits the root. A body may reduce by them at source; their consistency
+at instantiation follows from that admission, so they are not stored as
+instantiation equations.
+
+A retained `ProjectionNormalizationStep` records a projection normalized at
+source under a proof. When that proof is, or derives from, a root of the
+environment that replays the step, the equation is derivable from the root and
+is not an independent authority: a reader that has both must find them equal,
+and the root decides. Retiring derivable equations, or keeping one as a
+checked cache with a single writer, is tracked by
+[com-376x](../issues/com-376x.md).
+
+This follows Swift's substitution model (see [comparisons](#8-comparisons)): a
+substitution map holds replacement types and one root conformance per
+conformance requirement; a dependent member type is substituted atomically
+from the conformance found by local lookup in the map; derived conformances
+are reached along conformance paths that depend only on the signature; and a
+specialized conformance stores only its generic conformance and substitution
+map. Swift does this because a type's conformance is not reliably unique
+across modules, so the reference site looks it up once and every callee
+consumes that result. In Plew a root also carries what a callee-side search
+would not reproduce: a module-internal conformance holds only inside its
+module ([conformance visibility](https://github.com/plew-lang/spec/blob/main/spec/02-type-system/08-traits.md#準拠の可視性pub-impl)),
+and explicit selectors, extension source sets and source-path uniqueness are
+decided where the caller's scope is known. Plew deviates from Swift where its
+own rules differ: first-concrete admission of trait-subject derivations (Swift
+has no such edges); view sources and the trait selector are part of the type
+term, so a viewed subject's root retains its view selection; an existential
+binds every associated type at formation, so an opened existential's
+projections are fixed by the existential type rather than erased to a bound;
+and instances are monomorphized, so roots are compile-time evidence rather than
+runtime witness tables.
 
 ### Associated-Member Selection
 
@@ -253,7 +331,7 @@ An associated-clause proof owns its symbolic projection through the exact
 prerequisite and original clause. Dependency checking follows those retained
 facts; an unresolved projection is not an unbound source type merely because
 its receiver has no free lexical parameter. When a caller fixes that receiver,
-first-concrete admission determines its conformance. Associated outputs and
+the root the caller admitted for it determines its conformance. Associated outputs and
 child obligations then come from that selected conformance's retained evidence,
 not a fresh name search or a copied lower-level declaration mirror. Interpret
 condition children and projection normalization through the same explicit scope
@@ -441,9 +519,9 @@ Tests should distinguish same-spelled binders and nominal owners, nested functio
 
 [Rust's semantic type representation](https://rustc-dev-guide.rust-lang.org/ty.html) separates written type syntax from semantic types and uses interning for identity. Its discussion of inference and normalization also shows why interned equality cannot answer every compatibility question. Plew adopts that separation while retaining its own forward inference rules and labeled function types.
 
-[Rust's trait-solving guide](https://rustc-dev-guide.rust-lang.org/traits/resolution.html) distinguishes obligations justified by generic bounds from concrete implementation selection and nested obligations. That distinction supports abstract checking here. The page describes an older solver architecture; it is not authority for Plew to repeat selection in later phases or adopt Rust's complete solver policy.
+[Rust's trait-solving guide](https://rustc-dev-guide.rust-lang.org/traits/resolution.html) distinguishes obligations justified by generic bounds from concrete implementation selection and nested obligations. That distinction supports abstract checking here. The page describes an older solver architecture; it is not authority for Plew to repeat selection in later phases or adopt Rust's complete solver policy. At monomorphization rustc resolves trait items by a fresh selection on the concrete types (`resolve_instance` through `codegen_select_candidate`), and type checking does not store selection results; that is sound only under Rust's global coherence and is the model Plew does not follow.
 
-[Swift's substitution maps](https://github.com/swiftlang/swift/blob/main/include/swift/AST/SubstitutionMap.h) carry replacement types together with conformances used to derive nested types. Its [conformance representation](https://github.com/swiftlang/swift/blob/main/include/swift/AST/ProtocolConformance.h) exposes requirement witnesses and associated-type witnesses. These are useful precedents for preserving both substitutions and evidence. [Swift generic signatures](https://github.com/swiftlang/swift/blob/main/docs/ABI/GenericSignature.md) provide a further precedent for canonical constraint identity; Plew retains its own capability ranges and explicit conformance-path choices rather than merging proofs by endpoint. Plew's explicit extension source sets and separate trait selector require their own provenance, rather than a direct copy of Swift's lookup or conformance model.
+[Swift's substitution maps](https://github.com/swiftlang/swift/blob/main/include/swift/AST/SubstitutionMap.h) carry replacement types together with conformances used to derive nested types. Its [conformance representation](https://github.com/swiftlang/swift/blob/main/include/swift/AST/ProtocolConformance.h) exposes requirement witnesses and associated-type witnesses. Plew adopts this model for instantiation, as [instance substitution](#instance-substitution-through-root-evidence) describes with its deviations; the [Compiling Swift Generics](https://github.com/swiftlang/swift/tree/main/docs/Generics/chapters) chapters on substitution maps, conformances and conformance paths give the rules and their rationale. [Swift generic signatures](https://github.com/swiftlang/swift/blob/main/docs/ABI/GenericSignature.md) provide a further precedent for canonical constraint identity; Plew retains its own capability ranges and explicit conformance-path choices rather than merging proofs by endpoint. Plew's explicit extension source sets and separate trait selector require their own provenance, rather than a direct copy of Swift's lookup or conformance model.
 
 ## 9. Implementation Mapping and Limits
 

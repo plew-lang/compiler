@@ -25,7 +25,14 @@ reduced to one.
 ## Scope
 
 Exactly the rows that [com-uyag](com-uyag.md)'s inventory classifies as
-redundant: remove the saved equation and its producers and readers, or, if
+redundant. Stores holding `ProjectionNormalizationStep`s, to be dispositioned
+one by one: `WitnessConditionPlan.normalizations`,
+`ConformanceAssociatedEvidence.normalizations`,
+`ConformanceSupertraitEvidence.normalizations`,
+`SelectedCallConstraints.normalizations`,
+`CallableConstraintEvidence.Requirement(normalizations)` (src/Ir.pw), and the
+instantiation-time replay of `AuthoredTypeViewProof` equations
+(`replayFinalTraitValueView`, src/Codegen/Mono/Call.pw). For each: remove the saved equation and its producers and readers, or, if
 the inventory keeps one as a cache, make it derived from and checked against
 the root with a single writer. Rows kept as required stay, with the reason
 recorded in com-uyag.
