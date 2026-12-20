@@ -104,3 +104,59 @@ element with a projection argument (distinct and merging inherited
 instantiation), plus the calls of com-6k7i's run fixture
 existential_inherited_binding_projection_merge (paramTotal,
 projectionTotal); normal suite; independent review.
+
+## Investigation
+
+Trace (a traced build of 39325f216): the `for` loop records
+`Iterable.iterator` and `Iterator.next` over `Array[G#Mk.Out]` with the
+concrete witness selected at the source (`self=Array[G.Out]`,
+`bind=G.Out`, no condition plan, no saved projection step). Instantiating the
+body with `G = Key` grounds the receiver read through `groundTermForBody` to
+`Array[I64]` (body reads close projections by selecting the exact proof of
+the ground receiver), but `replaySelectedWitnessContext` grounds the
+witness's binds and self by substitution only, leaving `Key#Mk.Out`;
+`finishRetainedWitness` has no equation for it and returns Deferred
+(`finish-witness deferred bind=Key.Out steps=0`).
+
+The premise above that the explicit `items.iterator()` records a projection
+normalization is wrong: it and `b.show()` are member lookups on a
+concrete-headed receiver and record a Direct call without a static proof,
+so no witness is replayed. The two recorders follow different source
+semantics (protocol syntax keeps the canonical requirement and its proof,
+body-checking section 5), so the desugaring layer is not the cause.
+
+Rejected fix: grounding the replayed binds through `groundTermForBody`
+makes every RED pass, but it closes `Key#Mk.Out` by a new selection inside a
+retained witness. frontend-handoffs section 5 says recorded child proofs are
+consumed in the caller's explicit environment and that missing equations
+cannot be invented by a new selection, and the internal test
+RetainedProofEquationContexts (childMissing, nestedMissing) fails with it
+(suite 20261220T034750-test-063447: the only new failure). The change was
+reverted.
+
+## Open design decision
+
+The design does not say where the equation for a projection that the
+caller's environment exposes in a source-selected unconditional witness
+binding (`G#Mk.Out` in `Array[T] as Iterable`, `T := G#Mk.Out`) is saved:
+
+- A. At selection: every concrete witness selected under assumptions saves a
+  prerequisite step for each projection in its binds (source `G#Mk.Out`,
+  proof `G: Mk` assumed, output unknown) in its retained plan; replay grounds
+  the prerequisite under the instance environment (`replayProjectionEquations`
+  already handles an unknown output). Uniform for every replay consumer;
+  costs a plan for every such witness and changes the selection owner.
+- B. In the environment: the equation belongs to the caller's instance, so
+  the consumer derives it from the environment's recorded constraint
+  evidence (`InstanceEnvironment.constraints`, the concrete `Key: Mk` proof)
+  and passes it as inherited normalizations to the witness replay. No new
+  selection and no source change, but every replaying consumer must supply
+  the environment equations, and the design must state that the instance
+  environment owns them.
+
+RED fixtures (kept on branch wip/com-lr5x, not on the work branch):
+for_projection_element (`Array[G#Mk.Out]` with I64 and String outputs, and a
+user `Bag[G#Mk.Out]` iterable) and the paramTotal/projectionTotal calls of
+existential_inherited_binding_projection_merge; both fail with
+"concrete declaration call retains an unresolved obligation" on bin/plewc of
+9da5d16b5.
