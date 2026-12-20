@@ -65,6 +65,9 @@ fi
 
 # Implementation restrictions are not source rejections. Keep these controls
 # under the ASan compiler, outside the Source-only fixture corpus above.
+# The checker refuses an existing output directory, and $TMP persists
+# between gate runs.
+rm -rf "$TMP/capture-limits"
 if PLEWC=./plewc_asan python3 -B ./tests/compiler/frontend/test-closure-capture-limits.py --out "$TMP/capture-limits" --progress; then
     :
 else
