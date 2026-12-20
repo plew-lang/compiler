@@ -236,3 +236,90 @@ equation is derivable from the condition root `Token: Parser`, so:
 - cycle, associated and retainedOutput unchanged.
 
 com-ghw0 implements this together with its behavior change.
+
+## Independent review of 9da2a518b and dispositions
+
+Reviewer: independent-reviewer subagent, revision 9da2a518b (meta
+7bfa660d). Not complete. Findings (severity order) and disposition:
+
+1. Contradicting text remains: types-and-evidence section 5 ("instantiation
+   must establish the unique terminal witness"), architecture.md section on
+   instantiation ("may select the concrete witness ... for the first time"),
+   body-checking section 8 ("first legitimate concrete witness selection");
+   ambiguous "construct first concrete witness" wording in
+   checked-body-storage, name-lookup, compiler-state, generics. Accepted; the
+   rewrite depends on the open decision below.
+2. First-concrete admission scope differs between documents and is narrower
+   than `checkFirstConcreteSourcePath` (Mono/Call.pw), which admits every
+   open-subject proof except AssumedBound(Function|Requirement): a path that
+   does not use a trait-subject edge can still compete with one that does for
+   a concrete subject (`impl[T] Array[T] as Iterable`, `impl P as Iterable`,
+   `impl Array[Key] as P`). Accepted: define it as "a source path admitted
+   for an open subject that a concrete subject can make compete with another
+   path"; com-fmbo must keep that check and inventory fixtures expecting
+   instantiation-time ambiguity.
+3. Trait-subject shared bodies (`impl B as A`): spec 09 forbids carrying the
+   caller's view, concrete path or instantiation order into the body; the
+   draft's "selected proof of a provided body" root and "a viewed subject's
+   root retains its view" could license that. Accepted: the body's
+   `Self: B` premise is not read from the caller's path; it is admitted per
+   concrete Self without a selector (current code does this through
+   first-concrete admission).
+4. Swift rationale misstated: Swift assumes coherence ("at most one
+   conformance", conformances.tex) and requires local lookup to agree with
+   global lookup; "look up once and save" is its future direction, not the
+   current reason. Swift also falls back to global lookup for invertible
+   protocols and for parameters fixed to concrete types. Accepted; rewrite
+   depends on the open decision.
+5. "A module-internal conformance holds only inside its module" contradicts
+   spec 05 (conformance is a global coherence fact; an internal impl hides
+   only method access). Accepted: remove this rationale and the
+   module-internal scenarios in com-ghw0 / com-fmbo.
+6. Root identification is not implementable as written: a projection term
+   records receiver, trait instance and member only, and body grounding
+   substitutes before closing. Accepted: define the derivation on the
+   unsubstituted term from declaration premises (binder identity,
+   associated clauses, supertraits), as Swift derives conformance paths from
+   the signature; state the rule for equivalent premises; com-ghw0 must
+   restructure substitution and closure into one operation.
+7. Nominal where clauses (`struct MyStruct[T] where T: SomeTrait`, spec 05)
+   have no root: type terms carry no evidence and `DeclarationBoundRef` has
+   no nominal kind. Swift uses global lookup there and relies on coherence.
+   Open decision below.
+8. frontend-handoffs section 5 paragraph covers only conditional witness
+   condition roots, not com-lr5x (an unconditional witness whose binding
+   holds an outer binder's projection). Accepted: projections in a retained
+   witness are substituted through the roots of the environment owning their
+   binder (witness conditions for impl binders, the outer instance for
+   caller binders).
+9. Capability-condition evaluation that selects a conditional candidate
+   branch at instantiation (generics, types-and-evidence capability section,
+   spec 06) conflicts with "the one instantiation-time query". Accepted:
+   exclude it as evaluation of saved capability predicates, not conformance
+   selection.
+10. Harness redefinition lacks the wrong-path case; rootMissing should run
+    with and without saved equations. Accepted.
+11. Reasons for rejecting com-lr5x options A and B are not recorded.
+    Accepted.
+12. com-376x also depends on com-fmbo; com-47yn on com-ghw0; one owner for
+    the shared reader row; `replayProjectionNormalizations` lives in
+    Check/Obligations.pw. Accepted.
+13. Closures and local functions inherit the outer roots; worklog lacks
+    com-fmbo and com-47yn. Accepted.
+
+## Open decision (stopped for the user)
+
+Findings 4, 5 and 7 remove the Plew-specific reasons given for "never query
+at instantiation" (views are part of the type term, and conformance is a
+global coherence fact by spec), and show a case with no root to read. The
+choice is between:
+
+- Swift's current model: an abstract premise is always read from its root
+  (this alone fixes com-lr5x and the Cursor paths); a query on a closed,
+  view-carrying subject is deterministic by coherence and is a legitimate
+  read at instantiation, required to agree with any root or saved decision
+  for the same fact; nominal where clauses use that query.
+- Strict root model (Swift's stated future direction): every instantiation
+  fact is read from roots, so nominal type terms must carry their
+  where-clause roots (a context substitution map inside the type term),
+  changing type identity, interning, equality and mangling.
