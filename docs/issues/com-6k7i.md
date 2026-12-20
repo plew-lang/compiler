@@ -216,8 +216,8 @@ owner registration; implement; normal suite (and the ASan B profile where the
 capture limits are registered); independent review.
 
 
-Progress 2026-12-19 (WIP on feature/source-aggregate-facts, not validated
-by the normal suite yet):
+Progress 2026-12-19 (implemented in 2301d0159 on feature/source-aggregate-facts;
+validation below):
 
 - B2: the merge analysis has its own unifier
   (`existentialMergeUnify`, `Codegen/ExistentialInterfaces.pw`) in which a
@@ -242,3 +242,13 @@ by the normal suite yet):
   marker", RED before), so the diagnostics design's claim holds.
 - N1: pairs are formed within each owner group; the per-term cache
   (`checkedExistentialTerms`) is keyed like the bound interface.
+
+Validation of 2301d0159 (2026-12-20): build 20261219T165318-build-35c60a
+passed; normal suite 20261219T165830-test-220bb3, inputs unchanged, 196
+failures, the same set as the baseline 20261219T093843-test-c7195e (no new
+failure, none fixed), so the com-w8jx B1 fixtures and the new fixtures above
+pass; `tests/tooling/test-unimplemented-owners.py --self-test` passes (9
+controls).
+Self-host 20261220T015406-self-host-b79e7f (carrier ca8bf2b5f519, source
+2301d0159): inputs unchanged, median 9.111786 s (limit 9.5 s; 02debc4a6 was
+9.048552 s).
