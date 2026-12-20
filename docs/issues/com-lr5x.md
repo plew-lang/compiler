@@ -1,7 +1,7 @@
 ---
 id: com-lr5x
 status: open
-deps: []
+deps: [com-ghw0]
 links: []
 created: 2026-12-19T13:08:35Z
 type: bug
@@ -134,25 +134,18 @@ RetainedProofEquationContexts (childMissing, nestedMissing) fails with it
 (suite 20261220T034750-test-063447: the only new failure). The change was
 reverted.
 
-## Open design decision
+## Design decision
 
-The design does not say where the equation for a projection that the
-caller's environment exposes in a source-selected unconditional witness
-binding (`G#Mk.Out` in `Array[T] as Iterable`, `T := G#Mk.Out`) is saved:
-
-- A. At selection: every concrete witness selected under assumptions saves a
-  prerequisite step for each projection in its binds (source `G#Mk.Out`,
-  proof `G: Mk` assumed, output unknown) in its retained plan; replay grounds
-  the prerequisite under the instance environment (`replayProjectionEquations`
-  already handles an unknown output). Uniform for every replay consumer;
-  costs a plan for every such witness and changes the selection owner.
-- B. In the environment: the equation belongs to the caller's instance, so
-  the consumer derives it from the environment's recorded constraint
-  evidence (`InstanceEnvironment.constraints`, the concrete `Key: Mk` proof)
-  and passes it as inherited normalizations to the witness replay. No new
-  selection and no source change, but every replaying consumer must supply
-  the environment equations, and the design must state that the instance
-  environment owns them.
+Options A (save a prerequisite step in every witness selected under
+assumptions) and B (each replaying consumer derives the equation from the
+environment and passes it in) were both rejected for the Swift substitution
+model (user decision 2026-12-20): the instance environment holds the root
+proof of each clause, and projection substitution itself reads the output
+from that root, for body reads and witness replay alike. The contract is
+[com-uyag](com-uyag.md), the implementation [com-ghw0](com-ghw0.md) (this
+issue depends on it), and the retirement of saved equations that become
+redundant [com-376x](com-376x.md). This issue closes when its RED fixtures
+pass on com-ghw0's candidate.
 
 RED fixtures (kept on branch wip/com-lr5x, not on the work branch):
 for_projection_element (`Array[G#Mk.Out]` with I64 and String outputs, and a

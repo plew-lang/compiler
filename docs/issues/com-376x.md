@@ -1,0 +1,44 @@
+---
+id: com-376x
+status: open
+deps: [com-ghw0]
+links: []
+created: 2026-12-20T09:08:36Z
+type: task
+priority: 1
+assignee: Koji Murata
+parent: met-ia09
+tags: [frontend, generics, projection]
+---
+# Retire saved projection output equations superseded by root proofs
+
+
+## Problem
+
+Once instantiation reads projection outputs from root proofs
+([com-ghw0](com-ghw0.md)), a saved `ProjectionNormalizationStep` that records
+an output already determined by a saved root (conditional witness plans,
+call-constraint plan normalizations, retained binding equations) is a second
+authority for the same fact. Two authorities can disagree and must be
+reduced to one.
+
+## Scope
+
+Exactly the rows that [com-uyag](com-uyag.md)'s inventory classifies as
+redundant: remove the saved equation and its producers and readers, or, if
+the inventory keeps one as a cache, make it derived from and checked against
+the root with a single writer. Rows kept as required stay, with the reason
+recorded in com-uyag.
+
+## Excluded
+
+Source-time normalization under lexical assumptions that does not have a
+root at that point (body checking of a generic body), unless com-uyag
+classifies it otherwise.
+
+## Completion
+
+No consumer reads a removed equation; structural check that each remaining
+saved equation has one producer and is consistent with its root; normal
+suite, ASan, self-host median within the goal ceiling (removal should not
+cost time; measure plan counts before and after); independent review.
