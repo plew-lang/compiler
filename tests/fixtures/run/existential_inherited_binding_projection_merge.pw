@@ -7,9 +7,7 @@ use @Std/Io only { print }
 // two undetermined projections, for `G` against `G#Mk.Out` in either order and
 // for `G` against `Array[G#Mk.Out]`. The written types are admitted whether
 // called or not, and the calls below instantiate them with distinct and with
-// merging instances. com-lr5x adds the `for` loops of paramTotal and
-// projectionTotal to the calls (a `for` loop over an array whose element type
-// has a projection argument fails at instantiation before this change too).
+// merging instances, also through `for` loops over arrays of them.
 // The unequal form is reject fixture
 // existential_inherited_binding_projection_unequal.
 trait Source[A] {
@@ -128,4 +126,7 @@ fn main() {
     print(firstOwn(key: <Key />, items: list))
     print(receiverOwn(key: <Loop />, item: ring))
     print(receiverReversedOwn(key: <Loop />, item: ring))
+    val distinctList: Array[any Mirror[I32, I64]] = [<Duo value=2 />, <Duo value=2 />]
+    print(paramTotal(key: <Key />, items: distinctList))
+    print(projectionTotal(left: <Key />, right: <Key />, items: list))
 }

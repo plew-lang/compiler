@@ -1,0 +1,56 @@
+use @Std/Io only { print }
+use @Std/Core only { Iterator, Iterable }
+
+// com-lr5x: a `for` loop whose iterable or element type has an associated
+// projection argument. The loop's `Iterable.iterator` and `Iterator.next`
+// operations retain the witness selected for the generic receiver
+// (`Array[G#Mk.Out]`); instantiation grounds that witness like every other
+// saved term, so `Key#Mk.Out` closes to `I64` through Key's conformance.
+trait Mk { type Out }
+
+struct Key {}
+pub impl Key { factory }
+pub impl Key as Mk { type Out = I64 }
+
+struct Tag {}
+pub impl Tag { factory }
+pub impl Tag as Mk { type Out = String }
+
+// A user iterable whose element parameter is a projection at the use site.
+struct Pending[V] { pub mut val items: Array[V] }
+pub impl[V] Pending[V] { factory }
+
+pub impl[V] Pending[V] as Iterator {
+    type Item = V
+    inout fn next() -> Optional[V] {
+        if self.items.count() == 0 { return <Optional.None /> }
+        return <Optional.Some v=self.items.removeLast() />
+    }
+}
+
+struct Bag[V] { pub val items: Array[V] }
+pub impl[V] Bag[V] { factory }
+
+pub impl[V] Bag[V] as Iterable {
+    type Item = V
+    type Iter = Pending[V]
+    fn iterator() -> Pending[V] { return <Pending items=self.items /> }
+}
+
+fn count[G](key: G, items: Array[G#Mk.Out]) -> U64 where G: Mk {
+    mut val total: U64 = 0
+    for item in items { total += 1 }
+    return total
+}
+
+fn joined[G](key: G, bag: Bag[G#Mk.Out]) -> U64 where G: Mk {
+    mut val total: U64 = 0
+    for item in bag { total += 1 }
+    return total
+}
+
+fn main() {
+    print(count(key: <Key />, items: [3, 4, 5]))
+    print(count(key: <Tag />, items: ["a"]))
+    print(joined(key: <Tag />, bag: <Bag items=["x", "y"] />))
+}
