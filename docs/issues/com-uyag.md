@@ -61,6 +61,27 @@ evolution), so the caller selects once and the callee uses only the supplied
 evidence; only roots are stored because every derived conformance is
 recomputable along a path that depends only on the signature.
 
+## Approach
+
+- Whenever a choice is at all uncertain, consult Swift's design (the primary
+  sources above, and further chapters of docs/Generics such as
+  archetypes.tex and generic-signatures.tex) before deciding, and record what
+  Swift does and why.
+- Do not copy Swift blindly. Check every borrowed rule against Plew's own
+  specification and adopted design: view sources and extension shadowing,
+  explicit selectors and scope, conditional conformance and source priority,
+  same-type predicates, CoW value semantics and capability rules,
+  monomorphization with existential runtime witnesses, and the saved-evidence
+  states (Missing / Deferred / Ready). Record each point where Plew differs
+  from Swift and why the borrowed rule still holds or how it is adapted.
+- Where the new contract conflicts with an existing design elsewhere, suspect
+  the existing design too rather than bending the new contract to fit it.
+  Do not shy away from a large redesign or reimplementation when the evidence
+  shows the existing design is wrong; record the conflict, the options and
+  the chosen resolution, create owned tasks for the resulting work, and stop
+  for a decision when the choice changes spec semantics or is a heavy
+  architectural judgement.
+
 ## Questions this task answers (deliverables)
 
 1. Contract text in the design: types-and-evidence section 4 (projection
@@ -104,5 +125,16 @@ must equal what the caller's admitted evidence already determines).
 
 Design documents updated and cross-checked for stale text and links; the
 inventory recorded here with an owner per row; the harness redefinition
-recorded for com-ghw0; independent review of the contract against
-frontend-handoffs, types-and-evidence and generics.
+recorded for com-ghw0. When the design is complete, an independent review
+checks it from these viewpoints, with each finding dispositioned here:
+
+- Fidelity to Swift: where the contract borrows Swift's model, it matches the
+  primary sources, and every deviation is deliberate and justified.
+- Conflicts with Plew's own specification and design: view and scope
+  selection, conditional conformance, same-type predicates, capabilities,
+  existentials and the saved-evidence states; none is silently overridden.
+- Conflicts with other existing design: each conflict found is recorded with
+  whether the existing design or the new contract changes, and the existing
+  design was questioned rather than accommodated by a patch.
+- Consistency: one owner per fact, no remaining reselection path, and the
+  inventory and harness redefinition follow from the contract.
