@@ -63,6 +63,35 @@ receiver or associated term that stays unnormalized after instantiation
 through the same projection normalization ordinary calls use, so that every
 concrete instantiation completes.
 
+## Approach
+
+Do not fit the fix to the surrounding code. Before changing anything, read
+the design contracts for loop desugaring, protocol call selection, call
+templates and projection normalization, and question both the implementation
+and the design itself:
+
+- The `for` loop has its own recorder (`recordProtocolCallTemplate`) that
+  queries and selects the `Iterable` / `Iterator` proof itself and records
+  only the proof, while an explicit `items.iterator()` goes through the
+  ordinary member-call recording, which also records projection
+  normalization evidence; the explicit form passes. First establish, by
+  trace, where the obligation stays deferred and why the explicit call
+  differs.
+- Decide which owner should hold this responsibility. If the cause is that
+  the same operation has two recorders (or that desugaring happens in a layer
+  that cannot reuse the ordinary selection and evidence), the endpoint is one
+  owner for the operation, not a normalization patch added to the parallel
+  path. Check whether the layer that performs the desugaring is the right
+  one.
+- Treat the design documents as fallible too. Where they describe or imply
+  the current split, verify that the split is justified; if the design is
+  wrong or silent, stop and report with options, trade-offs and a
+  recommendation instead of following it or improvising.
+- A local fix is acceptable only if the investigation shows the defect is
+  local to a shared consumer (for example witness grounding that should
+  normalize itself) and the responsibilities are otherwise right; record that
+  evidence here.
+
 ## Excluded
 
 The written-type merge analysis (com-6k7i). Other loop forms over other
