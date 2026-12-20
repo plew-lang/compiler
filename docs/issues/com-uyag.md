@@ -323,3 +323,78 @@ choice is between:
   fact is read from roots, so nominal type terms must carry their
   where-clause roots (a context substitution map inside the type term),
   changing type identity, interning, equality and mangling.
+
+### Research before deciding (2026-12-20, user asked to question the premise)
+
+Probes compiled with `bin/plewc` and run (sources in scratch, not fixtures):
+
+- Same concrete type, two `R` conformances in one program. `impl P as R`,
+  `impl Q as R`, `S: P`, `S: Q`; `viaP[T: P](a) = a.r()` prints 1 and
+  `viaQ[T: Q](a) = a.r()` prints 2 for the same `S`, while
+  `needR[T: R](S)` is rejected as ambiguous. With associated outputs,
+  `viaP(s)` has type `I64` and `viaQ(s)` has type `Bool`. In Plew a
+  conformance is not a function of the concrete type, so a query on the
+  substituted subject cannot replace the root: the "Swift current model"
+  option above is unsound here, not merely less elegant.
+- The path a root takes is already spelled in type terms by trait views:
+  inside `g[U: P + Q]`, `viaP(a)` has the writable type `U#P#R.Item`, and
+  `U#R.Item` is rejected as having no unique path.
+- Not every root is spellable. With `impl[T] Box[T] as R` (direct),
+  `impl P as R` and `Box[Key]: P`, `f[T](b: Box[T]) = b.r()` uses the direct
+  root and prints 2 for `Box[Key]`; `#P` selects the P path, but no view
+  selects the direct path (`#R` is rejected). Spec 09's claim that a
+  disambiguating `#` always exists does not hold when one path is direct.
+  Today this is latent because a concrete impl root reduces every projection.
+  Nominal where clauses (spec 05) would expose it; they are not parsed yet
+  (`parseStructDecl` reads no where clause).
+- The compiler answers the same shape two ways. A method call through a
+  bound-derived path (`viaP`) is accepted; a member condition
+  `fn get() where Self: Q` called from `probe[T: P]` with `S: P, S: R`,
+  `impl P as Q`, `impl R as Q` is rejected after instantiation with
+  "ambiguous conformance" (first-concrete re-admission). Spec 08 rejects the
+  existential form (`any P` is not a `#P` selector) but says nothing about
+  the generic form.
+- Bare `Box[Key].r()` in the direct-vs-path setup resolves to the direct
+  impl without a diagnostic, while `needR(Box[Key])` is ambiguous; no spec
+  rule gives the direct conformance precedence.
+
+Swift sources (docs/Generics/chapters/conformances.tex "Coherence" and
+"Future directions"; SE-0143 "Multiple conformances" and "Overlapping
+conformances"; GenericsManifesto "Retroactive protocol refinement";
+include/swift/ABI/GenericContext.h; docs/ABI/Mangling.rst):
+
+- Swift guarantees coherence only by allowing at most one conformance per
+  type and protocol, and bans overlap, blanket protocol-to-protocol
+  conformance and retroactive refinement, citing ambiguity and the dynamic
+  cast runtime. Under that ban a global lookup equals the root, so storing
+  is unnecessary.
+- The book's future direction ties storing a nominal type's context
+  substitution map, and doing each lookup exactly once, to correctness "in
+  the presence of overlapping conformances", calling it a major undertaking.
+  Swift meets overlap only by accident (retroactive duplicates, subclassing
+  with library evolution) and accepts inconsistent behavior with a warning.
+- The runtime already treats conformances as type identity: witness tables
+  are key arguments that are "part of the identity of the context", and
+  retroactive conformances are mangled into bound generic arguments.
+
+Spec differences that produce the design difference: Plew admits
+overlapping conformance declarations (trait-to-trait `impl B as A` beside
+direct and conditional impls) and resolves them at use (ambiguous means not
+conforming, `#` selects); it records path choices in type terms as views and
+keeps containers invariant over them (spec 09); it has no downcast or runtime
+conformance search (spec 08); it forbids re-searching at instantiation
+(spec 06, 08); and it has no same-type-to-concrete `where` predicates
+(spec 06), which removes Swift's other global-lookup case.
+
+Questions these findings raise for the user:
+
+1. Whether a type term must be the complete authority for its roots (every
+   root spellable as a view, which needs a selector for a direct path), or
+   may carry roots no view can spell (hidden roots in identity, like Swift's
+   runtime key arguments).
+2. Whether a bound-derived path (`T: P` giving `T: Q` through `impl P as Q`)
+   satisfies a member condition at instantiation, as the root model says,
+   or is rejected like the existential case in spec 08.
+3. Whether nominal where clauses supply capabilities to the type's members
+   and fields (which requires roots for the type), or only restrict
+   formation.
