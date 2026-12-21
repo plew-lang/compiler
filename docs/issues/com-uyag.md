@@ -1,7 +1,7 @@
 ---
 id: com-uyag
-status: in_progress
-deps: []
+status: open
+deps: [com-n8s6]
 links: []
 created: 2026-12-20T09:08:36Z
 type: task
@@ -10,7 +10,7 @@ assignee: Koji Murata
 parent: met-ia09
 tags: [frontend, generics, projection]
 ---
-# Define projection substitution through the instance environment's root proofs
+# Define instantiation-time conformance and projection reads under per-term coherence
 
 
 ## Problem
@@ -60,6 +60,42 @@ a protocol is not globally unique (retroactive, overlapping, library
 evolution), so the caller selects once and the callee uses only the supplied
 evidence; only roots are stored because every derived conformance is
 recomputable along a path that depends only on the signature.
+
+## Revised direction (2026-12-21, supersedes the adopted direction above)
+
+The open decision below was resolved by changing the language instead of
+choosing between the two models: [com-n8s6](com-n8s6.md) records the user's
+decisions (competing paths are declaration errors; an extension overrides a
+conformance at most once and colliding extensions are rejected where a view
+set forms; the term decides; edge projections stay abstract in bodies;
+generic bodies cannot form view sets). Consequences for this contract:
+
+- Every type term, views included, has at most one conformance per complete
+  trait instance, so a lookup on a closed term is a function of the term.
+  This is the coherence Swift's current model relies on.
+- Decision 4 makes a bound-derived path an existence proof only. With
+  `K: B`, `impl B as A` and `extension E { impl K as A }`, the root
+  `K#E: B` read along the edge gives the edge's witness, but `K#E`'s `A` is
+  E's override. The strict root model's "derived conformance recomputed
+  along a retained path" is therefore wrong under the new spec; instantiation
+  reads the substituted term's unique conformance. Direct roots the caller
+  admitted remain and must agree with that read; whether they stay an
+  authority or become a checked cache is decided in the contract rewrite.
+- Projections through edges are not reduced in bodies (com-sc6a), so a
+  body-side projection is either a direct premise's output or abstract until
+  the term is known.
+- Research questions: 1 the type term is the complete authority, no hidden
+  roots in identity; 2 a bound-derived path satisfies a member condition
+  (no competing path can exist); 3 moves to com-7ebd.
+- The contract text written at 9da2a518b (types-and-evidence "Instance
+  substitution through root evidence" and its synchronized sections), the
+  review dispositions below and the inventory owners are re-derived from
+  this direction: notably com-fmbo's removal of `instantiateBoundProof`'s
+  query flips (a term query is the legitimate read; the bug is a query that
+  ignores the term's views or disagrees with an admitted root), and
+  com-ghw0's "read root along a path" becomes "read the term's conformance".
+
+Prerequisite: com-n8s6 (spec text), so the contract cites the adopted spec.
 
 ## Approach
 
@@ -117,9 +153,9 @@ recomputable along a path that depends only on the signature.
 
 ## Excluded
 
-Implementation and GREEN (com-ghw0, com-376x). Existential runtime witness
-tables. New language surface; the spec is unchanged (instantiation results
-must equal what the caller's admitted evidence already determines).
+Implementation and GREEN (com-ghw0, com-fmbo, com-47yn, com-376x,
+com-958x, com-rov3, com-sc6a, com-d0na). Existential runtime witness tables.
+The spec change itself is com-n8s6; this task cites it.
 
 ## Completion
 
@@ -307,7 +343,7 @@ Reviewer: independent-reviewer subagent, revision 9da2a518b (meta
 13. Closures and local functions inherit the outer roots; worklog lacks
     com-fmbo and com-47yn. Accepted.
 
-## Open decision (stopped for the user)
+## Open decision (resolved 2026-12-21, see "Revised direction")
 
 Findings 4, 5 and 7 remove the Plew-specific reasons given for "never query
 at instantiation" (views are part of the type term, and conformance is a

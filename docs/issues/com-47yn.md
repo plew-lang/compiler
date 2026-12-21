@@ -12,6 +12,16 @@ tags: [frontend, generics, projection]
 ---
 # Remove instantiation-time conformance searches outside first-concrete admission
 
+## Pending re-scope (2026-12-21)
+
+The root-read contract this issue implements is superseded:
+[com-uyag "Revised direction"](com-uyag.md#revised-direction-2026-12-21-supersedes-the-adopted-direction-above)
+(language decisions in [com-n8s6](com-n8s6.md)). Under per-term coherence an
+instance reads the substituted term's unique conformance; a bound-derived
+path proves existence only (`f[T: B](k#E)` must use E's override of `A`, not
+the `impl B as A` edge). Rewrite the contract, competing paths and scenarios
+from com-uyag's rewritten contract before starting; the module-internal
+scenarios are already withdrawn (com-uyag review finding 5).
 
 ## Contract
 
