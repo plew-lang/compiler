@@ -149,4 +149,42 @@ collisions conservatively; two edges into one trait instance inside one
 extension are always rejected; explicit type arguments for `T#E` are used as
 written.
 
-Independent subagent review: running.
+### Independent review of db07651 and dispositions
+
+Reviewer: independent-reviewer subagent (spec 059bdc9..db07651; chapter 09
+read end to end; Swift claims checked against SE-0143 and conformances.tex).
+Fixes in spec 86d0af9.
+
+1. A generic body could still form an unchecked set by substitution
+   (`mk[T](x: T) -> T#E` called from `g[U]` with `k#G`). Accepted, fixed:
+   the extension set on an abstract subject in a body must be a subset of the
+   set the enclosing signature gives it, including types obtained by
+   substituting a callee's signature. Follows from decision 6.
+2. Implicit existential opening into `where T: P` conflicts with decision 4:
+   the opened T's edge-derived Q witness is not retained. Open: owner decision.
+3. Decision 5 breaks generic `for` over `T: Iterator[Item = I64]` and
+   `for x in self` in Iterator's provided methods (the core edge
+   `impl Iterator as Iterable` binds `Item = Self.Item`). Open: owner decision.
+4. Explicit type argument `f[K#E](x: k#E)` made `x#!E` keep E. Accepted,
+   fixed: an explicit argument for `T` in `T#E` containing E is an error.
+5. An extension that only adds `K: P` implicitly overrides `K`'s bare `R`
+   through a bare `impl P as R`. Open: owner decision.
+6. Non-reduction must exclude the edge impl's own body and concrete
+   receivers. Depends on 3.
+7. Abstract-subject collision check: stated that bounds never exclude
+   applicability; two edges into one instance in one extension are always
+   rejected. Accepted (clarified); shown to the owner.
+8. `self#A` reuse is limited to type-subject extension bodies; a
+   trait-subject extension body may remove its own extension. Accepted, fixed.
+9. The existential rationale is inconsistent (a supertrait can be overridden
+   too but is retained). Depends on 2.
+10. The ban was broader than needed (`val y: T#E = x`); abstractness is
+    judged after normalization. Accepted, fixed by the subset rule of 1.
+11. Compatibility impact generalized (type owners' new conformances can
+    break downstream extensions and view formation). Accepted, fixed.
+12. Swift wording: Swift only assumes at most one conformance and cannot
+    enforce it across modules; the adopted model is stated in the body text,
+    not as a rejected alternative. Accepted, fixed.
+13. Implementation issues do not link the new sections; the list of `#P`
+    path-selector uses is missing. Accepted; done after the owner's
+    decisions settle the text.
