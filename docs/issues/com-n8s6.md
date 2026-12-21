@@ -104,7 +104,8 @@ never decides a conformance that the substituted term decides differently.
 
 ## Excluded
 
-Compiler implementation: com-958x (declaration checks 1-2), com-rov3
+Design updates: com-eetl (source-side checks and view formation) and
+com-uyag (instantiation contract). Compiler implementation: com-958x (declaration checks 1-2), com-rov3
 (override resolution and collisions 3-4 for concrete terms), com-sc6a
 (abstract edge projections 5), com-d0na (view formation in bodies 6), and
 the instantiation contract in com-uyag (4 for generic bodies). Nominal where
@@ -114,4 +115,9 @@ clauses: com-7ebd.
 
 Spec and decision record committed in the spec repository; chapters 06, 08,
 09 read for stale text and links; each compiler issue above links the
-section it implements; independent review of the spec diff.
+section it implements. Review is the gate of this stage and is done in full
+before any design work starts: an independent subagent review of the spec
+diff and decision record (fidelity to the decisions above, contradictions
+with the rest of the spec, completeness of examples and edge cases, Swift
+comparison), each finding dispositioned here, then a review by the user;
+the task closes only after the user approves.

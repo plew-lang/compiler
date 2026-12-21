@@ -1,7 +1,7 @@
 ---
 id: com-d0na
 status: open
-deps: [com-n8s6]
+deps: [com-n8s6, com-eetl]
 links: []
 created: 2026-12-21T03:34:58Z
 type: task
@@ -43,4 +43,4 @@ body still accepted; cycle formation through a body is now unreachable
 
 ## Prerequisites
 
-com-n8s6.
+com-n8s6, com-eetl (design, deliverable 3).

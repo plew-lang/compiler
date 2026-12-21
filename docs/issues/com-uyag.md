@@ -1,7 +1,7 @@
 ---
 id: com-uyag
 status: open
-deps: [com-n8s6]
+deps: [com-n8s6, com-eetl]
 links: []
 created: 2026-12-20T09:08:36Z
 type: task
@@ -95,7 +95,9 @@ generic bodies cannot form view sets). Consequences for this contract:
   ignores the term's views or disagrees with an admitted root), and
   com-ghw0's "read root along a path" becomes "read the term's conformance".
 
-Prerequisite: com-n8s6 (spec text), so the contract cites the adopted spec.
+Prerequisites: com-n8s6 (spec text), so the contract cites the adopted spec,
+and com-eetl (source-side design), which edits types-and-evidence section 5
+first.
 
 ## Approach
 

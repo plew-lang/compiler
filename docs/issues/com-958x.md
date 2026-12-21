@@ -1,7 +1,7 @@
 ---
 id: com-958x
 status: open
-deps: [com-n8s6]
+deps: [com-n8s6, com-eetl]
 links: []
 created: 2026-12-21T03:34:58Z
 type: bug
@@ -45,5 +45,5 @@ path ambiguity or `#P` path selection and update them with the spec section.
 
 ## Prerequisites
 
-com-n8s6 (spec text). Removing use-site path ambiguity and
+com-n8s6 (spec text), com-eetl (design, deliverable 1). Removing use-site path ambiguity and
 `checkFirstConcreteSourcePath` is coordinated with com-uyag's inventory.

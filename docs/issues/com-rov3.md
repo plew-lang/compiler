@@ -1,7 +1,7 @@
 ---
 id: com-rov3
 status: open
-deps: [com-n8s6]
+deps: [com-n8s6, com-eetl]
 links: []
 created: 2026-12-21T03:34:58Z
 type: bug
@@ -46,4 +46,4 @@ the instantiation contract of com-uyag, implemented in com-fmbo.
 
 ## Prerequisites
 
-com-n8s6.
+com-n8s6, com-eetl (design, deliverable 2).
