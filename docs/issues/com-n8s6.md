@@ -53,23 +53,44 @@ never decides a conformance that the substituted term decides differently.
    `impl X as Y` lives in X's owner, so all paths reachable from a type are in
    its owner's dependency closure; conditional or generic overlaps use a
    conservative structural check.
-2. Within one extension. An extension may override a conformance the type
-   already has (including an edge-derived one) at most once; providing two
-   competing paths for one type and trait instance inside one extension is a
-   declaration error at the extension. Type-subject impls are checked exactly;
-   trait-subject edges inside an extension use the same conservative check.
+2. Overrides (revised 2026-12-21 after review). A conformance reached
+   through a trait-to-trait edge cannot be replaced by anything: an
+   extension's direct impl, an extension edge, or a bare edge reaching it
+   another way is an error. An extension may override a bare direct impl
+   `impl X as A` at most once, and only with an impl it writes itself that
+   targets A: a direct `impl X as A` or an edge `impl B as A`
+   (`extension ToStr { impl Format as ToString }` makes `v#ToStr` override
+   V's direct ToString; `v.toString()` stays V's own). An implicit
+   replacement is an error: `extension H { impl L as P }` with a bare
+   `impl P as R` and L's direct R would replace R without H mentioning it.
+   Overriding the source of an edge is allowed; the edge then applies to the
+   overriding conformance (`impl K as B` in E changes `K#E`'s A derived by
+   `impl B as A`). Two extension-provided derivations inside one extension
+   are a declaration error at the extension (type-subject impls exactly,
+   trait-subject edges conservatively).
+   Why: a generic body derives edge-reached conformances from its bound
+   without seeing extensions; only if they cannot be replaced does the body's
+   derivation equal the term's conformance. A direct impl is reachable from a
+   bound only through `where T: A`, which reads the term.
+   Later relaxation is additive (today's errors become valid), but an
+   override of an edge-reached conformance would have to keep the associated
+   bindings bodies derive through the edge, and existentials would have to
+   carry edge-derived witnesses captured at erasure (bare edges out of P are
+   closed in P's dependency closure). The user judged demand low.
 3. Several extensions. When a formed view set contains two extensions that
    both provide the same conformance, the term is rejected where the set is
    formed (use site), like the existing per-view-set cycle check.
-4. The term decides. `T := K#E` uses `K#E`'s conformance, including the
-   override, in every body: `g[T: A](k#E)` and `f[T: B](k#E)` (A derived
-   through `impl B as A`) both call E's witness. A bound-derived path in a
-   body proves only that the conformance exists.
-5. Consequently a generic body does not reduce a projection through a
-   trait-to-trait edge: with `impl P as R { type Item = I64 }`, `T#R.Item`
-   under `T: P` stays abstract with R's declared bounds. A body that needs the
-   output binds it (`where T: R[Item = I64]`); the call site checks it
-   (`viaP(k#E)` with E's `Item = Bool` is rejected there).
+4. The term decides. `T := K#E` uses `K#E`'s conformance in every body.
+   With 2, a conformance a body derives from its bound through an edge is
+   always the term's conformance, so the two never differ.
+5. Generic bodies use edges like supertraits (revised 2026-12-21; replaces
+   "no reduction through edges"). Methods, projections, `for` and callee
+   `where` clauses may use edge-derived conformances, and projections through
+   an edge reduce to the edge's binding: under
+   `where T: Iterator[Item = I64]`, `for x in it` gives `x: I64` through the
+   core `impl Iterator as Iterable`. `any P` likewise uses bare edges out of P
+   computed from P's witness (spec 08's `probe` becomes valid); edges inside
+   extensions are not visible through `any P`.
 6. Generic bodies cannot form view sets. A value whose type is a type
    parameter (not concrete) cannot take `#Ext` or `#!Ext` in a body; a body
    that needs an extension declares it in the signature (`x: T#E`), so view
@@ -94,8 +115,8 @@ never decides a conformance that the substituted term decides differently.
 - A decision record in the spec repository's `decisions/` (bilingual) with
   the rationale, the rejected alternatives (strict root model with hidden
   roots in type identity; Swift's current model without per-term coherence;
-  call-site rejection of overriding views; forbidding overrides of
-  edge-derived conformances) and the Swift comparison (Swift bans overlap
+  call-site rejection of overriding views; the alternatives listed under
+  "Owner discussion after the review") and the Swift comparison (Swift bans overlap
   for the same reason, SE-0143, conformances.tex "Coherence").
 - Remaining role of `#P` as a path selector: list each spec and compiler use
   (com-4k31, com-3jtd, com-z05k touch view-path selection) and state whether
@@ -142,7 +163,7 @@ the task closes only after the user approves.
 Points the text adds beyond the explicit decisions (to confirm in review):
 an extension-provided derivation is any derivation using an impl of an
 applied extension (an extension that only adds `K: P` overrides `K`'s bare
-`R` through a bare `impl P as R`); the body view ban also covers abstract
+`R` through a bare `impl P as R`; superseded: now an error, decision 2); the body view ban also covers abstract
 projections, abstract `Self` and existential values (`Array[T]#E` stays
 allowed); abstract subjects in signatures (`T#E#F`) are checked for
 collisions conservatively; two edges into one trait instance inside one
@@ -161,23 +182,29 @@ Fixes in spec 86d0af9.
    set the enclosing signature gives it, including types obtained by
    substituting a callee's signature. Follows from decision 6.
 2. Implicit existential opening into `where T: P` conflicts with decision 4:
-   the opened T's edge-derived Q witness is not retained. Open: owner decision.
+   the opened T's edge-derived Q witness is not retained. Resolved by revised
+   decisions 2 and 5: edge-reached conformances cannot be replaced, so Q
+   computed from P's witness is the term's Q.
 3. Decision 5 breaks generic `for` over `T: Iterator[Item = I64]` and
    `for x in self` in Iterator's provided methods (the core edge
-   `impl Iterator as Iterable` binds `Item = Self.Item`). Open: owner decision.
+   `impl Iterator as Iterable` binds `Item = Self.Item`). Resolved by revised
+   decision 5: projections through edges reduce.
 4. Explicit type argument `f[K#E](x: k#E)` made `x#!E` keep E. Accepted,
    fixed: an explicit argument for `T` in `T#E` containing E is an error.
 5. An extension that only adds `K: P` implicitly overrides `K`'s bare `R`
-   through a bare `impl P as R`. Open: owner decision.
+   through a bare `impl P as R`. Decided: an error (revised decision 2).
 6. Non-reduction must exclude the edge impl's own body and concrete
-   receivers. Depends on 3.
+   receivers. Moot: there is no non-reduction rule any more.
 7. Abstract-subject collision check: stated that bounds never exclude
    applicability; two edges into one instance in one extension are always
    rejected. Accepted (clarified); shown to the owner.
 8. `self#A` reuse is limited to type-subject extension bodies; a
    trait-subject extension body may remove its own extension. Accepted, fixed.
 9. The existential rationale is inconsistent (a supertrait can be overridden
-   too but is retained). Depends on 2.
+   too but is retained). The rationale is replaced: `any P` keeps the term's
+   P witness and supertrait witnesses captured at erasure, and derives bare
+   edges out of P from them. The supertrait-override bound check is an open
+   point below.
 10. The ban was broader than needed (`val y: T#E = x`); abstractness is
     judged after normalization. Accepted, fixed by the subset rule of 1.
 11. Compatibility impact generalized (type owners' new conformances can
@@ -188,3 +215,46 @@ Fixes in spec 86d0af9.
 13. Implementation issues do not link the new sections; the list of `#P`
     path-selector uses is missing. Accepted; done after the owner's
     decisions settle the text.
+
+### Owner discussion after the review (2026-12-21)
+
+Decisions 2, 4 and 5 above were revised in this discussion. The spec text
+(86d0af9) and the decision record still state the earlier versions and are
+not yet rewritten.
+
+Alternatives considered and rejected (go into the decision record):
+
+- Keep "no reduction through edges" (old decision 5). Generic `for` over
+  `T: Iterator[Item = I64]` stops typing as I64, and existential opening
+  cannot supply the term's edge-derived witness.
+- Allow in generic bodies only conformances of traits written in `where`
+  (and supertraits); nothing through edges. Generalizes the user's proposal
+  to allow `for` only under `where T: Iterable` or on concrete types. Sound,
+  but `where T: Iterator` can no longer iterate with `for`.
+- Bound-local edge semantics: inside a body an edge-derived conformance is
+  the edge applied to the bound's witness whatever extensions the argument
+  carries. Sound only if such conformances never satisfy a callee's `where`
+  or a type's constraint (`first[U: Iterable]` would return String where
+  the body expects I64; `Set[K#E]` would mix two Hash conformances), and the
+  same value behaves differently inside and outside the body.
+- Allow overriding edges and edge-reached conformances now, with the
+  conditions in decision 2's later-relaxation note. Little demand; can be
+  added later.
+
+Open points (to confirm while rewriting the spec):
+
+- Where collisions on abstract subjects are checked. Bare-versus-extension
+  collisions (`T#ToStr` where `T` may already reach ToString through a bare
+  edge) are checked at the concrete formation site (`v#ToStr`); with
+  decision 6 every concrete term is formed at some concrete site. Collisions
+  between two extensions (`T#E#F`) stay conservative at the signature.
+  Proposed; the user agreed with the override rules but has not confirmed
+  this placement explicitly.
+- An override of a supertrait conformance must still satisfy the bounds the
+  term's other conformances put on it (`trait Sub: Super[Item = Foo]`
+  requires the overriding Super to bind `Item = Foo`). Not yet discussed.
+- Spec 08's `probe` example becomes valid under revised decision 5. Follows
+  from the decision; confirm when rewriting.
+- Implementation issues follow the revision: com-sc6a was "abstract edge
+  projections" (non-reduction) and must be rescoped to reduction through
+  edges; com-rov3 to the revised override rules; com-958x unchanged.
