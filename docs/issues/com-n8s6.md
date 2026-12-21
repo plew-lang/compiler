@@ -67,7 +67,13 @@ never decides a conformance that the substituted term decides differently.
    overriding conformance (`impl K as B` in E changes `K#E`'s A derived by
    `impl B as A`). Two extension-provided derivations inside one extension
    are a declaration error at the extension (type-subject impls exactly,
-   trait-subject edges conservatively).
+   trait-subject edges conservatively). An override must also satisfy what
+   the term's other conformances require of the overridden trait: with
+   `trait Sub: Super[Item = Foo]` and `K: Sub`, an extension's
+   `impl K as Super { type Item = Bar }` is an error (user, 2026-12-21),
+   because a body under `where T: Sub` derives `T.Item = Foo`. Rejected
+   alternative: allow it and let `K#E` lose `Sub`, which would break
+   "a view keeps the conformances of its base" for `T#E` in signatures.
    Why: a generic body derives edge-reached conformances from its bound
    without seeing extensions; only if they cannot be replaced does the body's
    derivation equal the term's conformance. A direct impl is reachable from a
@@ -203,8 +209,8 @@ Fixes in spec 86d0af9.
 9. The existential rationale is inconsistent (a supertrait can be overridden
    too but is retained). The rationale is replaced: `any P` keeps the term's
    P witness and supertrait witnesses captured at erasure, and derives bare
-   edges out of P from them. The supertrait-override bound check is an open
-   point below.
+   edges out of P from them. The supertrait-override bound check is decided
+   in decision 2 (an error).
 10. The ban was broader than needed (`val y: T#E = x`); abstractness is
     judged after normalization. Accepted, fixed by the subset rule of 1.
 11. Compatibility impact generalized (type owners' new conformances can
@@ -250,9 +256,6 @@ Open points (to confirm while rewriting the spec):
   between two extensions (`T#E#F`) stay conservative at the signature.
   Proposed; the user agreed with the override rules but has not confirmed
   this placement explicitly.
-- An override of a supertrait conformance must still satisfy the bounds the
-  term's other conformances put on it (`trait Sub: Super[Item = Foo]`
-  requires the overriding Super to bind `Item = Foo`). Not yet discussed.
 - Spec 08's `probe` example becomes valid under revised decision 5. Follows
   from the decision; confirm when rewriting.
 - Implementation issues follow the revision: com-sc6a was "abstract edge
