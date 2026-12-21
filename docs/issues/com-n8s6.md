@@ -95,8 +95,21 @@ never decides a conformance that the substituted term decides differently.
    an edge reduce to the edge's binding: under
    `where T: Iterator[Item = I64]`, `for x in it` gives `x: I64` through the
    core `impl Iterator as Iterable`. `any P` likewise uses bare edges out of P
-   computed from P's witness (spec 08's `probe` becomes valid); edges inside
-   extensions are not visible through `any P`.
+   computed from P's witness (spec 08's `probe` becomes valid; user,
+   2026-12-21); edges inside extensions are not visible through `any P`.
+   Spec 08's existential paragraph changes accordingly: `any P` uses P's
+   witness, its supertraits and conformances reached by bare edges out of P;
+   `trait P: Q` (each conformer implements Q) and `impl P as Q` (the edge
+   gives every conformer Q) are both usable through `any P`.
+   `p#E` on `p: any P` stays an error (decision 6), and the spec states why:
+   it would form `H#E` for the hidden type H, which no site ever writes
+   concretely, and H may come from a module the use site cannot see (a
+   downstream `impl R as Q` with `K: P`, `K: R` collides with E's
+   `impl P as Q` in `K#E`, but neither the body nor the boxing site
+   `use(p: k)` can detect it; only a runtime check could). To use Q, box
+   `k#E` into an existential that includes Q (`trait PQ: P, Q`, `any Q`) or
+   take a generic `T#E`. A view on the hidden type would also not be
+   `(any P)#E`, a view on the existential type itself.
 6. Generic bodies cannot form view sets. A value whose type is a type
    parameter (not concrete) cannot take `#Ext` or `#!Ext` in a body; a body
    that needs an extension declares it in the signature (`x: T#E`), so view
@@ -270,8 +283,6 @@ Alternatives considered and rejected (go into the decision record):
 
 Open points (to confirm while rewriting the spec):
 
-- Spec 08's `probe` example becomes valid under revised decision 5. Follows
-  from the decision; confirm when rewriting.
 - Implementation issues follow the revision: com-sc6a was "abstract edge
   projections" (non-reduction) and must be rescoped to reduction through
   edges; com-rov3 to the revised override rules; com-958x unchanged.
