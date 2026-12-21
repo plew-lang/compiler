@@ -40,7 +40,7 @@ extension; one-path programs (direct only, one edge, an edge plus an
 unrelated trait) stay accepted; conditional / generic overlaps
 (`impl[T] Box[T] as R` with `Box[Key]: P`) use the conservative structural
 check; an upstream bare edge that creates a conflict for a downstream type is
-reported at the downstream owner. Inventory fixtures that expect use-site
+reported at the downstream owner. Check the standard library and the compiler sources under the new rule (spec 11 makes the core `impl Iterator as Iterable` a bare edge, so a type that is both an `Iterator` and directly `Iterable` now conflicts). Inventory fixtures that expect use-site
 path ambiguity or `#P` path selection and update them with the spec section.
 
 ## Prerequisites

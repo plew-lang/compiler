@@ -121,3 +121,32 @@ diff and decision record (fidelity to the decisions above, contradictions
 with the rest of the spec, completeness of examples and edge cases, Swift
 comparison), each finding dispositioned here, then a review by the user;
 the task closes only after the user approves.
+
+## Progress
+
+### Spec revision db07651 (spec repository, branch feature/interpolation-block-expressions)
+
+- 09: "trait-to-trait conflicts are resolved by `#`" replaced by
+  "準拠は型の項ごとに一つ（経路の衝突は宣言時エラー）" and
+  "拡張による準拠の上書き"; new section "generic 本体は拡張ビューを付け替えない";
+  `#P` described as method-source selection only; cycle-check formation sites
+  also carry the collision check; cross-references updated.
+- 08: trait-to-trait summary, associated projections through edges stay
+  abstract in bodies, existential rule restated (erasure keeps only P's
+  witness; an edge-derived conformance can be overridden).
+- 06: abstract checking may use edge-derived capabilities for existence only;
+  instantiation reads the term's unique conformance.
+- Decision record: decisions/per-term-conformance-coherence.md.
+- Anchor check over the whole spec: no broken in-repository heading links.
+
+Points the text adds beyond the explicit decisions (to confirm in review):
+an extension-provided derivation is any derivation using an impl of an
+applied extension (an extension that only adds `K: P` overrides `K`'s bare
+`R` through a bare `impl P as R`); the body view ban also covers abstract
+projections, abstract `Self` and existential values (`Array[T]#E` stays
+allowed); abstract subjects in signatures (`T#E#F`) are checked for
+collisions conservatively; two edges into one trait instance inside one
+extension are always rejected; explicit type arguments for `T#E` are used as
+written.
+
+Independent subagent review: running.
