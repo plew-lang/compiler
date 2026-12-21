@@ -105,6 +105,27 @@ never decides a conformance that the substituted term decides differently.
    Matching `K#E` against `T#E` binds `T := K` (the argument without E); an
    argument whose set lacks E is a type mismatch (no implicit view change).
 7. Trait views (`#P`) are unaffected by 6: they add no edges.
+8. One check, run as early as its inputs exist (user, 2026-12-21). All
+   collision and override checks (1-3, the override rules of 2, and the
+   per-view-set cycle check) are one judgment: build a term's conformance
+   table (subject plus extension set) and check that each trait instance has
+   one conformance and the override rules hold. It is exact for a concrete
+   subject and conservative for an abstract one (type parameter, abstract
+   `Self` of a trait-subject impl): whatever may apply is assumed to apply,
+   since Plew does not reason about negative trait facts. The same judgment
+   runs at the earliest place its inputs are known: (1) the type's owner
+   module for the bare term, (2) the extension declaration for `K#E` and
+   `Self#E` with `Self: B`, against everything visible there, (3) every
+   site that forms an extension set (signatures, annotations, value views,
+   generic arguments), for combinations and for bare declarations not
+   visible at (1) or (2). Abstract terms such as `T#ToStr` are judged at (3)
+   where they are written, not deferred to callers; with decision 6 every
+   concrete term is also formed at some concrete site. Placement only
+   changes when an error is found; what is an error is decided by the
+   judgment. Consequence of the judgment, not the placement: an extension
+   edge into a trait that some other trait already reaches by a visible bare
+   edge is rejected conservatively (covered by the reconsideration condition
+   on disjointness evidence).
 
 ## Scope (deliverables)
 
@@ -249,13 +270,6 @@ Alternatives considered and rejected (go into the decision record):
 
 Open points (to confirm while rewriting the spec):
 
-- Where collisions on abstract subjects are checked. Bare-versus-extension
-  collisions (`T#ToStr` where `T` may already reach ToString through a bare
-  edge) are checked at the concrete formation site (`v#ToStr`); with
-  decision 6 every concrete term is formed at some concrete site. Collisions
-  between two extensions (`T#E#F`) stay conservative at the signature.
-  Proposed; the user agreed with the override rules but has not confirmed
-  this placement explicitly.
 - Spec 08's `probe` example becomes valid under revised decision 5. Follows
   from the decision; confirm when rewriting.
 - Implementation issues follow the revision: com-sc6a was "abstract edge
