@@ -86,32 +86,37 @@ only add, and same-named members coexist by source instead of shadowing.
    P computed from P's witness (spec 08's `probe` is valid; user,
    2026-12-21); edges inside extensions are not visible through `any P`.
    `trait P: Q` and `impl P as Q` are both usable through `any P`.
-6. Same-named members (2026-12-23; replaces extension shadowing).
-   a. Only trait-derived members (requirement witnesses and provided
-      methods) may coexist with another member of the same selector and
-      argument types from a different source, inside or outside extensions.
-      define-once is relaxed accordingly: a requirement witness may have its
-      own body beside an inherent method of the same signature
-      (`impl A { fn process() -> String }` and
-      `impl A as Job { fn process() -> String { … } }`).
-   b. The type's own member takes the bare name; trait-derived members are
-      reached by `#Trait` and by generic code; several trait sources stay
-      ambiguous at use (existing rule).
-   c. A non-trait member (an inherent method, an extension's plain method,
-      an extension's `impl Trait { fn … }` addition) with the same selector
-      and argument types as an existing member of the term is an error.
-      Extensions no longer shadow: the "`#Ext` view shadows same-named type
-      members" rule and extension redefinition of provided methods
-      (spec 4ebd6d7, 2026-08) are removed.
-   d. Inside a trait impl, `self` is a view selecting that trait
-      (`impl K as Job` in `Ext`: `K#Ext#Job`; an edge `impl B as A`:
-      `Self#A`, or `Self#Ext#A` inside an extension), so sibling
-      requirements are reached by bare names. `#!Job` removes a trait
-      selector anywhere (it changes no conformance), so `self#!Job.process()`
-      reaches the type's own method.
-   e. Inside an extension's impls `self` carries that extension (`K#Ext`,
+6. Same-named members (2026-12-23; replaces extension shadowing). A
+   member's source is the type itself (the owner's inherent impl), a trait
+   `P` (requirement witnesses and provided methods of `P`, including an
+   extension's witnesses and its `impl P { fn … }` additions), or an
+   extension's plain methods on a type. For one selector and argument types:
+   a. One source holds at most one member: duplicated inherent methods and
+      an extension redefining a provided method of `P` are errors.
+   b. The type's own members and trait members, or members of different
+      traits, coexist, inside or outside extensions. define-once is relaxed
+      accordingly: `impl A { fn process() -> String }` and
+      `impl A as Job { fn process() -> String { … } }` coexist; a `via`
+      alias is a trait member.
+   c. An extension's plain method cannot share the signature with any member
+      of the term (own, trait or another extension's), so a view never
+      changes what a bare name means. Extensions no longer shadow: the
+      "`#Ext` view shadows same-named type members" rule and extension
+      redefinition of provided methods (spec 4ebd6d7, 2026-08) are removed.
+   d. The bare name resolves to the type's own member, otherwise to the trait
+      members (ambiguous across traits); `#P` and generic code reach `P`'s.
+   e. Inside a conformance impl for `P` (bare, in an extension, or an edge
+      `impl B as P`), member lookup on `self` is the same as on `self#P`, so
+      sibling requirements are reached by bare names; `self#!P` restores the
+      ordinary lookup (`#!P` changes no conformance and is allowed for
+      abstract subjects). The type of `self` is unchanged: making it `K#P`
+      would force view changes on `return self` for `-> Self` in ordinary
+      impls (a refinement of the owner's "self is K#AsJob2#Job" on
+      2026-12-23, to be confirmed at the user review).
+   f. Inside an extension's impls `self` carries that extension (`K#Ext`,
       `Self#Ext`). The body sees only its own extension; by 4 its knowledge
-      holds for the whole term, and `Self` denotes the whole term.
+      holds for the whole term, and `Self` in member signatures is the
+      caller's term.
    Why: once nothing is shadowed, a retroactive conformance whose
    requirement name collides with an existing method (the reason the
    same-name ban was lifted on 2026-05-26) works by coexistence: trait
