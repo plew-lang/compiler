@@ -116,20 +116,37 @@ never decides a conformance that the substituted term decides differently.
    `(any P)#E`, a view on the existential type itself.
 6. Type parameters and extensions do not combine (revised 2026-12-22, user;
    replaces "a body declares `T#E` in the signature"). No type term that
-   contains a type parameter or an abstract associated projection carries an
+   contains a type parameter, an abstract associated projection or the
+   abstract `Self` of a trait, edge or trait-subject body carries an
    extension set, anywhere: signatures (`x: T#E`, `-> Array[T#E]`), bodies
    (`x#E`, `x#!E` on such values), annotations, generic type fields
    (`Set[T#ById]`), explicit type arguments, and `Array[T]#E`. Existential
    values cannot take `#Ext` either (`p#E`). Extensions flow through type
    parameters only as part of concrete types written elsewhere
-   (`g(x: k#E)` binds `T := K#E`; `Array[K#E]`). Single exception: inside an
-   impl of extension E, `self`'s type carries E and `self#!E` removes it, so
-   an override can call the implementation it shadows (`self.toString()`
-   would recurse; a trait view cannot reach past an applied extension).
-   Removal forms a subset of a set already judged, and the judgment is
-   monotone (fewer extensions, fewer candidates), and E's own impls fix the
-   conformances E provides for every valid term, so the body knows them
-   exactly. To use an extension's additions generically, put them in a
+   (`g(x: k#E)` binds `T := K#E`; `Array[K#E]`). No exception (revised
+   2026-12-22 after the third review, user): `self#!E` is written only where
+   `self`'s type is concrete (`impl K` in E, where `self: K#E` contains no
+   type parameter, so the rule already allows it and an override can call
+   the method it shadows). In a trait-subject or generic-type-subject impl
+   of E it is unsound: the bound `Self: N` may come from E itself, so
+   removing E can drop the very conformance the body relies on, or change
+   associated types E overrides. Inside E's impls `Self` is implicit, not
+   written: for a type subject it is the subject with E (other extensions on
+   the caller's term are invisible), for a trait subject it is the term the
+   impl applies to, known only through the bound; either is part of a
+   concrete term judged where written.
+   Coexistence ban (same revision, user): one extension cannot contain both
+   an impl whose subject contains a type parameter (`impl[T] Box[T]`) and an
+   impl that may override, for a subject that subject can match, a bare
+   direct conformance (a type-subject `impl Box[I64] as P` over the bare
+   `impl[T] Box[T] as P`, or an edge `impl M as P` that may reach such a
+   subject). The generic body would read `Box[T]#E`'s P as the bare one
+   (`Item = T`), which is wrong for `Box[I64]#E` (Rust specialization has
+   the same problem). It is a declaration error at the extension; splitting
+   the impls into two extensions is sound because a type-subject body never
+   sees other extensions. Rejected: keep projections of possibly overridden
+   traits opaque in such bodies (sound, but the natural body stops
+   compiling for a reason that is hard to see). To use an extension's additions generically, put them in a
    trait inside the extension (`extension X { impl Iterator as Chunks {…} }`)
    and bound on it (`where T: Chunks`, called with `list#X`).
    Why (user, 2026-12-22: generics and freely attachable/removable
@@ -146,8 +163,7 @@ never decides a conformance that the substituted term decides differently.
    Considered and rejected: one subject per extension (removes in-bundle
    cycles and mixed-subject false positives, but override, multi-extension,
    bare-edge and implicit-replacement problems all involve single impls);
-   forbidding `self#!E` too (no soundness gain, loses calling the shadowed
-   implementation).
+   keeping `self#!E` for abstract or generic subjects (unsound, see above).
 7. Trait views (`#P`) are unaffected by 6: they add no edges.
 8. One check, run as early as its inputs exist (user, 2026-12-21). All
    collision and override checks (1-3, the override rules of 2, and the
@@ -364,3 +380,35 @@ record). Fixes in spec 70a5239.
    候補); 06's `type Item = I64` lacked its edge; 08's opening sentence did
    not mention edge witnesses. Accepted, fixed. The record numbers decisions
    1-7 (task 6 and 7 merged, task 8 is record 7).
+
+### Third independent review (spec 70a5239..bcaa9ce) and dispositions
+
+Reviewer: independent-reviewer subagent (chapter 09 end to end; 06, 08 and
+other chapters by search; the record in both languages). Decisions 1-5 and
+7, other chapters, anchors and the language pairing were found consistent.
+
+1. The `self#!E` exception is unsound for abstract and generic subjects
+   (E's own override or own provided conformance changes under removal).
+   Owner decision: remove the exception (decision 6). While checking it, a
+   second hole was found: a generic-subject impl body in E misreads a
+   conformance E overrides for a matching concrete subject. Owner decision:
+   the coexistence ban (decision 6).
+2. `Self` inside an extension's impls was undefined (`assoc fn` operands,
+   `type Iter = Self`). Fixed: defined as in decision 6.
+3. The ban's wording did not cover the abstract `Self` of trait and edge
+   bodies, although the definition of abstract subjects did. Fixed.
+4. "Every term with an extension set is concrete" ignored the implicit
+   `Self#E`. Fixed: stated as the one implicit case, part of a concrete term.
+5. "`self` cannot take another extension" contradicted concrete-subject
+   bodies. Fixed with the exception's removal (stated for abstract and
+   generic subjects only).
+6. The cycle section's "declaration consistency is rejected eagerly"
+   conflicted with partial collisions being judged at use. Fixed: only what
+   fails for every subject.
+7. "Fails for every subject" had no procedure. Fixed: derivable from the
+   bound and its supertraits, visible bare declarations, and bundle impls
+   that apply under the same bound.
+8. Examples: missing `impl K as P`; `g(x: k#E)` named an error example.
+   Fixed.
+9. Monotonicity of removal did not cover the binding rule. Moot after 1
+   (removal remains only on concrete terms, judged exactly).
