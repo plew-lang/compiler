@@ -41,11 +41,15 @@ conformance is looked at, and that no single rule closes them:
 Probe sources and outputs are recorded in com-uyag ("Research before
 deciding").
 
-## Decisions (user, 2026-12-20 / 2026-12-21)
+## Decisions (user, 2026-12-20 to 2026-12-23)
 
 Goal: every type term (including its views) has at most one conformance per
 complete trait instance, fixed where the term is written; a generic body
 never decides a conformance that the substituted term decides differently.
+
+Decisions 2, 6, 7 and 8 were redesigned on 2026-12-23 after the fourth
+review (see "Redesign after the fourth review" under Progress): extensions
+only add, and same-named members coexist by source instead of shadowing.
 
 1. Bare paths. Competing conformance paths of one type to one trait instance
    without extensions (direct vs edge, two edges, conditional overlaps) are a
@@ -53,163 +57,121 @@ never decides a conformance that the substituted term decides differently.
    `impl X as Y` lives in X's owner, so all paths reachable from a type are in
    its owner's dependency closure; conditional or generic overlaps use a
    conservative structural check.
-2. Overrides (revised 2026-12-21 after review). A conformance reached
-   through a trait-to-trait edge cannot be replaced by anything: an
-   extension's direct impl, an extension edge, or a bare edge reaching it
-   another way is an error. An extension may override a bare direct impl
-   `impl X as A` at most once, and only with an impl it writes itself that
-   targets A: a direct `impl X as A` or an edge `impl B as A`
-   (`extension ToStr { impl Format as ToString }` makes `v#ToStr` override
-   V's direct ToString; `v.toString()` stays V's own). An implicit
-   replacement is an error: `extension H { impl L as P }` with a bare
-   `impl P as R` and L's direct R would replace R without H mentioning it.
-   Overriding the source of an edge is allowed; the edge then applies to the
-   overriding conformance (`impl K as B` in E changes `K#E`'s A derived by
-   `impl B as A`). Two extension-provided derivations of one conformance
-   inside one extension are an error, at the extension declaration when
-   they fail for every subject (decision 8 (2)), otherwise where a term
-   applying the extension is written. An override must also satisfy what
-   the term's other conformances require of the overridden trait: with
-   `trait Sub: Super[Item = Foo]` and `K: Sub`, an extension's
-   `impl K as Super { type Item = Bar }` is an error (user, 2026-12-21),
-   because a body under `where T: Sub` derives `T.Item = Foo`. The same
-   holds for conformances reached from the overridden one through edges
-   (overriding an edge's source B must keep `trait C: A[Item = I64]` true
-   for the A derived by `impl B as A`); applied after the second review. Rejected
-   alternative: allow it and let `K#E` lose `Sub`, which would break
-   "a view keeps the conformances of its base".
-   Why: a generic body derives edge-reached conformances from its bound
-   without seeing extensions; only if they cannot be replaced does the body's
-   derivation equal the term's conformance. A direct impl is reachable from a
-   bound only through `where T: A`, which reads the term.
-   Later relaxation is additive (today's errors become valid), but an
-   override of an edge-reached conformance would have to keep the associated
-   bindings bodies derive through the edge, and existentials would have to
-   carry edge-derived witnesses captured at erasure (bare edges out of P are
-   closed in P's dependency closure). The user judged demand low.
-3. Several extensions. When a formed view set contains two extensions that
-   both provide the same conformance, the term is rejected where the set is
-   formed (use site), like the existing per-view-set cycle check.
+2. Extensions only add (2026-12-23; replaces the override rules). An
+   extension adds methods and conformances; it never replaces one. An
+   extension impl (direct `impl K as A` or edge `impl B as A`) that provides
+   a conformance the term already has, whether by a bare direct impl, a bare
+   edge or another extension in the set, is a collision and an error. This
+   covers associated types (no extension changes them) and what used to be
+   called an implicit replacement (an extension that adds `B` beside a bare
+   `impl B as A` and a direct `A` makes two `A`s). Two candidates for one
+   conformance inside one extension are a collision too. Overriding an
+   edge's source, the binding rule, the edge-reached replacement ban, the
+   generic-subject coexistence ban and the `self#!E` exception all disappear.
+   Lost: replacing an owner's conformance (`impl K as Hash` with another
+   Hash); wrap the value in a struct instead. Edge-reached behavior is
+   changed through a differently named method.
+3. Several extensions. When a formed extension set contains two extensions
+   that both provide the same conformance, the term is rejected where the
+   set is formed (a case of 2).
 4. The term decides. `T := K#E` uses `K#E`'s conformance in every body.
-   With 2, a conformance a body derives from its bound through an edge is
-   always the term's conformance, so the two never differ.
-5. Generic bodies use edges like supertraits (revised 2026-12-21; replaces
-   "no reduction through edges"). Methods, projections, `for` and callee
-   `where` clauses may use edge-derived conformances, and projections through
-   an edge reduce to the edge's binding: under
+   With 2, facts known from part of a term (a bound, an extension body that
+   sees only its own extension) hold for the whole term: adding extensions
+   only adds facts, and any clash is a collision where the term is written.
+5. Generic bodies use edges like supertraits. Methods, projections, `for`
+   and callee `where` clauses may use edge-derived conformances, and
+   projections through an edge reduce to the edge's binding: under
    `where T: Iterator[Item = I64]`, `for x in it` gives `x: I64` through the
-   core `impl Iterator as Iterable`. `any P` likewise uses bare edges out of P
-   computed from P's witness (spec 08's `probe` becomes valid; user,
+   core `impl Iterator as Iterable`. `any P` likewise uses bare edges out of
+   P computed from P's witness (spec 08's `probe` is valid; user,
    2026-12-21); edges inside extensions are not visible through `any P`.
-   Spec 08's existential paragraph changes accordingly: `any P` uses P's
-   witness, its supertraits and conformances reached by bare edges out of P;
-   `trait P: Q` (each conformer implements Q) and `impl P as Q` (the edge
-   gives every conformer Q) are both usable through `any P`.
-   `p#E` on `p: any P` stays an error (decision 6), and the spec states why:
-   it would form `H#E` for the hidden type H, which no site ever writes
-   concretely, and H may come from a module the use site cannot see (a
-   downstream `impl R as Q` with `K: P`, `K: R` collides with E's
-   `impl P as Q` in `K#E`, but neither the body nor the boxing site
-   `use(p: k)` can detect it; only a runtime check could). To use Q, box
-   `k#E` into an existential that includes Q (`trait PQ: P, Q`, `any Q`) or
-   take a generic `T` and pass `k#E` (`T := K#E`). A view on the hidden type would also not be
-   `(any P)#E`, a view on the existential type itself.
-6. Type parameters and extensions do not combine (revised 2026-12-22, user;
-   replaces "a body declares `T#E` in the signature"). No type term that
-   contains a type parameter, an abstract associated projection or the
-   abstract `Self` of a trait, edge or trait-subject body carries an
-   extension set, anywhere: signatures (`x: T#E`, `-> Array[T#E]`), bodies
-   (`x#E`, `x#!E` on such values), annotations, generic type fields
-   (`Set[T#ById]`), explicit type arguments, and `Array[T]#E`. Existential
-   values cannot take `#Ext` either (`p#E`). Extensions flow through type
-   parameters only as part of concrete types written elsewhere
-   (`g(x: k#E)` binds `T := K#E`; `Array[K#E]`). No exception (revised
-   2026-12-22 after the third review, user): `self#!E` is written only where
-   `self`'s type is concrete (`impl K` in E, where `self: K#E` contains no
-   type parameter, so the rule already allows it and an override can call
-   the method it shadows). In a trait-subject or generic-type-subject impl
-   of E it is unsound: the bound `Self: N` may come from E itself, so
-   removing E can drop the very conformance the body relies on, or change
-   associated types E overrides. Inside E's impls `Self` is implicit, not
-   written: for a type subject it is the subject with E (other extensions on
-   the caller's term are invisible), for a trait subject it is the term the
-   impl applies to, known only through the bound; either is part of a
-   concrete term judged where written.
-   Coexistence ban (same revision, user): one extension cannot contain both
-   an impl whose subject contains a type parameter (`impl[T] Box[T]`) and an
-   impl that may override, for a subject that subject can match, a bare
-   direct conformance (a type-subject `impl Box[I64] as P` over the bare
-   `impl[T] Box[T] as P`, or an edge `impl M as P` that may reach such a
-   subject). The generic body would read `Box[T]#E`'s P as the bare one
-   (`Item = T`), which is wrong for `Box[I64]#E` (Rust specialization has
-   the same problem). It is a declaration error at the extension; splitting
-   the impls into two extensions is sound because a type-subject body never
-   sees other extensions. Rejected: keep projections of possibly overridden
-   traits opaque in such bodies (sound, but the natural body stops
-   compiling for a reason that is hard to see). To use an extension's additions generically, put them in a
-   trait inside the extension (`extension X { impl Iterator as Chunks {…} }`)
-   and bound on it (`where T: Chunks`, called with `list#X`).
-   Why (user, 2026-12-22: generics and freely attachable/removable
-   extensions do not fit together): a body adding E to `T := K#F` forms
-   `K#F#E`, which neither the declaration (does not know F) nor the caller
-   (does not see E) can judge; a signature `T#E` where E overrides one of
-   K's conformances makes the bounds and projections of `T` false for
-   `T#E` (`where T: P[Item = I64]`, `x: T#E`, E overriding K's P with
-   `Item = String`). Lost: inherent-style extension methods on a trait are
-   usable only on concrete terms; a signature cannot relate two views of
-   one base type (`Set[T#ById] -> Set[T#ByName]`); a function cannot demand
-   a specific extension, only a trait. Later relaxation is additive (allow
-   `T#E` with a call-site check that `K#E` keeps `T`'s bounds).
-   Considered and rejected: one subject per extension (removes in-bundle
-   cycles and mixed-subject false positives, but override, multi-extension,
-   bare-edge and implicit-replacement problems all involve single impls);
-   keeping `self#!E` for abstract or generic subjects (unsound, see above).
-7. Trait views (`#P`) are unaffected by 6: they add no edges.
-8. One check, run as early as its inputs exist (user, 2026-12-21). All
-   collision and override checks (1-3, the override rules of 2, and the
-   per-view-set cycle check) are one judgment: build a term's conformance
-   table (subject plus extension set) and check that each trait instance has
-   one conformance and the override rules hold. With decision 6 every term
-   that carries an extension set is concrete and written at some site, so
-   the judgment is exact there. It runs at the earliest place its inputs are
-   known: (1) the type's owner module for the bare term (bare paths;
-   conditional and generic overlaps use the conservative structural check of
-   decision 1), (2) the extension declaration, (3) every site that writes an
-   extension set (value views, annotations, signatures, generic arguments),
-   for combinations and for declarations not visible at (1) or (2).
-   Substituting a type argument into a signature forms no new set
-   (`T := K#E` only carries `K#E`, already judged where written).
-   At (2) (revised 2026-12-22, user; review finding 5): type-subject impls
-   (`impl K as A`) are judged exactly against what is visible there; an
-   impl whose subject is abstract (`Self` of `impl B as A` or `impl B`)
-   is rejected only for what fails for every subject it can apply to (a
-   cycle inside the bundle; an edge into a trait every conformer of B
-   already reaches by a bare edge, such as a second `B -> A`). Combinations
-   that fail only for some subjects (E's `impl P as Q` beside a visible bare
-   `impl R as Q`; `impl Iterator {…}` beside `impl MyList as Iterable`) are
-   judged at (3) when a term such as `k#E` is written, since the extension
-   is applied explicitly and only terms conforming to both are affected.
-   Placement only changes when an error is found; what is an error is
-   decided by the judgment.
+   `trait P: Q` and `impl P as Q` are both usable through `any P`.
+6. Same-named members (2026-12-23; replaces extension shadowing).
+   a. Only trait-derived members (requirement witnesses and provided
+      methods) may coexist with another member of the same selector and
+      argument types from a different source, inside or outside extensions.
+      define-once is relaxed accordingly: a requirement witness may have its
+      own body beside an inherent method of the same signature
+      (`impl A { fn process() -> String }` and
+      `impl A as Job { fn process() -> String { … } }`).
+   b. The type's own member takes the bare name; trait-derived members are
+      reached by `#Trait` and by generic code; several trait sources stay
+      ambiguous at use (existing rule).
+   c. A non-trait member (an inherent method, an extension's plain method,
+      an extension's `impl Trait { fn … }` addition) with the same selector
+      and argument types as an existing member of the term is an error.
+      Extensions no longer shadow: the "`#Ext` view shadows same-named type
+      members" rule and extension redefinition of provided methods
+      (spec 4ebd6d7, 2026-08) are removed.
+   d. Inside a trait impl, `self` is a view selecting that trait
+      (`impl K as Job` in `Ext`: `K#Ext#Job`; an edge `impl B as A`:
+      `Self#A`, or `Self#Ext#A` inside an extension), so sibling
+      requirements are reached by bare names. `#!Job` removes a trait
+      selector anywhere (it changes no conformance), so `self#!Job.process()`
+      reaches the type's own method.
+   e. Inside an extension's impls `self` carries that extension (`K#Ext`,
+      `Self#Ext`). The body sees only its own extension; by 4 its knowledge
+      holds for the whole term, and `Self` denotes the whole term.
+   Why: once nothing is shadowed, a retroactive conformance whose
+   requirement name collides with an existing method (the reason the
+   same-name ban was lifted on 2026-05-26) works by coexistence: trait
+   members always have a selector (`#Job`), plain methods have none.
+7. Type parameters and extensions (2026-12-23; replaces the full ban).
+   Extension sets on types that contain a type parameter or an abstract
+   associated projection may be written only in signatures (function
+   signatures and type declarations: `x: T#E`, `-> Array[T#E]`,
+   `struct Index[T] { val byId: Set[T#ById] }`). Matching `k#F#E` against
+   `T#E` binds `T := K#F`; an explicit type argument for `T` that contains
+   `E` is an error. A body forms only sets that appear in its signature for
+   that subject (`x#E` is allowed when the signature has `T#E`). The
+   abstract `Self` of trait, edge and trait-subject extension bodies takes
+   no further extension, and `self#!Ext` is written only where the result
+   is concrete (`Ext` may itself provide the bound). Existential values
+   cannot take extensions (`p#E` would form a hidden `H#E`). Trait views
+   (`T#P`) are unaffected.
+   Why: with 2, an extension in a signature no longer falsifies `T`'s
+   bounds (the old reason 2), and the set it forms is visible at the call
+   site by substitution, so it is judged there. A set formed only in a
+   body, or on an existential's hidden type, is still seen by no site.
+   Rejected: `(any P)#E` as a view on the existential type (definable with
+   additive extensions, but it adds a kind of type and a rule that it cannot
+   be opened into generics; user, 2026-12-23: the rules get complicated).
+8. One judgment, run as early as its inputs exist. Collisions (1-3, 6c),
+   and the per-view-set cycle check are one judgment on a term's
+   conformance table. It runs at (1) the type's owner module for the bare
+   term (conservative structural check for generic or conditional bare
+   overlaps), (2) the extension declaration and a signature that writes an
+   abstract set such as `T#E`, (3) every site that writes an extension set
+   (value views, annotations, signatures, generic arguments) and every call
+   site that forms one by substitution (`T#E` with `T := K#F` gives
+   `K#F#E`). At (2) an impl or a set with a concrete subject is judged
+   exactly against what is visible; one whose subject is abstract or
+   contains a type parameter is rejected only for what fails for every
+   subject it can apply to (derivable from the bound and its supertraits,
+   visible bare declarations, and bundle impls that apply under the same
+   bound: a cycle inside the bundle, an edge into a trait every subject
+   already reaches). Collisions that only some subjects hit are judged
+   exactly at (3). Placement decides only when an error is found.
 
 ## Scope (deliverables)
 
-- Spec text: chapter 09 (path conflicts become declaration errors; remove or
-  rewrite the "trait-to-trait conflicts are resolved by `#`" section, the
-  "a unique `#` always exists" claim and the shared-body paragraph on
-  chain-middle ambiguity; extension override and collision rules; no extension
-  sets on terms with type parameters, `self#!E` in an extension's impls;
-  the cycle check's formation sites), chapter 08 (the `any P` / `#P` example near the existential
-  call rules; associated projections through edges are abstract in bodies;
-  "witness grounds fixed at declaration" restated as "the term's unique
-  conformance"), chapter 06 (instantiation does not change meaning, restated
-  with 4 and 5).
+- Spec text: chapter 09 (path conflicts are declaration errors; extensions
+  only add, collisions instead of overrides; same-named members coexist by
+  source and extensions do not shadow; `self` in extension and trait impls;
+  `#!Trait`; extension sets on type-parameter types only in signatures,
+  with inference and call-site judgment; existentials; where the one
+  judgment runs; the cycle check's formation sites), chapter 08 (define-once
+  relaxed for trait-derived witnesses; `self` in a trait impl selects the
+  trait; inherent members take the bare name; `any P` and bare edges;
+  projections through edges reduce), chapter 07 (method coexistence and
+  overload text that mentions extension shadowing), chapter 06 (generic
+  bodies use edges; `T#E` in signatures; instantiation does not change
+  meaning). Other chapters that mention `#Ext` shadowing or `#!`.
 - A decision record in the spec repository's `decisions/` (bilingual) with
-  the rationale, the rejected alternatives (strict root model with hidden
-  roots in type identity; Swift's current model without per-term coherence;
-  call-site rejection of overriding views; the alternatives listed under
-  "Owner discussion after the review") and the Swift comparison (Swift bans overlap
-  for the same reason, SE-0143, conformances.tex "Coherence").
+  the rationale (including the history of how overrides entered and why
+  they are removed), the rejected alternatives and the Swift comparison
+  (Swift bans overlap for the same reason, SE-0143, conformances.tex
+  "Coherence").
 - Remaining role of `#P` as a path selector: list each spec and compiler use
   (com-4k31, com-3jtd, com-z05k touch view-path selection) and state whether
   it survives (method-source selection stays).
@@ -218,11 +180,10 @@ never decides a conformance that the substituted term decides differently.
 ## Excluded
 
 Design updates: com-eetl (source-side checks and view formation) and
-com-uyag (instantiation contract). Compiler implementation: com-958x (declaration checks 1-2), com-rov3
-(override resolution and collisions 3-4 for concrete terms), com-sc6a
-(abstract edge projections 5), com-d0na (rejecting extension sets on type-parameter terms, 6), and
-the instantiation contract in com-uyag (4 for generic bodies). Nominal where
-clauses: com-7ebd.
+com-uyag (instantiation contract). Compiler implementation issues
+(com-958x, com-rov3, com-sc6a, com-d0na) are rescoped to the final
+decisions after this review; the instantiation contract stays in com-uyag.
+Nominal where clauses: com-7ebd.
 
 ## Completion
 
@@ -412,3 +373,29 @@ other chapters by search; the record in both languages). Decisions 1-5 and
    Fixed.
 9. Monotonicity of removal did not cover the binding rule. Moot after 1
    (removal remains only on concrete terms, judged exactly).
+
+### Fourth independent review (spec bcaa9ce..c14017e) and redesign (2026-12-23)
+
+The review found the record's Impact still naming the removed `self#!E`
+exception (F1), the coexistence ban misfiled as a "fails for every subject"
+error (F2), no procedure for "may override a matching subject" (F3), the
+implicit `Self#E` missing from the record (F4), and F5: a type-subject
+extension impl typed with `Self = K#E` serves as the witness of `K#F#E`
+while F overrides K's `Hash`, so `-> Set[Self]` returns a set laid out with
+the other hash. F6-F9 were minor.
+
+Owner discussion (2026-12-23) traced every defect found so far to one
+shape: code that sees part of a term (generic bodies, extension and trait
+bodies, existentials) reasons from facts that an override in the unseen
+part changes; trait-to-trait edges propagate the change. History: extensions
+were additive (2025-09 SPEC.md: same-name methods rejected); 2026-05-26
+lifted the ban so a retroactive conformance can use a requirement name
+that collides with an existing method, by `#Ext` shadowing; 2026-08-08 let
+extensions shadow provided methods; 2026-12-21 (db07651) formalized the
+shadowing as conformance override. The redesign (decisions 2, 6, 7, 8)
+removes overrides and shadowing; F1-F9 are moot with it. Considered and
+rejected: behavior-only overrides with term dispatch (sound for types but
+keeps the dispatch obligation everywhere); keeping method shadowing (a view
+call and a generic call answer differently); shadowing only for trait
+impls as a special case (replaced by coexistence by source); keeping
+define-once (asymmetric inside and outside extensions); `(any P)#E`.
