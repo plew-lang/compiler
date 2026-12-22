@@ -71,7 +71,10 @@ never decides a conformance that the substituted term decides differently.
    the term's other conformances require of the overridden trait: with
    `trait Sub: Super[Item = Foo]` and `K: Sub`, an extension's
    `impl K as Super { type Item = Bar }` is an error (user, 2026-12-21),
-   because a body under `where T: Sub` derives `T.Item = Foo`. Rejected
+   because a body under `where T: Sub` derives `T.Item = Foo`. The same
+   holds for conformances reached from the overridden one through edges
+   (overriding an edge's source B must keep `trait C: A[Item = I64]` true
+   for the A derived by `impl B as A`); applied after the second review. Rejected
    alternative: allow it and let `K#E` lose `Sub`, which would break
    "a view keeps the conformances of its base" for `T#E` in signatures.
    Why: a generic body derives edge-reached conformances from its bound
@@ -286,3 +289,43 @@ Open points (to confirm while rewriting the spec):
 - Implementation issues follow the revision: com-sc6a was "abstract edge
   projections" (non-reduction) and must be rescoped to reduction through
   edges; com-rov3 to the revised override rules; com-958x unchanged.
+
+### Second independent review (spec 86d0af9..2fa0e07) and dispositions
+
+Reviewer: independent-reviewer subagent (chapter 09 read end to end; 08
+existential and projection parts, 06 generic body checking, the decision
+record). Fixes in spec 70a5239.
+
+1. Sets formed by substituting type arguments into a callee's signature at a
+   concrete call site (`T#E` with `T := K#F` gives `K#F#E`) were not listed
+   as check sites, and "every concrete term is written somewhere" was false.
+   Accepted, fixed: substitution sites are formation sites (decision 8 (3)).
+2. The subset rule (types in a body may carry only extensions the signature
+   gives the subject) admits `x#E` on `x: T` when the signature mentions
+   `T#E` elsewhere (a return type), while decision 6 as stated by the user
+   forbids `#Ext` on type-parameter values. Open: owner decision.
+3. Extension-edge collision checks were stated against all bare declarations
+   of the program, contradicting decision 8's "visible there" and the
+   existential example. Accepted, fixed.
+4. Overriding an edge's source can break a binding another conformance puts
+   on the edge's target (`trait C: A[Item = I64]`). Accepted, fixed by
+   generalizing decision 2's binding rule (recorded above). The text's extra
+   rule "an override must not remove a conformance" was beyond the
+   decisions and is removed; with the binding rule no conformance is lost.
+5. The conservative judgment rejects an extension that overrides a type's
+   direct conformance beside a trait-subject part reaching the same trait
+   by a bare edge (`extension X { impl Iterator { … } impl MyList as
+   Iterable { … } }`), although the only case where both apply
+   (`MyList#F#X`) is judged exactly at its formation site. Open: owner
+   decision on narrowing the conservative judgment.
+6. The example used a conditional trait-to-trait edge, which the spec does
+   not define. Accepted, removed (see 4).
+7. Whether a body may equate projections of `T#E` with those of `T`
+   (`where T: P[Item = I64]`, `x: T#E`, E overriding K's P with
+   `Item = String`) is unspecified; equating them is unsound. Open: owner
+   decision.
+8. Minor: the record's "a direct impl is reachable only through
+   `where T: A`" also holds through subtrait bounds; terminology (導出 vs
+   候補); 06's `type Item = I64` lacked its edge; 08's opening sentence did
+   not mention edge witnesses. Accepted, fixed. The record numbers decisions
+   1-7 (task 6 and 7 merged, task 8 is record 7).
