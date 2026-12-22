@@ -65,9 +65,10 @@ never decides a conformance that the substituted term decides differently.
    `impl P as R` and L's direct R would replace R without H mentioning it.
    Overriding the source of an edge is allowed; the edge then applies to the
    overriding conformance (`impl K as B` in E changes `K#E`'s A derived by
-   `impl B as A`). Two extension-provided derivations inside one extension
-   are a declaration error at the extension (type-subject impls exactly,
-   trait-subject edges conservatively). An override must also satisfy what
+   `impl B as A`). Two extension-provided derivations of one conformance
+   inside one extension are an error, at the extension declaration when
+   they fail for every subject (decision 8 (2)), otherwise where a term
+   applying the extension is written. An override must also satisfy what
    the term's other conformances require of the overridden trait: with
    `trait Sub: Super[Item = Foo]` and `K: Sub`, an extension's
    `impl K as Super { type Item = Bar }` is an error (user, 2026-12-21),
@@ -76,7 +77,7 @@ never decides a conformance that the substituted term decides differently.
    (overriding an edge's source B must keep `trait C: A[Item = I64]` true
    for the A derived by `impl B as A`); applied after the second review. Rejected
    alternative: allow it and let `K#E` lose `Sub`, which would break
-   "a view keeps the conformances of its base" for `T#E` in signatures.
+   "a view keeps the conformances of its base".
    Why: a generic body derives edge-reached conformances from its bound
    without seeing extensions; only if they cannot be replaced does the body's
    derivation equal the term's conformance. A direct impl is reachable from a
@@ -111,46 +112,78 @@ never decides a conformance that the substituted term decides differently.
    `impl P as Q` in `K#E`, but neither the body nor the boxing site
    `use(p: k)` can detect it; only a runtime check could). To use Q, box
    `k#E` into an existential that includes Q (`trait PQ: P, Q`, `any Q`) or
-   take a generic `T#E`. A view on the hidden type would also not be
+   take a generic `T` and pass `k#E` (`T := K#E`). A view on the hidden type would also not be
    `(any P)#E`, a view on the existential type itself.
-6. Generic bodies cannot form view sets. A value whose type is a type
-   parameter (not concrete) cannot take `#Ext` or `#!Ext` in a body; a body
-   that needs an extension declares it in the signature (`x: T#E`), so view
-   sets are only formed where the types are concrete and are checked there.
-   `#!E` is allowed only to remove an extension the signature declares.
-   Matching `K#E` against `T#E` binds `T := K` (the argument without E); an
-   argument whose set lacks E is a type mismatch (no implicit view change).
+6. Type parameters and extensions do not combine (revised 2026-12-22, user;
+   replaces "a body declares `T#E` in the signature"). No type term that
+   contains a type parameter or an abstract associated projection carries an
+   extension set, anywhere: signatures (`x: T#E`, `-> Array[T#E]`), bodies
+   (`x#E`, `x#!E` on such values), annotations, generic type fields
+   (`Set[T#ById]`), explicit type arguments, and `Array[T]#E`. Existential
+   values cannot take `#Ext` either (`p#E`). Extensions flow through type
+   parameters only as part of concrete types written elsewhere
+   (`g(x: k#E)` binds `T := K#E`; `Array[K#E]`). Single exception: inside an
+   impl of extension E, `self`'s type carries E and `self#!E` removes it, so
+   an override can call the implementation it shadows (`self.toString()`
+   would recurse; a trait view cannot reach past an applied extension).
+   Removal forms a subset of a set already judged, and the judgment is
+   monotone (fewer extensions, fewer candidates), and E's own impls fix the
+   conformances E provides for every valid term, so the body knows them
+   exactly. To use an extension's additions generically, put them in a
+   trait inside the extension (`extension X { impl Iterator as Chunks {…} }`)
+   and bound on it (`where T: Chunks`, called with `list#X`).
+   Why (user, 2026-12-22: generics and freely attachable/removable
+   extensions do not fit together): a body adding E to `T := K#F` forms
+   `K#F#E`, which neither the declaration (does not know F) nor the caller
+   (does not see E) can judge; a signature `T#E` where E overrides one of
+   K's conformances makes the bounds and projections of `T` false for
+   `T#E` (`where T: P[Item = I64]`, `x: T#E`, E overriding K's P with
+   `Item = String`). Lost: inherent-style extension methods on a trait are
+   usable only on concrete terms; a signature cannot relate two views of
+   one base type (`Set[T#ById] -> Set[T#ByName]`); a function cannot demand
+   a specific extension, only a trait. Later relaxation is additive (allow
+   `T#E` with a call-site check that `K#E` keeps `T`'s bounds).
+   Considered and rejected: one subject per extension (removes in-bundle
+   cycles and mixed-subject false positives, but override, multi-extension,
+   bare-edge and implicit-replacement problems all involve single impls);
+   forbidding `self#!E` too (no soundness gain, loses calling the shadowed
+   implementation).
 7. Trait views (`#P`) are unaffected by 6: they add no edges.
 8. One check, run as early as its inputs exist (user, 2026-12-21). All
    collision and override checks (1-3, the override rules of 2, and the
    per-view-set cycle check) are one judgment: build a term's conformance
    table (subject plus extension set) and check that each trait instance has
-   one conformance and the override rules hold. It is exact for a concrete
-   subject and conservative for an abstract one (type parameter, abstract
-   `Self` of a trait-subject impl): whatever may apply is assumed to apply,
-   since Plew does not reason about negative trait facts. The same judgment
-   runs at the earliest place its inputs are known: (1) the type's owner
-   module for the bare term, (2) the extension declaration for `K#E` and
-   `Self#E` with `Self: B`, against everything visible there, (3) every
-   site that forms an extension set (signatures, annotations, value views,
-   generic arguments), for combinations and for bare declarations not
-   visible at (1) or (2). Abstract terms such as `T#ToStr` are judged at (3)
-   where they are written, not deferred to callers; with decision 6 every
-   concrete term is also formed at some concrete site. Placement only
-   changes when an error is found; what is an error is decided by the
-   judgment. Consequence of the judgment, not the placement: an extension
-   edge into a trait that some other trait already reaches by a visible bare
-   edge is rejected conservatively (covered by the reconsideration condition
-   on disjointness evidence).
+   one conformance and the override rules hold. With decision 6 every term
+   that carries an extension set is concrete and written at some site, so
+   the judgment is exact there. It runs at the earliest place its inputs are
+   known: (1) the type's owner module for the bare term (bare paths;
+   conditional and generic overlaps use the conservative structural check of
+   decision 1), (2) the extension declaration, (3) every site that writes an
+   extension set (value views, annotations, signatures, generic arguments),
+   for combinations and for declarations not visible at (1) or (2).
+   Substituting a type argument into a signature forms no new set
+   (`T := K#E` only carries `K#E`, already judged where written).
+   At (2) (revised 2026-12-22, user; review finding 5): type-subject impls
+   (`impl K as A`) are judged exactly against what is visible there; an
+   impl whose subject is abstract (`Self` of `impl B as A` or `impl B`)
+   is rejected only for what fails for every subject it can apply to (a
+   cycle inside the bundle; an edge into a trait every conformer of B
+   already reaches by a bare edge, such as a second `B -> A`). Combinations
+   that fail only for some subjects (E's `impl P as Q` beside a visible bare
+   `impl R as Q`; `impl Iterator {…}` beside `impl MyList as Iterable`) are
+   judged at (3) when a term such as `k#E` is written, since the extension
+   is applied explicitly and only terms conforming to both are affected.
+   Placement only changes when an error is found; what is an error is
+   decided by the judgment.
 
 ## Scope (deliverables)
 
 - Spec text: chapter 09 (path conflicts become declaration errors; remove or
   rewrite the "trait-to-trait conflicts are resolved by `#`" section, the
   "a unique `#` always exists" claim and the shared-body paragraph on
-  chain-middle ambiguity; extension override and collision rules; view
-  formation in generic bodies; inference through `T#E`; the cycle check's
-  formation sites), chapter 08 (the `any P` / `#P` example near the existential
+  chain-middle ambiguity; extension override and collision rules; no extension
+  sets on terms with type parameters, `self#!E` in an extension's impls;
+  the cycle check's formation sites), chapter 08 (the `any P` / `#P` example near the existential
   call rules; associated projections through edges are abstract in bodies;
   "witness grounds fixed at declaration" restated as "the term's unique
   conformance"), chapter 06 (instantiation does not change meaning, restated
@@ -171,7 +204,7 @@ never decides a conformance that the substituted term decides differently.
 Design updates: com-eetl (source-side checks and view formation) and
 com-uyag (instantiation contract). Compiler implementation: com-958x (declaration checks 1-2), com-rov3
 (override resolution and collisions 3-4 for concrete terms), com-sc6a
-(abstract edge projections 5), com-d0na (view formation in bodies 6), and
+(abstract edge projections 5), com-d0na (rejecting extension sets on type-parameter terms, 6), and
 the instantiation contract in com-uyag (4 for generic bodies). Nominal where
 clauses: com-7ebd.
 
@@ -303,7 +336,8 @@ record). Fixes in spec 70a5239.
 2. The subset rule (types in a body may carry only extensions the signature
    gives the subject) admits `x#E` on `x: T` when the signature mentions
    `T#E` elsewhere (a return type), while decision 6 as stated by the user
-   forbids `#Ext` on type-parameter values. Open: owner decision.
+   forbids `#Ext` on type-parameter values. Resolved by the revised
+   decision 6 (no extension sets on terms with type parameters).
 3. Extension-edge collision checks were stated against all bare declarations
    of the program, contradicting decision 8's "visible there" and the
    existential example. Accepted, fixed.
@@ -316,14 +350,15 @@ record). Fixes in spec 70a5239.
    direct conformance beside a trait-subject part reaching the same trait
    by a bare edge (`extension X { impl Iterator { … } impl MyList as
    Iterable { … } }`), although the only case where both apply
-   (`MyList#F#X`) is judged exactly at its formation site. Open: owner
-   decision on narrowing the conservative judgment.
+   (`MyList#F#X`) is judged exactly at its formation site. Resolved by the
+   revised decision 8 (2): an abstract-subject impl is rejected at the
+   declaration only for what fails for every subject.
 6. The example used a conditional trait-to-trait edge, which the spec does
    not define. Accepted, removed (see 4).
 7. Whether a body may equate projections of `T#E` with those of `T`
    (`where T: P[Item = I64]`, `x: T#E`, E overriding K's P with
-   `Item = String`) is unspecified; equating them is unsound. Open: owner
-   decision.
+   `Item = String`) is unspecified; equating them is unsound. Resolved by
+   the revised decision 6: `T#E` is not written.
 8. Minor: the record's "a direct impl is reachable only through
    `where T: A`" also holds through subtrait bounds; terminology (導出 vs
    候補); 06's `type Item = I64` lacked its edge; 08's opening sentence did
