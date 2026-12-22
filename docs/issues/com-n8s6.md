@@ -125,7 +125,7 @@ only add, and same-named members coexist by source instead of shadowing.
    Extension sets on types that contain a type parameter or an abstract
    associated projection may be written only in signatures (function
    signatures and type declarations: `x: T#E`, `-> Array[T#E]`,
-   `struct Index[T] { val byId: Set[T#ById] }`). Matching `k#F#E` against
+   `struct Index[T] where T: Identified { val byId: Set[T#ById] }`). Matching `k#F#E` against
    `T#E` binds `T := K#F`; an explicit type argument for `T` that contains
    `E` is an error. A body forms only sets that appear in its signature for
    that subject (`x#E` is allowed when the signature has `T#E`). The
@@ -404,3 +404,55 @@ keeps the dispatch obligation everywhere); keeping method shadowing (a view
 call and a generic call answer differently); shadowing only for trait
 impls as a special case (replaced by coexistence by source); keeping
 define-once (asymmetric inside and outside extensions); `(any P)#E`.
+
+### Fifth independent review (spec c14017e..4fa3c0e) and dispositions
+
+Fixed in the spec (editorial, within the decisions): string interpolation
+in the AsJob2 example (`{…}`); 08's AWithQ example (`a#AWithQ.foo()` is
+ambiguous under 6, now `a#AWithQ#Q.foo()`); `#P` is also needed when the
+type's own member takes the bare name (09 method-source sections); "never
+changes a bare name" weakened to "never silently" (a bare call can become
+ambiguous); "same signature" defined as selector plus argument types;
+"both have the same conformances" corrected to "the conformances the body
+uses are the same"; edge `self` is `Self#Ext`; the `Index[T]` example
+rewritten with a bound and a trait-subject `ById` (the old one violated
+09's own "T#E needs an impl that applies under the bound" rule).
+
+Open, for the owner (design, not settled by the decisions):
+- A1: `Self#X` in member signatures. Substituting `Self` with the caller's
+  term (`-> Self#E2` called on `foo#A#Bar`) forms `Foo#A#Bar#E2`, which no
+  listed site judges. Proposed: the call site is a formation site (as for
+  type parameters); decide where `Self#X` may be written in signatures.
+- A2: implicit opening of `any P` into a callee whose signature has `T#E`
+  forms `H#E` on the hidden type. Proposed: no opening for a type parameter
+  that carries an extension set in the callee's signature.
+- A3: inference of `T#E`. `tag[T](x: T) -> T#E` with `k#E` infers
+  `T = K#E` while `tag[K#E]` is an error; several positions (`T#E`,
+  `T#G`) can disagree. Proposed: `T`'s binding never contains an extension
+  the signature attaches to `T`, from any position, inferred or explicit.
+- A4: `T#!E` on type parameters. Proposed: only cancelling an extension
+  the signature itself attached (`T#E#!E = T`); otherwise an error.
+- B2: chapter 07 (overload distinguishability, "extension methods do not
+  take part in bare resolution") against 6c: does an extension's plain
+  method need to be distinguishable from every member by 07's rules
+  (`fn f[T](n: T)` vs extension `fn f(n: I32)`)? Proposed: yes, judged
+  where the set is formed; update 07.
+- C1: non-method members an extension adds (`assoc val`, type aliases,
+  factories, `via` field aliases). Proposed: an extension's plain member
+  cannot share a name with any member of the same kind.
+- C2: visibility. Do private members or unexported helpers count in 6a/6c?
+- C3: lookup on `self` in conformance impls: an edge whose source and
+  target share a signature (`impl Format as ToString { fn toString() {
+  return self.toString() } }`) now recurses (write `self#Format`);
+  `self.foo()` vs `val s = self; s.foo()` differ; whether `Self.make()`
+  follows the rule; `self#Q` for another trait. Weigh against making the
+  type of `self` carry `#P`.
+- C4: what counts as a signature: local functions and closures in a body,
+  associated type bindings, generic type aliases, `where T#E: Q`.
+  Proposed: the declaration's own interface (parameters, result, where
+  clauses, fields, impl headers, associated type bindings); local functions
+  and closures count as body.
+- Two rules in the spec go beyond the recorded decisions and need the
+  owner's confirmation: a `T#E` with no impl of `E` that applies under the
+  bound is an error; the `self` of an extension impl whose subject contains
+  a type parameter takes no further extension and loses none.
