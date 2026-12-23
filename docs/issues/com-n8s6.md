@@ -50,6 +50,9 @@ never decides a conformance that the substituted term decides differently.
 Decisions 2, 6, 7 and 8 were redesigned on 2026-12-23 after the fourth
 review (see "Redesign after the fourth review" under Progress): extensions
 only add, and same-named members coexist by source instead of shadowing.
+After the fifth review (same day) 6e-6g, 7 and 8 were revised again: only
+adding views are attached to `self` implicitly, and extensions are written
+only on concrete terms (see "Owner decisions after the fifth review").
 
 1. Bare paths. Competing conformance paths of one type to one trait instance
    without extensions (direct vs edge, two edges, conditional overlaps) are a
@@ -106,72 +109,102 @@ only add, and same-named members coexist by source instead of shadowing.
    d. The bare name resolves to the type's own member, otherwise to the trait
       members (ambiguous across traits); `#P` and generic code reach `P`'s.
    e. Inside a conformance impl for `P` (bare, in an extension, or an edge
-      `impl B as P`), member lookup on `self` is the same as on `self#P`, so
-      sibling requirements are reached by bare names; `self#!P` restores the
-      ordinary lookup (`#!P` changes no conformance and is allowed for
-      abstract subjects). The type of `self` is unchanged: making it `K#P`
-      would force view changes on `return self` for `-> Self` in ordinary
-      impls (a refinement of the owner's "self is K#AsJob2#Job" on
-      2026-12-23, to be confirmed at the user review).
-   f. Inside an extension's impls `self` carries that extension (`K#Ext`,
-      `Self#Ext`). The body sees only its own extension; by 4 its knowledge
-      holds for the whole term, and `Self` in member signatures is the
-      caller's term.
+      `impl B as P`), neither `self` nor the body's `Self` carries `#P`, and
+      member lookup on `self` is the ordinary one (d). A requirement of `P`
+      hidden by an own member of the same signature is reached with
+      `self#P.foo()`. An edge whose source and target share a signature
+      makes the bare call ambiguous (`impl Format as ToString`:
+      `self#Format.toString()`), never a silent recursion.
+   f. Inside an extension's impls `self` and the body's `Self` carry that
+      extension (`K#Ext`, `Self#Ext`; `K#AsJob2` without `#Job` in
+      `extension AsJob2 { impl K as Job }`). The body sees only its own
+      extension; by 4 its knowledge holds for the whole term, and `Self` in
+      member signatures is the caller's term at the call site.
+   g. The rule behind e and f: a view that only adds names (the enclosing
+      extension) is attached to `self` implicitly, because it changes the
+      meaning of no written name; a view that reselects among candidates
+      (`#P`) applies only where written. Rejected (owner, 2026-12-23):
+      lookup on `self` as `self#P` with its type unchanged (an implicit
+      change of what a name means); `self: K#P` with body `Self = K#P`
+      (every new value returned as `Self` needs `#P`, as in
+      `N(a: self.a)#Clone`, and `self` passed as `K` needs `#!P`); no
+      implicit view in either kind of impl (a trait-subject extension body
+      would need an exception to add its own extension to an abstract
+      `self`).
    Why: once nothing is shadowed, a retroactive conformance whose
    requirement name collides with an existing method (the reason the
    same-name ban was lifted on 2026-05-26) works by coexistence: trait
    members always have a selector (`#Job`), plain methods have none.
-7. Type parameters and extensions (2026-12-23; replaces the full ban).
-   Extension sets on types that contain a type parameter or an abstract
-   associated projection may be written only in signatures (function
-   signatures and type declarations: `x: T#E`, `-> Array[T#E]`,
-   `struct Index[T] where T: Identified { val byId: Set[T#ById] }`). Matching `k#F#E` against
-   `T#E` binds `T := K#F`; an explicit type argument for `T` that contains
-   `E` is an error. A body forms only sets that appear in its signature for
-   that subject (`x#E` is allowed when the signature has `T#E`). The
-   abstract `Self` of trait, edge and trait-subject extension bodies takes
-   no further extension, and `self#!Ext` is written only where the result
-   is concrete (`Ext` may itself provide the bound). Existential values
-   cannot take extensions (`p#E` would form a hidden `H#E`). Trait views
+7. Extensions only on concrete terms (2026-12-23, after the fifth review;
+   replaces the signature-only allowance of the fourth redesign, which had
+   replaced the full ban). An extension set (`#E`, `#!E`) is written only on
+   a concrete term. None goes on a type parameter, an abstract associated
+   projection, a type that contains either (`Array[T#E]`, `Box[T]#E`), the
+   abstract `Self` of trait, edge and extension bodies, `Self` in member
+   signatures (it stands for the caller's term), or an existential (`p#E`,
+   `(any P)#E`). The only abstract term with an extension is `self`/`Self`
+   inside that extension's own impls (6f): it shows the extension the
+   caller already applied and forms no new set; it cannot add another
+   extension or remove its own. Generic code gets extension behavior
+   through bounds, with the caller writing the view (`g(x: it#ChunkOps)`
+   for `where T: Chunked`); a generic type that needs other behavior for
+   its elements wraps them (`struct ById[T] { val v: T }`). Trait views
    (`T#P`) are unaffected.
-   Why: with 2, an extension in a signature no longer falsifies `T`'s
-   bounds (the old reason 2), and the set it forms is visible at the call
-   site by substitution, so it is judged there. A set formed only in a
-   body, or on an existential's hidden type, is still seen by no site.
-   Rejected: `(any P)#E` as a view on the existential type (definable with
-   additive extensions, but it adds a kind of type and a rule that it cannot
-   be opened into generics; user, 2026-12-23: the rules get complicated).
+   Why: whether `K#E` is valid depends on what `K` does not have. Collision
+   is anti-monotone: `Foo#A` and `Foo#E2` can each be valid while
+   `Foo#A#E2` collides. Bounds, `Self` and existentials say only what a
+   type has at least; that knowledge survives substitution and is why a
+   generic body is checked once. An extension on an abstract term cannot be
+   judged there and must be judged where the type becomes concrete. Those
+   sites multiply with every abstraction feature (call sites through
+   `Self#X`, aliases, projections, generic-to-generic instantiation), do not
+   exist for existentials (opening `any Q` into `T#E` forms `H#E` on the
+   hidden type), and need further rules for inference and removal because
+   `K#E#E = K#E` has no unique split (fifth review A1-A4, C4 and the two
+   extra rules). Errors found only at instantiation also give up modular
+   checking of generic code. One conformance per term, retroactive
+   conformance by extensions, and checking abstract code once without its
+   concrete type cannot all hold; precedence (overrides) makes validity
+   monotone again but brings back the meaning changes that removed
+   overrides (2).
+   Lost: `T#E` in signatures and type declarations (`Set[T#ById]`), and
+   `Self#X` in member signatures (write the concrete term, `-> Foo#E2`).
+   Previously decided and withdrawn: `T#E` in signatures with call-site
+   judgment (fourth redesign; the first ban's reason, overrides falsifying
+   bounds, was gone, but the collision check's need for negative knowledge
+   was overlooked). Rejected earlier: `(any P)#E` (owner: the rules get
+   complicated).
 8. One judgment, run as early as its inputs exist. Collisions (1-3, 6c),
    and the per-view-set cycle check are one judgment on a term's
    conformance table. It runs at (1) the type's owner module for the bare
    term (conservative structural check for generic or conditional bare
-   overlaps), (2) the extension declaration and a signature that writes an
-   abstract set such as `T#E`, (3) every site that writes an extension set
-   (value views, annotations, signatures, generic arguments) and every call
-   site that forms one by substitution (`T#E` with `T := K#F` gives
-   `K#F#E`). At (2) an impl or a set with a concrete subject is judged
-   exactly against what is visible; one whose subject is abstract or
-   contains a type parameter is rejected only for what fails for every
-   subject it can apply to (derivable from the bound and its supertraits,
-   visible bare declarations, and bundle impls that apply under the same
-   bound: a cycle inside the bundle, an edge into a trait every subject
-   already reaches). Collisions that only some subjects hit are judged
-   exactly at (3). Placement decides only when an error is found.
+   overlaps), (2) the extension declaration, and (3) every site that writes
+   an extension set on a concrete term (value views, annotations,
+   signatures, generic arguments, a concrete `self` in an extension body).
+   Substitution forms no new set, since abstract terms take no extension
+   (7). At (2) an impl with a concrete subject is judged exactly against
+   what is visible; one whose subject is abstract or contains a type
+   parameter is rejected only for what fails for every subject it can apply
+   to (derivable from the bound and its supertraits, visible bare
+   declarations, and bundle impls that apply under the same bound: a cycle
+   inside the bundle, an edge into a trait every subject already reaches).
+   Collisions that only some subjects hit are judged exactly at (3).
+   Placement decides only when an error is found.
 
 ## Scope (deliverables)
 
 - Spec text: chapter 09 (path conflicts are declaration errors; extensions
   only add, collisions instead of overrides; same-named members coexist by
   source and extensions do not shadow; `self` in extension and trait impls;
-  `#!Trait`; extension sets on type-parameter types only in signatures,
-  with inference and call-site judgment; existentials; where the one
-  judgment runs; the cycle check's formation sites), chapter 08 (define-once
-  relaxed for trait-derived witnesses; `self` in a trait impl selects the
-  trait; inherent members take the bare name; `any P` and bare edges;
+  `#!Trait`; extension sets only on concrete terms (type parameters,
+  `Self`, projections and existentials take none); where the one judgment
+  runs; the cycle check's formation sites), chapter 08 (define-once
+  relaxed for trait-derived witnesses; `self` in a trait impl carries no
+  trait view; inherent members take the bare name; `any P` and bare edges;
   projections through edges reduce), chapter 07 (method coexistence and
   overload text that mentions extension shadowing), chapter 06 (generic
-  bodies use edges; `T#E` in signatures; instantiation does not change
-  meaning). Other chapters that mention `#Ext` shadowing or `#!`.
+  bodies use edges; no extensions on type parameters; instantiation
+  does not change meaning). Other chapters that mention `#Ext` shadowing or `#!`.
 - A decision record in the spec repository's `decisions/` (bilingual) with
   the rationale (including the history of how overrides entered and why
   they are removed), the rejected alternatives and the Swift comparison
@@ -456,3 +489,25 @@ Open, for the owner (design, not settled by the decisions):
   owner's confirmation: a `T#E` with no impl of `E` that applies under the
   bound is an error; the `self` of an extension impl whose subject contains
   a type parameter takes no further extension and loses none.
+
+### Owner decisions after the fifth review (2026-12-23)
+
+- `self` in impls: decisions 6e-6g. Only the enclosing extension is
+  attached implicitly; a conformance impl's `self` carries no `#P`. This
+  removes C3 (no recursion through a hidden `#P`, `self.foo()` and
+  `val s = self; s.foo()` agree).
+- Root cause of A1/A2: extension validity needs negative knowledge (what a
+  type does not have) and abstraction carries only positive knowledge.
+  Decision 7 now writes extensions only on concrete terms; decision 8 has
+  no substitution sites.
+- Settled by decision 7 (nothing left to decide): A1, A2, A3, A4, C4, and
+  both extra rules (`T#E` cannot be written; the `self` of an extension
+  impl with an abstract or generic subject neither gains nor loses an
+  extension).
+- Still open, with the proposals above: B2 (chapter 07 distinguishability
+  for an extension's plain methods, judged at the extension declaration or
+  where a concrete set is written), C1 (non-method members), C2 (members
+  invisible from the extension's module excluded from member collisions;
+  conformances always count).
+- Spec, decision record and chapters 06/08/09 are not yet rewritten for
+  6e-6g, 7 and 8.
