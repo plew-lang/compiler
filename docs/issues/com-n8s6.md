@@ -131,6 +131,31 @@ only on concrete terms (see "Owner decisions after the fifth review").
       implicit view in either kind of impl (a trait-subject extension body
       would need an exception to add its own extension to an abstract
       `self`).
+   h. Overload distinguishability (owner, 2026-12-23, fifth review B2). An
+      extension's plain method must be distinguishable, by chapter 07's
+      overload rules, from every method of the term with the same selector
+      (own, trait, or another extension's): `impl Foo { fn f[T](n: T) }`
+      with `extension E { impl Foo { fn f(n: I32) } }` is an error, as it
+      would be inside one type. It is judged at the extension declaration
+      against the subject's visible members, and where a concrete set is
+      written for overlaps between extensions (`Foo#E#F`). Chapter 07's
+      stale text ("extension methods do not take part in bare
+      resolution", "collision detection completes within the module") is
+      updated.
+   i. Non-method members (owner, 2026-12-23, fifth review C1). An
+      extension's plain non-method member (`assoc val`, type alias,
+      factory, `via` field alias) cannot share its name with any member of
+      the same kind on the term. Together with c and h: an extension never
+      changes what an existing name means, and never forms a combination
+      the owner could not write in one type (the coexistence of trait
+      members aside).
+   j. Visibility (owner, 2026-12-23, fifth review C2). Members invisible
+      from the module that declares the extension do not count for member
+      collisions: privacy is per module and `use` is a DAG, so no site sees
+      both. An extension in the type's own module sees and counts private
+      members. Conformance collisions always count, whatever is visible,
+      because generic code uses conformances without naming them
+      (`Set[Foo#E]`).
    Why: once nothing is shadowed, a retroactive conformance whose
    requirement name collides with an existing method (the reason the
    same-name ban was lifted on 2026-05-26) works by coexistence: trait
@@ -201,8 +226,9 @@ only on concrete terms (see "Owner decisions after the fifth review").
   runs; the cycle check's formation sites), chapter 08 (define-once
   relaxed for trait-derived witnesses; `self` in a trait impl carries no
   trait view; inherent members take the bare name; `any P` and bare edges;
-  projections through edges reduce), chapter 07 (method coexistence and
-  overload text that mentions extension shadowing), chapter 06 (generic
+  projections through edges reduce), chapter 07 (method coexistence,
+  overload text that mentions extension shadowing, distinguishability of
+  extension methods and where it is judged), chapter 06 (generic
   bodies use edges; no extensions on type parameters; instantiation
   does not change meaning). Other chapters that mention `#Ext` shadowing or `#!`.
 - A decision record in the spec repository's `decisions/` (bilingual) with
@@ -504,10 +530,7 @@ Open, for the owner (design, not settled by the decisions):
   both extra rules (`T#E` cannot be written; the `self` of an extension
   impl with an abstract or generic subject neither gains nor loses an
   extension).
-- Still open, with the proposals above: B2 (chapter 07 distinguishability
-  for an extension's plain methods, judged at the extension declaration or
-  where a concrete set is written), C1 (non-method members), C2 (members
-  invisible from the extension's module excluded from member collisions;
-  conformances always count).
-- Spec, decision record and chapters 06/08/09 are not yet rewritten for
-  6e-6g, 7 and 8.
+- B2, C1 and C2 decided as proposed: decisions 6h, 6i and 6j. No design
+  point from the fifth review remains open.
+- Spec, decision record and chapters 06/07/08/09 are not yet rewritten for
+  6e-6j, 7 and 8.
