@@ -532,5 +532,50 @@ Open, for the owner (design, not settled by the decisions):
   extension).
 - B2, C1 and C2 decided as proposed: decisions 6h, 6i and 6j. No design
   point from the fifth review remains open.
-- Spec, decision record and chapters 06/07/08/09 are not yet rewritten for
-  6e-6j, 7 and 8.
+- Spec, decision record and chapters 06/07/08/09 rewritten for 6e-6j, 7
+  and 8 in spec 3227998; the record now narrates the owner's deliberation
+  (sourced from the session transcripts).
+
+### Sixth independent review (spec 999ba83..3227998) and dispositions
+
+Fixed in spec 3181cba (editorial): the `use` keyword as an example
+function name; 09's stale "two views providing one name are ambiguous"
+(plain extension methods now collide where the set is written); the
+record's claim that a view never makes a bare call ambiguous, limited to
+plain extension methods (an added conformance can still make two traits'
+members ambiguous); non-owner phrases inside the history's owner
+quotations, the English and Japanese quotations aligned, and the `probe`
+timing.
+
+Open, for the owner:
+- Q1 `#!P` (removing a trait view): introduced only for the withdrawn
+  `self#!Job`; 09 and the record still list it. Proposed: remove it.
+- Q2 `Self` in member signatures at a call site ("the caller's term") has
+  no normative rule: whether it keeps extensions only or trait selectors
+  too (`n#Clone.clone()`), whether input positions (`other: Self`) take
+  the same term, and spec 18-examples' "views do not propagate to return
+  values". Proposed: the receiver's term without its trait selector, in
+  input and output positions; state it in 07.
+- Q3 An extension's `impl P { fn … }` is a member of source `P` in
+  decision 6 and the spec, while the assistant told the owner on
+  2026-12-23 01:29 that its source is the extension; the change was made
+  in the spec rewrite without discussion. Proposed: keep it as `P`'s
+  member (selected with `#P`, as in 09's `s#E#A.same()`).
+- Q4 The strict-root model was replaced by "instantiation reads the
+  substituted term's conformance" without an explicit owner ruling.
+- Q5 6h for a generic-subject extension (`impl[T] Box[T] { fn f(x: T) }`
+  beside `Box`'s `fn f(x: I64)`): judged at the declaration with chapter
+  07's conservative rule, or where `Box[I64]#E` is written. Proposed: the
+  declaration (the owner could not write that pair either).
+- Q6 6i's "same kind" is undefined (fields and `via` aliases, extension
+  type aliases and associated types, values and methods). Proposed: an
+  extension's member cannot share a name with any member the owner could
+  not define under that name in one type.
+- Q7 6j at set-forming sites (`Foo#E#F` with `E`'s non-public method and
+  `F`'s public one). Proposed: count the members visible from the site
+  where the set is written.
+- Q8 `self#!E` in a generic-subject extension impl (`Box[T]#E` to
+  `Box[T]`): 09's reason (the bound may come from `E`) holds only for
+  trait subjects, and the ban stops passing `self` to `fn g[U](b:
+  Box[U])`. Proposed: allow removing the extension's own view for
+  type-parameter subjects; keep it banned for trait subjects.
