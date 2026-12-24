@@ -548,8 +548,15 @@ quotations, the English and Japanese quotations aligned, and the `probe`
 timing.
 
 Open, for the owner:
-- Q1 `#!P` (removing a trait view): introduced only for the withdrawn
-  `self#!Job`; 09 and the record still list it. Proposed: remove it.
+- Q1 decided (2026-12-24): keep `#!P`. The review's premise was wrong:
+  `A#P` is part of the type and flows through generics with no implicit
+  cast to `A`, so `#!P` is needed regardless of the withdrawn
+  `self#!Job` (main's chapter 12 already said `A`/`A#P` change with
+  `#`/`#!`). 09 now defines it next to the view normal form: it removes
+  the selector and keeps the extension set (`A#E#P#!P` is `A#E`), names
+  the full trait instance, re-selects with `a#P#!P#Q`, and is written on
+  abstract terms like `#P`. Reviewed independently; the record lists
+  removing `#!P` as a rejected alternative.
 - Q2 `Self` in member signatures at a call site ("the caller's term") has
   no normative rule: whether it keeps extensions only or trait selectors
   too (`n#Clone.clone()`), whether input positions (`other: Self`) take
@@ -579,3 +586,14 @@ Open, for the owner:
   trait subjects, and the ban stops passing `self` to `fn g[U](b:
   Box[U])`. Proposed: allow removing the extension's own view for
   type-parameter subjects; keep it banned for trait subjects.
+- Q9 `#!X` naming a view the term does not carry (`k#!E` without `E`,
+  `a#P#!Q`, `a#P[I64]#!P[Bool]`): the spec states the result for neither extensions nor trait
+  selectors. Proposed: an error for both, as `#P` on a non-conforming
+  type and `#E` without an applicable impl are errors.
+- Q10 A type argument may carry a trait selector (`T = K#Q` from
+  `f(x: k#Q)`), while a generic body's `x#P` and `x#!P` are checked once
+  on the abstract `T`. Substitution then forms `K#Q#P`, which the view
+  normal form rejects, and `T#P#!P` is `T` only if selectors are layered
+  rather than collapsed. Validity of `T#P` depends on `T` carrying no
+  other selector, the same negative knowledge that ruled out extensions
+  on abstract terms. Pre-existing on main; to be settled with Q2 and Q9.
