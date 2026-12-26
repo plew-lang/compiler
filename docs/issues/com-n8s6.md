@@ -597,3 +597,25 @@ Open, for the owner:
   rather than collapsed. Validity of `T#P` depends on `T` carrying no
   other selector, the same negative knowledge that ruled out extensions
   on abstract terms. Pre-existing on main; to be settled with Q2 and Q9.
+
+### Design challenges of trait-subject extensions (2026-12-26)
+
+The owner found the extension rules too implicit while going through Q8 and
+asked for the root problems behind the open points before settling them
+one by one. They are written up in
+[traitにおける拡張機能設計の課題](https://github.com/plew-lang/spec/blob/main/design/trait-extension-challenges.md)
+(spec repository, same branch as the other revisions). The document sets no
+rule and proposes no solution; it gives the criteria for comparing designs.
+
+- Q2-Q10 stay open. A redesign may replace some of them, so none is applied
+  to the spec until the owner chooses a direction.
+- Reviewed independently twice against spec f17e4e2. Every finding was
+  accepted except one on overlap with the record, which the reviewer itself
+  judged acceptable. The corrections after the second pass were checked by
+  the author only. Examples were checked against the rules, not with the
+  compiler, and no exhaustive collision matrix exists yet.
+- Found in 09 during the review, not yet fixed: the wrapper example
+  `impl[T] ById[T] as Hash where T: Identified` gives no `Eq`, which the
+  standard `Hash: Eq` requires; and "two views adding the same signature
+  from traits make a bare call ambiguous" does not exclude two extensions
+  adding it to the same trait, which is an error where the set is written.
