@@ -609,11 +609,19 @@ rule and proposes no solution; it gives the criteria for comparing designs.
 
 - Q2-Q10 stay open. A redesign may replace some of them, so none is applied
   to the spec until the owner chooses a direction.
-- Reviewed independently twice against spec f17e4e2. Every finding was
-  accepted except one on overlap with the record, which the reviewer itself
-  judged acceptable. The corrections after the second pass were checked by
-  the author only. Examples were checked against the rules, not with the
-  compiler, and no exhaustive collision matrix exists yet.
+- Rewritten on 2026-12-29 around one root problem, as agreed with the owner:
+  whether an extension can be added or removed depends on everything the
+  term has, while a trait shows only that it has at least `P`. An extension
+  riding on a returned `Self` (Q2) is a problem of extensions as a whole,
+  with a concrete subject too, and is no longer listed as a root problem.
+- The rewrite was reviewed independently against the rules of spec f17e4e2,
+  then re-reviewed after the corrections; no contract violation remained.
+  The last wording fixes (one concern, four suggestions, all accepted) were
+  checked by the author only. The reviewer noted that type parameters
+  without a trait bound and `Self` in a member signature hide the term too;
+  the document says so next to the root problem. Examples were checked
+  against the rules, not with the compiler, and no exhaustive collision
+  matrix exists yet.
 - Found in 09 during the review, not yet fixed: the wrapper example
   `impl[T] ById[T] as Hash where T: Identified` gives no `Eq`, which the
   standard `Hash: Eq` requires; and "two views adding the same signature
