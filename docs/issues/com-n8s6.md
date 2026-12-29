@@ -627,3 +627,90 @@ rule and proposes no solution; it gives the criteria for comparing designs.
   standard `Hash: Eq` requires; and "two views adding the same signature
   from traits make a bare call ambiguous" does not exclude two extensions
   adding it to the same trait, which is an error where the set is written.
+
+### Genus study (2026-12-29)
+
+Sources read: Genus (PLDI 2015), the Genus and Familia chapters of Yizhou
+Zhang's dissertation, and the authors' compiler
+(github.com/yizhouzhang/genus at dfc7def9, last commit 2018-01), built
+locally with Polyglot 256b116e and JDK 8 and run on 58 small programs plus
+one two-file case. The technical report with the formal rules could not be
+downloaded and was not read.
+
+How it works: a constraint `Q[T]` (a trait) is satisfied by a named model,
+and one constraint instance may have many models. The chosen model is
+recorded where the constraint is required (`Set[K with E]`), not on the
+element, which stays `K`. Omitting `with` uses the only enabled candidate;
+more than one is an error.
+
+Why the root problem does not arise: satisfying a constraint again is always
+legal, so no code needs to know what a type does not have; the model is fixed
+where the generic code is written; types keep different models apart; an
+existential packs its model. In the terms of the challenges document Genus
+gives up uniqueness and keeps the other three properties.
+
+Observed with the compiler ("type checks" means it was not run):
+- `where P[T] p` calls `g[T with E[T with p]](x)` once checked; passing a
+  type that has its own `q` still uses `E`, and its own `q` is unchanged.
+- Turning "some T with P" into "some U with Q" through `E` type checks.
+- A result returned through a model is the plain type. `Box[B]` and
+  `Box[B with E]` do not mix, and neither do two models with equal bodies.
+- `use E` for a model of `Q[T]` that needs `P[T]` is rejected by the
+  termination condition; instantiated (`use E[A with AP]`) it is accepted.
+  The compiler never makes trait-to-trait satisfaction a default; the rule
+  itself is in the unread report.
+- With two constraints that share a prerequisite (`where QR[T] a, QS[T] b`),
+  leaving the prerequisite's model to the default in the body is an
+  ambiguity error when forming `Box[T]` or passing `x` on to a function that
+  requires it (a direct method call crashes the compiler instead); the
+  caller may pass models that disagree on it (measured: 1 and 2).
+- The same spelling `Box[A]` means different types in files with different
+  `use`; the mismatch is a type error at the boundary.
+- Nested satisfaction is written out in full
+  (`W[W[A]] with WQ[W[A] with WQ[A with QA]]`, run). One level found through
+  `use` runs. Two levels through `use` are unconfirmed: no code is generated,
+  and the case still "compiles" with the leaf model removed.
+
+Limits: no associated types (Familia has them); soundness of Genus is
+unproven, Familia's core calculus is proved sound. The compiler is
+incomplete: ambiguous bare method calls crash it, code for some existential
+and `use` cases is not generated, and unlike the paper it does not use a
+single non-enabled model as the default.
+
+### Design options compared (2026-12-29)
+
+[traitにおける拡張機能設計の比較](https://github.com/plew-lang/spec/blob/main/design/trait-extension-options.md)
+compares six designs on the same scenes and on the six criteria: A keep the
+current rules, B state in a bound that an extension can be applied, C treat
+an extension's methods as qualified calls that leave the type alone, D choose
+conformances at the constraint (Genus), E wrapper types only, F narrow a term
+to its visible conformances before extending it. It sets no rule; nothing is
+decided until the owner chooses.
+
+The first draft recommended D. An independent review overturned that, and the
+main grounds were reproduced: an extension that also conforms `Array[Money]`
+needs no rebuilt array (`plew run` prints `[m1;m2;]`), so D's claimed
+advantage was wrong; `Set` in std carries no constraint on its type
+declaration, so D would not record the choice; an extension is a bundle of
+impls, so `with E` need not name one conformance. The review also applied
+wrapper types to E only, and proposed F. All its corrections were accepted.
+
+A second draft recommended C with F examined first. The re-review overturned
+the F part: F brings back the removed conformance override in an explicit
+form. The type's own `P` witness keeps using its hidden conformance while the
+narrowed term answers with the added one, so `-> Set[Self]` and
+`-> Array[Self]` can be misread, also through `where U: P`, where changing
+how `Self` is read cannot help. This is the hole that removed overrides, and
+the decision record's reconsideration condition applies. Its findings were
+accepted.
+
+The document recommends C, with wrapper types for adding conformances to
+abstract subjects, and keeps D and F out for now. If C is chosen, the points
+to settle first are whether an extension body's `self` has the conformances
+its own extension adds, how one of several candidates inside one extension is
+selected, how methods of one extension call each other, and what remains of
+Q2-Q10.
+
+Compiler gaps seen during the review: met-30q7 (implicit opening, already
+filed) and [com-e9ys](com-e9ys.md) (a trait-subject extension body does not see its own
+extension's conformance).
