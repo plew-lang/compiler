@@ -680,11 +680,12 @@ single non-enabled model as the default.
 ### Design options compared (2026-12-29)
 
 [traitにおける拡張機能設計の比較](https://github.com/plew-lang/spec/blob/main/design/trait-extension-options.md)
-compares six designs on the same scenes and on the six criteria: A keep the
+compares designs on the same scenes and on the six criteria: A keep the
 current rules, B state in a bound that an extension can be applied, C treat
 an extension's methods as qualified calls that leave the type alone, D choose
 conformances at the constraint (Genus), E wrapper types only, F narrow a term
-to its visible conformances before extending it. It sets no rule; nothing is
+to its visible conformances before extending it (G was added later, below).
+It sets no rule; nothing is
 decided until the owner chooses.
 
 The first draft recommended D. An independent review overturned that, and the
@@ -714,3 +715,33 @@ Q2-Q10.
 Compiler gaps seen during the review: met-30q7 (implicit opening, already
 filed) and [com-e9ys](com-e9ys.md) (a trait-subject extension body does not see its own
 extension's conformance).
+
+#### Option G (2026-12-30)
+
+The owner proposed option G: separate methods from conformances as in C, give
+every conformance its own name as in Genus, and let only the module that
+defines a type write an unnamed conformance, about that type. Named
+conformances are chosen where a constraint is satisfied, so this is D without
+bundles and without unnamed trait-to-trait conformances.
+
+- Measured in Genus (`cases6.txt`, t81): a named `P` to `Q` model used from an
+  abstract body beside the type's own `Q` gives `2 6`; the two coexist.
+- std and the compiler sources contain no unnamed trait-to-trait conformance
+  and no trait requirement conditioned on `Self` or an associated type. Spec
+  11 relies on an unnamed `impl Iterator as Iterable`, which G removes.
+- The review supports G as the leading option and found holes that survive a
+  constraint on the `Set` declaration: a conditional requirement
+  (`where Self: Hash`) implemented by a type that cannot receive the caller's
+  choice (reproduced: the implementing side rejects the predicate, and
+  without it uses the type's own conformance), and an associated-type binding
+  that names the type but not the conformance chosen for its bound. The
+  document records candidate rules for both, and one rule for evidence
+  received along several paths. All findings were accepted.
+- Unnamed conformances written by the trait's owner cannot collide with the
+  type owner's, because the `use` graph is acyclic. Whether to allow them is
+  an owner decision; the owner's proposal allows type owners only.
+
+The document now recommends G as the leading option, subject to an exhaustive
+check of the received-evidence rule and the candidates, with C as the
+fallback. G and C agree on methods only: C keeps extension terms (`K#E`), so
+moving from C to G later is a redesign. Nothing is decided.
