@@ -745,3 +745,33 @@ The document now recommends G as the leading option, subject to an exhaustive
 check of the received-evidence rule and the candidates, with C as the
 fallback. G and C agree on methods only: C keeps extension terms (`K#E`), so
 moving from C to G later is a redesign. Nothing is decided.
+
+#### Who may write unnamed conformances (2026-12-31)
+
+The owner wants an unnamed `impl Q as P` and assumes that a trait's owner may
+write unnamed conformances for foreign types. The owner asked whether both
+Q's owner and P's owner can be allowed to write `impl Q as P`. The result is in
+[trait-conformance-ownership.md](https://github.com/plew-lang/spec/blob/main/design/trait-conformance-ownership.md).
+
+- Coherence holds for both directions under two rules: (A) a trait that
+  received foreign subjects is not conformed to a foreign trait by its owner,
+  and (B) P's owner accepts either any number of foreign types or a single
+  declaration for a foreign trait, per possibly overlapping instance of P. The
+  exclusion between the two is not needed for coherence: it keeps an ordinary
+  conformance added upstream from breaking another module, as in Rust. A module that wrote one of the conflicting declarations then
+  always sees the whole conflict. Checked by proof, by exhaustive search over
+  small programs, and by two independent reviews; each rule is necessary. That
+  exclusion was added after the second review round and is covered by the
+  proof and the search only.
+- Allowing only P's owner (as Rust does) needs rule B alone, and widening it
+  to both directions later keeps existing programs valid. The document
+  recommends starting there.
+- Independent of the direction, letting a trait's owner conform foreign types
+  breaks "methods depend on the receiver type, not on `use`" (spec 05 and 15).
+  Two silent switches were reproduced: a function-typed field against a trait
+  method ([com-bbsq](com-bbsq.md)), and an upstream inherent method added
+  later. A candidate rule is recorded, not decided.
+- An unnamed trait-to-trait conformance also applies to a named P, and it
+  brings back the path, chain and cycle checks that option G had removed.
+
+Nothing is decided; spec rules are unchanged.
