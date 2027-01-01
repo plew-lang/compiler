@@ -775,3 +775,50 @@ Q's owner and P's owner can be allowed to write `impl Q as P`. The result is in
   brings back the path, chain and cycle checks that option G had removed.
 
 Nothing is decided; spec rules are unchanged.
+
+#### Scoped `apply` (2027-01-01)
+
+The owner dropped unnamed conformances written by a trait's owner: what a
+value can do must be readable from the type's module and the extensions in
+effect, and `use` alone must not add behavior. The comparison above is kept as
+evidence only.
+
+The owner proposed `apply E`: an extension takes effect in a lexical scope
+(a function or a component) and does not change the type of a value, so
+assignment is unaffected. The owner expects it to work for type subjects and
+asked for a close check of trait-subject conformances (`impl P as Q`).
+Findings, from two independent reviews, small models rerun here and two Genus
+programs; `apply` is not implemented and no rule is decided:
+
+- **Hidden conformances are ignored silently.** With `apply E` on a concrete
+  type that has its own Q, two candidates are visible and the use is an error.
+  On `T: P` or `any P` only E's Q is visible, so the type's own Q is bypassed
+  without a diagnostic (reproduced in Genus with an explicit `with`: a type's
+  JSON that masks a password is replaced by the generic one). This needs an
+  abstract subject or receiver; `impl K as Q` does not cause it.
+- **An unconditional `apply E` reaches every type with P.** Types with their
+  own Q become unusable in the scope, and `Array[K]` gets Q in two ways (as a
+  whole through P, and through its elements).
+- Evidence can grow without bound in mutually recursive generic functions that
+  apply `P` to `Q` and `Q` to `P` (reproduced in Genus; fatal to
+  monomorphization).
+- Candidate: an extension without conformances applies anywhere; a
+  trait-subject conformance takes effect only for concrete types named in the
+  declaration (`apply E for K`), where it means what `impl K as Q` in an
+  extension means, and everything E adds to K is checked at that line. Naming
+  `T` would document the bypass in the body but not to the caller.
+- Needed for type subjects as well: (1) at each call, the evidence passed for
+  one type, including evidence recorded in argument types, supertraits and
+  trait-to-trait edges, must give each trait instance one conformance (two
+  extensions that are valid alone can disagree); (2) a constrained type
+  records the whole derivation, including premises and supertraits, not the
+  extension name; (3) `Set` and `Dictionary` must carry their constraints on
+  the type declaration, which they do not today; (4) an associated-type
+  binding must say which conformance meets its bound. A sorted `Array` is no
+  longer protected, unlike today's `Array[K#ByName]`.
+
+Exhaustive search over one type and three traits (19,089 configurations): with
+each extension checked alone, 0 uses bypass an unnamed conformance but bodies
+can hold two conformances; checking all evidence passed together gives 0 of
+both. Associated types, parameterized traits and existentials are covered by
+reasoning only, and the `apply E for K` form by a small counting model only.
